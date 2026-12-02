@@ -144,11 +144,11 @@ mod tests {
         // are rebuilt from the linked video whenever the ride opens.
         ("rust/library/src/camera.rs", "write_camera_channels"),
         ("rust/library/src/camera.rs", "remove_camera_channels"),
-        // `export_session_fit_via` (C3 §3.2, 2026-11-05): its own
+        // `export_sessions_fit_via` (C3 §3.2, 2026-11-05): its own
         // `<chosen>.fit.part` beside a user-chosen export path, outside
         // `<data>`, when the rename onto the chosen name fails. Never the
         // chosen file itself, never anything in the library.
-        ("crates/idl1-bridge/src/commands/catalog.rs", "export_session_fit_via"),
+        ("crates/idl1-bridge/src/commands/catalog.rs", "export_sessions_fit_via"),
         // (f) crash markers, outside `<data>` (app data dir `crash/`,
         // evaluation memory spec Phase 1, 2026-10-27). `begin_run`: removes
         // its own `running-<pid>.json.tmp` after a failed rename, and stale

@@ -15,7 +15,7 @@ import { ColourPicker } from "@/components/ui/colour-picker";
 import { describeIpcError } from "./errors";
 import { AddVideoButton } from "./AddVideoButton";
 import { FitExportButton } from "./FitExportButton";
-import { canExportFit } from "./fitExport";
+import { canExportFit, fitExportFileName } from "./fitExport";
 import { lapRowClicked, selectedLapNumbersOf } from "./lapSelection";
 import { parseStartInput, shouldPromptForStart } from "./libraryPanel";
 import { LapTable } from "./LapTable";
@@ -201,7 +201,9 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
         Ride notes and setup
       </Button>
 
-      <FitExportButton detail={detail} />
+      {canExportFit(detail) && (
+        <FitExportButton sessionIds={[detail.session_id]} defaultName={fitExportFileName(detail.timestamp_utc_ms, detail.venue_name)} />
+      )}
 
       <AddVideoButton detail={detail} onLinked={onMetadataSaved} />
 

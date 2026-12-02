@@ -6,6 +6,15 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Several rides export as one .fit; the Data tab's checkboxes multi-select [docs] (2026-12-01).**
+  Ticking a session's checkbox now adds it to (or takes it out of) the selection without opening
+  it, so several can be picked with no modifier keys, on a phone too. With two or more ticked, a
+  bar over the list offers "Export as one .fit" (and Push when a device is online): one activity
+  with every ride's GPS, heart rate and laps in time order, the distance not counting the gaps
+  between rides, and rides without GPS left out and named. `idl-rs fit` takes several files the
+  same way. C3 `export_session_fit` became `export_sessions_fit(session_ids, path)`. Spec-during
+  (C3 §3.2).
+
 - **Physics solve converges more reliably [no-docs] (2026-11-27).** `session estimate-physics`
   no longer stops a fit early when a step is rejected, and `--forces` moves the damper, spring and
   tyre parameters at most a factor of 1.65 per step, so identification walks to its answer instead

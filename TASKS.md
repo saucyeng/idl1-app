@@ -1253,7 +1253,9 @@ building what it needs along the way.
 
 ## Walden 2026-11-07 ride (2026-11-08)
 
-- [ ] FIT export of several sessions merged into one activity (Isaac, 2026-11-08): records and laps
+- [x] FIT export of several sessions merged into one activity (Isaac, 2026-11-08; built 2026-12-01:
+      `export::write_fit_merged`, `idl-rs fit a b c`, C3 `export_sessions_fit`, the Data tab's
+      selection bar; 11/29 exported with it): records and laps
       concatenated in time order, one `session` message over all of them, distance re-accumulated across
       files. Done by hand for 11/7 (`sessions/strava-2026-11-07/2026-11-07_mx-day.fit`, fitdecode + fit-tool)
 - [ ] Track form: venue is a combobox over the library's venues (Isaac, 2026-11-08): typing a few letters

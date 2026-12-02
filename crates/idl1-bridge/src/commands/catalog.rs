@@ -1135,15 +1135,18 @@ pub fn ride_summary(
     Ok(summary)
 }
 
-/// What [`export_session_fit`] wrote (C3 §3.2, added 2026-11-05).
+/// What [`export_sessions_fit`] wrote (C3 §3.2; one session 2026-11-05,
+/// several merged into one activity 2026-12-01).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct FitExportReport {
     /// The file written, exactly as the caller named it.
     pub path: String,
     /// Its size, bytes.
     pub bytes: u64,
-    /// Lap messages written; `0` means one whole-ride lap (no laps on the session).
+    /// Lap messages written; a session without laps counts as one whole-ride lap.
     pub laps: u32,
+    /// Sessions left out because they have no GPS fixes, in the order given.
+    pub skipped_session_ids: Vec<String>,
 }
 
 /// The session's laps (C1 §6 `laps[]`) as FIT laps, in start order; `None`
@@ -1163,36 +1166,47 @@ fn fit_laps(doc: &idl_rs::store::session_json::SessionJson) -> Option<Vec<idl_rs
     Some(laps)
 }
 
-/// [`export_session_fit`]'s body. Writes beside `path` first and renames, so
-/// a failed export never leaves a half-written `.fit` under the chosen name.
+/// [`export_sessions_fit`]'s body. Writes beside `path` first and renames,
+/// so a failed export never leaves a half-written `.fit` under the chosen name.
 ///
 /// # Errors
-/// `not_found` (no such session), `invalid_argument` (the session has no GPS
-/// fixes: a FIT activity without positions is not uploadable), `io`.
-fn export_session_fit_via(
+/// `invalid_argument` (no session ids, or none of the sessions has GPS fixes:
+/// a FIT activity without positions is not uploadable), `not_found` (a
+/// session id is unknown), `io`.
+fn export_sessions_fit_via(
     data_dir: &Path,
     cache: &crate::session_cache::SessionCache,
-    session_id: &str,
+    session_ids: &[String],
     path: &Path,
 ) -> Result<FitExportReport, IpcError> {
-    let (handle, source) = crate::session_source::load_lazy_session_handle(data_dir, session_id, cache)?;
-    let json_path = crate::session_source::session_dir(data_dir, session_id).join("session.json");
-    let laps = match idl_rs::store::session_json::read_session_json(&json_path) {
-        Ok(doc) => fit_laps(&doc),
-        // No readable session.json: still a valid ride, exported as one lap.
-        Err(_) => None,
-    };
-    let lap_count = laps.as_ref().map_or(0, |l| l.len() as u32);
-    let options = idl_rs::export::FitOptions { sport: idl_rs::export::FitSport::Cycling, laps };
+    if session_ids.is_empty() {
+        return Err(IpcError::new(IpcErrorKind::InvalidArgument, "no sessions to export"));
+    }
+    let mut loaded = Vec::with_capacity(session_ids.len());
+    for session_id in session_ids {
+        let (handle, source) = crate::session_source::load_lazy_session_handle(data_dir, session_id, cache)?;
+        let json_path = crate::session_source::session_dir(data_dir, session_id).join("session.json");
+        let laps = match idl_rs::store::session_json::read_session_json(&json_path) {
+            Ok(doc) => fit_laps(&doc),
+            // No readable session.json: still a valid ride, exported as one lap.
+            Err(_) => None,
+        };
+        loaded.push((handle, source, laps));
+    }
+    let parts: Vec<idl_rs::export::FitPart> =
+        loaded.iter().map(|(handle, _, laps)| idl_rs::export::FitPart { handle, laps: laps.clone() }).collect();
 
     let mut bytes = Vec::new();
-    let written = idl_rs::export::write_fit(&handle, &options, &mut bytes);
-    if let Some(err) = source.take_first_error() {
-        return Err(err);
+    let written = idl_rs::export::write_fit_merged(&parts, idl_rs::export::FitSport::Cycling, &mut bytes);
+    for (_, source, _) in &loaded {
+        if let Some(err) = source.take_first_error() {
+            return Err(err);
+        }
     }
-    written.map_err(|e| match e {
+    let report = written.map_err(|e| match e {
         idl_rs::export::FitExportError::NoGpsData => {
-            IpcError::new(IpcErrorKind::InvalidArgument, format!("session '{session_id}' has no GPS fixes; a FIT activity needs positions"))
+            let what = if session_ids.len() == 1 { format!("session '{}' has no", session_ids[0]) } else { "none of the sessions has".to_string() };
+            IpcError::new(IpcErrorKind::InvalidArgument, format!("{what} GPS fixes; a FIT activity needs positions"))
         }
         idl_rs::export::FitExportError::Io(io) => IpcError::new(IpcErrorKind::Io, format!("encoding FIT: {io}")),
     })?;
@@ -1203,22 +1217,28 @@ fn export_session_fit_via(
         let _ = std::fs::remove_file(&part);
         return Err(IpcError::new(IpcErrorKind::Io, format!("writing {}: {e}", path.display())));
     }
-    Ok(FitExportReport { path: path.display().to_string(), bytes: bytes.len() as u64, laps: lap_count })
+    Ok(FitExportReport {
+        path: path.display().to_string(),
+        bytes: bytes.len() as u64,
+        laps: u32::from(report.laps),
+        skipped_session_ids: report.skipped.iter().map(|&i| session_ids[i].clone()).collect(),
+    })
 }
 
-/// C3 §3.2 `export_session_fit(session_id, path)` (added 2026-11-05): writes
-/// the session as a Garmin FIT activity (sport cycling, the session's laps as
-/// splits) to `path`, which the app takes from a save dialog. idl0's
-/// "Export .fit" button, ported. A ride's FIT is a few hundred kB and takes
-/// well under a second, so no progress channel.
+/// C3 §3.2 `export_sessions_fit(session_ids, path)` (one session 2026-11-05,
+/// several 2026-12-01): writes the sessions as ONE Garmin FIT activity (sport
+/// cycling, each session's laps as splits, records in time order) to `path`,
+/// which the app takes from a save dialog. Sessions without GPS are left out
+/// and named in the report. A ride's FIT is a few hundred kB and a few rides
+/// take seconds at most, so no progress channel.
 #[tauri::command(async)]
-pub fn export_session_fit(
-    session_id: String,
+pub fn export_sessions_fit(
+    session_ids: Vec<String>,
     path: String,
     data_dir: tauri::State<'_, DataDir>,
     cache: tauri::State<'_, crate::session_cache::SessionCache>,
 ) -> Result<FitExportReport, IpcError> {
-    export_session_fit_via(&data_dir.0, &cache, &session_id, Path::new(&path))
+    export_sessions_fit_via(&data_dir.0, &cache, &session_ids, Path::new(&path))
 }
 
 /// C3 §3.2 `delete_session(session_id, delete_blob)`.
@@ -1815,7 +1835,7 @@ mod tests {
     }
 
     #[test]
-    fn export_session_fit_via_a_session_with_gps_and_laps_writes_a_fit_file_with_those_laps() {
+    fn export_sessions_fit_via_a_session_with_gps_and_laps_writes_a_fit_file_with_those_laps() {
         // Arrange
         let root = temp_root();
         let mut doc = empty_session_json("s1");
@@ -1824,7 +1844,7 @@ mod tests {
         let out = root.join("ride.fit");
 
         // Act
-        let report = export_session_fit_via(&root, &crate::session_cache::SessionCache::new(), "s1", &out).unwrap();
+        let report = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &["s1".to_string()], &out).unwrap();
 
         // Assert
         let bytes = std::fs::read(&out).unwrap();
@@ -1835,14 +1855,14 @@ mod tests {
     }
 
     #[test]
-    fn export_session_fit_via_a_session_without_gps_invalid_argument_and_no_file_written() {
+    fn export_sessions_fit_via_a_session_without_gps_invalid_argument_and_no_file_written() {
         // Arrange
         let root = temp_root();
         write_full_session(&root, "s1");
         let out = root.join("ride.fit");
 
         // Act
-        let err = export_session_fit_via(&root, &crate::session_cache::SessionCache::new(), "s1", &out).unwrap_err();
+        let err = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &["s1".to_string()], &out).unwrap_err();
 
         // Assert
         assert_eq!(err.kind, IpcErrorKind::InvalidArgument);
@@ -1851,15 +1871,64 @@ mod tests {
     }
 
     #[test]
-    fn export_session_fit_via_unknown_session_not_found() {
+    fn export_sessions_fit_via_unknown_session_not_found() {
         // Arrange
         let root = temp_root();
 
         // Act
-        let err = export_session_fit_via(&root, &crate::session_cache::SessionCache::new(), "nope", &root.join("x.fit")).unwrap_err();
+        let err = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &["nope".to_string()], &root.join("x.fit")).unwrap_err();
 
         // Assert
         assert_eq!(err.kind, IpcErrorKind::NotFound);
+    }
+
+    #[test]
+    fn export_sessions_fit_via_two_sessions_one_file_with_both_sessions_laps() {
+        // Arrange
+        let root = temp_root();
+        let mut doc = empty_session_json("s1");
+        doc.laps = vec![lap(1, 1_762_300_000_000, 1_762_300_001_000, 1_000), lap(2, 1_762_300_001_000, 1_762_300_002_000, 900)];
+        write_session_with(&root, "s1", &doc, gps_channels());
+        write_session_with(&root, "s2", &empty_session_json("s2"), gps_channels());
+        let out = root.join("day.fit");
+        let ids = ["s1".to_string(), "s2".to_string()];
+
+        // Act
+        let report = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &ids, &out).unwrap();
+
+        // Assert
+        assert_eq!(&std::fs::read(&out).unwrap()[8..12], b".FIT");
+        assert_eq!(report.laps, 3);
+        assert!(report.skipped_session_ids.is_empty());
+    }
+
+    #[test]
+    fn export_sessions_fit_via_one_session_without_gps_named_as_skipped() {
+        // Arrange
+        let root = temp_root();
+        write_session_with(&root, "s1", &empty_session_json("s1"), gps_channels());
+        write_full_session(&root, "s2");
+        let out = root.join("day.fit");
+        let ids = ["s1".to_string(), "s2".to_string()];
+
+        // Act
+        let report = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &ids, &out).unwrap();
+
+        // Assert
+        assert_eq!(report.skipped_session_ids, vec!["s2".to_string()]);
+        assert!(out.exists());
+    }
+
+    #[test]
+    fn export_sessions_fit_via_no_sessions_invalid_argument() {
+        // Arrange
+        let root = temp_root();
+
+        // Act
+        let err = export_sessions_fit_via(&root, &crate::session_cache::SessionCache::new(), &[], &root.join("x.fit")).unwrap_err();
+
+        // Assert
+        assert_eq!(err.kind, IpcErrorKind::InvalidArgument);
     }
 
     #[test]

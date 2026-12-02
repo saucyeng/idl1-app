@@ -358,21 +358,24 @@ export async function rideSummary(sessionId: string): Promise<RideSummary> {
   return invoke<RideSummary>("ride_summary", { sessionId });
 }
 
-/** What `export_session_fit` wrote (C3 §3.2, added 2026-11-05). */
+/** What `export_sessions_fit` wrote (C3 §3.2; one session 2026-11-05,
+ *  several merged 2026-12-01). */
 export interface FitExportReport {
   /** The file written, as named. */
   path: string;
   /** File size, bytes. */
   bytes: number;
-  /** Lap messages; 0 = one whole-ride lap. */
+  /** Lap messages; a session without laps counts as one whole-ride lap. */
   laps: number;
+  /** Sessions left out because they have no GPS fixes, in the order given. */
+  skipped_session_ids: string[];
 }
 
-/** C3 §3.2 `export_session_fit`: writes the session as a FIT activity
- *  (cycling, its laps as splits) to `path`. Rejects `invalid_argument` when
- *  the session has no GPS fixes. */
-export async function exportSessionFit(sessionId: string, path: string): Promise<FitExportReport> {
-  return invoke<FitExportReport>("export_session_fit", { sessionId, path });
+/** C3 §3.2 `export_sessions_fit`: writes the sessions as ONE FIT activity
+ *  (cycling, records in time order, each session's laps as splits) to
+ *  `path`. Rejects `invalid_argument` when none of them has GPS fixes. */
+export async function exportSessionsFit(sessionIds: string[], path: string): Promise<FitExportReport> {
+  return invoke<FitExportReport>("export_sessions_fit", { sessionIds, path });
 }
 
 export async function getSession(sessionId: string): Promise<SessionDetail> {

@@ -3320,14 +3320,21 @@ form's totals, worked out in core (`session::summary`). Heart rate ignores
 zero samples; distance leaves out GPS steps made below 2 km/h. Errors:
 `not_found`, `io`.
 
-**`export_session_fit(session_id: string, path: string)`** (§3.2, added
-2026-11-05, `async`) → `{ path: string, bytes: number, laps: number }`.
-Writes the session as a Garmin FIT activity to `path` (the app takes it
-from a save dialog): sport cycling, GPS track, heart rate when present, and
-the session's `laps[]` as splits using each lap's effective `lap_time_ms`
-(`laps: 0` means none, written as one whole-ride lap). Writes
-`<path>.fit.part` and renames, so a failure leaves no file under `path`.
-idl0's "Export .fit". Errors: `not_found`, `invalid_argument` (no GPS
+**`export_sessions_fit(session_ids: string[], path: string)`** (§3.2,
+added 2026-11-05 as `export_session_fit(session_id, path)`; several sessions
+2026-12-01, `async`) → `{ path: string, bytes: number, laps: number,
+skipped_session_ids: string[] }`. Writes the sessions as ONE Garmin FIT
+activity to `path` (the app takes it from a save dialog): sport cycling, GPS
+track, heart rate when present, records in time order, and each session's
+`laps[]` as splits using each lap's effective `lap_time_ms` (a session with
+no laps is one whole-session lap; `laps` counts lap messages written).
+Distance accumulates across sessions without the gaps between them; elapsed
+time is first fix to last, timer time the sum of the sessions' own spans; a
+fix at or before the previous one's time (overlapping sessions) is dropped.
+Sessions without GPS fixes are left out and listed in `skipped_session_ids`.
+Engine: `idl_rs::export::write_fit_merged`. Writes `<path>.fit.part` and
+renames, so a failure leaves no file under `path`. idl0's "Export .fit".
+Errors: `not_found`, `invalid_argument` (no ids, or no session has GPS
 fixes), `io`.
 
 `get_session`'s `SessionDetail` (§3.2) gains `bike_id: string` (`""` = not

@@ -50,6 +50,8 @@ import { compareSessions, sortFieldsForView, type SortField } from "./sort";
 import { TrackEditor } from "./TrackEditor";
 import { TrackResults } from "./TrackResults";
 import { PushMenu } from "./PushMenu";
+import { FitExportButton } from "./FitExportButton";
+import { mergedFitExportFileName } from "./fitExport";
 import { useSessionPush } from "./useSessionPush";
 import { visibleSelectedIds } from "../Settings/peerLibraryState";
 import type { PeerStatus } from "../../../ipc/sync";
@@ -165,6 +167,9 @@ function useWindowWidth(): number {
  *  detail pane, matching idl0's single-click-does-both behaviour; the
  *  modifier keys (shift/ctrl/cmd) only change *how* the window combines
  *  with the rest of the selection (`sessionRow.ts`'s `modifierFromClick`).
+ *  The checkbox is a plain multi-select (Isaac, 2026-12-01): it toggles this
+ *  session in or out of the selection and opens nothing, so ticking several
+ *  works without modifier keys, on a phone too.
  *  Lap sub-rows select their lap exactly as `DetailPane`'s `LapTable` does
  *  (`lapSelection.ts`'s `lapRowClicked`; 2026-11-23: a click here used to do
  *  nothing, which read as a broken lap pick), sourced from the same
@@ -175,6 +180,7 @@ function SessionRowView({
   checked,
   expanded,
   onSelect,
+  onToggle,
   laps,
   lapsErrorText,
   selectedLapNumbers,
@@ -191,6 +197,8 @@ function SessionRowView({
    *  the inline lap sub-rows. */
   expanded: boolean;
   onSelect: (e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => void;
+  /** The checkbox was ticked or unticked: toggle this session's window only. */
+  onToggle: () => void;
   /** Non-null only when `expanded` and the detail fetch for this session has
    *  resolved with laps. */
   laps: ReturnType<typeof toDetailView>["laps"] | null;
@@ -223,7 +231,7 @@ function SessionRowView({
       >
         <Checkbox
           checked={checked}
-          onCheckedChange={() => onSelect({ shiftKey: false, ctrlKey: false, metaKey: false })}
+          onCheckedChange={() => onToggle()}
           onClick={(e) => e.stopPropagation()}
           aria-label={checked ? "Selected" : "Select session"}
           className="shrink-0 data-[state=unchecked]:opacity-50"
@@ -559,6 +567,13 @@ export default function Data() {
     if (layout.detail === "sheet") setDetailSheetOpen(true);
   };
 
+  /** The row checkbox (Isaac, 2026-12-01: a normal multi-select): adds or
+   *  removes this session's window, leaving the rest of the selection and
+   *  the open detail pane alone. */
+  const toggleSession = (sessionId: string) => {
+    appDispatch({ type: "SET_WINDOWS", windows: sessionRowClicked(selection, sessionId, "toggle") });
+  };
+
   /** Closes the detail pane only — never touches `AppState.selection`
    *  (S1 Task 12: closing the pane a row opened is not the same gesture as
    *  deselecting that row's window; a chart built from a closed-pane
@@ -740,15 +755,23 @@ export default function Data() {
             </Button>
           </div>
         </div>
-        {filters.view === "sessions" && selectedSessionIds.length >= 2 && sessionPush.targets.length > 0 && (
-          <div role="toolbar" aria-label="Push" className="flex items-center gap-2 border-b border-rule px-3 py-2">
-            <PushMenu
-              targets={sessionPush.targets}
-              busy={sessionPush.busy}
-              variant="toolbar"
-              label={`Push ${selectedSessionIds.length} sessions to`}
-              onPush={(peerId) => sessionPush.push(peerId, selectedSessionIds)}
+        {filters.view === "sessions" && selectedSessionIds.length >= 2 && (
+          <div role="toolbar" aria-label="Selected sessions" className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
+            <span className="font-mono text-xs text-fg-dim">{selectedSessionIds.length} selected</span>
+            <FitExportButton
+              sessionIds={selectedSessionIds}
+              defaultName={mergedFitExportFileName(sessions.filter((s) => selectedSessionIds.includes(s.session_id)))}
+              label="Export as one .fit"
             />
+            {sessionPush.targets.length > 0 && (
+              <PushMenu
+                targets={sessionPush.targets}
+                busy={sessionPush.busy}
+                variant="toolbar"
+                label={`Push ${selectedSessionIds.length} sessions to`}
+                onPush={(peerId) => sessionPush.push(peerId, selectedSessionIds)}
+              />
+            )}
           </div>
         )}
         <NotesSheet open={bikeNotesOpen} onClose={() => setBikeNotesOpen(false)} bikeName={null} />
@@ -808,6 +831,7 @@ export default function Data() {
                         checked={selection.some((w) => w.sessionId === row.sessionId && w.span.kind === "session")}
                         expanded={row.sessionId === focusedSessionId}
                         onSelect={(e) => selectSession(row.sessionId, e)}
+                        onToggle={() => toggleSession(row.sessionId)}
                         pushTargets={sessionPush.targets}
                         pushBusy={sessionPush.busy}
                         onPush={(peerId) => sessionPush.push(peerId, [row.sessionId])}

@@ -1,6 +1,6 @@
 /**
- * Pure helpers for the Data tab's "Export .fit" button (C3 §3.2
- * `export_session_fit`, added 2026-11-05) — idl0's `fit_export.dart` and
+ * Pure helpers for the Data tab's "Export .fit" buttons (C3 §3.2
+ * `export_sessions_fit`, added 2026-11-05) — idl0's `fit_export.dart` and
  * `FitExportControls`, ported.
  */
 import type { SessionDetail } from "../../../ipc/catalog";
@@ -41,6 +41,21 @@ export function fitExportFileName(timestampUtcMs: number, venue: string): string
     .replace(/\s+/g, "_");
   if (cleaned === "") return `${date}_${pad2(d.getHours())}${pad2(d.getMinutes())}.fit`;
   return `${date}_${cleaned}.fit`;
+}
+
+/**
+ * The suggested name for several sessions written as one activity: the
+ * earliest known start's date, and the venue when every session shares one
+ * ([`fitExportFileName`]'s rule otherwise). `ride.fit` when no start is known.
+ *
+ * @param sessions Each session's start (Unix epoch ms, `0` = unknown) and venue.
+ */
+export function mergedFitExportFileName(sessions: readonly { timestamp_utc_ms: number; venue_name: string }[]): string {
+  const known = sessions.filter((s) => s.timestamp_utc_ms !== 0);
+  if (known.length === 0) return "ride.fit";
+  const first = known.reduce((a, b) => (b.timestamp_utc_ms < a.timestamp_utc_ms ? b : a));
+  const venues = new Set(sessions.map((s) => s.venue_name.trim()));
+  return fitExportFileName(first.timestamp_utc_ms, venues.size === 1 ? first.venue_name : "");
 }
 
 /** `path` with a `.fit` extension, added when the dialog returned a name
