@@ -199,6 +199,117 @@ pub async fn fetch_map_tile<R: tauri::Runtime>(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// How far from a point a track may be and still name its venue, metres.
+pub const VENUE_RADIUS_M: f64 = 2_000.0;
+
+/// `suggest_venue`'s answer: the venue of the nearest named track.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct VenueSuggestion {
+    pub venue_name: String,
+    /// The track the venue came from.
+    pub track_id: String,
+    pub track_name: String,
+    /// From the point to the track's nearest point (a gate end or a point
+    /// of its reference line), metres.
+    pub distance_m: f64,
+}
+
+/// Every position a track records: its reference line and both ends of
+/// each of its gates, degrees `(lat, lon)`.
+fn track_points(track: &idl_rs::track_artifact::Track) -> Vec<(f64, f64)> {
+    let mut gates: Vec<&idl_rs::laps::Gate> = Vec::new();
+    match &track.timing {
+        Some(LapTiming::Circuit { start_finish, out_lap_gate, in_lap_gate }) => {
+            gates.push(start_finish);
+            gates.extend(out_lap_gate.iter());
+            gates.extend(in_lap_gate.iter());
+        }
+        Some(LapTiming::PointToPoint { start, finish }) => {
+            gates.push(start);
+            gates.push(finish);
+        }
+        None => {}
+    }
+    gates.extend(track.sector_gates.iter().map(|s| &s.gate));
+    for zone in &track.neutral_zones {
+        gates.push(&zone.enter);
+        gates.push(&zone.exit);
+    }
+    let mut points: Vec<(f64, f64)> = track.reference_polyline.iter().map(|f| (f.lat, f.lon)).collect();
+    for g in gates {
+        points.push((g.lat1, g.lon1));
+        points.push((g.lat2, g.lon2));
+    }
+    points
+}
+
+/// The venue of the track nearest `(lat_deg, lon_deg)` among `tracks` that
+/// have a venue, when that track comes within `radius_m`; `None` otherwise.
+/// `exclude_track_id` leaves one track out (the one being edited). Distance
+/// on a local east-north plane at the point ([`EnuFrame`]), which over a few
+/// kilometres differs from the great circle by well under a metre.
+pub fn nearest_venue(
+    tracks: &[idl_rs::track_artifact::Track],
+    lat_deg: f64,
+    lon_deg: f64,
+    exclude_track_id: Option<&str>,
+    radius_m: f64,
+) -> Option<VenueSuggestion> {
+    let frame = EnuFrame::new(lat_deg, lon_deg);
+    let mut best: Option<VenueSuggestion> = None;
+    for track in tracks {
+        if track.venue.trim().is_empty() || Some(track.id.as_str()) == exclude_track_id {
+            continue;
+        }
+        let nearest = track_points(track)
+            .into_iter()
+            .map(|(lat, lon)| {
+                let (e, n) = frame.project(lat, lon);
+                e.hypot(n)
+            })
+            .filter(|d| d.is_finite())
+            .fold(f64::INFINITY, f64::min);
+        if nearest > radius_m || best.as_ref().is_some_and(|b| b.distance_m <= nearest) {
+            continue;
+        }
+        best = Some(VenueSuggestion {
+            venue_name: track.venue.trim().to_string(),
+            track_id: track.id.clone(),
+            track_name: track.name.clone(),
+            distance_m: nearest,
+        });
+    }
+    best
+}
+
+/// Transport-agnostic core of `suggest_venue`.
+fn suggest_venue_via(
+    data_dir: &Path,
+    lat_deg: f64,
+    lon_deg: f64,
+    exclude_track_id: Option<&str>,
+) -> Result<Option<VenueSuggestion>, IpcError> {
+    if !lat_deg.is_finite() || !lon_deg.is_finite() || lat_deg.abs() > 90.0 || lon_deg.abs() > 180.0 {
+        return Err(IpcError::new(IpcErrorKind::InvalidArgument, format!("not a position: {lat_deg}, {lon_deg}")));
+    }
+    let (tracks, _warnings) = idl_library::lap_index::load_track_library(data_dir)
+        .map_err(|e| IpcError::new(IpcErrorKind::Io, e.to_string()))?;
+    Ok(nearest_venue(&tracks, lat_deg, lon_deg, exclude_track_id, VENUE_RADIUS_M))
+}
+
+/// C3 §3.14 `suggest_venue(lat_deg, lon_deg, exclude_track_id)`: the venue
+/// of the nearest track within [`VENUE_RADIUS_M`] of the point, for the
+/// track forms to pre-fill; `null` when no named track is that close.
+#[tauri::command(async)]
+pub fn suggest_venue(
+    lat_deg: f64,
+    lon_deg: f64,
+    exclude_track_id: Option<String>,
+    data_dir: tauri::State<'_, DataDir>,
+) -> Result<Option<VenueSuggestion>, IpcError> {
+    suggest_venue_via(&data_dir.0, lat_deg, lon_deg, exclude_track_id.as_deref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +324,89 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("idl1-bridge-track-editor-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// A circuit `id` at `venue` with its start/finish gate across `lat`,
+    /// lon -0.001..0.001, and no reference line.
+    fn circuit(id: &str, venue: &str, lat: f64) -> idl_rs::track_artifact::Track {
+        idl_rs::track_artifact::Track {
+            id: id.to_string(),
+            name: format!("{id} track"),
+            venue: venue.to_string(),
+            timing: Some(LapTiming::Circuit {
+                start_finish: idl_rs::laps::Gate { lat1: lat, lon1: -0.001, lat2: lat, lon2: 0.001 },
+                out_lap_gate: None,
+                in_lap_gate: None,
+            }),
+            sector_gates: Vec::new(),
+            neutral_zones: Vec::new(),
+            reference_polyline: Vec::new(),
+            created_at_ms: 0,
+            updated_at_ms: 0,
+        }
+    }
+
+    #[test]
+    fn nearest_venue_two_tracks_in_range_names_the_nearer() {
+        // Arrange: the nearer gate's ends are 0.005 deg north (~556 m) and
+        // 0.001 deg east or west (~111 m) of the point: ~567 m away.
+        let tracks = vec![circuit("far", "Far Venue", 0.01), circuit("near", "Near Venue", 0.005)];
+
+        // Act
+        let got = nearest_venue(&tracks, 0.0, 0.0, None, VENUE_RADIUS_M).unwrap();
+
+        // Assert
+        assert_eq!(got.venue_name, "Near Venue");
+        assert_eq!(got.track_id, "near");
+        assert!((got.distance_m - 567.0).abs() < 2.0, "{}", got.distance_m);
+    }
+
+    #[test]
+    fn nearest_venue_only_track_beyond_the_radius_is_none() {
+        // Arrange: 0.03 deg ~3.3 km.
+        let tracks = vec![circuit("t", "Venue", 0.03)];
+
+        // Act
+        let got = nearest_venue(&tracks, 0.0, 0.0, None, VENUE_RADIUS_M);
+
+        // Assert
+        assert_eq!(got, None);
+    }
+
+    #[test]
+    fn nearest_venue_unnamed_and_excluded_tracks_are_skipped() {
+        // Arrange
+        let tracks = vec![circuit("blank", "  ", 0.0), circuit("self", "Own Venue", 0.0), circuit("other", "Other", 0.01)];
+
+        // Act
+        let got = nearest_venue(&tracks, 0.0, 0.0, Some("self"), VENUE_RADIUS_M).unwrap();
+
+        // Assert
+        assert_eq!(got.venue_name, "Other");
+    }
+
+    #[test]
+    fn suggest_venue_via_a_position_off_the_globe_is_invalid_argument() {
+        // Arrange
+        let root = temp_root();
+
+        // Act
+        let err = suggest_venue_via(&root, 91.0, 0.0, None).unwrap_err();
+
+        // Assert
+        assert_eq!(err.kind, IpcErrorKind::InvalidArgument);
+    }
+
+    #[test]
+    fn suggest_venue_via_no_tracks_dir_is_none() {
+        // Arrange
+        let root = temp_root();
+
+        // Act
+        let got = suggest_venue_via(&root, 42.0, -76.0, None).unwrap();
+
+        // Assert
+        assert_eq!(got, None);
     }
 
     /// Session `"s1"`: 100 fixes at 1 Hz running due north from lat 0.000

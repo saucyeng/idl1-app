@@ -5,14 +5,16 @@ import { Input } from "../../../components/ui/input";
 import { saveSessionMetadata, type SessionDetail, type TrackSummary } from "../../../ipc/catalog";
 import { SectionHead } from "../../../components/brand/SectionHead";
 import { describeIpcError } from "./errors";
-import { initialDraft, isDirty, normalizeDraft, toSavePayload, venueOptions, type MetadataDraft } from "./metadataDraft";
+import { initialDraft, isDirty, normalizeDraft, toSavePayload, type MetadataDraft } from "./metadataDraft";
+import { useLibraryVenues, VenueField } from "./VenueField";
+import { visitedTrackVenue } from "./venueChoices";
 
 /** Props for [[MetadataForm]]. */
 interface MetadataFormProps {
   /** The raw `get_session` result this session's draft is built from. */
   detail: SessionDetail;
   /** The full catalog track list (C3 §3.2 `list_tracks`), for the venue
-   *  pre-fill and the Venue autocomplete's suggestion list. An empty array
+   *  pre-fill and its suggestion (a track the ride crossed). An empty array
    *  while the caller's own fetch is still in flight is safe — it only
    *  narrows the venue pre-fill/suggestions, never breaks the form. */
   tracks: TrackSummary[];
@@ -66,7 +68,10 @@ export function MetadataForm({ detail, tracks, onSaved }: MetadataFormProps) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
 
   const dirty = isDirty(draft, detail);
-  const options = useMemo(() => venueOptions(tracks), [tracks]);
+  const options = useLibraryVenues();
+  // A ride with no venue of its own is offered the venue of a track it
+  // crossed (pre-filled by `initialDraft`, saved with the form).
+  const suggested = useMemo(() => (detail.venue_name === "" ? visitedTrackVenue(detail.track_visits, tracks) : null), [detail, tracks]);
   const visited = useMemo(() => coalesceVisitedTracks(detail, tracksById), [detail, tracksById]);
 
   const setField = (key: keyof MetadataDraft, value: string) => {
@@ -104,12 +109,6 @@ export function MetadataForm({ detail, tracks, onSaved }: MetadataFormProps) {
         handleSave();
       }}
     >
-      <datalist id="data-metadata-venue-options">
-        {options.map((venue) => (
-          <option key={venue} value={venue} />
-        ))}
-      </datalist>
-
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 font-mono text-xs text-fg-dim">
           Rider
@@ -125,12 +124,7 @@ export function MetadataForm({ detail, tracks, onSaved }: MetadataFormProps) {
         </label>
         <label className="flex flex-col gap-1 font-mono text-xs text-fg-dim">
           Venue
-          <Input
-            type="text"
-            list="data-metadata-venue-options"
-            value={draft.venue_name}
-            onChange={(e) => setField("venue_name", e.target.value)}
-          />
+          <VenueField value={draft.venue_name} onChange={(venue) => setField("venue_name", venue)} options={options} suggested={suggested} />
         </label>
         <label className="flex flex-col gap-1 font-mono text-xs text-fg-dim">
           Event

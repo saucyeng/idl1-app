@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SessionDetail, TrackSummary } from "../../../ipc/catalog";
-import { initialDraft, isDirty, normalizeDraft, toSavePayload, venueOptions, type MetadataDraft } from "./metadataDraft";
+import { initialDraft, isDirty, normalizeDraft, toSavePayload, type MetadataDraft } from "./metadataDraft";
 
 /** A minimal, otherwise-valid `SessionDetail` — tests override only the
  *  fields they care about. */
@@ -134,19 +134,6 @@ describe("normalizeDraft", () => {
     expect(normalized.tag).toBe("fast");
     expect(normalized.event_session).toBe("");
     expect(normalized.event_name).toBe("");
-  });
-});
-
-describe("venueOptions", () => {
-  it("venueOptions — tracks with duplicate and empty venues — deduped, empties dropped, sorted", () => {
-    const tracks = [
-      baseTrack({ track_id: "t1", venue_name: "Thunderhill" }),
-      baseTrack({ track_id: "t2", venue_name: "Portland" }),
-      baseTrack({ track_id: "t3", venue_name: "Portland" }),
-      baseTrack({ track_id: "t4", venue_name: "" }),
-    ];
-
-    expect(venueOptions(tracks)).toEqual(["Portland", "Thunderhill"]);
   });
 });
 

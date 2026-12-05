@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { listSessions } from "../ipc/catalog";
+import { useCatalogRevision } from "../state/catalogRevision";
 import type { RouteId } from "../routes/types";
 import type { Selection } from "../state/AppState";
 import { sessionLabel, windowsKey } from "../state/selection";
@@ -105,7 +106,9 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
   // must never reach a label (R117 item 6). Refetched whenever the
   // selection's window set changes (`state/selection.ts`'s `windowsKey`, a
   // stable data key), so a session imported after launch still gets a real
-  // name the first time it is selected.
+  // name the first time it is selected, and on every `catalog_changed` (a
+  // ride renamed or re-dated).
+  const catalogRev = useCatalogRevision();
   useEffect(() => {
     let cancelled = false;
     listSessions()
@@ -121,7 +124,7 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
     return () => {
       cancelled = true;
     };
-  }, [windowsKey(selection)]);
+  }, [windowsKey(selection), catalogRev]);
 
   const chips = selectionChips(selection, (sessionId) => sessionNamesById.get(sessionId) ?? sessionId);
   const collapsed = shouldCollapseChips(chips.length);

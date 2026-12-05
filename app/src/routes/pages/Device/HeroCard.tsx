@@ -59,8 +59,6 @@ export interface HeroCardProps {
   autoConnecting: boolean;
   /** Session ids already in the library (new-sessions banner). */
   knownSessionIds: Set<string>;
-  /** Refreshes `knownSessionIds` after an import. */
-  onImported: () => void;
   onScan: () => void;
   onConnect: (deviceId: string) => void;
   onDisconnect: (deviceId: string) => void;
@@ -324,7 +322,6 @@ export default function HeroCard(props: HeroCardProps) {
             <NewSessionsBanner
               deviceId={active.device_id}
               knownSessionIds={props.knownSessionIds}
-              onImported={props.onImported}
               bikeName={loggerConfig?.bike_profile.name ?? null}
             />
           )}

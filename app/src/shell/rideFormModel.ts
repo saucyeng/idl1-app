@@ -21,6 +21,11 @@ export function notesPatch(detail: SessionDetail, title: string, notes: string):
   };
 }
 
+/** `detail`'s nine editable fields with only the venue replaced (trimmed). */
+export function venuePatch(detail: SessionDetail, venue: string): SessionMetadataPatch {
+  return { ...notesPatch(detail, detail.short_comment, detail.long_comment), venue_name: venue.trim() };
+}
+
 /** The ride facts strip: label and value. */
 export interface Fact {
   label: string;

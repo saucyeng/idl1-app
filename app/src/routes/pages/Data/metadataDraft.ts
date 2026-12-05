@@ -116,19 +116,6 @@ export function isDirty(draft: MetadataDraft, detail: SessionDetail): boolean {
   return (Object.keys(normalized) as (keyof MetadataDraft)[]).some((key) => normalized[key] !== baseline[key]);
 }
 
-/** The Venue autocomplete's suggestion list: every distinct, non-empty
- *  `TrackSummary.venue_name`, sorted ascending. Mirrors idl0 §24.10's
- *  `distinct Track.venueName` sourcing (the `SessionMetadata.venueName`
- *  half of that union is not available to this pure function — the caller
- *  may add the currently-loaded sessions' venues separately if needed). */
-export function venueOptions(tracks: TrackSummary[]): string[] {
-  const venues = new Set<string>();
-  for (const track of tracks) {
-    if (track.venue_name !== "") venues.add(track.venue_name);
-  }
-  return [...venues].sort((a, b) => a.localeCompare(b));
-}
-
 /** Builds `save_session_metadata`'s (IPC need 1) argument from a
  *  normalised draft — exactly the nine C1 §6 fields plus `session_id`,
  *  nothing else. Callers normalise the draft first ([[normalizeDraft]]);

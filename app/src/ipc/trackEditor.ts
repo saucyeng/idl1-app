@@ -67,6 +67,25 @@ export async function previewTrackRuns(sessionId: string, lapTiming: LapTiming |
   return invoke<TrackRunsPreview>("preview_track_runs", { sessionId, lapTiming, sectorGates });
 }
 
+/** `suggest_venue`'s answer (C3 §3.14): the venue of the nearest named
+ *  track. */
+export interface VenueSuggestion {
+  venue_name: string;
+  /** The track the venue came from. */
+  track_id: string;
+  track_name: string;
+  /** From the point to that track's nearest gate end or line point, metres. */
+  distance_m: number;
+}
+
+/** The venue of the nearest track within 2 km of (`latDeg`, `lonDeg`),
+ *  leaving out `excludeTrackId` (the track being edited); `null` when no
+ *  named track is that close. Errors: `invalid_argument` (not a position),
+ *  `io`. */
+export async function suggestVenue(latDeg: number, lonDeg: number, excludeTrackId: string | null): Promise<VenueSuggestion | null> {
+  return invoke<VenueSuggestion | null>("suggest_venue", { latDeg, lonDeg, excludeTrackId });
+}
+
 /** The basemap sources the map knows (spec §4). */
 export type MapTileSource = "esri_world_imagery";
 

@@ -7,6 +7,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { NumberField } from "@/components/ui/number-field";
 import { SelectField } from "@/components/ui/select-field";
 import { listSessions, type SessionSummary } from "@/ipc/catalog";
+import { useCatalogRevision } from "@/state/catalogRevision";
 import type { BumpTrain, ReplayRequest, RideShape, SimRun } from "@/ipc/simulate";
 
 import { PLOT_STYLE, PlotBox } from "./PlotBox";
@@ -84,12 +85,24 @@ export function PlaybackPanel(props: PlaybackPanelProps) {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
   const replay = props.replay;
+  // Listed when a replay is first shown, and again on every
+  // `catalog_changed` while it is (a ride imported or renamed meanwhile).
+  const catalogRev = useCatalogRevision();
+  const replayShown = replay !== null;
   useEffect(() => {
-    if (replay === null || sessions !== null) return;
+    if (!replayShown) return;
+    let cancelled = false;
     listSessions()
-      .then((s) => setSessions([...s].sort((a, b) => b.timestamp_utc_ms - a.timestamp_utc_ms)))
-      .catch((e: unknown) => setSessionsError(String((e as { message?: string })?.message ?? e)));
-  }, [replay, sessions]);
+      .then((s) => {
+        if (!cancelled) setSessions([...s].sort((a, b) => b.timestamp_utc_ms - a.timestamp_utc_ms));
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setSessionsError(String((e as { message?: string })?.message ?? e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [replayShown, catalogRev]);
   const sessionLabel = (s: SessionSummary) => {
     const when = s.timestamp_utc_ms > 0 ? new Date(s.timestamp_utc_ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "undated";
     const where = [s.venue_name, s.event_name, s.bike].filter((x) => x !== "").join(" · ");

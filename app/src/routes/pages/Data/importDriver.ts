@@ -22,8 +22,8 @@ export function nextItemToStart(state: ImportQueueState): ImportItem | null {
 }
 
 /** `true` once every item in a non-empty queue has reached a terminal
- *  status (`"done"`/`"failed"`) — the driving effect's "fire `onImported`"
- *  condition. `false` for an empty queue (nothing has drained). */
+ *  status (`"done"`/`"failed"`) — the import chip's "finished" state.
+ *  `false` for an empty queue (nothing has drained). */
 export function isDrained(state: ImportQueueState): boolean {
   return state.items.length > 0 && state.items.every((item) => item.status === "done" || item.status === "failed");
 }

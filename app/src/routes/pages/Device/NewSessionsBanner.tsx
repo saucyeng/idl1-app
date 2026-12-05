@@ -40,9 +40,6 @@ export interface NewSessionsBannerProps {
   deviceId: string;
   /** Session ids already in the library, for telling new files from old. */
   knownSessionIds: Set<string>;
-  /** Called after a transfer imported at least one session, so the caller
-   *  can refresh `knownSessionIds`. */
-  onImported: () => void;
   /** The logger's bike name (its config's `bike_profile.name`), or null
    *  when unknown. Each imported session is attached to that bike's log
    *  (bike-log spec §6). */
@@ -72,7 +69,7 @@ const autoHeld = new Set<string>();
  *  Logger screen and coming back) must not start a second one. */
 const running = new Set<string>();
 
-export default function NewSessionsBanner({ deviceId, knownSessionIds, onImported, bikeName }: NewSessionsBannerProps) {
+export default function NewSessionsBanner({ deviceId, knownSessionIds, bikeName }: NewSessionsBannerProps) {
   const [state, dispatch] = useReducer(newSessionsReducer, initialNewSessionsState);
   const view = bannerView(state);
   const auto = useRef<boolean | null>(null);
@@ -267,7 +264,6 @@ export default function NewSessionsBanner({ deviceId, knownSessionIds, onImporte
     const clean = failed === 0 && !cancelled && imported === files.length;
     if (stopped.current) return clean;
     if (imported > 0) {
-      onImported();
       const descriptor = toastFor({ kind: "transferComplete", fileCount: imported });
       toast.success(descriptor.title, { description: descriptor.detail });
     }

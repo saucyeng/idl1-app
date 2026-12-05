@@ -3,6 +3,10 @@
 **Status:** signed (lead) 2026-09-02 · **Date:** 2026-09-03 · **Owner:** lead
 
 **Revisions:**
+- 2026-12-05: §3.2 adds the `catalog_changed` event (every committed
+  change to the live catalog, debounced); `save_session_metadata` re-indexes
+  the session's catalog rows instead of leaving them to `rebuild_catalog`;
+  §3.14 adds `suggest_venue(lat_deg, lon_deg, exclude_track_id)`.
 - 2026-11-15: video overlay step 2 (spec-first) — §3.7.1 adds
   `open_readout`, `read_readout`, `close_readout` (prepared per-frame
   readouts); §4's principle reworded to "nothing on the interaction path
@@ -629,8 +633,10 @@ key (`laps`, `track_visits`, the lap-flag fields, `bike_profile_snapshot`,
 `store::session_json::write_session_json` (C4 §4 atomic write), then re-reads
 and returns `catalog_read::get_session`'s `SessionDetail` so the pane redraws
 from canonical truth rather than from what it hoped it wrote. Unknown keys in
-`metadata` are ignored, not rejected. The catalog row is **not** re-indexed
-by this command; `rebuild_catalog` reconciles it (C4 §5).
+`metadata` are ignored, not rejected. The session's catalog rows are then
+re-indexed from the written file (2026-12-05; before, `rebuild_catalog` had
+to reconcile them), so lists and filters show the saved values; a re-index
+failure is logged and does not fail the save, which already succeeded.
 
 The command computes the optimistic-concurrency check internally (read,
 hash, write) rather than taking a `based_on_hash` argument — last-write-wins
@@ -1031,6 +1037,24 @@ is the one outcome this must not produce (CLAUDE.md §5).
 `rebuild_catalog()` above remains the synchronous form, unchanged in shape
 and now incremental in step 1 like every other caller. It is what the CLI
 and the tests use; no UI route calls it.
+
+**The `catalog_changed` event.**
+*Added 2026-12-05.* Payload: `null`.
+
+Fires when the library's index changed, whoever changed it: an import, a LAN
+sync install, the index job, a rebuild, a delete or forget, a metadata,
+track or workbook save, a rescan. Its source is the catalog itself
+(`idl_library::catalog::set_change_listener`, called on every committed
+transaction on the live `catalog.sqlite` that changed a row, and after a
+rebuild swaps a new file in), so no command has to remember to send it. A
+burst of commits is one event: it fires once the catalog has been quiet for
+~200 ms, and at least every ~1 s while writes continue. A transaction that
+changes no row (a read, a no-op update) sends nothing, so a consumer that
+refetches on the event cannot set off another one.
+
+Consumers refetch what they list (`state/catalogRevision.ts`'s
+`useCatalogRevision`; one subscription serves the app). Writes made by
+another process (the `idl-rs` CLI) while the app is open are not seen.
 
 ### 3.3 Import (L2)
 
@@ -3446,6 +3470,16 @@ is caught or `lap_timing` is `null`. Errors: `not_found` (session).
 cached. Errors: `invalid_argument` (unknown source, `z > 19`, `x`/`y` outside
 `0..2^z`), `not_found` (neither cached nor fetchable: offline, or no such
 tile; the map draws it blank).
+
+**`suggest_venue(lat_deg: number, lon_deg: number, exclude_track_id: string | null)`**
+(async, added 2026-12-05) → `{ venue_name: string, track_id: string,
+track_name: string, distance_m: number } | null`. The venue of the track
+nearest the point among tracks that have one, when it comes within 2 km;
+`null` otherwise. A track's distance is to its nearest recorded position: a
+point of its reference line or an end of any of its gates (local east-north
+plane at the point). `exclude_track_id` leaves out the track being edited.
+The track forms pre-fill an empty venue with it. Errors: `invalid_argument`
+(not a position: non-finite, |lat| > 90 or |lon| > 180), `io`.
 
 ### 3.15 Drivetrain simulator (added 2026-11-19)
 

@@ -46,6 +46,7 @@ import type { PlotProps, TimePlotProps } from "../../plotForm/types";
 import type { ProseBlock as ProseBlockData } from "../proseBlocks";
 import type { CombinedChannelPayload } from "../channelBindDriver";
 import { formatRate, formatUnit, type UnitDisplay } from "../unitText";
+import { defValueText } from "../defValueText";
 import { X_MODE_OPTIONS, type XMode } from "../xMode";
 
 /** The report's cover page: title, when it was built, and the provenance a
@@ -334,19 +335,6 @@ function buildSelectionBlock(windows: readonly SelectionWindow[], sessions: read
       colour: w.colour,
     })),
   };
-}
-
-/** Mirrors `MathCell.tsx`'s `DefRow` value text exactly, so the screen and
- *  the report never disagree about what a definition's own value cell
- *  says. */
-function defValueText(def: CellOutput["defs"][number]): string {
-  if (def.error !== null) return `${def.error.kind}: ${def.error.message}`;
-  if (def.value !== null) {
-    const plural = def.value.length === 1 ? "" : "s";
-    const t = def.value.has_t ? " (t)" : "";
-    return `${def.value.length} sample${plural}${t}`;
-  }
-  return "—";
 }
 
 function buildDefTable(cellId: string, output: CellOutput, entries: string[]): DefTableBlock {

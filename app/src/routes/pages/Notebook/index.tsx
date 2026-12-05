@@ -12,6 +12,7 @@ import { SolveBar } from "./components/SolveBar";
 import { CanvasPanel, CanvasPanelBoundary, makeReadoutFrameStore } from "./components/CanvasPanel";
 import { readsSolverChannels } from "./model/physicsSolve";
 import { listSessions, listWorkbooks, getSession, type SessionDetail, type SessionSummary } from "../../../ipc/catalog";
+import { useCatalogRevision } from "../../../state/catalogRevision";
 import type { SessionVideo } from "../../../ipc/video";
 import { startRebuildJob, whenRebuildFinishes, type RebuildRunSummary } from "../../../ipc/rebuild_job";
 import { cursorReadout } from "../../../ipc/cursor";
@@ -815,9 +816,11 @@ export default function NotebookPage() {
    *  Computed by `model/workbookEntry.ts`'s `chooseWorkbookEntry`, never
    *  re-decided here. */
   const [entry, setEntry] = useState<WorkbookEntry | null>(null);
-  /** Bumped by a successful `handleCreate`/`handleRescan` to re-run the
-   *  workbook-list effect below -- the only other trigger besides mount. */
-  const [reloadSeq, setReloadSeq] = useState(0);
+  /** `catalog_changed`'s count (C3 §3.2): re-runs the workbook-list effect
+   *  below whenever the library's index changes, whoever changed it (a
+   *  workbook created here, Rescan here or Rebuild catalog on the Data tab,
+   *  a sync). */
+  const catalogRev = useCatalogRevision();
   /** Bumped by decision 62's Re-evaluate action, the only trigger besides
    *  a changed selection or workbook for the open->read->eval effect below.
    *  Re-running the evaluation is all it does: the recorded
@@ -1969,14 +1972,13 @@ export default function NotebookPage() {
     };
   }, []);
 
-  // Lists indexed workbooks (L6 Task 21, R81 Q1(a)): once on mount and again
-  // whenever `reloadSeq` changes (bumped by a successful `handleCreate`/
-  // `handleRescan`). An empty result triggers exactly one automatic
+  // Lists indexed workbooks (L6 Task 21, R81 Q1(a)): on mount and again on
+  // every `catalog_changed` (`catalogRev`). An empty result triggers exactly one automatic
   // `rebuild_catalog` per mount (`autoRebuiltRef`), then re-lists, before
   // falling through to the empty state -- the catalog is "an index --
   // deletable, rebuildable, never synced" (CLAUDE.md §3), so an empty index
   // does not necessarily mean there are no workbooks on disk. Depends only
-  // on data (`reloadSeq`), the tightened IPC-effects rule (wave-2 operating
+  // on data (`catalogRev`), the tightened IPC-effects rule (wave-2 operating
   // brief §4); this effect's own cleanup cancels nothing, it only prevents a
   // superseded run from calling `setEntry`/`setRescanning`.
   useEffect(() => {
@@ -1997,7 +1999,7 @@ export default function NotebookPage() {
         void startBackgroundRebuild();
       }
     })();
-  }, [reloadSeq]);
+  }, [catalogRev]);
 
   // Derived from `entry` -- `null` for the empty state, so the open/eval
   // effect below starts nothing until a workbook exists to open.
@@ -2111,7 +2113,7 @@ export default function NotebookPage() {
       disposed = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [windowsKeyValue]);
+  }, [windowsKeyValue, catalogRev]);
 
   // Resolves every selected window's `SessionDetail` and its own recorded
   // span (lead pre-ruling 2026-09-05 #1; extended to every window, not only
@@ -2313,12 +2315,10 @@ export default function NotebookPage() {
 
   /**
    * `WorkbookBar`'s "Create" (L6 Task 21) -- explicit user action, never
-   * called from an effect. `create_workbook` writes the file but does not
-   * index it (GATE fact 1), so the new workbook opens immediately from its
-   * own returned handle -- no rebuild needed for that -- and the rebuild
-   * that follows serves only the picker's next `list_workbooks` (GATE fact
-   * 2 covers every other command already resolving by scanning
-   * `workbooks/`). A rejection sets the typed error and changes nothing
+   * called from an effect. `create_workbook` writes the file and indexes
+   * it (`index_workbook_after_write`), so the new workbook opens at once
+   * from its own returned handle and the picker's list follows on the
+   * index write's `catalog_changed`. A rejection sets the typed error and changes nothing
    * else: `entry` is left as it was, so an empty state stays the empty
    * state.
    */
@@ -2329,11 +2329,8 @@ export default function NotebookPage() {
       const handle = await createWorkbook(name);
       writeNotebookPrefs({ ...readNotebookPrefs(), last_workbook_id: handle.id });
       setEntry({ kind: "single", workbookId: handle.id });
-      // The new workbook is already open from its own handle; the rebuild
-      // serves only the picker's next `list_workbooks`, so it runs in the
-      // background and this never waits for it (ruling R219 item 3).
-      void startBackgroundRebuild();
-      setReloadSeq((n) => n + 1);
+      // `create_workbook` indexes the new file itself, so the picker's list
+      // reloads on that write's `catalog_changed`: no rebuild needed.
     } catch (error) {
       setWorkbookBarError(toIpcError(error));
     } finally {
@@ -2369,8 +2366,8 @@ export default function NotebookPage() {
     setWorkbookBarError(null);
     try {
       await startRebuildJob();
+      // The list reloads on the rebuild's own `catalog_changed`.
       setLastRebuild(await whenRebuildFinishes());
-      setReloadSeq((n) => n + 1);
     } catch (error) {
       setWorkbookBarError(toIpcError(error));
     } finally {

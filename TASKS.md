@@ -843,8 +843,8 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
       braking chart's legend says "gps_v (km/h)" over m/s values). Division by
       a bare number should not keep a unit the number converts away from, or
       the cell needs `# unit:`.
-- [ ] A single-value result in a math cell shows "1 sample, unit unknown"
-      instead of its value (`cruise_bias_rev` in the braking workbook).
+- [x] A single-value result in a math cell shows "1 sample, unit unknown"
+      instead of its value (`cruise_bias_rev` in the braking workbook). *2026-12-05:* shows the value.
 - [ ] Cells referencing each other (Isaac asked 2026-11-05): a `js` cell can't define a
       helper another cell calls, so the Lower Broken Bomber workbook repeats its zoom chart four
       times. Needs free-variable analysis in the sandbox compiler (`sandbox/main.ts`'s
@@ -1221,7 +1221,7 @@ building what it needs along the way.
 - [ ] Rust-vs-Python benchmark gate: the day-1 Python analysis as the reference, time and peak memory in CI
 - [ ] Global allocator (mimalloc/jemalloc), measured, after Phase 1
 - [ ] Report formatting suitable for PDF export (the notebook style for now; PDF later)
-- [ ] Notebook sidebar does not refresh its workbook list after Rebuild catalog
+- [x] Notebook sidebar does not refresh its workbook list after Rebuild catalog (2026-12-05: every list reloads on `catalog_changed`)
 - [ ] Library tiers Phase 2 (`docs/superpowers/specs/2026-10-27-idl1-library-tiers-DRAFT.md`)
 - [x] Notebook charts visible inside the dock; maths definitions bound by name; `laps`/`session` host vars; inline values persist
 - [x] Session sets phase 1: `sessions:` front matter, session-row tables, `eval_session_set`, result cache, tables read definitions (Q6), CLI N6/N7
@@ -1258,16 +1258,20 @@ building what it needs along the way.
       selection bar; 11/29 exported with it): records and laps
       concatenated in time order, one `session` message over all of them, distance re-accumulated across
       files. Done by hand for 11/7 (`sessions/strava-2026-11-07/2026-11-07_mx-day.fit`, fitdecode + fit-tool)
-- [ ] Track form: venue is a combobox over the library's venues (Isaac, 2026-11-08): typing a few letters
-      lists the matching venues, plus a "Create '<text>'" entry when none matches exactly
+- [x] Track form: venue is a combobox over the library's venues (Isaac, 2026-11-08): typing a few letters
+      lists the matching venues, plus a "Create '<text>'" entry when none matches exactly. *2026-12-05:* on
+      rides and tracks, pre-filled from a track the ride crossed / the nearest track within 2 km
+- [ ] One-time library pass: fill every ride's empty venue from the tracks it crossed (Isaac, 2026-12-05:
+      pre-fill only, no write at import; do it in the library cleanup pass)
 - [ ] Rescan sessions crashed the app, out of memory (nightly.131, 2026-11-08, after adding an out-lap
       track): `crash/alloc-26196.log` "alloc of 1048576 bytes failed, live=3508478932". Rescan should hold
       one session at a time, not GBs. It also cut 11/7 moto 2 (043c7d22) to one lap: a 533 s visit to the new
       point-to-point out-lap track (finish gate on the Walden S/F line) and a Walden visit holding only lap 2
 - [ ] Missed S/F crossing makes a double lap (11/7 14:25 lap 6, 273 s at normal speed); the anomalous-lap
       label above should catch it
-- [ ] The Data page's session list keeps the lap counts it loaded at launch: after the launch re-index
+- [x] The Data page's session list keeps the lap counts it loaded at launch: after the launch re-index
       finished (nightly 147, 2026-11-13) it still showed 0 laps for the Walden motos until a reload
+      *2026-12-05:* lists reload on `catalog_changed`; also stale after an import (Isaac)
 - [x] Tracks matched by their gates, out-lap/in-lap gates, Out laps marked and left out of fastest
       (2026-11-13, nightly 147); Walden '26 carries the pit-exit out-lap gate, Walden Out Lap '26 deleted
 

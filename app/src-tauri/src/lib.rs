@@ -87,6 +87,10 @@ pub fn run() {
             // `AppHandle` and the cache exist together; what the event is and
             // when it fires both live in `session_cache`.
             idl1_bridge::session_cache::install_progress_sink(&app.handle().clone());
+            // C3 §3.2 `catalog_changed`: every committed change to the
+            // library's index becomes one debounced event, so every list in
+            // the app reloads from one place.
+            idl1_bridge::catalog_events::install(&app.handle().clone());
             // The firmware/OTA state machine's current state (C3 §3.8, R198).
             // Managed unconditionally: it holds no data-root-dependent state,
             // and updating firmware is exactly the kind of thing a user may

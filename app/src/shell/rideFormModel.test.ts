@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BikeLogView, EntryVersion } from "../ipc/bikelog";
 import type { LapDetail, SessionDetail } from "../ipc/catalog";
-import { attachedNotes, notesPatch, rideFacts, setupRows } from "./rideFormModel";
+import { attachedNotes, notesPatch, rideFacts, setupRows, venuePatch } from "./rideFormModel";
 
 function lap(n: number, start: number, end: number): LapDetail {
   return { lap_number: n, kind: "normal", start_timestamp_ms: start, end_timestamp_ms: end, raw_elapsed_ms: end - start, lap_time_ms: end - start, start_time_secs: 0, end_time_secs: 0, sectors: [], neutral_zone_visits: [] } as unknown as LapDetail;
@@ -32,6 +32,19 @@ const log: BikeLogView = {
   running_sheet: { baseline: "base", values: {}, since: [] },
   skipped: [],
 };
+
+describe("venuePatch", () => {
+  it("venuePatch — a detail — keeps the other eight fields and sets the trimmed venue", () => {
+    // Arrange
+    const d = detail({ short_comment: "title", long_comment: "notes" });
+
+    // Act
+    const p = venuePatch(d, "  Walden ");
+
+    // Assert
+    expect(p).toEqual({ ...notesPatch(d, "title", "notes"), venue_name: "Walden" });
+  });
+});
 
 describe("notesPatch", () => {
   it("notesPatch — a detail — keeps the other seven fields and sets title and notes", () => {

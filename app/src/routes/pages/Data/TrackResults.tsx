@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 
 import { DenseRow, TableHeader as BrandTableHeader } from "../../../components/brand/DenseRow";
 import { listTracks, type TrackSummary } from "../../../ipc/catalog";
+import { useCatalogRevision } from "../../../state/catalogRevision";
 import { describeIpcError } from "./errors";
 import { compareTracks, type SortField } from "./sort";
 import { toTrackRow } from "./trackRow";
@@ -37,7 +38,7 @@ function reducer(_state: State, action: Action): State {
 }
 
 /** The Data tab's tracks result table, over `list_tracks` (C3 §3.2). Loads
- *  once on mount, flat and unfiltered — R53 Data Q2/R54 drop any facet or
+ *  on mount and on every `catalog_changed`, flat and unfiltered — R53 Data Q2/R54 drop any facet or
  *  session-linkage view over tracks at wave 2. Row selection opens
  *  [[TrackDetailPane]] on explicit click, settle-bound (`get_track`,
  *  C3 §4) — never on hover. Sorting is local recomputation over the
@@ -59,13 +60,16 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
       });
   }, []);
 
+  // On mount and on every `catalog_changed` (a track saved or deleted here
+  // or in the track editor, a rebuild, a sync).
+  const catalogRev = useCatalogRevision();
   useEffect(() => {
     let cancelled = false;
     loadTracks(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [loadTracks]);
+  }, [loadTracks, catalogRev]);
 
   const tracks = state.status === "ready" ? state.tracks : [];
 
@@ -125,7 +129,6 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
         <TrackDetailPane
           trackId={selectedTrackId}
           onClose={() => setSelectedTrackId(null)}
-          onChanged={() => loadTracks(() => false)}
           onRescanSessions={onRescanSessions}
           onEditGates={onEditGates}
         />

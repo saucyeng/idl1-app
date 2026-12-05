@@ -6,6 +6,7 @@ import { SectionHead } from "../../../components/brand/SectionHead";
 import { Button } from "../../../components/ui/button";
 import { cn } from "../../../lib/utils";
 import { listSessions } from "../../../ipc/catalog";
+import { useCatalogRevision } from "../../../state/catalogRevision";
 import { bleScan, bluetoothState, connectDevice, powerOffDevice, requestBluetoothOn, deviceControl, disconnectDevice, firmwareCatalog, onOtaStateChanged, pullConfig } from "../../../ipc/device";
 import type { DeviceControlCommand } from "../../../ipc/device";
 import { transitionObserved } from "./control";
@@ -172,14 +173,22 @@ export default function Device() {
   // brief Open question 2).
   const [, tickTimer] = useState(0);
 
-  // Best-effort refresh of the library's session ids, which the
-  // new-sessions banner uses to tell new logger files from old ones. A
-  // failure leaves the previous set in place.
-  const refreshKnownSessions = useCallback(() => {
+  // The library's session ids, which the new-sessions banner uses to tell
+  // new logger files from old ones: on mount and on every `catalog_changed`
+  // (a download importing, a sync, a delete). Best-effort: a failure leaves
+  // the previous set in place.
+  const catalogRev = useCatalogRevision();
+  useEffect(() => {
+    let cancelled = false;
     listSessions()
-      .then((sessions) => setKnownSessionIds(new Set(sessions.map((s) => s.session_id))))
+      .then((sessions) => {
+        if (!cancelled) setKnownSessionIds(new Set(sessions.map((s) => s.session_id)));
+      })
       .catch(() => {});
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogRev]);
 
   // Reads the logger's configuration: after a connect, and from Logger
   // settings' Read from logger. A failed or unparsable read leaves the
@@ -276,11 +285,10 @@ export default function Device() {
         // best-effort; a failed write here only costs the *next* launch's
         // auto-connect, never this one.
         LAST_DEVICE_BACKEND.write(info.device_id).catch(() => {});
-        refreshKnownSessions();
         readLoggerConfig(info.device_id);
       })
       .catch((err: DeviceIpcError) => dispatch({ type: "FAILED", error: describeIpcError(err) }));
-  }, [refreshKnownSessions, readLoggerConfig]);
+  }, [readLoggerConfig]);
 
   // The app's power button (Isaac, 2026-10-19): the logger's long-press
   // shutdown over Bluetooth. The link drops with it, so the screen goes
@@ -390,13 +398,12 @@ export default function Device() {
       connectDevice(lastDeviceId)
         .then((info) => {
           dispatch({ type: "CONNECTED", info });
-          refreshKnownSessions();
           readLoggerConfig(info.device_id);
         })
         .catch(() => {})
         .finally(() => setAutoConnecting(false));
     });
-  }, [refreshKnownSessions, readLoggerConfig, ensureBluetooth]);
+  }, [readLoggerConfig, ensureBluetooth]);
   useEffect(() => {
     autoConnect();
     // Once on mount; again below when Bluetooth turns back on.
@@ -671,7 +678,6 @@ export default function Device() {
           firmwareVerdict={firmwareVerdict}
           autoConnecting={autoConnecting}
           knownSessionIds={knownSessionIds}
-          onImported={refreshKnownSessions}
           onScan={onScan}
           onConnect={onConnect}
           onDisconnect={onDisconnect}

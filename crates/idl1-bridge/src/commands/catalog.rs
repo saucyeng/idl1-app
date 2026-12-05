@@ -887,6 +887,20 @@ pub struct RescanReport {
     pub elapsed_ms: u32,
 }
 
+/// Re-indexes `session_id`'s catalog rows from its `session.json`, after a
+/// command rewrote that file, so lists read the new values (and the change
+/// reaches the app as `catalog_changed`). Does nothing when there is no
+/// `catalog.sqlite` yet: these after-write updates keep an existing catalog
+/// current, they never create one (C4 §5).
+fn reindex_session_row(data_dir: &Path, session_id: &str) -> Result<(), idl_library::catalog::CatalogError> {
+    let catalog_path = data_dir.join("catalog.sqlite");
+    if !catalog_path.is_file() {
+        return Ok(());
+    }
+    let conn = idl_library::catalog::open_catalog(&catalog_path)?;
+    idl_library::catalog::index_session(&conn, data_dir, session_id).map(|_| ())
+}
+
 /// Transport-agnostic core of `rescan_tracks`: re-runs visit/lap detection
 /// for one session against the current track library
 /// (`idl_library::lap_index::reindex_laps`, which always recomputes) and,
@@ -913,13 +927,8 @@ fn rescan_tracks_via(data_dir: &Path, session_id: &str) -> Result<RescanReport, 
     let report = idl_library::lap_index::reindex_laps(data_dir, session_id)?;
 
     let mut warnings = report.warnings;
-    let catalog_path = data_dir.join("catalog.sqlite");
-    if catalog_path.is_file() {
-        let indexed = idl_library::catalog::open_catalog(&catalog_path)
-            .and_then(|conn| idl_library::catalog::index_session(&conn, data_dir, session_id));
-        if let Err(e) = indexed {
-            warnings.push(e.to_string());
-        }
+    if let Err(e) = reindex_session_row(data_dir, session_id) {
+        warnings.push(e.to_string());
     }
 
     Ok(RescanReport {
@@ -1000,8 +1009,8 @@ fn map_session_json_error(e: idl_rs::store::session_json::SessionJsonError, path
 /// `schema_version`) is left untouched. Re-reads and returns
 /// `catalog_read::get_session`'s canonical `SessionDetail` afterward, so
 /// the caller redraws from what was actually written rather than an echo
-/// of the argument. The catalog's `sessions` row is **not** re-indexed by
-/// this command; `rebuild_catalog` reconciles it later (C4 §5).
+/// of the argument. The session's catalog rows are re-indexed from the
+/// written file ([`reindex_session_row`]), so lists read the saved values.
 ///
 /// The not-found check (`session_dir.is_dir()`) duplicates
 /// `catalog_read::get_session`'s own identical check by design: this
@@ -1040,6 +1049,12 @@ fn save_session_metadata_via(
 
     idl_rs::store::session_json::write_session_json(data_dir, session_id, &doc, Some(&current_hash))
         .map_err(|e| map_session_json_error(e, &sj_path))?;
+    // The fields just saved are also catalog columns (venue, rider, bike, …)
+    // that lists and filters read. A failure here does not fail the save,
+    // which already succeeded: `rebuild_catalog` remains the recovery.
+    if let Err(e) = reindex_session_row(data_dir, session_id) {
+        eprintln!("session {session_id}: catalog re-index after a metadata save failed (non-fatal): {e}");
+    }
 
     Ok(catalog_read::get_session(data_dir, session_id)?.into())
 }
@@ -1774,6 +1789,26 @@ mod tests {
         assert_eq!(returned.bike, reread.bike);
         assert_eq!(returned.tag, reread.tag);
         assert_eq!(returned.session_id, reread.session_id);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn save_session_metadata_via_with_a_catalog_updates_the_listed_row() {
+        // Arrange
+        let root = temp_root();
+        let session_id = "s1";
+        write_full_session_seeded(&root, session_id, b"raw bytes for s1", &empty_session_json(session_id));
+        idl_library::catalog::rebuild_catalog(&root).unwrap();
+
+        // Act
+        save_session_metadata_via(&root, session_id, metadata_patch("listed")).unwrap();
+
+        // Assert
+        let rows = list_sessions_via(&root).unwrap();
+        let row = rows.iter().find(|r| r.session_id == session_id).unwrap();
+        assert_eq!(row.venue_name, "venue-listed");
+        assert_eq!(row.rider, "rider-listed");
 
         let _ = std::fs::remove_dir_all(&root);
     }

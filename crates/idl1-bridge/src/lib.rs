@@ -8,6 +8,7 @@
 //! tauri::Builder::default().invoke_handler(idl1_bridge::handler())
 //! ```
 
+pub mod catalog_events;
 pub mod chart_decimation;
 pub mod colormap;
 pub mod commands;
@@ -152,6 +153,7 @@ pub fn handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + 
         commands::track_editor::fetch_session_fixes,
         commands::track_editor::preview_track_runs,
         commands::track_editor::fetch_map_tile,
+        commands::track_editor::suggest_venue,
         commands::tiles::fetch_tile,
         commands::seams::fetch_seams,
         commands::import::list_importers,

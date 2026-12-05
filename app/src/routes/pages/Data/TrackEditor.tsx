@@ -13,6 +13,7 @@ import { fetchMapTile, fetchSessionFixes, MAP_MAX_ZOOM, previewTrackRuns, type L
 import { describeIpcError } from "./errors";
 import { lapKindMark } from "../../../state/lapKind";
 import { formatRescanSessionsLabel } from "./trackDetailFormat";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
 import {
   formatRunDuration,
   formatSessionTime,
@@ -123,6 +124,19 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
   const traceLayer = useRef<L.LayerGroup | null>(null);
   const gateLayer = useRef<L.LayerGroup | null>(null);
   const fitted = useRef(false);
+
+  // The venue: the library's names to choose from, and the venue of the
+  // nearest other track to the start gate (or, before one is placed, to
+  // where the ride starts), filled in while the field is empty and
+  // untouched (Isaac, 2026-12-05).
+  const venues = useLibraryVenues();
+  const venueTouched = useRef(false);
+  const anchorLat = state.start?.lat1 ?? (trace !== null && trace.lats.length > 0 ? trace.lats[0] : null);
+  const anchorLon = state.start?.lon1 ?? (trace !== null && trace.lons.length > 0 ? trace.lons[0] : null);
+  const nearbyVenue = useNearbyVenue(loaded ? anchorLat : null, loaded ? anchorLon : null, trackId);
+  useEffect(() => {
+    if (nearbyVenue !== null && state.venue === "" && !venueTouched.current) dispatch({ type: "SET_VENUE", venue: nearbyVenue.venue });
+  }, [nearbyVenue, state.venue]);
 
   // The track being edited.
   useEffect(() => {
@@ -375,7 +389,15 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         </label>
         <label className="flex flex-col gap-1 font-mono text-xs text-fg-dim">
           Venue
-          <Input type="text" value={state.venue} onChange={(e) => dispatch({ type: "SET_VENUE", venue: e.target.value })} />
+          <VenueField
+            value={state.venue}
+            onChange={(venue) => {
+              venueTouched.current = true;
+              dispatch({ type: "SET_VENUE", venue });
+            }}
+            options={venues}
+            suggested={nearbyVenue}
+          />
         </label>
 
         <div className="flex flex-col gap-2">

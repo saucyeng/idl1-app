@@ -1,4 +1,5 @@
 import type { CellDefResult, CellOutput, IpcError } from "../../../../ipc/workbook";
+import { defValueText } from "../model/defValueText";
 import { formatRate, formatUnit } from "../model/unitText";
 
 /** Renders one `IpcError` as plain text — `kind: message`, never a raw stack (CLAUDE.md §5). */
@@ -30,16 +31,10 @@ function DefRow({ def }: { def: CellDefResult }) {
         {def.error !== null ? (
           <ErrorText error={def.error} />
         ) : def.value !== null ? (
-          <span className="math-cell-def-value">
-            {def.value.length} sample{def.value.length === 1 ? "" : "s"}
-            {def.value.has_t ? " (t)" : ""}
-            {/* IPC need N3 (runs/2026-09-05/lanes/l6/IPC-NEEDS.md) — this
-                `HostChannelRef` is a length/has_t marker only; the actual
-                samples never cross today, so a JS cell that would consume
-                this definition's values (not just see that it succeeded)
-                cannot bind to it yet. Rendering only the marker here, never
-                fabricating sample values from `length` alone. */}
-          </span>
+          // A rank-0 definition carries its value on the marker (`scalar`)
+          // and shows it; any other shape shows its sample count, never
+          // values fabricated from `length`.
+          <span className="math-cell-def-value">{defValueText(def)}</span>
         ) : (
           <span className="math-cell-def-empty">—</span>
         )}

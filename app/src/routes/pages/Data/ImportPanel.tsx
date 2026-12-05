@@ -25,21 +25,12 @@ import {
   togglePath,
   type ScanPreviewRow,
 } from "./libraryPanel";
-import { isDrained, nextItemToStart, runImport } from "./importDriver";
+import { nextItemToStart, runImport } from "./importDriver";
 import { canStopAfterCurrent, overallPercent, type ImportItem, type ImportQueueAction } from "./importQueue";
 import { useImportQueue } from "../../../state/ImportQueue";
 import { useVideoDrop, VideoRideChooser } from "./VideoRideChooser";
 import { isPhotoPath } from "@/routes/pages/Simulate/model";
 import { isVideoPath } from "./videoDrop";
-
-/** @param onImported Called once every time the queue drains (every item
- *  reaches `"done"`/`"failed"`) after having had at least one active item —
- *  never on first render with an empty queue. The Data tab passes its
- *  `listSessions()` refresh so newly imported sessions appear without a
- *  manual reload (settle-bound: once per drain, not per file). */
-interface ImportPanelProps {
-  onImported: () => void;
-}
 
 /** One line of the queue: path, status, and (while running) phase + a
  *  count. Dismiss is only offered once the item is terminal — the reducer
@@ -143,7 +134,7 @@ function ScanPreviewLine({ row, checked, onToggle }: { row: ScanPreviewRow; chec
  *  second queue. Files run **one at a time, serialised** (R13: this machine
  *  is memory-bound, import is CPU/I/O-heavy) — the driving effect below
  *  never starts a second `importFile` call while one is `"running"`. */
-export function ImportPanel({ onImported }: ImportPanelProps) {
+export function ImportPanel() {
   const [state, dispatch] = useImportQueue();
   const [importers, setImporters] = useState<ImporterInfo[]>([]);
   const [importersErrorText, setImportersErrorText] = useState<string | null>(null);
@@ -151,11 +142,10 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
   const [importerId, setImporterId] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [scanState, setScanState] = useState<ScanState>({ status: "idle" });
-  const drainedAtLengthRef = useRef(0);
   const importerIdRef = useRef(importerId);
   importerIdRef.current = importerId;
   // Dropped MP4s are linked to the ride they overlap, not imported as logs.
-  const videoDrop = useVideoDrop(onImported);
+  const videoDrop = useVideoDrop();
   const handleVideosRef = useRef(videoDrop.handleVideos);
   handleVideosRef.current = videoDrop.handleVideos;
 
@@ -226,9 +216,8 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
   }, []);
 
   // Drives the queue: starts the next "queued" item whenever nothing is
-  // "running", and fires `onImported` once when every item has reached a
-  // terminal status (guarded by `drainedAtLengthRef` so it fires once per
-  // drain, not once per item). Deliberately has no cleanup that cancels an
+  // "running". Lists of sessions reload on their own when an import lands
+  // (`catalog_changed`, `state/catalogRevision.ts`). Deliberately has no cleanup that cancels an
   // in-flight `runImport` call: this effect's own `START`/`PROGRESS`/
   // `SUCCEEDED`/`FAILED` dispatches all change `state`, which re-runs this
   // very effect, and an effect that tears down "the import I'm babysitting"
@@ -240,13 +229,7 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
   // is only ever additional to that.
   useEffect(() => {
     const item = nextItemToStart(state);
-    if (item === null) {
-      if (isDrained(state) && state.items.length !== drainedAtLengthRef.current) {
-        drainedAtLengthRef.current = state.items.length;
-        onImported();
-      }
-      return;
-    }
+    if (item === null) return;
 
     const dispatchAndToast = (action: ImportQueueAction) => {
       dispatch(action);
@@ -256,7 +239,7 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
     };
 
     runImport(item, importFile, dispatchAndToast);
-  }, [state, onImported]);
+  }, [state]);
 
   /** "Import" click: the pasted path, trimmed and used verbatim — no
    *  dialog round trip. Synchronous and infallible ([[resolvePastedPath]]

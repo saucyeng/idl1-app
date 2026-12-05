@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,10 @@ async function linkDropped(path: string, sessionId: string): Promise<boolean> {
 /**
  * The drop flow for videos (video spec §4.1): `match_videos` sorts the
  * dropped MP4s by the rides they overlap; one ride links at once, several
- * ask which, none says so. `onLinked` runs after any link succeeded.
+ * ask which, none says so.
  */
-export function useVideoDrop(onLinked: () => void) {
+export function useVideoDrop() {
   const [choices, setChoices] = useState<VideoDropPlan["choose"]>([]);
-  const onLinkedRef = useRef(onLinked);
-  onLinkedRef.current = onLinked;
 
   async function handleVideos(paths: string[]): Promise<void> {
     let plan: VideoDropPlan;
@@ -42,15 +40,13 @@ export function useVideoDrop(onLinked: () => void) {
       return;
     }
     for (const text of plan.failed) toast.error("Video not linked", { description: text });
-    let any = false;
-    for (const { path, sessionId } of plan.link) any = (await linkDropped(path, sessionId)) || any;
-    if (any) onLinkedRef.current();
+    for (const { path, sessionId } of plan.link) await linkDropped(path, sessionId);
     setChoices(plan.choose);
   }
 
   async function choose(path: string, sessionId: string | null): Promise<void> {
     setChoices((rest) => rest.filter((c) => c.path !== path));
-    if (sessionId !== null && (await linkDropped(path, sessionId))) onLinkedRef.current();
+    if (sessionId !== null) await linkDropped(path, sessionId);
   }
 
   return { handleVideos, choices, choose };

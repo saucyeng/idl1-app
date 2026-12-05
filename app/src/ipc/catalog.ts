@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { SessionBikeLog } from "./bikelog";
 import type { SessionVideo } from "./video";
 
@@ -491,4 +492,14 @@ export async function saveTrack(track: TrackDraft): Promise<SaveTrackResult> {
  *  destructive user action — always confirm first. */
 export async function deleteTrack(trackId: string): Promise<DeleteTrackReport> {
   return invoke<DeleteTrackReport>("delete_track", { trackId });
+}
+
+/** Subscribes to `catalog_changed` (C3 §3.2): the library's index changed
+ *  (an import, a sync, the index job, a rebuild, a delete, a metadata or
+ *  track save), debounced to one event per burst. The payload is `null`;
+ *  consumers refetch what they show. Resolves with an unlisten function.
+ *  Components use `state/catalogRevision.ts`'s `useCatalogRevision`, which
+ *  holds the one subscription. */
+export async function onCatalogChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen<null>("catalog_changed", () => handler());
 }

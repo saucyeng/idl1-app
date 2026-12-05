@@ -6,6 +6,25 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **The library stays up to date by itself [no-docs] (2026-12-05).** Every list in the app (Data's
+  rides and tracks, the Notebook's workbooks, the logger's new-ride check, the status bar, Simulate's
+  rides) reloads whenever the library's index changes, whoever changed it: an import, a download, a
+  phone sync, the launch indexing, a rebuild, a delete, a save. Rebuild catalog is no longer needed
+  after an import or on the Notebook after a rebuild on the Data tab. Saving a ride's rider, bike or
+  venue now updates its row in the list at once (it used to wait for a rebuild). The Notebook no
+  longer rebuilds the whole library after creating a workbook. New C3 event `catalog_changed`, from
+  a commit hook on the catalog (`idl_library::catalog::set_change_listener`), debounced. Spec-during
+  (C3 §3.2).
+- **Venue is a combobox, filled in from where you rode [no-docs] (2026-12-05).** The venue field
+  on a ride (Data's form and the ride form, where it can now be edited) and on a track (the track
+  editor and the track pane) lists the library's venues as you type, with "Create '<name>'" for a
+  new one. A ride with no venue gets the venue of a track it crossed; a track with none gets the
+  venue of the nearest other track within 2 km, shown first in the list and filled in, and saved
+  with the form. New C3 command `suggest_venue`. Spec-during (C3 §3.14).
+- **A one-value maths result shows its value [no-docs] (2026-12-05).** A definition that reduces
+  to a single number (`cruise_bias_rev`) shows that number in its math cell and in the report,
+  instead of "1 sample".
+
 - **Several rides export as one .fit; the Data tab's checkboxes multi-select [docs] (2026-12-01).**
   Ticking a session's checkbox now adds it to (or takes it out of) the selection without opening
   it, so several can be picked with no modifier keys, on a phone too. With two or more ticked, a

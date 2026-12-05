@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { deleteSession, getSession, listLaps, listSessions, rescanTracks, type LapSummary, type SessionDetail, type SessionSummary } from "../../../ipc/catalog";
 import { startRebuildJob, whenRebuildFinishes } from "../../../ipc/rebuild_job";
-import { onIndexProgress } from "../../../ipc/index_job";
+import { useCatalogRevision } from "../../../state/catalogRevision";
 import { useAppState } from "../../../state/AppState";
 import { lapKindMark } from "../../../state/lapKind";
 import type { SelectionWindow } from "../../../state/selection";
@@ -334,9 +334,7 @@ export default function Data() {
   const layout = dataLayout(width);
 
   /** Fetches `list_sessions` and applies the result, ignoring a stale
-   *  response if the caller has already unmounted/moved on. Used on mount
-   *  and as `ImportPanel`'s `onImported` refresh (settle-bound: once per
-   *  queue drain, never per file — CLAUDE.md §2). */
+   *  response if the caller has already unmounted/moved on. */
   const loadSessions = useCallback((isCancelled: () => boolean) => {
     listSessions()
       .then((sessions) => {
@@ -349,34 +347,20 @@ export default function Data() {
       });
   }, []);
 
+  // On mount and whenever the library's index changes, whoever changed it:
+  // an import, a sync, the launch index job (lap counts), a rebuild, a
+  // delete (`catalog_changed`, C3 §3.2).
+  const catalogRev = useCatalogRevision();
   useEffect(() => {
     let cancelled = false;
     loadSessions(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [loadSessions]);
+  }, [loadSessions, catalogRev]);
 
-  // The library index job (the one every launch starts after an engine
-  // update) rewrites lap counts in the catalog: reload the list when a run
-  // finishes, or it keeps the counts it loaded before the run.
-  useEffect(() => {
-    let unlisten: (() => void) | null = null;
-    let cancelled = false;
-    void onIndexProgress((event) => {
-      if (event.done >= event.total) loadSessions(() => cancelled);
-    }).then((stop) => {
-      if (cancelled) stop();
-      else unlisten = stop;
-    });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [loadSessions]);
-
-  // R117 item 5: whenever the fetched session list changes (mount, import,
-  // delete/forget/rescan/rebuild — every one of those calls `loadSessions`),
+  // R117 item 5: whenever the fetched session list changes (mount, and every
+  // `catalog_changed`: import, delete/forget, rescan, rebuild),
   // drop any selected window whose session is no longer in the catalog and
   // say so once. Pure data dependencies only (`state`, `selection`) —
   // no IPC, no function-prop dependency (operating brief §4's tightening).
@@ -393,19 +377,12 @@ export default function Data() {
     );
   }, [state, selection, appDispatch]);
 
-  const handleImported = useCallback(() => {
-    loadSessions(() => false);
-  }, [loadSessions]);
-
   /** Toolbar's "Rebuild catalog" — the one real maintenance action
    *  (IPC-driving click delegates to [[startMaintenanceAction]], the pure
-   *  driver — operating brief §4's rule). Refreshes the sessions list on
-   *  success, since a rebuild can surface sessions this render never saw. */
+   *  driver — operating brief §4's rule). The sessions list reloads on the
+   *  rebuild's own `catalog_changed`. */
   const handleRebuildCatalog = () => {
-    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(startRebuildJob, whenRebuildFinishes), (a) => {
-      maintenanceDispatch(a);
-      if (a.type === "SUCCEEDED") loadSessions(() => false);
-    });
+    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(startRebuildJob, whenRebuildFinishes), maintenanceDispatch);
   };
 
   /** Toolbar's "Delete session" (IPC need 3, stubbed) — idl0's blob-deleting
@@ -418,10 +395,7 @@ export default function Data() {
     if (!window.confirm("Delete this session and its source file? This cannot be undone.")) return;
     startMaintenanceAction(maintenanceState, "delete_session", runDeleteSession(deleteSession, focusedSessionId, true), (a) => {
       maintenanceDispatch(a);
-      if (a.type === "SUCCEEDED") {
-        closeDetail();
-        loadSessions(() => false);
-      }
+      if (a.type === "SUCCEEDED") closeDetail();
     });
   };
 
@@ -434,26 +408,19 @@ export default function Data() {
     if (!window.confirm("Remove this session from the catalog? Its source file is kept.")) return;
     startMaintenanceAction(maintenanceState, "forget_session", runForgetSession(deleteSession, focusedSessionId), (a) => {
       maintenanceDispatch(a);
-      if (a.type === "SUCCEEDED") {
-        closeDetail();
-        loadSessions(() => false);
-      }
+      if (a.type === "SUCCEEDED") closeDetail();
     });
   };
 
   /** `MetadataForm`'s `onSaved`: `save_session_metadata` (C3 §3.2) already
    *  re-reads and returns the file's own canonical `SessionDetail`, so this
    *  redraws the detail pane from that rather than from what the form
-   *  hoped it wrote. Also refreshes the sessions list — the nine saved
-   *  fields (rider, bike, venue, etc.) are also `SessionSummary` columns
-   *  the list/filters/facets read, and `save_session_metadata` does not
-   *  update the catalog row itself (C3 §3.2: "not re-indexed by this
-   *  command; `rebuild_catalog` reconciles it"). */
+   *  hoped it wrote. The sessions list reloads on its own: the command
+   *  re-indexes the session's catalog row (`catalog_changed`). */
   const handleMetadataSaved = (detail: SessionDetail) => {
     if (detailState.status === "ready") {
       detailDispatch({ type: "detail-ready", detail, laps: detailState.laps, lapsErrorText: detailState.lapsErrorText });
     }
-    loadSessions(() => false);
   };
 
   /** Toolbar's "Rescan tracks" (C3 §3.2, ruling R83/L2b Task 8) — re-runs
@@ -743,7 +710,7 @@ export default function Data() {
         <NewRidesSection />
 
         <div role="toolbar" aria-label="Import" className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-3 py-2">
-          <ImportPanel onImported={handleImported} />
+          <ImportPanel />
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" onClick={() => setBikeNotesOpen(true)}>
               Bike notes

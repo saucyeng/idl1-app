@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -6,13 +6,15 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/s
 import { sheetSideFor, type SheetSide } from "../components/overlays/sheetSide";
 import { attachBikeLog, bikeForName, getBikeLog, listBikes } from "../ipc/bikelog";
 import type { Bike, BikeLogView } from "../ipc/bikelog";
-import { getSession, listSessions, rideSummary, saveSessionMetadata } from "../ipc/catalog";
-import type { RideSummary, SessionDetail } from "../ipc/catalog";
+import { getSession, listSessions, listTracks, rideSummary, saveSessionMetadata } from "../ipc/catalog";
+import type { RideSummary, SessionDetail, TrackSummary } from "../ipc/catalog";
+import { useLibraryVenues, VenueField } from "../routes/pages/Data/VenueField";
+import { visitedTrackVenue } from "../routes/pages/Data/venueChoices";
 import { formatDateMs, formatDurationMs, formatLapTimeMs, formatTimeMs } from "../routes/pages/Data/format";
 import { formatWhen } from "../routes/pages/Device/notesModel";
 import { dispatchRideFlow, draftsToSave, sessionIdFor, useRideFlow } from "./rideFlow";
 import type { RideFlowState } from "./rideFlow";
-import { attachedNotes, notesPatch, rideFacts, setupRows } from "./rideFormModel";
+import { attachedNotes, notesPatch, rideFacts, setupRows, venuePatch } from "./rideFormModel";
 
 const LABEL = "text-label-2 tracking-[var(--tracking-label)] text-fg-dim uppercase";
 
@@ -92,6 +94,10 @@ export default function RideFormSheet() {
   const [newBike, setNewBike] = useState("");
   const [offerDefault, setOfferDefault] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tracks, setTracks] = useState<TrackSummary[]>([]);
+  /** The venue as edited here; `null` until it is (the ride's own shows). */
+  const [venue, setVenue] = useState<string | null>(null);
+  const venues = useLibraryVenues();
 
   useEffect(() => {
     setDetail(null);
@@ -100,6 +106,7 @@ export default function RideFormSheet() {
     setSummary(null);
     setPicking(false);
     setOfferDefault(null);
+    setVenue(null);
     if (sessionId === null) return;
     let live = true;
     void (async () => {
@@ -111,6 +118,7 @@ export default function RideFormSheet() {
         if (live) setDurationMs(row?.duration_ms ?? null);
         // Totals read the channels: they arrive a moment later.
         void rideSummary(sessionId).then((s) => live && setSummary(s)).catch(() => {});
+        void listTracks().then((t) => live && setTracks(t)).catch(() => {});
         if (d.bike_id) {
           const l = await getBikeLog(d.bike_id);
           if (live) setLog(l);
@@ -123,6 +131,35 @@ export default function RideFormSheet() {
       live = false;
     };
   }, [sessionId, reload]);
+
+  // A ride with no venue of its own is offered the venue of a track it
+  // crossed, filled in once the full form shows and saved with it.
+  const suggested = useMemo(() => (detail !== null && detail.venue_name === "" ? visitedTrackVenue(detail.track_visits, tracks) : null), [detail, tracks]);
+  const formShown = flow.expanded || side === "right";
+  useEffect(() => {
+    if (formShown && venue === null && suggested !== null) setVenue(suggested.venue);
+  }, [formShown, venue, suggested]);
+
+  // The venue saves into the ride a moment after it stops changing, as the
+  // notes do.
+  useEffect(() => {
+    if (sessionId === null || venue === null || detail === null || venue.trim() === detail.venue_name) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const saved = await saveSessionMetadata(sessionId, venuePatch(await getSession(sessionId), venue));
+          if (live) setDetail(saved);
+        } catch {
+          // Left as typed: retried on the next edit.
+        }
+      })();
+    }, 800);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [sessionId, venue, detail]);
 
   if (key === null) return null;
   const draft = flow.drafts[key];
@@ -205,12 +242,10 @@ export default function RideFormSheet() {
                 </dl>
               )}
 
-              {detail.venue_name !== "" && (
-                <div className="flex flex-col gap-1">
-                  <span className={LABEL}>Venue</span>
-                  <span className="text-base text-fg">{detail.venue_name}</span>
-                </div>
-              )}
+              <label className="flex flex-col gap-1.5">
+                <span className={LABEL}>Venue</span>
+                <VenueField value={venue ?? detail.venue_name} onChange={setVenue} options={venues} suggested={suggested} />
+              </label>
 
               <div className="flex flex-col gap-1.5">
                 <span className={LABEL}>Bike</span>

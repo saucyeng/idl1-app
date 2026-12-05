@@ -15,16 +15,13 @@ import {
   formatSectorGates,
 } from "./trackDetailFormat";
 import { initialTrackDraft, isTrackDraftDirty, normalizeTrackDraft, toTrackSaveDraft, type TrackNameVenueDraft } from "./trackDraft";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
 import { toTrackRow } from "./trackRow";
 
 /** Props for [[TrackDetailPane]]. */
 interface TrackDetailPaneProps {
   trackId: string;
   onClose: () => void;
-  /** Called after a successful save or delete, so the caller (the tracks
-   *  list) can refresh from canonical truth — this pane never re-fetches
-   *  the list itself. */
-  onChanged: () => void;
   /** Runs `save_track`/`delete_track`'s `stale_session_ids` (C3 §3.2,
    *  ruling R86) through the caller's own maintenance-action driver — this
    *  pane holds no maintenance-action state of its own. */
@@ -50,7 +47,7 @@ type SaveState = { status: "idle" } | { status: "editing"; draft: TrackNameVenue
  *  placement editor stays wave 3 (ruling R54), so lap timing/sectors/
  *  neutral zones/reference polyline are read-only text here. Both write
  *  paths surface `stale_session_ids` as a "Rescan N sessions" action. */
-export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
+export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
   const [state, setState] = useState<FetchState>({ status: "loading" });
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
 
@@ -73,6 +70,14 @@ export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions,
       cancelled = true;
     };
   }, [trackId]);
+
+  // The venue: the library's names, and the venue of the nearest other
+  // track to this one's first gate, filled in when editing a track with
+  // none (Isaac, 2026-12-05).
+  const venues = useLibraryVenues();
+  const timing = state.status === "ready" ? state.detail.lap_timing : null;
+  const firstGate = timing === null ? null : timing.kind === "circuit" ? timing.start_finish : timing.start;
+  const nearbyVenue = useNearbyVenue(firstGate?.lat1 ?? null, firstGate?.lon1 ?? null, trackId);
 
   if (state.status !== "ready") {
     return (
@@ -105,7 +110,8 @@ export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions,
   const row = toTrackRow(detail);
 
   const startEdit = () => {
-    setSaveState({ status: "editing", draft: initialTrackDraft(detail) });
+    const draft = initialTrackDraft(detail);
+    setSaveState({ status: "editing", draft: draft.venue_name === "" && nearbyVenue !== null ? { ...draft, venue_name: nearbyVenue.venue } : draft });
   };
 
   const cancelEdit = () => {
@@ -127,7 +133,6 @@ export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions,
       .then((result) => {
         setState({ status: "ready", detail: result.track, staleSessionIds: result.stale_session_ids });
         setSaveState({ status: "idle" });
-        onChanged();
       })
       .catch((e: unknown) => {
         setSaveState({ status: "error", draft: normalized, text: describeIpcError(e).text });
@@ -141,7 +146,6 @@ export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions,
     deleteTrack(detail.track_id)
       .then((report) => {
         setState({ status: "deleted", staleSessionIds: report.stale_session_ids });
-        onChanged();
       })
       .catch((e: unknown) => {
         setState({ status: "error", text: describeIpcError(e).text });
@@ -173,7 +177,7 @@ export function TrackDetailPane({ trackId, onClose, onChanged, onRescanSessions,
           </label>
           <label className="flex flex-col gap-1 font-mono text-xs text-fg-dim">
             Venue
-            <Input type="text" value={saveState.draft.venue_name} onChange={(e) => setDraftField("venue_name", e.target.value)} />
+            <VenueField value={saveState.draft.venue_name} onChange={(venue) => setDraftField("venue_name", venue)} options={venues} suggested={nearbyVenue} />
           </label>
           <div className="flex gap-2">
             <Button type="submit" emphasis="good" filled size="sm" disabled={!dirty || saveState.status === "saving"}>
