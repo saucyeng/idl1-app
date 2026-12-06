@@ -43,7 +43,9 @@ pub mod uuids {
 /// code path on every platform — the desktop and mobile Tauri app crates
 /// each pick their concrete implementation at compile time (separate build
 /// targets), so this trait does not need to be `dyn`-safe; see Open
-/// question 2.
+/// question 2. For the same reason the `async fn`s need no `Send` bound
+/// spelled out, so `async_fn_in_trait` is allowed.
+#[allow(async_fn_in_trait)]
 pub trait BleTransport {
     /// Scans for `uuids::SERVICE` for up to `timeout`. Devices found are
     /// sent on the returned channel as they're discovered — resolves this

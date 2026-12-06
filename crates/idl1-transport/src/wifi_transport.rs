@@ -185,7 +185,10 @@ impl From<OtaPushError> for TransportError {
 /// Abstraction over the WiFi/HTTP link to one IDL0 device in WiFi mode
 /// (SPEC §6). `ReqwestWifi` implements it for desktop; L9's mobile plugin
 /// implements it wrapping the platform's network-binding proxy (SPEC §6.2)
-/// behind the same trait.
+/// behind the same trait. Like `BleTransport`, it is used through concrete
+/// types picked at compile time, never `dyn`, so `async_fn_in_trait` is
+/// allowed.
+#[allow(async_fn_in_trait)]
 pub trait WifiTransport {
     /// `GET /ping` (SPEC §6.1) — status + identity check.
     async fn ping(&self) -> Result<PingResponse, TransportError>;
@@ -655,7 +658,7 @@ pub(crate) mod integration {
     use std::net::SocketAddr;
     use std::sync::Arc;
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt as _};
+    use tokio::io::AsyncReadExt;
     use tokio::net::TcpListener;
     use tokio::task::JoinHandle;
 

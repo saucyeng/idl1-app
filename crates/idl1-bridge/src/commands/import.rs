@@ -117,6 +117,7 @@ fn resolve_extension(path: &str, importer_id: Option<&str>) -> Result<String, Ip
 /// is sized and mapped, `"decoding"` before the importer call, and
 /// `"materializing"` after a successful import and before the catalog
 /// rebuild — never called again once a call has failed.
+#[cfg(test)]
 fn import_file_via(
     data_dir: &Path,
     path: &str,

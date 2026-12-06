@@ -367,6 +367,7 @@ pub(crate) type ConnectionMap<T> = StdMutex<HashMap<String, Arc<tokio::sync::Mut
 /// disconnect failure on the *old* connection is logged and does not fail
 /// the new `connect_device` call, since the new connection already
 /// succeeded by this point.
+#[cfg(test)]
 async fn connect_device_via<T: BleTransport>(
     connections: &ConnectionMap<T>,
     mut ble: T,

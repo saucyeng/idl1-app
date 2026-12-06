@@ -6,6 +6,13 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **App-side crates build without warnings [no-docs] (2026-12-05).** `idl1-transport`'s
+  `BleTransport` and `WifiTransport` allow `async_fn_in_trait` (both are used through concrete
+  types picked at compile time, never `dyn`, so the trait signatures stay as they are), and its
+  WiFi test server drops an unused import. In `idl1-bridge`, `connect_device_via` and
+  `import_file_via`, which only tests call, are `#[cfg(test)]`. The one warning left is the
+  submodule's `core/src/import/gpx.rs` deprecation, fixed on the engine side and arriving with the
+  next bump. No behaviour change. No spec change needed.
 - **Geometry OCR test ignores the size label's case [no-docs] (2026-12-05).** The Windows-only
   test `read_geometry_table_fixture_screenshot_large_long_setting` compares the sizes it reads
   upper-cased, since Windows OCR reads "SM" as "sM" and the parser keeps labels as read. Test only;
