@@ -1105,25 +1105,35 @@ fn index_workbook_after_write(data_dir: &Path, target: &Path, workbook_id: &str,
         return;
     }
     let file_name = target.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
-    let result: Result<(), String> = std::fs::metadata(target).map_err(|e| e.to_string()).and_then(|meta| {
-        let row = idl_library::catalog_read::WorkbookSummary {
-            workbook_id: workbook_id.to_string(),
-            file_name,
-            name: name.to_string(),
-            updated_at_ms: meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as i64)
-                .unwrap_or(0),
-            size_bytes: meta.len(),
-        };
-        idl_library::catalog::open_catalog(&catalog_path)
-            .map_err(|e| e.to_string())
-            .and_then(|conn| idl_library::catalog::upsert_workbook(&conn, &row).map_err(|e| e.to_string()))
-    });
-    if let Err(e) = result {
-        eprintln!("workbook catalog index failed (non-fatal, the workbook save already succeeded): {e}");
+    const FAILED: &str = "workbook catalog index failed (non-fatal, the workbook save already succeeded)";
+    let meta = match std::fs::metadata(target) {
+        Ok(meta) => meta,
+        Err(e) => {
+            eprintln!("{FAILED}: {e}");
+            return;
+        }
+    };
+    let row = idl_library::catalog_read::WorkbookSummary {
+        workbook_id: workbook_id.to_string(),
+        file_name,
+        name: name.to_string(),
+        updated_at_ms: meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0),
+        size_bytes: meta.len(),
+    };
+    let conn = match idl_library::catalog::open_catalog(&catalog_path) {
+        Ok(conn) => conn,
+        Err(e) => {
+            eprintln!("{FAILED}: {e}");
+            return;
+        }
+    };
+    if let Err(e) = idl_library::catalog::upsert_workbook(&conn, &row) {
+        eprintln!("{FAILED}: {e}");
     }
 }
 

@@ -6,6 +6,10 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Workbook indexing errors stay typed [no-docs] (2026-12-05).** After a workbook save, the
+  bridge's catalog upsert (`index_workbook_after_write`) no longer folds the file, catalog-open
+  and upsert errors into a `Result<(), String>`; each step logs its own typed error with the same
+  message and returns. No behaviour change: the save still never fails on an indexing problem.
 - **The library stays up to date by itself [no-docs] (2026-12-05).** Every list in the app (Data's
   rides and tracks, the Notebook's workbooks, the logger's new-ride check, the status bar, Simulate's
   rides) reloads whenever the library's index changes, whoever changed it: an import, a download, a
