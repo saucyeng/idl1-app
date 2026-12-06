@@ -194,13 +194,44 @@ fn set_data_dir_via(
     })
 }
 
-/// The five trees `move_data_dir` copies (C4 §1 "Moving the root").
-/// `tmp/` (scratch), `inbox/` (a desktop drop folder, not library content)
-/// and `catalog.sqlite*` are deliberately absent: the catalog is an index,
-/// rebuilt at the destination rather than copied, and copying a live sqlite
-/// file plus its `-wal`/`-shm` sidecars byte-for-byte is the one way to move
-/// a *corrupt* index to the new root.
-const MOVED_TREES: [&str; 5] = ["blobs", "sessions", "workbooks", "tracks", "profiles"];
+/// The top-level `<data>` entries the library itself writes, every one of
+/// which `move_data_dir` moves (C4 §1 "Moving the root"). The move does not
+/// walk this list — it moves *every* top-level entry that [`travels`] — but
+/// a resumed move recognises its own partial output by these names (see
+/// [`is_usable_move_target`]), since a top-level file that already arrived
+/// is no longer in the old root to be recognised by.
+const LIBRARY_ENTRIES: [&str; 9] =
+    ["blobs", "sessions", "workbooks", "tracks", "profiles", "bikes", "inbox", "AGENTS.md", "agent-gaps.md"];
+
+/// `true` when the top-level `<data>` entry `name` moves with the library.
+/// Everything does except `tmp/` (scratch) and `catalog.sqlite*`: the
+/// catalog is an index, rebuilt at the destination rather than copied, and
+/// copying a live sqlite file plus its `-wal`/`-shm` sidecars byte-for-byte
+/// is the one way to move a *corrupt* index to the new root.
+fn travels(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name != "tmp" && !name.starts_with("catalog.sqlite")
+}
+
+/// The names of every top-level entry of `data_root` that [`travels`],
+/// sorted. A missing `data_root` yields nothing.
+fn travelling_entries(data_root: &Path) -> Result<Vec<std::ffi::OsString>, IpcError> {
+    let io = |e: std::io::Error| IpcError::new(IpcErrorKind::Io, format!("reading {}: {e}", data_root.display()));
+    let entries = match std::fs::read_dir(data_root) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(io(e)),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let name = entry.map_err(io)?.file_name();
+        if travels(&name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
+}
 
 /// Chunk size for the streaming copy/hash below. Blobs are whole ride logs;
 /// reading one into memory to hash it is not an option.
@@ -343,7 +374,9 @@ fn blob_digest_from_relative_path(rel: &Path) -> Option<String> {
 
 /// `true` when `target` is a usable destination for a move: absent, empty,
 /// or the partial result of an earlier interrupted move of a library — a
-/// lone `data/` directory whose own entries are all [`MOVED_TREES`] names.
+/// lone `data/` directory whose own entries are each a [`LIBRARY_ENTRIES`]
+/// name or one of `moving` (the old root's entries that travel, so a folder
+/// of the user's own beside the library is recognised too).
 ///
 /// C3 §3.10 refuses a non-empty target and C4 §1 requires an interrupted
 /// move to be resumable by running it again; those two only fit together if
@@ -352,7 +385,7 @@ fn blob_digest_from_relative_path(rel: &Path) -> Option<String> {
 /// resume stays possible without ever writing a library into a folder the
 /// user keeps something else in. **Lane decision, 2026-09-10**, recorded
 /// because it resolves a contract ambiguity rather than following one.
-fn is_usable_move_target(target: &Path) -> Result<bool, IpcError> {
+fn is_usable_move_target(target: &Path, moving: &[std::ffi::OsString]) -> Result<bool, IpcError> {
     let io = |e: std::io::Error| IpcError::new(IpcErrorKind::Io, format!("reading {}: {e}", target.display()));
     if !target.exists() {
         return Ok(true);
@@ -379,7 +412,8 @@ fn is_usable_move_target(target: &Path) -> Result<bool, IpcError> {
     {
         let entry = entry.map_err(|e| IpcError::new(IpcErrorKind::Io, format!("reading {}: {e}", data.display())))?;
         let name = entry.file_name();
-        if !MOVED_TREES.iter().any(|tree| std::ffi::OsStr::new(tree) == name) {
+        let known = LIBRARY_ENTRIES.iter().any(|known| std::ffi::OsStr::new(known) == name);
+        if !known && !moving.contains(&name) {
             return Ok(false);
         }
     }
@@ -483,12 +517,15 @@ fn already_moved(src: &Path, dst: &Path, rel: &Path) -> Result<bool, IpcError> {
 /// `remove_dir`, never `remove_dir_all`: a directory that still holds
 /// anything makes this fail and be ignored, which is exactly the guarantee
 /// wanted — "the old root's directories are removed only when empty" (C4
-/// §1). The five tree roots themselves are pruned too; the old `<data>`
-/// root, its `tmp/`, its `inbox/` and the user's own folder above it are
-/// left alone.
-fn prune_emptied_dirs(data_root: &Path) {
-    for tree in MOVED_TREES {
-        let root = data_root.join(tree);
+/// §1). `moved` names the top-level entries the move walked; those that are
+/// directories are pruned along with everything below them. The old `<data>`
+/// root, its `tmp/` and the user's own folder above it are left alone.
+fn prune_emptied_dirs(data_root: &Path, moved: &[std::ffi::OsString]) {
+    for name in moved {
+        let root = data_root.join(name);
+        if !root.is_dir() {
+            continue;
+        }
         let mut dirs = Vec::new();
         collect_dirs_deepest_first(&root, &mut dirs);
         dirs.push(root);
@@ -518,11 +555,15 @@ fn collect_dirs_deepest_first(dir: &Path, out: &mut Vec<PathBuf>) {
 /// `move_data_dir`'s transport-agnostic core (C3 §3.10, C4 §1 "Moving the
 /// root", ruling R196 as amended by R197).
 ///
-/// **Moves** the five [`MOVED_TREES`] from the *running* `<data>` root to
-/// `<new_root>/data`, one file at a time — a rename on the same volume,
-/// otherwise copy, verify, delete — so the peak extra disk is one file
-/// rather than a second library. `tmp/`, `inbox/` and `catalog.sqlite*` do
-/// not travel; the catalog is rebuilt at the destination. The `data_dir`
+/// **Moves** every top-level entry of the *running* `<data>` root that
+/// [`travels`] — `blobs/`, `sessions/`, `workbooks/`, `tracks/`,
+/// `profiles/`, `bikes/`, `inbox/`, `AGENTS.md`, `agent-gaps.md` and
+/// anything else found there — to `<new_root>/data`, one file at a time — a
+/// rename on the same volume, otherwise copy, verify, delete — so the peak
+/// extra disk is one file rather than a second library. Only `tmp/` and
+/// `catalog.sqlite*` stay behind; the catalog is rebuilt at the destination.
+/// The directories the move emptied are removed, so the old root is left
+/// holding just those. The `data_dir`
 /// override is written last, after every file has arrived and verified, so
 /// an interrupted or failed move leaves the app still opening the old root
 /// — where the not-yet-moved files still are. Rerunning it finishes the job:
@@ -565,15 +606,21 @@ fn move_data_dir_with(
     if overlaps(&new_data, resolved_data_dir) {
         return Err(invalid(format!("'{new_root}' overlaps the library it would receive")));
     }
-    if !is_usable_move_target(new_root_path)? {
+    let moving = travelling_entries(resolved_data_dir)?;
+    if !is_usable_move_target(new_root_path, &moving)? {
         return Err(invalid(format!("'{new_root}' is not empty")));
     }
     std::fs::create_dir_all(&new_data).map_err(|e| invalid(format!("cannot write to '{new_root}': {e}")))?;
 
     // Enumerate first, so `total` is honest from the first progress event.
     let mut files: Vec<PathBuf> = Vec::new();
-    for tree in MOVED_TREES {
-        collect_files(resolved_data_dir, &resolved_data_dir.join(tree), &mut files)?;
+    for name in &moving {
+        let entry = resolved_data_dir.join(name);
+        if entry.is_dir() {
+            collect_files(resolved_data_dir, &entry, &mut files)?;
+        } else {
+            files.push(PathBuf::from(name));
+        }
     }
     let total = files.len() as u64;
 
@@ -591,7 +638,7 @@ fn move_data_dir_with(
         }
         progress("move", index as u64 + 1, total);
     }
-    prune_emptied_dirs(resolved_data_dir);
+    prune_emptied_dirs(resolved_data_dir, &moving);
 
     progress("catalog", 0, total);
     idl_library::catalog_read::rebuild_catalog_report(&new_data)?;
@@ -659,10 +706,13 @@ pub fn set_data_dir<R: tauri::Runtime>(
     set_data_dir_via(&settings_path(&app_config_dir), &app_data_dir, &app_config_dir, &data_dir.0, path)
 }
 
-/// C3 §3.10 `move_data_dir(new_root, progress)`. Copies the library to
-/// `new_root` with every blob's sha256 verified on arrival, rebuilds the
-/// catalog there, then sets the override (C4 §1 "Moving the root", ruling
-/// R196). The old root is left in place for the user to delete. Desktop
+/// C3 §3.10 `move_data_dir(new_root, progress)`. Moves the library to
+/// `new_root` — every top-level entry but `tmp/` and `catalog.sqlite*`, one
+/// file at a time: renamed on the same volume, otherwise copied with every
+/// blob's sha256 verified on arrival and the source then deleted — rebuilds
+/// the catalog there, then sets the override (C4 §1 "Moving the root",
+/// rulings R196, R197). The old root is emptied of everything that moved,
+/// its emptied directories with it; `tmp/` and the old catalog stay. Desktop
 /// only — the override itself is desktop only (C4 §1, ruling R183), so a
 /// move has nowhere to go on mobile.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1068,7 +1118,7 @@ mod tests {
     }
 
     #[test]
-    fn move_data_dir_via_moves_the_five_trees_verifies_them_and_switches_the_override() {
+    fn move_data_dir_via_moves_the_library_verifies_it_and_switches_the_override() {
         // Arrange
         let app_data = temp_root();
         let app_config = temp_root();
@@ -1103,7 +1153,7 @@ mod tests {
         assert_eq!(info.override_path, Some(new_root.display().to_string()));
         assert_eq!(idl_library::settings::load(&settings).data_dir, Some(new_root.display().to_string()));
         // Moved, not copied (R197): the sources are gone and the emptied
-        // directories with them, while everything not in the five trees stays.
+        // directories with them, while tmp/ and the old catalog stay.
         assert!(!old_data.join(&blob_rel).exists());
         assert!(!old_data.join("sessions").join("s1").exists());
         assert!(!old_data.join("blobs").exists());
@@ -1153,6 +1203,82 @@ mod tests {
     }
 
     #[test]
+    fn move_data_dir_via_bikes_agents_md_and_every_other_top_level_entry_move_and_only_tmp_and_the_catalog_stay() {
+        // Arrange — the entries the five original trees missed (2026-11-25):
+        // the bike files, the agent's two notes, the inbox, and one entry
+        // nothing in the library knows by name.
+        let app_data = temp_root();
+        let app_config = temp_root();
+        let settings = settings_path(&app_config);
+        let old_data = crate::paths::resolve_data_dir(&app_data, &app_config).unwrap();
+        seed_library(&old_data);
+        std::fs::create_dir_all(old_data.join("bikes")).unwrap();
+        std::fs::write(old_data.join("bikes").join("gt-force.json"), br#"{"bike_id":"gt-force"}"#).unwrap();
+        std::fs::write(old_data.join("AGENTS.md"), b"# AGENTS.md").unwrap();
+        std::fs::write(old_data.join("agent-gaps.md"), b"- a gap").unwrap();
+        std::fs::create_dir_all(old_data.join("inbox").join("failed")).unwrap();
+        std::fs::write(old_data.join("inbox").join("ride.idl0"), b"dropped ride").unwrap();
+        std::fs::write(old_data.join("notes.txt"), b"the user's own").unwrap();
+        std::fs::write(old_data.join("catalog.sqlite-wal"), b"stale wal").unwrap();
+        let new_root = temp_root().join("moved");
+
+        // Act
+        move_data_dir_via(&settings, &app_data, &app_config, &old_data, &new_root.display().to_string(), |_, _, _| {})
+            .unwrap();
+
+        // Assert
+        let new_data = new_root.join("data");
+        assert_eq!(std::fs::read(new_data.join("bikes").join("gt-force.json")).unwrap(), br#"{"bike_id":"gt-force"}"#);
+        assert_eq!(std::fs::read(new_data.join("AGENTS.md")).unwrap(), b"# AGENTS.md");
+        assert_eq!(std::fs::read(new_data.join("agent-gaps.md")).unwrap(), b"- a gap");
+        assert_eq!(std::fs::read(new_data.join("inbox").join("ride.idl0")).unwrap(), b"dropped ride");
+        assert_eq!(std::fs::read(new_data.join("notes.txt")).unwrap(), b"the user's own");
+        assert!(!old_data.join("bikes").exists());
+        assert!(!old_data.join("AGENTS.md").exists());
+        assert!(!old_data.join("agent-gaps.md").exists());
+        assert!(!old_data.join("inbox").exists());
+        assert!(!old_data.join("notes.txt").exists());
+        assert!(old_data.join("tmp").join("scratch").is_file());
+        assert!(old_data.join("catalog.sqlite").is_file());
+        assert!(old_data.join("catalog.sqlite-wal").is_file());
+        assert!(!new_data.join("catalog.sqlite-wal").exists());
+    }
+
+    #[test]
+    fn move_data_dir_via_rerun_after_agents_md_already_arrived_accepts_the_target_and_finishes() {
+        // Arrange — an interrupted run that had moved AGENTS.md: it is at the
+        // destination and no longer in the old root to be recognised by.
+        let app_data = temp_root();
+        let app_config = temp_root();
+        let settings = settings_path(&app_config);
+        let old_data = crate::paths::resolve_data_dir(&app_data, &app_config).unwrap();
+        seed_library(&old_data);
+        std::fs::create_dir_all(old_data.join("bikes")).unwrap();
+        std::fs::write(old_data.join("bikes").join("gt-force.json"), b"{}").unwrap();
+        let new_root = temp_root();
+        let new_data = new_root.join("data");
+        std::fs::create_dir_all(&new_data).unwrap();
+        std::fs::write(new_data.join("AGENTS.md"), b"# AGENTS.md").unwrap();
+
+        // Act
+        let info = move_data_dir_via(
+            &settings,
+            &app_data,
+            &app_config,
+            &old_data,
+            &new_root.display().to_string(),
+            |_, _, _| {},
+        )
+        .unwrap();
+
+        // Assert
+        assert_eq!(info.override_path, Some(new_root.display().to_string()));
+        assert_eq!(std::fs::read(new_data.join("AGENTS.md")).unwrap(), b"# AGENTS.md");
+        assert!(new_data.join("bikes").join("gt-force.json").is_file());
+        assert!(!old_data.join("bikes").exists());
+    }
+
+    #[test]
     fn move_data_dir_via_a_target_holding_someone_elses_data_subtree_is_still_refused() {
         // Arrange
         let app_data = temp_root();
@@ -1162,7 +1288,7 @@ mod tests {
         seed_library(&old_data);
         let new_root = temp_root();
         // A `data/` directory, but holding something that is not one of the
-        // five trees — not this move's own partial output.
+        // library's entries — not this move's own partial output.
         std::fs::create_dir_all(new_root.join("data").join("holiday-photos")).unwrap();
 
         // Act

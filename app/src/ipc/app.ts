@@ -72,8 +72,9 @@ export interface MoveProgress {
 /** Moves the whole library to `newRoot` and switches the override to it
  *  (C3 §3.10, C4 §1 "Moving the root", ruling R196 as amended by R197).
  *
- *  Moves `blobs/`, `sessions/`, `workbooks/`, `tracks/` and `profiles/` one
- *  file at a time — a rename on the same volume, otherwise copy, verify,
+ *  Moves every top-level entry of the library but `tmp/` and
+ *  `catalog.sqlite*` (`blobs/`, `sessions/`, `bikes/`, `AGENTS.md` and the
+ *  rest) one file at a time — a rename on the same volume, otherwise copy, verify,
  *  delete — so peak extra disk is one file, rebuilds the catalog at the
  *  destination, and only then writes `settings.json`. A file is removed from
  *  the old root only once its copy has verified; a failure stops there,

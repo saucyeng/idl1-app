@@ -266,6 +266,15 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Fixed
 
+- **Moving the library moves all of it [no-docs] (2026-12-05).** Settings > Data's "Move library
+  to…" (`move_data_dir`) moved only blobs, sessions, workbooks, tracks and profiles, and left
+  `bikes/`, `AGENTS.md`, `agent-gaps.md` and `inbox/` in the old folder, so after a move the rides
+  showed no bike data and `estimate-physics` could not run. It now moves every top-level entry of
+  the library folder the same way (a rename on one volume, otherwise copy, verify, delete), all
+  but `tmp/` and `catalog.sqlite*`, which stay behind as before; the catalog is still rebuilt at
+  the destination. A rerun after an interrupted move still accepts its own partial output. The
+  command's doc comment said the old folder was left in place; it now says the old folder is
+  emptied of everything that moved. Spec-during (C4 §1).
 - **Lap windows over camera and partial solver channels [no-docs] (2026-11-24).** A lap window
   over a fixed-rate channel stepped by its rate from the start of the ride. A channel that starts
   later (a linked camera's `Cam_*`, which starts where the clip does, or a solve over part of a

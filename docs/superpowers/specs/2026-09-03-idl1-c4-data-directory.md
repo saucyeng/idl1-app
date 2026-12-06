@@ -66,12 +66,14 @@ and never writes the bootstrap file. An empty-looking library is the
 failure this rule exists to prevent.
 
 **Moving the root (added 2026-09-10, ruling R196; amended R197: move, not
-copy).** `move_data_dir` (C3 §3.10) **moves** `blobs/`, `sessions/`,
-`workbooks/`, `tracks/` and `profiles/` to the new root one file at a
+copy; 2026-12-05: every entry, not five trees).** `move_data_dir` (C3
+§3.10) **moves** every top-level entry of `<data>` (`blobs/`, `sessions/`,
+`workbooks/`, `tracks/`, `profiles/`, `bikes/`, `inbox/`, `AGENTS.md`,
+`agent-gaps.md` and anything else there) to the new root one file at a
 time: a rename on the same volume, otherwise copy, verify (sha256 for
 blobs, size for the rest), then delete the source, so peak extra disk is
-one file. `tmp/`, `inbox/` contents and `catalog.sqlite*` are not moved;
-the catalog is rebuilt at the destination. The switch happens only after
+one file. Only `tmp/` and `catalog.sqlite*` are not moved; the catalog is
+rebuilt at the destination. The switch happens only after
 every file has verified; an interrupted move is resumed by running it
 again (verified files are skipped), and the old root's directories are
 removed only when empty. Because `catalog.sqlite` (and everything else) lives *inside*
