@@ -6,6 +6,14 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Bump rust: engine cleanup [no-docs] (2026-12-05).** No `Result<_, String>` is left in the
+  engine, library or CLI: recover's block readers return `CliError`, the CLI's import fold, the
+  catalog's workbook indexing and the solved-segment reader keep typed errors with the same
+  messages, and `write_camera_channels` returns `DerivedStoreError`. The engine builds without
+  warnings (the GPX importer's deprecated quick-xml call and a benchmark's unused imports). New
+  tests show a re-import, a same-bytes import, an importer-version regenerate and the index job
+  keep every user field in `session.json`. No behaviour change; regenerated references unchanged.
+  No spec change needed.
 - **App-side crates build without warnings [no-docs] (2026-12-05).** `idl1-transport`'s
   `BleTransport` and `WifiTransport` allow `async_fn_in_trait` (both are used through concrete
   types picked at compile time, never `dyn`, so the trait signatures stay as they are), and its

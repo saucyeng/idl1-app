@@ -1187,8 +1187,10 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
     - [ ] Sync settings between paired devices as an option (Isaac, 2026-11-25): rider name, units,
           solve-automatically, theme; not the data directory or anything machine-specific. Until
           then, copy `%APPDATA%\com.saucyeng.idl1\settings.json` by hand.
-    - [ ] Re-importing rewrites `session.json` with the index fields; check that a re-import can
-          never drop user fields (bike, notes, ignored laps, videos).
+    - [x] Re-importing rewrites `session.json` with the index fields; check that a re-import can
+          never drop user fields (bike, notes, ignored laps, videos). Checked 2026-12-05: none is
+          dropped; idl-library tests cover the rebuild, a same-bytes import, an importer-version
+          regenerate and the index job.
   - [ ] A ride whose import fails leaves a session.json with no data (the ride form saves notes
         for a ride that never imported); the import's memory check compares against half the RAM,
         not the memory free, so a short machine starts an import it cannot finish and the app is
