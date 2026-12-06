@@ -74,9 +74,7 @@ impl LinkView {
 
 /// What the rest of the app asks of a link actor.
 pub(crate) enum Intent {
-    /// Unpair: disconnect and end the actor. Nothing sends it outside tests
-    /// since `link_forget` was removed (2026-11-13); the actor still ends on it.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Unpair: disconnect and end the actor (`disconnect_device`).
     Stop,
     /// Start (`true`) or stop recording, whatever the link is doing.
     Record { start: bool, done: oneshot::Sender<Result<(), IpcError>> },
@@ -593,6 +591,66 @@ mod tests {
         let phases = views.lock().unwrap().clone();
         assert!(phases.contains(&LinkPhase::Ready), "{phases:?}");
         assert_eq!(phases.last(), Some(&LinkPhase::Forgotten));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn run_link_wait_ready_answers_with_the_connection_info_and_the_link_is_managed() {
+        // Arrange
+        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
+        let publish = |_v: LinkView| {};
+        let (tx, rx) = mpsc::unbounded_channel();
+        let (ready_tx, ready_rx) = oneshot::channel();
+        let _ = tx.send(Intent::WaitReady(ready_tx));
+
+        // Act
+        let actor = run_link("AA".into(), &connections, || async { Ok(reachable()) }, rx, &publish, &|| {}, timing());
+        let drive = async {
+            let info = ready_rx.await;
+            let managed = connections.lock().unwrap().contains_key("AA");
+            let _ = tx.send(Intent::Stop);
+            (info, managed)
+        };
+        let ((), (info, managed)) = tokio::join!(actor, drive);
+
+        // Assert
+        let info = info.expect("answered").expect("connected");
+        assert_eq!(info.device_id, "AA");
+        assert_eq!(info.firmware_version, "0.3.0");
+        assert!(info.connected);
+        assert!(managed);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn run_link_existing_managed_link_is_adopted_without_a_second_connect() {
+        // Arrange — a link someone else already made (a firmware push's own
+        // reconnect) is in the map before the actor starts.
+        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
+        let existing = Arc::new(tokio::sync::Mutex::new(reachable()));
+        connections.lock().unwrap().insert("AA".to_string(), existing.clone());
+        let connects = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let c = connects.clone();
+        let new_ble = move || {
+            c.fetch_add(1, Ordering::SeqCst);
+            async { Ok(reachable()) }
+        };
+        let publish = |_v: LinkView| {};
+        let (tx, rx) = mpsc::unbounded_channel();
+
+        // Act
+        let actor = run_link("AA".into(), &connections, new_ble, rx, &publish, &|| {}, timing());
+        let drive = async {
+            settle().await;
+            let same = connections.lock().unwrap().get("AA").is_some_and(|l| Arc::ptr_eq(l, &existing));
+            let _ = tx.send(Intent::Stop);
+            same
+        };
+        let ((), same) = tokio::join!(actor, drive);
+
+        // Assert — adopted, never replaced; Stop retires and closes it once.
+        assert_eq!(connects.load(Ordering::SeqCst), 0);
+        assert!(same);
+        assert!(connections.lock().unwrap().is_empty());
+        assert_eq!(existing.lock().await.disconnect_calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test(start_paused = true)]

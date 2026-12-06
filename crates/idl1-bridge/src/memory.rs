@@ -77,9 +77,8 @@ pub fn headroom_for(physical_bytes: u64) -> u64 {
 }
 
 /// This machine's budget ceiling `B_max`, bytes: [`ceiling_for`] its
-/// physical RAM. The one-shot checks ([`ensure_fits`]) compare against it;
-/// the session cache's ledger admits against [`MachineBudget::budget_now`],
-/// which is never more.
+/// physical RAM. The session cache's ledger admits against
+/// [`MachineBudget::budget_now`], which is never more.
 pub fn budget_bytes() -> u64 {
     ceiling_for(physical_memory_bytes())
 }
@@ -275,30 +274,13 @@ pub fn resource_exhausted(needed_bytes: u64, budget: u64, hint: &str) -> IpcErro
 /// `needed_bytes` with [`ESTIMATE_MARGIN`] applied — the figure every
 /// budget decision is actually made against.
 ///
-/// Its own function because the margin is now applied in two places that
-/// must agree: [`ensure_fits`]'s one-shot check, and the byte-counting
-/// reservation `session_cache::SessionCache::reserve` holds for a decode's
-/// duration (ruling R211.2). Saturating, so an absurd estimate clamps
-/// rather than wrapping to a small number that would pass.
+/// Applied by the byte-counting reservation
+/// `session_cache::SessionCache::reserve` holds for a decode's duration
+/// (ruling R211.2). Saturating, so an absurd estimate clamps rather than
+/// wrapping to a small number that would pass.
 pub fn with_estimate_margin(needed_bytes: u64) -> u64 {
     let (num, den) = ESTIMATE_MARGIN;
     needed_bytes.saturating_mul(num) / den
-}
-
-/// Refuses `needed_bytes` when it would not fit the budget with
-/// [`ESTIMATE_MARGIN`] applied, as [`IpcErrorKind::ResourceExhausted`].
-///
-/// `hint` names the work being sized ("decode channel IMU0_AccelX",
-/// "import 2026-09-07_09-43-52.idl0") and reaches the UI verbatim in
-/// `detail.hint`. `Ok(())` means the caller may proceed; it is not a
-/// reservation, and nothing here allocates.
-pub fn ensure_fits(needed_bytes: u64, hint: &str) -> Result<(), IpcError> {
-    let budget = budget_bytes();
-    let with_margin = with_estimate_margin(needed_bytes);
-    if with_margin > budget {
-        return Err(resource_exhausted(with_margin, budget, hint));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -395,46 +377,6 @@ mod tests {
 
         // Assert — any machine that can build this crate has at least 1 GB.
         assert!(total >= 1_000_000_000, "physical memory read back as {total} bytes");
-    }
-
-    #[test]
-    fn ensure_fits_an_allocation_far_under_the_budget_is_allowed() {
-        // Arrange
-        let needed = MIN_BUDGET_BYTES / 8;
-
-        // Act
-        let got = ensure_fits(needed, "decode channel Speed");
-
-        // Assert
-        assert!(got.is_ok());
-    }
-
-    #[test]
-    fn ensure_fits_an_allocation_past_the_ceiling_is_refused_as_resource_exhausted() {
-        // Arrange
-        let needed = budget_bytes() * 4;
-
-        // Act
-        let err = ensure_fits(needed, "decode session s1").unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::ResourceExhausted);
-        let detail = err.detail.unwrap();
-        assert_eq!(detail["hint"], "decode session s1");
-        assert!(detail["needed_bytes"].as_u64().unwrap() > detail["budget_bytes"].as_u64().unwrap());
-    }
-
-    #[test]
-    fn ensure_fits_applies_the_margin_so_an_estimate_just_under_the_budget_is_still_refused() {
-        // Arrange — 90 % of the budget, which the 5/4 margin lifts past it.
-        let budget = budget_bytes();
-        let needed = budget / 10 * 9;
-
-        // Act
-        let err = ensure_fits(needed, "raster").unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::ResourceExhausted);
     }
 
     #[test]

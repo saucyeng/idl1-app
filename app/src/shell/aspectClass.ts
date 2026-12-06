@@ -61,9 +61,3 @@ export function resolveAspectClass(widthPx: number, heightPx: number): AspectCla
   if (ratio >= WIDE_RATIO) return "wide";
   return "narrow";
 }
-
-/** Whether `raw` is one of {@link ASPECT_CLASSES} — the guard a restored
- *  `localStorage` document goes through before it is used as a key. */
-export function isAspectClass(raw: unknown): raw is AspectClass {
-  return typeof raw === "string" && (ASPECT_CLASSES as readonly string[]).includes(raw);
-}

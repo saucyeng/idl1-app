@@ -62,15 +62,6 @@ export interface HistogramResponse {
   bins: number;
 }
 
-/** `true` when `response` is the degenerate result C3 §3.6 documents: a
- *  window with no finite sample, a constant channel, or a `"width"` too wide
- *  to resolve a bin. Not an error — the chart shows an empty state. A named
- *  predicate rather than a `bins === 0` check scattered across callers, so
- *  every caller agrees on what "nothing to draw" means. */
-export function isEmptyHistogram(response: HistogramResponse): boolean {
-  return response.bins === 0;
-}
-
 /** Bins one channel's values over `window` (C3 §3.6, ruling R215 item 2).
  *  Settle-bound only (C3 §4) — never a hover/pan/zoom handler; the binning
  *  pass runs over every sample in the window, in the engine. */

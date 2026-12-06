@@ -4,7 +4,6 @@ import type { Window as SelectedWindow } from "../../../../ipc/workbook";
 import {
   binFrequencyHz,
   exceedsBinCap,
-  fftRequestEquals,
   fftRequestFor,
   frequencyAxisHz,
   MAX_FFT_BINS,
@@ -191,61 +190,6 @@ describe("frequencyAxisHz", () => {
     const axis = frequencyAxisHz(fft);
 
     expect(axis.length).toBe(0);
-  });
-});
-
-describe("fftRequestEquals", () => {
-  it("fftRequestEquals — two requests with identical fields — are equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean");
-    const b = fftRequestFor("fork_travel", 4096, segmentation, "mean");
-
-    expect(fftRequestEquals(a, b)).toBe(true);
-  });
-
-  it("fftRequestEquals — a different channelId — are not equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean");
-    const b = fftRequestFor("rear_travel", 4096, segmentation, "mean");
-
-    expect(fftRequestEquals(a, b)).toBe(false);
-  });
-
-  it("fftRequestEquals — a different window_size — are not equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean");
-    const b = fftRequestFor("fork_travel", 4096, { ...segmentation, windowSize: 2048 }, "mean");
-
-    expect(fftRequestEquals(a, b)).toBe(false);
-  });
-
-  it("fftRequestEquals — both null — are equal", () => {
-    expect(fftRequestEquals(null, null)).toBe(true);
-  });
-
-  it("fftRequestEquals — a different selected window — are not equal (a window selection change must refetch)", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean", lapWindow(1));
-    const b = fftRequestFor("fork_travel", 4096, segmentation, "mean", lapWindow(2));
-
-    expect(fftRequestEquals(a, b)).toBe(false);
-  });
-
-  it("fftRequestEquals — same window content on both sides (different object identity) — are equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean", lapWindow(1));
-    const b = fftRequestFor("fork_travel", 4096, segmentation, "mean", lapWindow(1));
-
-    expect(fftRequestEquals(a, b)).toBe(true);
-  });
-
-  it("fftRequestEquals — both windows null — are equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean", null);
-    const b = fftRequestFor("fork_travel", 4096, segmentation, "mean", null);
-
-    expect(fftRequestEquals(a, b)).toBe(true);
-  });
-
-  it("fftRequestEquals — one null, one not — are not equal", () => {
-    const a = fftRequestFor("fork_travel", 4096, segmentation, "mean");
-
-    expect(fftRequestEquals(a, null)).toBe(false);
-    expect(fftRequestEquals(null, a)).toBe(false);
   });
 });
 

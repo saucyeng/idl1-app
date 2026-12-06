@@ -213,17 +213,3 @@ export function isCellWaiting(status: CellStatus): boolean {
 export function isCellStale(status: CellStatus): boolean {
   return status === "stale";
 }
-
-/**
- * Whether {@link CellStatus} means this cell has nothing of its own on
- * screen yet, so the frame must reserve a slot the size the output will be
- * rather than collapsing to one line (the R250 spec's §1.1 defect: a cell
- * with no output rendered a one-line ellipsis, and the whole document
- * jumped when the first evaluation landed).
- *
- * `"stale"` is absent on purpose: a stale cell has its previous output
- * mounted underneath and needs no reserved slot.
- */
-export function needsPendingSlot(status: CellStatus): boolean {
-  return status === "queued" || status === "fetching" || status === "evaluating" || status === "idle" || status === "blocked";
-}

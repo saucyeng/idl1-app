@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { PeerLibrary, PeerStatus, Progress, SyncResult, SyncSelection } from "../../../ipc/sync";
 import {
   AUTO_SYNC_OPTIONS,
-  autoSyncLabel,
   buildPushSelection,
   visibleSelectedIds,
   describeBackendReason,
@@ -133,12 +132,6 @@ describe("onlinePeers / autoSync", () => {
 
   it("AUTO_SYNC_OPTIONS — order — is Off, Send new, Mirror", () => {
     const labels = AUTO_SYNC_OPTIONS.map((o) => o.label);
-
-    expect(labels).toEqual(["Off", "Send new", "Mirror"]);
-  });
-
-  it("autoSyncLabel — each rule — maps to its option label", () => {
-    const labels = (["off", "send_new", "mirror"] as const).map(autoSyncLabel);
 
     expect(labels).toEqual(["Off", "Send new", "Mirror"]);
   });

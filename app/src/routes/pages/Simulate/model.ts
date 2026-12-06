@@ -71,11 +71,6 @@ export const CAGE_LINKS: readonly [string, string][] = [
   ["upper_jockey", "lower_jockey"],
 ];
 
-/** The first required point not yet placed, or null when all are. */
-export function nextMissing(points: Record<string, P2>): PointSpec | null {
-  return POINTS.find((p) => !p.optional && points[p.key] === undefined) ?? null;
-}
-
 /** The nearest point within `radius` px of `at`, or null. */
 export function hitPoint(points: Record<string, P2>, at: P2, radius: number): string | null {
   let best: string | null = null;

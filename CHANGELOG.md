@@ -6,6 +6,19 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Dead code removed [no-docs] (2026-12-06).** In idl1-bridge: `connect_device_via` and its
+  three tests (`connect_device` goes through the link actor; two new link actor tests cover what
+  they asserted: Wait-ready answers with the connection info and the link is managed, and a link
+  already in the map is adopted, never replaced, and closed once on Stop), `memory::ensure_fits`
+  and its three tests (the session cache's reservation does the check), and
+  `colormap::normalize_to_colormap` (its test now runs against `colorize_with_bounds`).
+  `Intent::Stop` loses its `allow(dead_code)`: `disconnect_device` sends it. `import_file_via`
+  stays, as the test seam over the in-process import path. In app/src: the unused `turbo.ts`
+  (the colour ramp comes from Rust, R177) and `statusTiles.ts` (replaced by `moduleTiles.ts`)
+  modules, and helpers only their own tests called: `trackDims`, `defaultCanvas`, `bestLapMs`,
+  `liveImuStates`, `imuLiveLabel`, `formatGpsSats`, `needsPendingSlot`, `fftRequestEquals`,
+  `sessionTimeOf`, `autoSyncLabel`, `nextMissing`, `isAspectClass`, `sameClockSource`,
+  `isEmptyHistogram`. No behaviour change. No spec change needed.
 - **Geometry OCR fixture test ignored [no-docs] (2026-12-06).**
   `read_geometry_table_fixture_screenshot_large_long_setting` is `#[ignore]`d: Windows OCR
   reproducibly misreads the fixture (the Reach row label as "gee", the XL stack value dropped), so

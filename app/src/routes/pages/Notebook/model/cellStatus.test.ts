@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BlockedBy } from "./blockedCells";
-import { cellStatus, CELL_STATUSES, isCellStale, isCellWaiting, needsPendingSlot, type CellStatusInputs } from "./cellStatus";
+import { cellStatus, CELL_STATUSES, isCellStale, isCellWaiting, type CellStatusInputs } from "./cellStatus";
 
 /** A done cell — every test below changes exactly the signals it is about. */
 const DONE: CellStatusInputs = {
@@ -191,19 +191,5 @@ describe("isCellStale", () => {
     const evaluating = isCellStale("evaluating");
 
     expect(evaluating).toBe(false);
-  });
-});
-
-describe("needsPendingSlot", () => {
-  it("needsPendingSlot — each status — true only where the cell has nothing of its own on screen", () => {
-    const reserving = CELL_STATUSES.filter(needsPendingSlot);
-
-    expect([...reserving].sort()).toEqual(["blocked", "evaluating", "fetching", "idle", "queued"]);
-  });
-
-  it("needsPendingSlot — stale — false, since the previous output is still mounted", () => {
-    const reserving = needsPendingSlot("stale");
-
-    expect(reserving).toBe(false);
   });
 });

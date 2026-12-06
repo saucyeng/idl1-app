@@ -53,13 +53,6 @@ export function clockSourceFor(playing: boolean, masterCellId: string | null, at
   return { kind: "video", cellId: masterCellId, blobSha256: at.link.blob_sha256 };
 }
 
-/** Whether two clock sources are the same (a switch between them restarts
- *  the loop and, into `video`, starts the element). */
-export function sameClockSource(a: ClockSource, b: ClockSource): boolean {
-  if (a.kind === "raf" || b.kind === "raf") return a.kind === b.kind;
-  return a.cellId === b.cellId && a.blobSha256 === b.blobSha256;
-}
-
 /**
  * A presented frame's media time (s) as the session-relative µs the cursor
  * counts in: `session_time_s = video_time_s + offset_s` (C1 §6), rounded to

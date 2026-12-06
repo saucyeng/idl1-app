@@ -161,15 +161,3 @@ export function toDetailView(detail: SessionDetail, laps: LapSummary[]): DetailV
     laps: lapRows,
   };
 }
-
-/** The fastest ordinary, non-ignored lap's time, in ms — null when every
- *  lap is ignored, out or in, or none has a known `lapTimeMs` (never
- *  `Infinity`). */
-export function bestLapMs(laps: DetailView["laps"]): number | null {
-  let best: number | null = null;
-  for (const lap of laps) {
-    if (!countsForFastest(lap.kind, lap.ignored) || lap.lapTimeMs === null) continue;
-    if (best === null || lap.lapTimeMs < best) best = lap.lapTimeMs;
-  }
-  return best;
-}

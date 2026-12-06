@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SetupPx, SimRun } from "@/ipc/simulate";
 
-import { bikeTree, deleteVertex, groupColour, hitPoint, hitSegment, insertVertex, isPhotoPath, movePoint, newRoller, newSurface, nextMissing, parseCassette, playbackFrame, polyPoints, POINTS, runFrame } from "./model";
+import { bikeTree, deleteVertex, groupColour, hitPoint, hitSegment, insertVertex, isPhotoPath, movePoint, newRoller, newSurface, parseCassette, playbackFrame, polyPoints, POINTS, runFrame } from "./model";
 
 function run(): SimRun {
   // 3 frames, 2 nodes, 2 points (a wheel centre and a surface point), 1 wheel, 1 channel
@@ -25,19 +25,6 @@ function run(): SimRun {
 }
 
 describe("Simulate model", () => {
-  it("nextMissing — axles placed — asks for the main pivot next and skips optional points", () => {
-    // Arrange
-    const points = { rear_axle: [0, 0] as [number, number], front_axle: [10, 0] as [number, number] };
-
-    // Act
-    const next = nextMissing(points);
-    const all = nextMissing(Object.fromEntries(POINTS.filter((p) => !p.optional).map((p) => [p.key, [0, 0]])));
-
-    // Assert
-    expect(next?.key).toBe("main_pivot");
-    expect(all).toBeNull();
-  });
-
   it("hitPoint — a click near one point — finds the nearest within the radius and nothing outside it", () => {
     // Arrange
     const points = { a: [0, 0] as [number, number], b: [5, 0] as [number, number] };

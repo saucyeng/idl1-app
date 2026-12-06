@@ -351,47 +351,6 @@ async fn connect_via(ble: &mut impl BleTransport, device_id: &str) -> Result<Con
 /// `platform::PlatformBle`.
 pub(crate) type ConnectionMap<T> = StdMutex<HashMap<String, Arc<tokio::sync::Mutex<T>>>>;
 
-/// Transport-agnostic core of `connect_device`: connects `ble`, then inserts
-/// it into `connections` under `device_id`, replacing any existing entry —
-/// this task's own judgment call for the "already connected" edge case (C3
-/// §3.8 does not fix it): re-running `connect()` on a fresh transport and
-/// replacing is simpler than trying to read a still-fresh `ConnectionInfo`
-/// off an existing live connection, and matches "last caller wins" for a
-/// UI-driven Connect button. The outer lock is held only for the
-/// synchronous `insert`, never across an `.await`.
-///
-/// **Superseded-connection teardown (Task 7 lead ruling, review-task6
-/// note):** whether `btleplug`'s `Drop` tears down a GATT link on this
-/// platform is unverified, so a replaced entry's transport is explicitly
-/// `.disconnect()`ed here rather than left to drop — best effort: a
-/// disconnect failure on the *old* connection is logged and does not fail
-/// the new `connect_device` call, since the new connection already
-/// succeeded by this point.
-#[cfg(test)]
-async fn connect_device_via<T: BleTransport>(
-    connections: &ConnectionMap<T>,
-    mut ble: T,
-    device_id: &str,
-) -> Result<ConnectionInfo, IpcError> {
-    let info = ble.connect(device_id).await.map_err(IpcError::from)?;
-    platform::remember_name(device_id, &info.name);
-    let superseded = {
-        let mut map = connections.lock().unwrap();
-        map.insert(device_id.to_string(), Arc::new(tokio::sync::Mutex::new(ble)))
-    };
-    if let Some(old) = superseded {
-        if let Err(e) = old.lock().await.disconnect().await {
-            eprintln!("connect_device: disconnecting superseded connection for {device_id} failed (best effort, new connection is unaffected): {e}");
-        }
-    }
-    Ok(info.into())
-}
-
-/// Transport-agnostic core of `disconnect_device`: removes `device_id`'s
-/// entry from `connections` (dropping the outer lock immediately after), then
-/// disconnects it if one was present. Disconnecting an unconnected
-/// `device_id` is a no-op, `Ok(())` — never `not_found` (C3 §3.8's own
-/// wording).
 /// The transport-agnostic core of [`power_off_device`]: sends
 /// `CMD_POWER_OFF` over the managed link, then retires the link — the
 /// logger drops it as it shuts down.
@@ -438,6 +397,11 @@ pub async fn power_off_device(connections: tauri::State<'_, Connections>, device
     power_off_device_via(&connections.0, &device_id).await
 }
 
+/// Transport-agnostic core of `disconnect_device`: removes `device_id`'s
+/// entry from `connections` (dropping the outer lock immediately after), then
+/// disconnects it if one was present. Disconnecting an unconnected
+/// `device_id` is a no-op, `Ok(())` — never `not_found` (C3 §3.8's own
+/// wording).
 async fn disconnect_device_via<T: BleTransport>(
     connections: &ConnectionMap<T>,
     device_id: &str,
@@ -1665,80 +1629,6 @@ pub(crate) mod tests {
     fn btleplug_ble_is_send_required_for_arc_mutex_managed_connection_state() {
         fn assert_send<T: Send>() {}
         assert_send::<PlatformBle>();
-    }
-
-    #[tokio::test]
-    async fn connect_device_via_success_inserts_map_entry_and_returns_connection_info() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = StubBle {
-            connect_result: Ok(idl1_transport::ConnectionInfo {
-                device_id: "AA:BB".to_string(),
-                name: "IDL0-A3F2".to_string(),
-                firmware_version: "2.0.0".to_string(),
-                connected: true,
-            }),
-            ..Default::default()
-        };
-
-        // Act
-        let info = connect_device_via(&connections, ble, "AA:BB").await.unwrap();
-
-        // Assert
-        assert_eq!(info.device_id, "AA:BB");
-        assert_eq!(info.firmware_version, "2.0.0");
-        assert!(info.connected);
-        assert!(connections.lock().unwrap().contains_key("AA:BB"));
-    }
-
-    #[tokio::test]
-    async fn connect_device_via_called_twice_for_same_device_id_replaces_the_map_entry() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let make_ble = || StubBle {
-            connect_result: Ok(idl1_transport::ConnectionInfo {
-                device_id: "AA:BB".to_string(),
-                name: "IDL0-A3F2".to_string(),
-                firmware_version: "1.0.0".to_string(),
-                connected: true,
-            }),
-            ..Default::default()
-        };
-
-        // Act
-        connect_device_via(&connections, make_ble(), "AA:BB").await.unwrap();
-        connect_device_via(&connections, make_ble(), "AA:BB").await.unwrap();
-
-        // Assert — this task's own choice: replace, not error or ignore.
-        assert_eq!(connections.lock().unwrap().len(), 1);
-    }
-
-    #[tokio::test]
-    async fn connect_device_via_replacing_an_existing_entry_disconnects_the_superseded_stub() {
-        // Arrange — lead ruling (review-task6 note): explicit disconnect
-        // before dropping the superseded transport, since whether
-        // btleplug's `Drop` tears down the GATT link is unverified.
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let make_ble = || StubBle {
-            connect_result: Ok(idl1_transport::ConnectionInfo {
-                device_id: "AA:BB".to_string(),
-                name: "IDL0-A3F2".to_string(),
-                firmware_version: "1.0.0".to_string(),
-                connected: true,
-            }),
-            ..Default::default()
-        };
-        connect_device_via(&connections, make_ble(), "AA:BB").await.unwrap();
-        let first_entry = connections.lock().unwrap().get("AA:BB").unwrap().clone();
-
-        // Act
-        connect_device_via(&connections, make_ble(), "AA:BB").await.unwrap();
-
-        // Assert — the superseded (first) stub was disconnected once; the
-        // new one now in the map was not (it's still open).
-        assert_eq!(first_entry.lock().await.disconnect_calls.load(Ordering::SeqCst), 1);
-        let second_entry = connections.lock().unwrap().get("AA:BB").unwrap().clone();
-        assert_eq!(second_entry.lock().await.disconnect_calls.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]

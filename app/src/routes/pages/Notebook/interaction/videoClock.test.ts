@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SessionVideo } from "../../../../ipc/video";
 import type { ScannedCell } from "../model/cells";
 import type { VideoAtTime } from "../model/videoSpan";
-import { clockSourceFor, cursorSessionUs, masterVideoCellId, mediaTimeToSessionUs, sameClockSource, seekFor, sessionUsToS } from "./videoClock";
+import { clockSourceFor, cursorSessionUs, masterVideoCellId, mediaTimeToSessionUs, seekFor, sessionUsToS } from "./videoClock";
 
 function cell(kind: ScannedCell["kind"], id: string | null): ScannedCell {
   return { id, idRaw: id, kind, infoLine: kind, bodyRange: [0, 0], proseBeforeRange: null, proseAfterRange: null };
@@ -89,22 +89,6 @@ describe("clockSourceFor", () => {
 
     // Assert
     expect(source).toEqual({ kind: "raf" });
-  });
-
-  it("sameClockSource — raf/raf, same video, another chapter, raf/video — true, true, false, false", () => {
-    // Arrange
-    const video = { kind: "video" as const, cellId: "c", blobSha256: "a" };
-
-    // Act
-    const results = [
-      sameClockSource({ kind: "raf" }, { kind: "raf" }),
-      sameClockSource(video, { ...video }),
-      sameClockSource(video, { ...video, blobSha256: "b" }),
-      sameClockSource({ kind: "raf" }, video),
-    ];
-
-    // Assert
-    expect(results).toEqual([true, true, false, false]);
   });
 });
 

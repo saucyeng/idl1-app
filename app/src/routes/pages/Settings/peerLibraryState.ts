@@ -79,11 +79,6 @@ export const AUTO_SYNC_OPTIONS: readonly { value: AutoSync; label: string }[] = 
   { value: "mirror", label: "Mirror" },
 ];
 
-/** The menu label for an automatic rule. */
-export function autoSyncLabel(rule: AutoSync): string {
-  return AUTO_SYNC_OPTIONS.find((o) => o.value === rule)?.label ?? rule;
-}
-
 /** User-facing text for a rejected library or transfer call that leads with
  *  the backend's own reason (library tiers §4a: "show the backend reason"),
  *  e.g. "peer is still indexing". Anything without a `message` falls back to a

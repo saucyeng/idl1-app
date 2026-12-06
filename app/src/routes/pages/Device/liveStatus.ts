@@ -1,4 +1,4 @@
-import type { DeviceStatus, ImuState } from "../../../ipc/device";
+import type { DeviceStatus } from "../../../ipc/device";
 
 /**
  * Pure decision logic for the recording-only live status pane
@@ -12,52 +12,6 @@ import type { DeviceStatus, ImuState } from "../../../ipc/device";
  * "unknown," never zero.** `gps_sats: 0` (searching) and `gps_sats: null`
  * (line never sent) are different facts and must render differently.
  */
-
-/** The three per-IMU fields, in wire order (`imu0`/`imu1`/`imu2`). `null`
- *  means the device did not report that line — distinct from any reported
- *  state, including `"off"` (disabled in the loaded config). `status ===
- *  null` (no poll has returned yet) reads the same as three unreported
- *  lines; the caller distinguishes "not polled" from "polled, unreported"
- *  the same way `HeroCard`'s other fields already do, if it needs to. */
-export function liveImuStates(status: DeviceStatus | null): [ImuState | null, ImuState | null, ImuState | null] {
-  if (status === null) return [null, null, null];
-  return [status.imu0, status.imu1, status.imu2];
-}
-
-/** Text for {@link liveImuStates}'s per-sensor value: the reported state
- *  capitalised, or `"unavailable"` when unreported. Kept separate from
- *  `HeroCard`'s aggregate `IMU_LABEL` map because the per-sensor field's
- *  type includes `"off"`, which the aggregate field never reports. */
-export function imuLiveLabel(state: ImuState | null): string {
-  switch (state) {
-    case "ok":
-      return "OK";
-    case "partial":
-      return "Partial";
-    case "error":
-      return "Error";
-    case "absent":
-      return "Absent";
-    case "off":
-      return "Off";
-    case null:
-      return "unavailable";
-    default: {
-      const exhaustive: never = state;
-      throw new Error(`unhandled ImuState: ${String(exhaustive)}`);
-    }
-  }
-}
-
-/** GPS satellite count for the live pane, `"unavailable"` when the device
- *  did not report `GPSSats` at all. `0` (searching, GGA field 7) is a
- *  reported value and renders as `"0"` — easy to collapse into "unavailable"
- *  by accident since `0` is falsy in JS, which is exactly the mistake
- *  SPEC §7.3's absent-vs-zero rule forbids. */
-export function formatGpsSats(status: DeviceStatus | null): string {
-  const sats = status?.gps_sats ?? null;
-  return sats === null ? "unavailable" : String(sats);
-}
 
 /** Where {@link recordingDuration} got its value from. */
 export type DurationSource = "device" | "client" | "none";

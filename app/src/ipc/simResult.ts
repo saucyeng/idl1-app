@@ -41,11 +41,6 @@ export interface SimResult {
 const MAGIC = "IDLM";
 const DIMS: Record<TrackKind, number> = { xy: 2, xyz: 3, angle: 1, scalar: 1 };
 
-/** Numbers per sample of `kind`. */
-export function trackDims(kind: TrackKind): number {
-  return DIMS[kind];
-}
-
 /** Decodes `IDLM` v1 bytes.
  *
  *  @throws Error on bad magic, an unsupported version, an unknown track kind,

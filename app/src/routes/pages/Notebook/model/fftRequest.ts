@@ -152,41 +152,6 @@ export function frequencyAxisHz(fft: DecodedFft): Float64Array {
   return axis;
 }
 
-/** Content equality for a {@link SelectedWindow}, ignoring `colour` --
- *  recolouring a window is not fetch-relevant, mirrors
- *  `state/selection.ts`'s `windowKey`, which excludes it for the same
- *  reason. `null` compares equal only to `null`. */
-function selectedWindowEquals(a: SelectedWindow | null, b: SelectedWindow | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return a.session_id === b.session_id && JSON.stringify(a.span) === JSON.stringify(b.span);
-}
-
-/**
- * Pure "did anything fetch-relevant change" -- the `rasterFetchKeyEquals`
- * pattern (`model/rasterLayer.ts`), so a closure identity can never trigger
- * a refetch. `null` compares equal only to `null`. `window` is compared by
- * content (R117/R127): a selected window changing -- a different lap, a
- * redragged range, or a different session entirely -- must trigger a
- * refetch of the same channel's spectrum over the newly selected window.
- */
-export function fftRequestEquals(a: FftRequest | null, b: FftRequest | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return (
-    a.channelId === b.channelId &&
-    selectedWindowEquals(a.window, b.window) &&
-    a.averaging === b.averaging &&
-    a.params.window_size === b.params.window_size &&
-    a.params.hop_size === b.params.hop_size &&
-    a.params.window === b.params.window &&
-    a.params.detrend === b.params.detrend &&
-    a.params.scaling === b.params.scaling
-  );
-}
-
 /**
  * Host-side cap on a spectrum's bin count (R79 Q4, R80 Q2: 16384 -- roughly
  * a 32k-sample window, comfortably above every entry in the Properties

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ASPECT_CLASSES, isAspectClass, resolveAspectClass, ULTRAWIDE_RATIO, WIDE_RATIO } from "./aspectClass";
+import { resolveAspectClass, ULTRAWIDE_RATIO, WIDE_RATIO } from "./aspectClass";
 
 describe("resolveAspectClass — real monitor shapes", () => {
   it("resolveAspectClass — 3440x1440 (21:9) — ultrawide", () => {
@@ -79,19 +79,5 @@ describe("resolveAspectClass — a size that is not a measurement yet", () => {
     const cls = resolveAspectClass(1920, -1080);
 
     expect(cls).toBe("wide");
-  });
-});
-
-describe("isAspectClass", () => {
-  it("isAspectClass — every member of ASPECT_CLASSES — true", () => {
-    const all = ASPECT_CLASSES.map((cls) => isAspectClass(cls));
-
-    expect(all).toEqual([true, true, true]);
-  });
-
-  it("isAspectClass — a stale or hand-edited value — false", () => {
-    const results = [isAspectClass("tall"), isAspectClass(2.1), isAspectClass(null), isAspectClass(undefined)];
-
-    expect(results).toEqual([false, false, false, false]);
   });
 });

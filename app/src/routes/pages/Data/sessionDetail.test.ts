@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ChannelSummary, LapDetail, LapSummary, SessionDetail } from "../../../ipc/catalog";
-import { bestLapMs, toDetailView } from "./sessionDetail";
+import { toDetailView } from "./sessionDetail";
 
 /** A minimal, otherwise-valid `SessionDetail` — tests override only the
  *  fields they care about. */
@@ -162,34 +162,12 @@ describe("toDetailView", () => {
 
     expect(view.laps.map((l) => l.kind)).toEqual(["out", "normal", "in"]);
     expect(view.laps.map((l) => l.isReference)).toEqual([false, true, false]);
-    expect(bestLapMs(view.laps)).toBe(50_000);
   });
 
   it("toDetailView — a catalog-only lap — kind reads normal", () => {
     const view = toDetailView(baseDetail({ laps: [] }), [lapSummary({ lap_number: 4 })]);
 
     expect(view.laps[0].kind).toBe("normal");
-  });
-
-  it("bestLapMs — every lap ignored — returns null, not Infinity", () => {
-    const detail = baseDetail({
-      laps: [lapDetail({ lap_number: 1, lap_time_ms: 55_000 }), lapDetail({ lap_number: 2, lap_time_ms: 40_000 })],
-      ignored_lap_numbers: [1, 2],
-    });
-
-    const view = toDetailView(detail, []);
-
-    expect(bestLapMs(view.laps)).toBeNull();
-  });
-
-  it("bestLapMs — two valid laps — returns the smaller", () => {
-    const detail = baseDetail({
-      laps: [lapDetail({ lap_number: 1, lap_time_ms: 55_000 }), lapDetail({ lap_number: 2, lap_time_ms: 40_000 })],
-    });
-
-    const view = toDetailView(detail, []);
-
-    expect(bestLapMs(view.laps)).toBe(40_000);
   });
 
   it("toDetailView — a channel with nominal_rate_hz 0 — renders as an event channel (C1 §4.2), matching ChannelSummary.channel_kind", () => {

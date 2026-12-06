@@ -44,9 +44,9 @@ fn to_u8(v: f64) -> u8 {
 }
 
 /// Finds the finite min/max of `values`, or `(0.0, 0.0)` when none are finite
-/// (empty input or all-NaN/∞) — the shared "0/0" guard both
-/// [`normalize_to_colormap`] and the `*_raster_meta` functions in `raster.rs`
-/// use so the bounds-scan logic lives in exactly one place.
+/// (empty input or all-NaN/∞) — the shared "0/0" guard the raster builders
+/// and the `*_raster_meta` functions in `raster.rs` use so the bounds-scan
+/// logic lives in exactly one place.
 pub(crate) fn finite_bounds(values: &[f64]) -> (f64, f64) {
     let (mut mn, mut mx) = (f64::INFINITY, f64::NEG_INFINITY);
     for &v in values {
@@ -60,25 +60,6 @@ pub(crate) fn finite_bounds(values: &[f64]) -> (f64, f64) {
     } else {
         (mn, mx)
     }
-}
-
-// TODO(idl0): linear min-max only — log/percentile scaling for heavily-skewed
-// density counts (G11.8) is a deferred L6 display decision, not implemented here.
-/// Linearly normalises `values` to Turbo RGBA8 colours.
-///
-/// Non-finite values (NaN, ±∞) map to `turbo_rgba8`'s transparent `[0,0,0,0]`
-/// — this is how `raster.rs`'s `count == 0 → NaN` substitution becomes a
-/// transparent pixel. The min/max span is taken over the *finite* values only
-/// (`finite_bounds`), so substituted `NaN`s never widen the range.
-///
-/// Guards the degenerate case explicitly: an all-equal or empty finite span
-/// (`max == min`, including "no finite values at all") maps every finite
-/// value to `t = 0.0` — the LUT's zero-point *colour*, a visible flat colour,
-/// **not** transparency. Only `NaN` is transparent; this is a different rule
-/// from that one.
-pub fn normalize_to_colormap(values: &[f64]) -> Vec<[u8; 4]> {
-    let (mn, mx) = finite_bounds(values);
-    colorize_with_bounds(values, mn, mx)
 }
 
 /// Samples the Turbo ramp at `n` evenly spaced `t`, both endpoints included:
@@ -102,8 +83,11 @@ pub fn turbo_stops(n: usize) -> Vec<[u8; 4]> {
     (0..n).map(|i| turbo_rgba8(i as f64 / (n - 1) as f64)).collect()
 }
 
-/// Like [`normalize_to_colormap`], but against caller-supplied `(lo, hi)`
-/// bounds instead of scanning `values` for its own min/max.
+// TODO(idl0): linear min-max only — log/percentile scaling for heavily-skewed
+// density counts (G11.8) is a deferred L6 display decision, not implemented here.
+/// Linearly normalises `values` to Turbo RGBA8 colours against
+/// caller-supplied `(lo, hi)` bounds (usually [`finite_bounds`] of the
+/// source data).
 ///
 /// For a raster builder that rebins a larger source grid onto fewer output
 /// pixels (`raster.rs`'s spectrogram path, ledger R38), the bounds must come
@@ -114,9 +98,11 @@ pub fn turbo_stops(n: usize) -> Vec<[u8; 4]> {
 /// the shared mapping step both the meta function and the byte builder can
 /// call against the same bounds, so they can never disagree.
 ///
-/// Same NaN/degenerate rules as `normalize_to_colormap`: non-finite `v` is
-/// transparent; `hi <= lo` (an empty or all-equal span) maps every finite `v`
-/// to `t = 0.0`, a flat visible colour, not transparency.
+/// Non-finite values (NaN, ±∞) map to `turbo_rgba8`'s transparent
+/// `[0,0,0,0]` — this is how `raster.rs`'s `count == 0 → NaN` substitution
+/// becomes a transparent pixel. `hi <= lo` (an empty or all-equal span) maps
+/// every finite `v` to `t = 0.0`, the LUT's zero-point colour: a flat visible
+/// colour, **not** transparency.
 pub(crate) fn colorize_with_bounds(values: &[f64], lo: f64, hi: f64) -> Vec<[u8; 4]> {
     let range = hi - lo;
     values
@@ -226,12 +212,13 @@ mod tests {
     }
 
     #[test]
-    fn normalize_to_colormap_all_equal_input_is_one_flat_colour_no_panic() {
+    fn colorize_with_bounds_all_equal_input_is_one_flat_colour_no_panic() {
         // Arrange — a constant, non-empty input.
         let values = vec![5.0, 5.0, 5.0];
+        let (lo, hi) = finite_bounds(&values);
 
         // Act
-        let colours = normalize_to_colormap(&values);
+        let colours = colorize_with_bounds(&values, lo, hi);
 
         // Assert — every pixel the LUT's zero-point colour, all identical, no panic.
         assert_eq!(colours.len(), 3);

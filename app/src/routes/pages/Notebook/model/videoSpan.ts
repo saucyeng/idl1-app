@@ -25,11 +25,6 @@ export function videoSessionSpan(link: VideoLink): VideoSessionSpan {
   return { startS: link.offset_s, endS: link.offset_s + link.duration_s };
 }
 
-/** Session time, s, of video time `videoTimeS` (s) in `link`. */
-export function sessionTimeOf(link: VideoLink, videoTimeS: number): number {
-  return videoTimeS + link.offset_s;
-}
-
 /** Video time, s, of session time `sessionTimeS` (s) in `link`. Not clamped:
  *  a value outside `[0, duration_s)` means the instant is outside this file. */
 export function videoTimeOf(link: VideoLink, sessionTimeS: number): number {

@@ -9,7 +9,6 @@ import {
   linkProgressText,
   nudgedOffsetS,
   playbackErrorText,
-  sessionTimeOf,
   steppedVideoTimeS,
   videoAspect,
   videoAtSessionTime,
@@ -36,20 +35,18 @@ function video(overrides: Partial<SessionVideo> = {}): SessionVideo {
   };
 }
 
-describe("videoSessionSpan / sessionTimeOf / videoTimeOf", () => {
-  it("offset 10 s, duration 100 s — span [10, 110) and the two conversions invert each other", () => {
+describe("videoSessionSpan / videoTimeOf", () => {
+  it("offset 10 s, duration 100 s — span [10, 110) and video time is session time less the offset", () => {
     // Arrange
     const link = video();
 
     // Act
     const span = videoSessionSpan(link);
-    const session = sessionTimeOf(link, 5);
-    const back = videoTimeOf(link, session);
+    const videoS = videoTimeOf(link, 15);
 
     // Assert
     expect(span).toEqual({ startS: 10, endS: 110 });
-    expect(session).toBe(15);
-    expect(back).toBe(5);
+    expect(videoS).toBe(5);
   });
 });
 

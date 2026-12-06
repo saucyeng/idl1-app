@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DeviceStatus } from "../../../ipc/device";
-import { formatGpsSats, imuLiveLabel, liveImuStates, recordingDuration } from "./liveStatus";
+import { recordingDuration } from "./liveStatus";
 
 /** A `DeviceStatus` with every field `null`/`false`, overridden per test. */
 function statusWith(fields: Partial<DeviceStatus>): DeviceStatus {
@@ -31,87 +31,6 @@ function statusWith(fields: Partial<DeviceStatus>): DeviceStatus {
     ...fields,
   };
 }
-
-describe("liveImuStates", () => {
-  it("liveImuStates — status is null (no poll yet) — three unavailable slots", () => {
-    // Arrange / Act
-    const result = liveImuStates(null);
-
-    // Assert
-    expect(result).toEqual([null, null, null]);
-  });
-
-  it("liveImuStates — a mix of reported and unreported sensors — passed through unchanged", () => {
-    // Arrange
-    const status = statusWith({ imu0: "ok", imu1: null, imu2: "off" });
-
-    // Act
-    const result = liveImuStates(status);
-
-    // Assert
-    expect(result).toEqual(["ok", null, "off"]);
-  });
-});
-
-describe("imuLiveLabel", () => {
-  it.each([
-    ["ok", "OK"],
-    ["partial", "Partial"],
-    ["error", "Error"],
-    ["absent", "Absent"],
-    ["off", "Off"],
-    [null, "unavailable"],
-  ] as const)("imuLiveLabel(%s) — renders %s", (state, expected) => {
-    // Arrange / Act
-    const result = imuLiveLabel(state);
-
-    // Assert
-    expect(result).toBe(expected);
-  });
-});
-
-describe("formatGpsSats", () => {
-  it("formatGpsSats — status is null (no poll yet) — unavailable", () => {
-    // Arrange / Act
-    const result = formatGpsSats(null);
-
-    // Assert
-    expect(result).toBe("unavailable");
-  });
-
-  it("formatGpsSats — gps_sats is null (device did not report the line) — unavailable, not \"0\"", () => {
-    // Arrange
-    const status = statusWith({ gps_sats: null });
-
-    // Act
-    const result = formatGpsSats(status);
-
-    // Assert
-    expect(result).toBe("unavailable");
-  });
-
-  it("formatGpsSats — gps_sats is 0 (searching, a reported value) — \"0\", not unavailable", () => {
-    // Arrange
-    const status = statusWith({ gps_sats: 0 });
-
-    // Act
-    const result = formatGpsSats(status);
-
-    // Assert
-    expect(result).toBe("0");
-  });
-
-  it("formatGpsSats — gps_sats is a positive count — the count as a string", () => {
-    // Arrange
-    const status = statusWith({ gps_sats: 7 });
-
-    // Act
-    const result = formatGpsSats(status);
-
-    // Assert
-    expect(result).toBe("7");
-  });
-});
 
 describe("recordingDuration", () => {
   it("recordingDuration — device reports logging_elapsed_s — device source, seconds converted to ms", () => {

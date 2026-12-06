@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isEmptyHistogram, MAX_HISTOGRAM_BINS, type HistogramResponse } from "./histogram";
+import { MAX_HISTOGRAM_BINS, type HistogramResponse } from "./histogram";
 import type { Window } from "./workbook";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -40,24 +40,6 @@ describe("fetchHistogram", () => {
 
     // Assert
     expect(invoke).toHaveBeenLastCalledWith("fetch_histogram", expect.objectContaining({ params }));
-  });
-});
-
-describe("isEmptyHistogram", () => {
-  it("isEmptyHistogram — the degenerate result — is empty", () => {
-    // Assert
-    expect(isEmptyHistogram({ bin_edges: [], counts: [], values: [], total: 0, bins: 0 })).toBe(true);
-  });
-
-  it("isEmptyHistogram — a one-bin result with no samples in it — is not empty (bins, not total, decides)", () => {
-    // Assert — a window whose only bin is empty still has a drawable axis;
-    // C3 §3.6's degenerate case is `bins === 0`, not `total === 0`.
-    expect(isEmptyHistogram({ bin_edges: [0, 1], counts: [0], values: [0], total: 0, bins: 1 })).toBe(false);
-  });
-
-  it("isEmptyHistogram — an ordinary result — is not empty", () => {
-    // Assert
-    expect(isEmptyHistogram(response())).toBe(false);
   });
 });
 

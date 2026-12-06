@@ -188,8 +188,3 @@ export function writeCanvasLayout(markdown: string, layout: CanvasLayout | null)
   const after = new TextDecoder().decode(bytes.subarray(fm.end));
   return before + lines.join(newline) + after;
 }
-
-/** The canvas a workbook with none starts from: the video cell full frame (spec §6). */
-export function defaultCanvas(videoCellId: string | null): CanvasLayout {
-  return { size: "16:9", theme: "overlay", cells: videoCellId === null ? {} : { [videoCellId]: { x: 0, y: 0, w: 1, h: 1, z: 0 } } };
-}
