@@ -1121,6 +1121,9 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           session` and the status still says "done". Say "pick a ride in Data" once, not per line.
           Done 2026-12-05: such a math cell is idle (one "No session selected" line, not counted);
           the toolbar's "No session — pick one in Data" is the once.
+          2026-12-06: a cell mixing ride-free definitions (`g = 9.81`) with channel ones shows those
+          and one "No session selected" line in place of the rest, still not counted. Report and
+          paper need nothing: with no ride they have no window sections, so no math output shows.
     - [x] Export file names use local time (2026-11-23).
     - [ ] Opening an overlay workbook evaluates every definition over the whole ride
           (`open_readout` is over `span: session`, for whole-ride gauge ranges): minutes on a

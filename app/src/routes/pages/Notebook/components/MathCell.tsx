@@ -1,5 +1,7 @@
 import type { CellDefResult, CellOutput, IpcError } from "../../../../ipc/workbook";
+import { cellStateLine } from "../model/cellStateLine";
 import { defValueText } from "../model/defValueText";
+import type { MathAwaitingRow } from "../model/mathAwaitsSelection";
 import { formatRate, formatUnit } from "../model/unitText";
 
 /** Renders one `IpcError` as plain text — `kind: message`, never a raw stack (CLAUDE.md §5). */
@@ -50,6 +52,9 @@ function DefRow({ def }: { def: CellDefResult }) {
   );
 }
 
+/** The idle state's line, read from the one place that words it. */
+const IDLE_LINE = cellStateLine({ status: "idle", decodeFraction: null, decodingChannel: null, blockedBy: null, elapsedMs: null })?.text ?? "";
+
 /** Renders one `math`-kind `CellOutput` (C3 §3.4): every definition's
  *  `HostChannelRef` summary or per-definition error, plus the cell's own
  *  `errors` (structural problems that never made it into `defs` at all —
@@ -62,8 +67,24 @@ function DefRow({ def }: { def: CellDefResult }) {
  *  window's own `eval_workbook_v2` result (ruling R131 Q1: this component
  *  has never read any other window's), so ruling R132 requires saying
  *  which window when more than one is selected — the reading stays, the
- *  silence does not. */
-export default function MathCell({ output, windowNote = null }: { output: CellOutput; windowNote?: string | null }) {
+ *  silence does not.
+ *
+ *  `rows` (`model/mathAwaitsSelection.ts`'s `mathRowsAwaitingSelection`)
+ *  replaces `output.defs` for a cell waiting on a ride while some of its
+ *  definitions need none: those draw as usual, and its one
+ *  `awaitingSelection` row draws the idle state's own "No session
+ *  selected" line (`model/cellStateLine.ts`), in place of the
+ *  channel-bound definitions. Omitted, every definition draws. */
+export default function MathCell({
+  output,
+  windowNote = null,
+  rows,
+}: {
+  output: CellOutput;
+  windowNote?: string | null;
+  rows?: readonly MathAwaitingRow[];
+}) {
+  const shown: readonly MathAwaitingRow[] = rows ?? output.defs.map((def, index) => ({ kind: "def", def, index }));
   return (
     <div className="math-cell">
       {windowNote !== null && <div className="math-cell-window-note">Showing {windowNote}</div>}
@@ -76,9 +97,15 @@ export default function MathCell({ output, windowNote = null }: { output: CellOu
           ))}
         </ul>
       )}
-      {output.defs.map((def, i) => (
-        <DefRow key={`${def.name}-${i}`} def={def} />
-      ))}
+      {shown.map((row) =>
+        row.kind === "def" ? (
+          <DefRow key={`${row.def.name}-${row.index}`} def={row.def} />
+        ) : (
+          <div key="awaiting-selection" className="math-cell-awaiting" role="status">
+            {IDLE_LINE}
+          </div>
+        ),
+      )}
     </div>
   );
 }

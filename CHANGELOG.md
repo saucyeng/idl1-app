@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **No ride selected: a math cell's ride-free definitions still show [no-docs] (2026-12-06).**
+  A math cell mixing definitions that need no ride (`g = 9.81`) with channel references used to
+  wait whole behind the Notebook's idle line. It now draws those definitions as usual, with one
+  "No session selected" line in place of the channel-bound ones (`mathRowsAwaitingSelection` in
+  `model/mathAwaitsSelection.ts`; `CellFrame` draws no overlay over it), and is still not
+  counted as done. A cell whose definitions are all channel-bound is unchanged.
 - **Dead code removed [no-docs] (2026-12-06).** In idl1-bridge: `connect_device_via` and its
   three tests (`connect_device` goes through the link actor; two new link actor tests cover what
   they asserted: Wait-ready answers with the connection info and the link is managed, and a link

@@ -178,7 +178,7 @@ import { extractChannelCalls, extractSpectrumCalls } from "./model/jsCellCalls";
 import { jsCellNote, primaryWindowNote } from "./model/jsCellNote";
 import { blockedCells, blockedEdgeIds, blockedNodes, failingNodes } from "./model/blockedCells";
 import { evalSummaryOf } from "./model/evalSummary";
-import { mathAwaitsSelection } from "./model/mathAwaitsSelection";
+import { mathAwaitsSelection, mathRowsAwaitingSelection } from "./model/mathAwaitsSelection";
 import { computeNodeEvalViews } from "./model/graphEvalView";
 import { clearEvalSummary, publishEvalSummary, useOpenMathsRequests } from "../../../shell/evalStatus";
 import { buildGraphModel, definitionCellIds } from "./model/graphModel";
@@ -5262,6 +5262,10 @@ export default function NotebookPage() {
               legend={cell.id !== null ? (cellLegends.get(cell.id) ?? undefined) : undefined}
               onOpenProperties={cell.id !== null ? () => openCellIn(cell.id as string, "properties") : undefined}
               onTidyInGraph={cell.id !== null ? () => openCellIn(cell.id as string, "graph") : undefined}
+              /* A waiting math cell with ride-free definitions draws its own
+                 "No session selected" line in place of the rest
+                 (`CellList`, `model/mathAwaitsSelection.ts`). */
+              stateLineInChildren={cell.id !== null && mathRowsAwaitingSelection(primaryOutputs.get(cell.id), windows.length > 0) !== null}
             >
               {output}
               {/* Medium layout (decision 29): the editor sits inline, under

@@ -138,6 +138,13 @@ export interface CellFrameProps {
   /** Frames this cell in the maths graph — the context menu's "Tidy in
    *  graph" item. `undefined` omits the item. */
   onTidyInGraph?: () => void;
+  /** Whether `children` draws this cell's state line itself, so the frame
+   *  draws no overlay over it: a waiting math cell showing its ride-free
+   *  definitions with its own "No session selected" line in place of the
+   *  rest (`model/mathAwaitsSelection.ts`'s `mathRowsAwaitingSelection`),
+   *  where a centred overlay would sit on top of those definitions.
+   *  Optional, defaulting to `false`. */
+  stateLineInChildren?: boolean;
   /** This cell's already-rendered output — `CellList.tsx`'s per-kind
    *  renderer (`MathCell`/`TableCell`/the injected `renderJsCell`) or its
    *  pending placeholder. `CellFrame` only adds the selection chrome
@@ -387,6 +394,7 @@ export default function CellFrame({
   legend,
   onOpenProperties,
   onTidyInGraph,
+  stateLineInChildren = false,
   children,
 }: CellFrameProps) {
   const kicker = `${cell.kind.toUpperCase()} · ${String(index + 1).padStart(2, "0")}`;
@@ -397,7 +405,7 @@ export default function CellFrame({
   // in both chromes. The clock lives in the hook; every rule about what the
   // line reads is in `model/cellStateLine.ts`.
   const elapsedMs = useElapsedWhile(isCellWaiting(status));
-  const stateLine = cellStateLine({ status, decodeFraction, decodingChannel, blockedBy, elapsedMs });
+  const stateLine = stateLineInChildren ? null : cellStateLine({ status, decodeFraction, decodingChannel, blockedBy, elapsedMs });
 
   function handleToggleCode(e: MouseEvent): void {
     e.stopPropagation();

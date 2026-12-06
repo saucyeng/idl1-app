@@ -273,8 +273,15 @@
 /* The cell's own notes and structural errors are not definitions: they span
  * both tracks rather than sitting in the label column. */
 .cell-list .math-cell-window-note,
-.cell-list .math-cell-errors {
+.cell-list .math-cell-errors,
+.cell-list .math-cell-awaiting {
   grid-column: 1 / -1;
+}
+
+/* The one "No session selected" line a waiting cell draws in place of its
+ * channel-bound definitions, in the frame's own idle-line colour. */
+.cell-list .math-cell-awaiting {
+  color: var(--fg-dim);
 }
 
 .cell-list .math-cell-def {

@@ -5,7 +5,7 @@ import type { ProseBlock as ProseBlockData } from "../model/proseBlocks";
 import type { ScannedCell, ScannedDoc } from "../model/cells";
 import CellPendingSlot from "./CellPendingSlot";
 import MathCell from "./MathCell";
-import { mathAwaitsSelection } from "../model/mathAwaitsSelection";
+import { mathAwaitsSelection, mathRowsAwaitingSelection } from "../model/mathAwaitsSelection";
 import TableCell from "./TableCell";
 import type { LapTimeLookup } from "../model/lapTable";
 import ProseBlock from "./ProseBlock";
@@ -177,11 +177,16 @@ export default function CellList({
         // A video cell has nothing to evaluate (C2 §2.1: no host variable,
         // no output): it renders from the scan as soon as it has an id,
         // rather than waiting on a `CellOutput`.
+        // A waiting math cell that also has ride-free definitions draws
+        // those, with one "No session selected" line for the rest.
+        const awaitingRows = mathRowsAwaitingSelection(output, !noSelection);
         const rendered =
           sessionTable !== null ? (
             sessionTable
           ) : cell.kind === "video" && cell.id !== null && renderVideoCell !== undefined ? (
             renderVideoCell(cell.id)
+          ) : output !== undefined && awaitingRows !== null ? (
+            <MathCell output={output} rows={awaitingRows} />
           ) : output === undefined || mathAwaitsSelection(output, !noSelection) ? (
             // A math cell that can only say "no ride" keeps its reserved
             // slot, and `CellFrame` draws the idle line over it once.
