@@ -178,6 +178,7 @@ import { extractChannelCalls, extractSpectrumCalls } from "./model/jsCellCalls";
 import { jsCellNote, primaryWindowNote } from "./model/jsCellNote";
 import { blockedCells, blockedEdgeIds, blockedNodes, failingNodes } from "./model/blockedCells";
 import { evalSummaryOf } from "./model/evalSummary";
+import { mathAwaitsSelection } from "./model/mathAwaitsSelection";
 import { computeNodeEvalViews } from "./model/graphEvalView";
 import { clearEvalSummary, publishEvalSummary, useOpenMathsRequests } from "../../../shell/evalStatus";
 import { buildGraphModel, definitionCellIds } from "./model/graphModel";
@@ -4396,8 +4397,11 @@ export default function NotebookPage() {
     if (cell.id === null) return cellStatus({ ...base, hasOutput: false });
 
     // A video cell has nothing to evaluate (C2 §2.1): it is ready as soon
-    // as it has an id, never waiting on a `CellOutput`.
-    const hasOutput = cell.kind === "video" || primaryOutputs.has(cell.id);
+    // as it has an id, never waiting on a `CellOutput`. A math cell whose
+    // only failures are channels with no ride selected has nothing to show
+    // either (`model/mathAwaitsSelection.ts`): it reads as idle, not done.
+    const output = primaryOutputs.get(cell.id);
+    const hasOutput = cell.kind === "video" || (output !== undefined && !mathAwaitsSelection(output, windows.length > 0));
     return cellStatus({
       ...base,
       hasOutput,

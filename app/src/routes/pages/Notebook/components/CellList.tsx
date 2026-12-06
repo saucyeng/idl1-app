@@ -5,6 +5,7 @@ import type { ProseBlock as ProseBlockData } from "../model/proseBlocks";
 import type { ScannedCell, ScannedDoc } from "../model/cells";
 import CellPendingSlot from "./CellPendingSlot";
 import MathCell from "./MathCell";
+import { mathAwaitsSelection } from "../model/mathAwaitsSelection";
 import TableCell from "./TableCell";
 import type { LapTimeLookup } from "../model/lapTable";
 import ProseBlock from "./ProseBlock";
@@ -181,7 +182,9 @@ export default function CellList({
             sessionTable
           ) : cell.kind === "video" && cell.id !== null && renderVideoCell !== undefined ? (
             renderVideoCell(cell.id)
-          ) : output === undefined ? (
+          ) : output === undefined || mathAwaitsSelection(output, !noSelection) ? (
+            // A math cell that can only say "no ride" keeps its reserved
+            // slot, and `CellFrame` draws the idle line over it once.
             <CellPendingSlot kind={cell.kind} />
           ) : output.kind === "math" ? (
             <MathCell output={output} windowNote={windowNote} />

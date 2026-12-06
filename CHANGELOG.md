@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **No ride selected: one line per math cell, not one per definition [no-docs] (2026-12-05).**
+  With nothing selected, a math cell whose definitions fail only because their channels have no
+  ride to read from shows the Notebook's existing no-session state (its reserved slot and "No
+  session selected") instead of `math_unknown_channel ... not in this session` on every line, and
+  it is no longer counted as done in the status bar. A cell with any other failure still shows it.
+  No spec change needed.
 - **Workbook indexing errors stay typed [no-docs] (2026-12-05).** After a workbook save, the
   bridge's catalog upsert (`index_workbook_after_write`) no longer folds the file, catalog-open
   and upsert errors into a `Result<(), String>`; each step logs its own typed error with the same
