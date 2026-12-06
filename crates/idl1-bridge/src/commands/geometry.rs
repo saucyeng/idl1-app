@@ -284,9 +284,11 @@ mod tests {
         // Act
         let t = read_geometry_table(Some(png), None).unwrap();
         let lg: std::collections::BTreeMap<_, _> = t.for_size(2, 1).into_iter().collect();
+        // the size labels come back as read, and Windows OCR's case varies ("sM")
+        let sizes: Vec<String> = t.sizes.iter().map(|s| s.to_ascii_uppercase()).collect();
 
         // Assert
-        assert_eq!(t.sizes, ["SM", "MD", "LG", "XL"]);
+        assert_eq!(sizes, ["SM", "MD", "LG", "XL"]);
         assert_eq!(lg.get("geometry.head_angle_deg"), Some(&63.5));
         assert_eq!(lg.get("geometry.stack_mm"), Some(&645.0));
         assert_eq!(lg.get("geometry.reach_mm"), Some(&480.0));

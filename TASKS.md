@@ -1103,6 +1103,11 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           supported on the GT Force.
     - [ ] `read_geometry_table_fixture_screenshot_large_long_setting` fails locally: Windows OCR reads
           the size "SM" as "sM" (2026-11-26; CI runs on Ubuntu and does not see it).
+          2026-12-05: the test now compares size labels case-insensitively (the parser already
+          matches them that way and keeps the label as read). Still red on this machine for a
+          different reason: the OCR reads the row label "Reach" as "gee", so that row gets no key,
+          and drops the XL stack value (the Stack row reads 618, 627, 645 and nothing). Fixing that is an
+          OCR pipeline change (cell preprocessing or a label fallback), a decision, not a test fix.
     - [ ] `workbook data` takes no time window or definition filter: one 10 s question returned 2 GB.
     - [x] A workbook written for one ride opens on it: C2 §1 `opens_on` (Isaac, 2026-11-24).
           Next: `workbook eval` could default `--session`/`--main-lap` from it.

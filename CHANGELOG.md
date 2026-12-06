@@ -6,6 +6,10 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Geometry OCR test ignores the size label's case [no-docs] (2026-12-05).** The Windows-only
+  test `read_geometry_table_fixture_screenshot_large_long_setting` compares the sizes it reads
+  upper-cased, since Windows OCR reads "SM" as "sM" and the parser keeps labels as read. Test only;
+  the test still fails locally on an OCR misread of the Reach row (TASKS). No spec change needed.
 - **Sync progress names the peer [no-docs] (2026-12-05).** The Sync section's progress line
   reads "Syncing with DESKTOP-PIT — blobs" with the paired peer's name, not its id; a peer with no
   name (or not in the paired list) still shows its id. No spec change needed.
