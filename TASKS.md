@@ -1146,8 +1146,9 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           announcing itself as Online, so pairing and syncing from the new PC failed and only the
           other direction worked. Say "reachable one way: start the sync from DESKTOP-…" instead of
           the generic "check that both devices are on the same network".
-    - [ ] The progress line names the peer by id (`Syncing with ba8c16b3-…`), not by its name; the
-          Data page's Sync button only opens the panel.
+    - [x] The progress line names the peer by id (`Syncing with ba8c16b3-…`), not by its name
+          (2026-12-05: the paired peer's name, else the id).
+    - [ ] The Data page's Sync button only opens the panel.
     - [ ] `drive.mjs update` should refuse while a sync, import or solve runs.
     - [ ] Videos did not come across: 3 sessions link a video (the 11/21 helmet clip `GX010177.MP4`,
           2.2 GB) and none of the video blobs arrived, with no message. Both ends are desktops, which

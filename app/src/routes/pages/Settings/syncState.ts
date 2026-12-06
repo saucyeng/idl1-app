@@ -181,6 +181,18 @@ export function syncStateReducer(state: SyncState, action: SyncAction): SyncStat
   }
 }
 
+/** Names the peer a running sync is with, for the Sync section's progress
+ *  line: the paired peer's display name when it is known and not blank,
+ *  else its id (the same fallback the "Nearby devices" list uses).
+ *
+ * @param peers - The paired peers currently listed ({@link SyncState.peers}).
+ * @param peerId - The peer the running `sync_now` targets.
+ * @returns The text to show for that peer. */
+export function peerDisplayName(peers: readonly PeerRow[], peerId: string): string {
+  const name = peers.find((peer) => peer.peer_id === peerId)?.name.trim();
+  return name ? name : peerId;
+}
+
 /** Describes a `sync_now` result in one sentence for the Sync section, e.g.
  *  "12 blobs, 3 workbooks merged, 2 sessions, 1 track updated, 1 conflict
  *  cell". A non-zero `conflicts` reads as something to go resolve, not as a

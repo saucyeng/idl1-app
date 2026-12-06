@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   describeSyncResult,
+  peerDisplayName,
   syncStateReducer,
   type SyncState,
 } from "./syncState";
@@ -146,6 +147,39 @@ describe("syncStateReducer", () => {
       total: null,
       phase: "manifest",
     });
+  });
+
+  it("peerDisplayName — a paired peer with a name — the name, not the id", () => {
+    // Arrange
+    const peers = [peer({ peer_id: "ba8c16b3-0000", name: "DESKTOP-PIT" })];
+
+    // Act
+    const label = peerDisplayName(peers, "ba8c16b3-0000");
+
+    // Assert
+    expect(label).toBe("DESKTOP-PIT");
+  });
+
+  it("peerDisplayName — a peer not in the paired list — the id", () => {
+    // Arrange
+    const peers = [peer({ peer_id: "other", name: "Pit Tablet" })];
+
+    // Act
+    const label = peerDisplayName(peers, "ba8c16b3-0000");
+
+    // Assert
+    expect(label).toBe("ba8c16b3-0000");
+  });
+
+  it("peerDisplayName — a paired peer with a blank name — the id", () => {
+    // Arrange
+    const peers = [peer({ peer_id: "ba8c16b3-0000", name: "  " })];
+
+    // Act
+    const label = peerDisplayName(peers, "ba8c16b3-0000");
+
+    // Assert
+    expect(label).toBe("ba8c16b3-0000");
   });
 
   it("describeSyncResult — conflicts 0, no session/track/profile activity — the summary says merged cleanly", () => {

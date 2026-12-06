@@ -24,7 +24,7 @@ import { normalizePairCode } from "./pairCode";
 import type { PrefsStore } from "./prefsStore";
 import type { RouteId } from "../../types";
 import { startPeerAppearedWatch, startSyncStatusPoll, type PeerAppearedWatchDeps, type SyncStatusPollDeps } from "./syncPoll";
-import { describeSyncResult, syncStateReducer, type SyncState } from "./syncState";
+import { describeSyncResult, peerDisplayName, syncStateReducer, type SyncState } from "./syncState";
 import {
   onPeerAppeared,
   pairPeer,
@@ -443,7 +443,7 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
 
         {state.running ? (
           <p className="font-mono text-xs text-fg-dim">
-            Syncing with {state.running.peerId} — {state.running.phase}
+            Syncing with {peerDisplayName(state.peers, state.running.peerId)} —{state.running.phase}
             {state.running.total !== null
               ? ` (${state.running.done}/${state.running.total})`
               : ` (${state.running.done})`}
