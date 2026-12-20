@@ -1158,6 +1158,10 @@ importer, keeping every human-owned field of `session.json` (`venue_name`,
 notes, tags, `timestamp_source: "user"` values, track visits) and
 re-deriving the rest; `derived/` for the session is dropped, since its
 inputs changed. `Progress.phase` is `"sessions"`, `done` counts sessions.
+A session with a `session.json` but no `data.parquet` (an import that never
+finished) is rebuilt too: its blob is the logger blob whose header names the
+session (2026-12-20). An imported GPX, CSV or FIT session cannot be found that way
+and fails with `io`.
 ```ts
 interface ReimportReport { rebuilt: string[]; failed: { session_id: string; error: IpcError }[] }
 ```

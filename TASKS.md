@@ -1180,9 +1180,11 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           noticed. Re-importing each blob on the new PC fixed 104 in 3.5 min (`session import` of the
           blob copied to `<id>.idl0`; the session id is the UUID in the log header). Add a library
           check ("sessions without data", "blobs without a session") and a one-click repair.
-    - [ ] `library rebuild` cannot repair a session with no `data.parquet`: `reimport_session` reads
+    - [x] `library rebuild` cannot repair a session with no `data.parquet`: `reimport_session` reads
           the blob hash from the parquet's metadata. Record the blob hash in `session.json` (or find
           the blob by the header UUID) so rebuild works from the record alone.
+          Done 2026-12-20 for logger rides: the blob is found by its header UUID. GPX/CSV/FIT rides
+          still cannot be (their id is the blob hash's first 16 hex digits, so a prefix match would do).
     - [ ] Two sessions with 16-hex ids (`7253a4dd4c99f252`, `d7f4d504559da4e0`) have a record and
           no blob anywhere: probably synth/test sessions. Decide: delete, or mark as test data.
     - [ ] Bike assignment is sparse: 3 of 179 sessions name a bike (`bike_id`), so `estimate-physics`

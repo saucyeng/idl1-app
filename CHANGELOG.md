@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Rebuild repairs a ride with no data [no-docs] (2026-12-20).** An import that never finished
+  (or a sync cut short) leaves a `session.json` and a blob but no `data.parquet`, and Rebuild
+  refused such a session because the parquet is what names its blob: 107 of 179 sessions on
+  2026-11-25. `reimport_sessions` / `library rebuild <ids>` now find the logger blob whose header
+  names the session and import it again, keeping every `session.json` field. Imported GPX, CSV
+  and FIT rides cannot be found this way and fail as before. C3 §3.3.
 - **`workbook data` prints a window and chosen definitions [docs] (2026-12-20).** It printed
   every definition of a cell over the whole ride: one 10 s question returned 2 GB. It now takes
   `--from-ms`/`--to-ms` (ms from the session's first sample; a time-axis series is cut to the
