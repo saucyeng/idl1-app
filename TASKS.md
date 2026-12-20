@@ -1294,10 +1294,14 @@ building what it needs along the way.
       rides and tracks, pre-filled from a track the ride crossed / the nearest track within 2 km
 - [ ] One-time library pass: fill every ride's empty venue from the tracks it crossed (Isaac, 2026-12-05:
       pre-fill only, no write at import; do it in the library cleanup pass)
-- [ ] Rescan sessions crashed the app, out of memory (nightly.131, 2026-11-08, after adding an out-lap
+- [x] Rescan sessions crashed the app, out of memory (nightly.131, 2026-11-08, after adding an out-lap
       track): `crash/alloc-26196.log` "alloc of 1048576 bytes failed, live=3508478932". Rescan should hold
       one session at a time, not GBs. It also cut 11/7 moto 2 (043c7d22) to one lap: a 533 s visit to the new
       point-to-point out-lap track (finish gate on the Walden S/F line) and a Walden visit holding only lap 2
+      *2026-12-20:* no longer reproduces. Re-detecting 11/7 moto 2 (`track detect`, a copy of the
+      session and the tracks) peaks at 177 MB working set and finds one Walden visit with all 5 laps
+      (150, 147, 141, 138, 143 s), the same as the library holds. Sessions open lazily now, and
+      Rescan runs one session at a time.
 - [ ] Missed S/F crossing makes a double lap (11/7 14:25 lap 6, 273 s at normal speed); the anomalous-lap
       label above should catch it
 - [x] The Data page's session list keeps the lap counts it loaded at launch: after the launch re-index
