@@ -6,6 +6,10 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Importer-version gate [no-docs] (2026-12-20).** Each importer's output on a fixture is
+  fingerprinted and checked against its committed (version, fingerprint) history, so changing what
+  an importer (or the shared `Time`/`Distance` synthesis) writes without a new importer version now
+  fails the engine suite, and existing sessions always show as stale when their data would differ.
 - **A sync notices when the other device drops off [no-docs] (2026-12-20).** A peer that left
   Wi-Fi mid-run made every remaining item time out in turn while the counter kept climbing, as if
   it were working. Now, after 3 items in a row fail, the client tries a plain TCP connect to the

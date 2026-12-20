@@ -1259,12 +1259,19 @@ building what it needs along the way.
 - [ ] Session sets phase 2 (`ses`/`group` axes, `per_session`, parallel members via the memory budget) — after memory phases 2-3
 - [ ] Bind rank-0 definitions from `CellDefResult.value.scalar` instead of a `fetch_host_channel_v2` per definition
 - [ ] Data tab "use selection as set"; offer-to-fetch for missing set members (library tiers phase 2)
-- [ ] `idl_rs::VERSION` is `0.1.0` and never changes, so `EvalKey` and derived-file hashes never see engine changes;
+- [x] `idl_rs::VERSION` is `0.1.0` and never changes, so `EvalKey` and derived-file hashes never see engine changes;
       fix before anything derived is persisted or synced (session-sets spec Q4, section 10)
       Approved (Isaac, 2026-10-28): engine identity = version + git commit embedded at build; per-importer versions bumped
       whenever output can change, enforced by a CI gate; derived-file keys include the version. Stale sessions are
       NOT rebuilt automatically (a whole library could take an hour): flag them, show a count, and rebuild on request
-      ("Rebuild N sessions" with an estimate; per-session rebuild from the session itself). Not started.
+      ("Rebuild N sessions" with an estimate; per-session rebuild from the session itself).
+      *2026-12-20:* mostly in place. `core/build.rs` embeds the git commit (`idl_rs::engine_identity`,
+      the set-job cache key), `library stale` / the Maintenance panel flag sessions whose importer
+      version is old and rebuild them on request, and the physics derived files carry
+      `PHYSICS_ESTIMATOR_VERSION`. New: the importer-version gate (`import/output_gate.rs`): each
+      importer's output on a fixture is fingerprinted against its committed (version, fingerprint)
+      history, so changing an importer's output without a new version fails the engine suite.
+      Left: the rebuild estimate ("about N min") in the panel.
 - [ ] RAM budget control in Settings? Isaac asked 2026-10-28; recommendation: not until memory phase 3 lands and
       we see real behaviour, then at most a three-step "conservative / balanced / aggressive" share of RAM, never the
       commit guard
