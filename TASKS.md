@@ -849,11 +849,13 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
       helper another cell calls, so the Lower Broken Bomber workbook repeats its zoom chart four
       times. Needs free-variable analysis in the sandbox compiler (`sandbox/main.ts`'s
       `compileCell` TODO). Not blocking.
-- [ ] A `js` cell that declares a local with a definition's name (`const breaks = …` when the
+- [x] A `js` cell that declares a local with a definition's name (`const breaks = …` when the
       workbook defines `breaks`) shows the bare text "undefined", no error: every host variable
       is a `new Function` parameter (`sandbox/main.ts`'s `compileCell`), so the redeclaration is a
       SyntaxError, and the error is swallowed. Either surface the SyntaxError or wrap the body so a
       local may shadow a host variable. (2026-11-05, Lower Broken Bomber workbook.)
+      *2026-12-20:* the body compiles inside a block, so the local shadows; a cell that does not
+      compile shows its error and the later cells still run.
 - [ ] Event-aligned averaging in the engine: average a signal over a window around each sample
       of an event channel (`align(x, events, before, after)`, a lag axis). The Lower Broken Bomber
       ride-wide table (fork velocity around every traction break against matched ordinary

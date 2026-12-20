@@ -6,6 +6,14 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A js cell may shadow a definition's name; a cell that does not compile says why [docs]
+  (2026-12-20).** A cell declaring a local with a definition's name (`const breaks = …` where the
+  workbook defines `breaks`) showed "undefined": the declaration redeclared the cell's parameter,
+  both compile forms failed, and the error escaped `setCells`, which also left every later cell
+  undefined. The statement body is now compiled inside a block, so the local shadows the input;
+  a cell that still fails to compile shows its own syntax error (the statement form's, not
+  "Unexpected token 'const'"), and the cells after it run. `sandbox/compileCell.ts`, with tests.
+  The workbook reference's host-variables section says so.
 - **The Solve bar shows the window count from the start [no-docs] (2026-12-20).** An automatic
   solve sat on a bare "Solving…" until its first window finished: the engine reported progress
   only after each window, and the force identification runs before the first. The solver now

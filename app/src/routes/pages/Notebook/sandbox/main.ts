@@ -47,6 +47,7 @@ import type { FftParams, HistogramParams, ScatterParams } from "../plotForm/type
 import { plotTheme } from "../theme/plotTheme";
 import { documentVars } from "../theme/series";
 import { cellInputNames } from "./cellInputs";
+import { compileCell, compileCellOrThrower } from "./compileCell";
 import { EMPTY_READOUT_FRAME, type ReadoutFrame } from "../readout/frame";
 import { readoutModule } from "../readout/module";
 import { channelRecords, type ChannelRecord } from "./channelRecords";
@@ -439,40 +440,6 @@ function makeObserver(cellId: string) {
   };
 }
 
-/**
- * Compiles a cell's fenced source into a function the Runtime can call with
- * `inputNames`' current values as positional arguments. Tries the common
- * case first — a single implicit-return expression (`Plot.plot({...})`) —
- * and falls back to treating `code` as a statement body requiring an
- * explicit `return`, the way a multi-statement cell must write it.
- *
- * // TODO(idl0): this has no free-identifier analysis — every cell receives
- * // every currently bound host-variable name as an input regardless of
- * // whether its code uses it, and cells cannot reference each other by
- * // name. A real Observable-style compiler (AST-based free-variable
- * // extraction) is out of this task's scope; revisit in Task 13 if
- * // cross-cell references are needed.
- */
-function compileCell(inputNames: string[], code: string): (...args: unknown[]) => unknown {
-  try {
-    return new Function(...inputNames, `return (\n${code}\n);`) as (...args: unknown[]) => unknown;
-  } catch (expressionError) {
-    // The expression form failed — the cell may legitimately be a
-    // statement body (`const x = ...; x`). But this fallback drops the
-    // `return`, so a cell that *was* an expression silently evaluates to
-    // `undefined` and renders the literal text "undefined" — which is
-    // exactly what an illegal parameter name in `inputNames` caused for
-    // every cell at once (a spectrum's host-var key is not an
-    // identifier). If the statement form fails too, the code itself is
-    // bad and the error must reach the cell rather than be swallowed.
-    try {
-      return new Function(...inputNames, code) as (...args: unknown[]) => unknown;
-    } catch {
-      throw expressionError;
-    }
-  }
-}
-
 /** A name that may be used as a `new Function` parameter — see
  *  {@link SandboxRuntime.bindHostVar}. Deliberately conservative: ASCII
  *  identifier characters only, never starting with a digit. */
@@ -832,7 +799,9 @@ class SandboxRuntime {
       // A frame-rate name (`cursor`) only reaches a cell that names it, so
       // a readout re-draws per frame and a chart does not (`cellInputs.ts`).
       const inputNames = cellInputNames(cell.code, boundNames);
-      const fn = compileCell(inputNames, cell.code);
+      // A cell that does not compile throws its error when run, so the
+      // Runtime reports it on that cell and the cells after it still run.
+      const fn = compileCellOrThrower(inputNames, cell.code);
       const variable = this.module.variable(makeObserver(cell.id)).define(inputNames, fn);
       this.cellVariables.set(cell.id, variable);
     }
