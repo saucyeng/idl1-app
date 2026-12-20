@@ -574,8 +574,20 @@ fn rebuild_catalog_via(data_dir: &Path) -> Result<RebuildReport, IpcError> {
     })
 }
 
-/// Transport-agnostic core of `list_workbooks`.
+/// Transport-agnostic core of `list_workbooks`. Brings the `workbooks` rows
+/// up to date with the folder first (`refresh_workbooks`: a stat per file,
+/// a parse only for a new or changed one), so a workbook written, edited or
+/// deleted outside the app lists without a "Rebuild catalog". A refresh that
+/// fails still lists what the catalog has.
 fn list_workbooks_via(data_dir: &Path) -> Result<Vec<WorkbookSummary>, IpcError> {
+    match idl_library::catalog::refresh_workbooks(data_dir) {
+        Ok(r) => {
+            for why in &r.skipped {
+                eprintln!("list_workbooks: skipped {why}");
+            }
+        }
+        Err(e) => eprintln!("list_workbooks: refresh failed (non-fatal): {e}"),
+    }
     Ok(catalog_read::list_workbooks(data_dir)?.into_iter().map(WorkbookSummary::from).collect())
 }
 
@@ -1602,6 +1614,23 @@ mod tests {
         assert_eq!(report.workbooks_indexed, 0);
         assert_eq!(report.tracks_indexed, 0);
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn list_workbooks_via_a_workbook_written_outside_the_app_is_listed_without_a_rebuild() {
+        // Arrange — a catalog that exists, then a file dropped into workbooks/.
+        let root = temp_root();
+        std::fs::create_dir_all(root.join("workbooks")).unwrap();
+        list_workbooks_via(&root).unwrap();
+        std::fs::write(root.join("workbooks").join("Braking.idl1wb"), "---\nid: 9f3c1e2d-4b6a-4f1c-9c3d-2a7e8f9b0c1d\nname: Braking\nversion: 3\n---\n").unwrap();
+
+        // Act
+        let rows = list_workbooks_via(&root).unwrap();
+
+        // Assert
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name, "Braking");
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -568,6 +568,11 @@ route calls it any more: a rebuild the user can see is
 Args: none.
 Return: `WorkbookSummary[]` — mirrors the catalog `workbooks` table (C4 §5)
 column for column.
+Before reading, the command brings the `workbooks` rows up to date with the
+`workbooks/` folder (idl-library `refresh_workbooks`, 2026-12-20): new or changed
+files (by mtime and size) are indexed and rows whose file is gone are removed,
+so a workbook written outside the app lists without a rebuild. A failed refresh
+still returns what the catalog has.
 ```ts
 interface WorkbookSummary {
   workbook_id: string;    // stable id from front matter (C2) — RENAMED from `id`

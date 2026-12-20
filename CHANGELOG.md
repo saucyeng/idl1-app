@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A workbook written outside the app shows in the Notebook sidebar at once [no-docs]
+  (2026-12-20).** `list_workbooks` read the catalog only, so a workbook written, edited or deleted
+  outside the app (by an agent, or copied in) was missing or stale until "Rebuild catalog" ran.
+  The command now refreshes the `workbooks` rows from the folder first (idl-library
+  `refresh_workbooks`: a stat per file, a parse only for a new or changed one, rows of deleted
+  files removed). C3 §3.2.
 - **A js cell may shadow a definition's name; a cell that does not compile says why [docs]
   (2026-12-20).** A cell declaring a local with a definition's name (`const breaks = …` where the
   workbook defines `breaks`) showed "undefined": the declaration redeclared the cell's parameter,
