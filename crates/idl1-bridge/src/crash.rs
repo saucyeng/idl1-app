@@ -13,7 +13,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
 use std::cell::Cell;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::OnceLock;
 
 use crate::error::{IpcError, IpcErrorKind};
@@ -59,6 +59,31 @@ pub struct CrashReport {
     pub at_ms: u64,
     /// The report, at most [`MAX_REPORT_BYTES`].
     pub text: String,
+}
+
+/// Set once the app has begun a deliberate exit ([`note_exiting`]).
+static EXITING: AtomicBool = AtomicBool::new(false);
+
+/// Records that the app is exiting on purpose: an update's installer is
+/// about to replace it, or the event loop has ended (`RunEvent::Exit`). A
+/// panic after this is shutdown noise, not a crash the person should be
+/// shown: on Windows the updater tears the windows down and calls
+/// `std::process::exit` while tao's event loop still runs, and tao panics
+/// ("cannot move state from Destroyed", build 154 to 155, 2026-11-14). Its
+/// report is still written, into `crash/seen/` ([`report_dir`]).
+pub fn note_exiting() {
+    EXITING.store(true, Ordering::Relaxed);
+}
+
+/// Where a panic report goes: `dir` normally, `dir/seen/` once the app is
+/// exiting on purpose, so the next launch does not show it but nothing is
+/// lost.
+pub fn report_dir(dir: &Path, exiting: bool) -> PathBuf {
+    if exiting {
+        dir.join(SEEN_DIR)
+    } else {
+        dir.to_path_buf()
+    }
 }
 
 /// The crash directory under `app_data_dir`.
@@ -112,7 +137,9 @@ pub fn install(dir: PathBuf, version: String) {
         let location = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
         let backtrace = std::backtrace::Backtrace::force_capture().to_string();
         let text = format_panic_report(&version, at_ms, &thread, &panic_message(info), &location, &backtrace);
-        let _ = std::fs::write(dir.join(format!("panic-{at_ms}.txt")), text);
+        let out = report_dir(&dir, EXITING.load(Ordering::Relaxed));
+        let _ = std::fs::create_dir_all(&out);
+        let _ = std::fs::write(out.join(format!("panic-{at_ms}.txt")), text);
         // The panic report says what happened; a leftover marker would add a
         // second, wrong "closed unexpectedly" report at the next launch.
         mark_clean_exit(&dir);
@@ -473,6 +500,15 @@ pub async fn dismiss_crash_reports(dir: tauri::State<'_, CrashDir>, ids: Vec<Str
     dismiss(&dir.0, &ids)
 }
 
+/// C3 §3.13 `note_app_exiting()` (added 2026-12-20): the app is about to
+/// exit on purpose (an update's install), so a panic from here on is filed
+/// in `crash/seen/` instead of being shown at the next launch
+/// ([`note_exiting`]). Touches no file.
+#[tauri::command]
+pub fn note_app_exiting() {
+    note_exiting();
+}
+
 /// C3 §3.13 `share_crash_report(text)` (added 2026-10-21): Android's share
 /// sheet with `text`; `unsupported_platform` elsewhere.
 #[tauri::command(async)]
@@ -494,6 +530,34 @@ mod tests {
 
     fn write(dir: &Path, name: &str, text: &str) {
         std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    #[test]
+    fn report_dir_exiting_on_purpose_files_under_seen() {
+        // Arrange
+        let dir = Path::new("crash");
+
+        // Act
+        let normal = report_dir(dir, false);
+        let exiting = report_dir(dir, true);
+
+        // Assert
+        assert_eq!(normal, dir);
+        assert_eq!(exiting, dir.join("seen"));
+    }
+
+    #[test]
+    fn pending_a_report_under_seen_is_not_listed() {
+        // Arrange — where report_dir puts a panic after note_exiting.
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(report_dir(tmp.path(), true)).unwrap();
+        write(&report_dir(tmp.path(), true), "panic-1.txt", "tao: cannot move state from Destroyed");
+
+        // Act
+        let reports = pending(tmp.path()).unwrap();
+
+        // Assert
+        assert!(reports.is_empty());
     }
 
     #[test]

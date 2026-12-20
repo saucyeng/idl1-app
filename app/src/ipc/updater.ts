@@ -1,6 +1,8 @@
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
+import { noteAppExiting } from "./crash";
+
 /** What `shell/updateState.ts` needs from a found update — the fields the
  *  status-bar chip and the release-notes panel read. Everything else the
  *  plugin's `Update` resource carries (the `rid`, `rawJson`) stays behind
@@ -74,6 +76,10 @@ export async function downloadUpdate(onProgress: (pct: number) => void): Promise
 export async function installUpdate(): Promise<void> {
   const update = pending;
   if (update === null || !downloaded) throw new Error("no downloaded update — downloadUpdate() must run first");
+  // On Windows the install exits this process while the event loop still
+  // runs, and tao can panic on the way out; that is not a crash to show at
+  // the next launch. A failure to say so must not stop the update.
+  await noteAppExiting().catch(() => undefined);
   await update.install();
   pending = null;
   downloaded = false;

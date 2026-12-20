@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { combinedReport, crashReports, dismissCrashReports, shareCrashReport } from "./crash";
+import { combinedReport, crashReports, dismissCrashReports, noteAppExiting, shareCrashReport } from "./crash";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
@@ -25,6 +25,14 @@ describe("crash reports IPC", () => {
     await dismissCrashReports(["panic-1.txt"]);
 
     expect(invoke).toHaveBeenCalledWith("dismiss_crash_reports", { ids: ["panic-1.txt"] });
+  });
+
+  it("noteAppExiting — called — invokes note_app_exiting with no arguments", async () => {
+    vi.mocked(invoke).mockResolvedValue(undefined);
+
+    await noteAppExiting();
+
+    expect(invoke).toHaveBeenCalledWith("note_app_exiting");
   });
 
   it("shareCrashReport — text — passes it through", async () => {

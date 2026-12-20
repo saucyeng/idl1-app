@@ -193,6 +193,7 @@ pub fn handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + 
         commands::video::unlink_video,
         crash::crash_reports,
         crash::dismiss_crash_reports,
+        crash::note_app_exiting,
         crash::share_crash_report,
     ]
 }

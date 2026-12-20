@@ -1210,9 +1210,10 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
         show "downloaded, not imported" with Retry; Rebuild should find the blob without data.parquet.
   - [ ] Opening the overlay readouts in the notebook makes them very large (full column width);
         the canvas view (step 2) sizes them, the notebook may want a smaller default.
-  - [ ] The in-app update reports a crash: closing for the update panics in tao ("cannot move
+  - [x] The in-app update reports a crash: closing for the update panics in tao ("cannot move
         state from Destroyed", build 154 to 155, 2026-11-14), so the next launch shows "idl1
         closed unexpectedly". Harmless, but it should not be reported as a crash.
+        Done 2026-12-20: `note_app_exiting` before `install()`; such a panic goes to `crash/seen/`.
   - [x] A workbook written outside the app is missing from the Notebook sidebar until
         "Rebuild catalog" runs (`list_workbooks` reads the catalog only; found 2026-11-14).
         Done 2026-12-20: `list_workbooks` refreshes the rows from the folder first.

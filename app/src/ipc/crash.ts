@@ -20,6 +20,13 @@ export async function dismissCrashReports(ids: string[]): Promise<void> {
   return invoke<void>("dismiss_crash_reports", { ids });
 }
 
+/** Tells the bridge the app is about to exit on purpose (`note_app_exiting`,
+ *  added 2026-12-20): a panic from then on is shutdown noise, filed in
+ *  `crash/seen/` instead of being shown at the next launch. */
+export async function noteAppExiting(): Promise<void> {
+  return invoke<void>("note_app_exiting");
+}
+
 /** Android's share sheet with `text` (`share_crash_report`). */
 export async function shareCrashReport(text: string): Promise<void> {
   return invoke<void>("share_crash_report", { text });

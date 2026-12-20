@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **Updating in the app no longer leaves a crash report behind [no-docs] (2026-12-20).** On
+  Windows the updater tears the windows down and exits the process while tao's event loop still
+  runs, and tao panics ("cannot move state from Destroyed"); the panic hook wrote that as a crash
+  and the next launch showed it. The UI now calls the new `note_app_exiting` (C3 §3.13) before
+  `install()`, and `RunEvent::Exit` does the same; a panic after that is filed in `crash/seen/`,
+  kept but not shown.
 - **A workbook written outside the app shows in the Notebook sidebar at once [no-docs]
   (2026-12-20).** `list_workbooks` read the catalog only, so a workbook written, edited or deleted
   outside the app (by an agent, or copied in) was missing or stale until "Rebuild catalog" ran.

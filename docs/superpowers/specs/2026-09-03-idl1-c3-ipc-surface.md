@@ -3442,6 +3442,12 @@ the last run's exit reasons into reports. Errors: `io`.
 `crash/seen/`. Errors: `invalid_argument` (an id that is not a plain file
 name), `io`. An id already gone is not an error.
 
+**`note_app_exiting()`** (sync, added 2026-12-20). The app is about to exit on
+purpose; the UI calls it right before an update's `install()`. A panic from
+then on is shutdown noise (on Windows tao can panic while the updater exits the
+process), so its report is written to `crash/seen/` and not listed at the next
+launch. `RunEvent::Exit` does the same on the Rust side. Touches no file; no errors.
+
 **`share_crash_report(text: string)`** (async). Android: opens the share
 sheet with `text`. Errors: `unsupported_platform` off Android, `io`.
 

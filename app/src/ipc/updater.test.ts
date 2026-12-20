@@ -3,14 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const installMock = vi.fn();
 const checkMock = vi.fn();
 const relaunchMock = vi.fn();
+const noteAppExitingMock = vi.fn();
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: checkMock }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: relaunchMock }));
+vi.mock("./crash", () => ({ noteAppExiting: noteAppExitingMock }));
 
 beforeEach(() => {
   checkMock.mockReset();
   installMock.mockReset();
   relaunchMock.mockReset();
+  noteAppExitingMock.mockReset();
+  noteAppExitingMock.mockResolvedValue(undefined);
   // `ipc/updater.ts` keeps `pending` as module-level state; without this,
   // the singleton persists across tests in this file even though each one
   // re-imports it (the import cache is what's shared).
@@ -116,6 +120,41 @@ describe("installUpdate", () => {
     // Assert
     expect(installMock).toHaveBeenCalledOnce();
     await expect(installUpdate()).rejects.toThrow(/downloadUpdate/);
+  });
+});
+
+describe("installUpdate and the crash reporter", () => {
+  it("installUpdate — downloaded — notes the exit before installing", async () => {
+    // Arrange
+    const order: string[] = [];
+    noteAppExitingMock.mockImplementation(async () => void order.push("note"));
+    installMock.mockImplementation(async () => void order.push("install"));
+    checkMock.mockResolvedValue({ version: "0.2.0", download: () => Promise.resolve(), install: installMock });
+    const { checkForUpdate, downloadUpdate, installUpdate } = await import("./updater");
+    await checkForUpdate();
+    await downloadUpdate(() => {});
+
+    // Act
+    await installUpdate();
+
+    // Assert
+    expect(order).toEqual(["note", "install"]);
+  });
+
+  it("installUpdate — noting the exit fails — still installs", async () => {
+    // Arrange
+    noteAppExitingMock.mockRejectedValue(new Error("no bridge"));
+    installMock.mockResolvedValue(undefined);
+    checkMock.mockResolvedValue({ version: "0.2.0", download: () => Promise.resolve(), install: installMock });
+    const { checkForUpdate, downloadUpdate, installUpdate } = await import("./updater");
+    await checkForUpdate();
+    await downloadUpdate(() => {});
+
+    // Act
+    await installUpdate();
+
+    // Assert
+    expect(installMock).toHaveBeenCalledOnce();
   });
 });
 

@@ -196,6 +196,8 @@ pub fn run() {
             // update or restart skip this event; the next launch recognises
             // those by the version change and reports nothing.
             if let tauri::RunEvent::Exit = event {
+                // A panic from here on is shutdown noise (crash::note_exiting).
+                idl1_bridge::crash::note_exiting();
                 if let Some(dir) = app.try_state::<idl1_bridge::crash::CrashDir>() {
                     idl1_bridge::crash::mark_clean_exit(&dir.0);
                 }
