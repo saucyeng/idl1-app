@@ -1002,6 +1002,30 @@
         {
           "choices": [],
           "default": null,
+          "help": "Print only samples from here, ms from the session's first sample (time-axis series; the cell is still evaluated over the whole session)",
+          "kind": "integer",
+          "long": "from-ms",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Print only samples up to here, ms from the session's first sample",
+          "kind": "integer",
+          "long": "to-ms",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Print only this definition; repeat it for more",
+          "kind": "text",
+          "long": "def",
+          "repeatable": true
+        },
+        {
+          "choices": [],
+          "default": null,
           "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
           "kind": "path",
           "long": "data-dir",

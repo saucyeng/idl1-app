@@ -1114,7 +1114,8 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           OCR pipeline change (cell preprocessing or a label fallback), a decision, not a test fix.
           2026-12-06: the test is `#[ignore]`d (OCR misread) so the suite runs green; it still runs
           with `--ignored` and stays ignored until the OCR path gets real work.
-    - [ ] `workbook data` takes no time window or definition filter: one 10 s question returned 2 GB.
+    - [x] `workbook data` takes no time window or definition filter: one 10 s question returned 2 GB.
+          Done 2026-12-20: `--from-ms`/`--to-ms` and a repeatable `--def`.
     - [x] A workbook written for one ride opens on it: C2 §1 `opens_on` (Isaac, 2026-11-24).
           Next: `workbook eval` could default `--session`/`--main-lap` from it.
     - [x] The math cell's result line calls a spectrum "513 samples (t) 463.4 Hz": it should say

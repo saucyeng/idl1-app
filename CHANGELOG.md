@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **`workbook data` prints a window and chosen definitions [docs] (2026-12-20).** It printed
+  every definition of a cell over the whole ride: one 10 s question returned 2 GB. It now takes
+  `--from-ms`/`--to-ms` (ms from the session's first sample; a time-axis series is cut to the
+  window, after evaluating over the whole session, so filters behave as before) and a repeatable
+  `--def <name>` (an unknown name is `not_found`, listing the cell's definitions). CLI reference
+  regenerated.
 - **Updating in the app no longer leaves a crash report behind [no-docs] (2026-12-20).** On
   Windows the updater tears the windows down and exits the process while tao's event loop still
   runs, and tao panics ("cannot move state from Destroyed"); the panic hook wrote that as a crash
