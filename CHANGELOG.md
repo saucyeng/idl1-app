@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A spectrum's math line says "513 bins (f)" [no-docs] (2026-12-20).** A math cell called a
+  spectrum "513 samples (t) 463.4 Hz": the count on a time axis, at the source channel's rate.
+  The `HostChannelRef` marker now carries the value's `axis_kind` (C3 §3.4, the IDLH code: 0 none,
+  1 seconds, 2 hertz, 3 lap), so the line says `bins (f)` for a spectrum, with no rate, and
+  `samples (lap)` for a per-lap definition. The report's definition tables use the same text
+  (`defValueText` / `defRateText`).
 - **No ride selected: a math cell's ride-free definitions still show [no-docs] (2026-12-06).**
   A math cell mixing definitions that need no ride (`g = 9.81`) with channel references used to
   wait whole behind the Notebook's idle line. It now draws those definitions as usual, with one

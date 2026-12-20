@@ -66,6 +66,11 @@ pub struct HostChannelRef {
     pub length: u32,
     /// Whether the channel carries a recorded time axis (`!HostChannel.t.is_empty()`).
     pub has_t: bool,
+    /// What the recorded axis measures, as C3 §3.4's `axis_kind` wire code
+    /// (0 none, 1 seconds, 2 hertz, 3 lap number). Always 0 when `has_t` is
+    /// false, so a math cell can say "bins (f)" for a spectrum instead of
+    /// "samples (t)" (2026-12-20).
+    pub axis_kind: u16,
     /// The value itself when it is rank 0 (one value on no axis), so a
     /// reduced definition binds without a `fetch_host_channel_v2` call
     /// (session-sets spec §5.2). Absent for every other shape, so a
@@ -77,7 +82,9 @@ pub struct HostChannelRef {
 impl From<&idl_rs::workbook::v3::HostChannelView> for HostChannelRef {
     fn from(h: &idl_rs::workbook::v3::HostChannelView) -> Self {
         let scalar = (h.length == 1 && h.axis == idl_rs::workbook::v3::AxisKind::None).then(|| h.v[0]);
-        Self { length: h.length as u32, has_t: h.has_t(), scalar }
+        let has_t = h.has_t();
+        let axis_kind = if has_t { h.axis as u16 } else { idl_rs::workbook::v3::AxisKind::None as u16 };
+        Self { length: h.length as u32, has_t, axis_kind, scalar }
     }
 }
 
@@ -2330,6 +2337,27 @@ mod tests {
     }
 
     #[test]
+    fn host_channel_ref_from_view_spectrum_and_scalar_carry_their_axis_kind() {
+        // Arrange — a spectrum (hertz axis), a time channel and a rank-0 value.
+        use idl_rs::math::units::UnitLabel;
+        use idl_rs::math::ValueAxis;
+        use idl_rs::workbook::v3::HostChannelView;
+        let spectrum = HostChannelView::new(Arc::from(vec![0_i64, 1, 2]), Arc::from(vec![1.0, 2.0, 3.0]), UnitLabel::Dimensionless, ValueAxis::Frequency);
+        let channel = HostChannelView::new(Arc::from(vec![0_i64, 100]), Arc::from(vec![1.0, 2.0]), UnitLabel::Dimensionless, ValueAxis::Time);
+        let scalar = HostChannelView::new(Arc::from(Vec::<i64>::new()), Arc::from(vec![7.0]), UnitLabel::Dimensionless, ValueAxis::Time);
+
+        // Act
+        let spectrum = HostChannelRef::from(&spectrum);
+        let channel = HostChannelRef::from(&channel);
+        let scalar = HostChannelRef::from(&scalar);
+
+        // Assert
+        assert_eq!((spectrum.has_t, spectrum.axis_kind), (true, 2));
+        assert_eq!((channel.has_t, channel.axis_kind), (true, 1));
+        assert_eq!((scalar.has_t, scalar.axis_kind, scalar.scalar), (false, 0, Some(7.0)));
+    }
+
+    #[test]
     fn eval_workbook_v2_via_a_whole_session_window_output_matches_the_literal_wire_fixture() {
         // Arrange — literal JSON captured from this exact seeded session+
         // workbook. `ChanA` has no C1 unit recorded (seed_session's
@@ -2349,7 +2377,7 @@ mod tests {
         let json = serde_json::to_string(&out).unwrap();
         assert_eq!(
             json,
-            r#"[{"cell_id":"aaaaaaaa","kind":"math","value":null,"defs":[{"name":"x","label":null,"value":{"length":3,"has_t":true},"sample_rate_hz":10.0,"unit":{"state":"unknown","reason":"no unit recorded for this channel"},"unit_notes":[],"error":null}],"errors":[],"prose_before_html":"","prose_after_html":"","prose_spans":[]}]"#
+            r#"[{"cell_id":"aaaaaaaa","kind":"math","value":null,"defs":[{"name":"x","label":null,"value":{"length":3,"has_t":true,"axis_kind":1},"sample_rate_hz":10.0,"unit":{"state":"unknown","reason":"no unit recorded for this channel"},"unit_notes":[],"error":null}],"errors":[],"prose_before_html":"","prose_after_html":"","prose_spans":[]}]"#
         );
 
         let _ = std::fs::remove_dir_all(&root);

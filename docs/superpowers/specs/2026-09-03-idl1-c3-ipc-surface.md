@@ -1331,7 +1331,7 @@ interface CellDefResult {
   sample_rate_hz: number | null;  // added post-sign (2026-09-08, lead ruling R144, amended R152) — this definition's sample rate, Hz, on success; null means genuinely not applicable (a scalar reduction has no rate), never "unknown", and is also null on failure. R144 originally asked for a `unit` field alongside this one; ruling R152 drops that half — no unit is tracked anywhere in the engine's math value type today, C2 §3.3 states output units only for named functions (not for `+ - * /` between two differently-unitted channels), and shipping a partial/guessed unit would be worse than shipping none (a reader stops checking a labelled-but-wrong number). A `unit` field is deferred to its own spec-first task.
   error: IpcError | null;      // math_* kind only — a structural problem on this definition (e.g. ReservedName) keeps it out of `defs` entirely and is reported, if anywhere, on the cell's own `error` above (R22)
 }
-interface HostChannelRef { length: number; has_t: boolean; scalar?: number; }  // scalar: added 2026-10-28 (session-sets spec §5.2) — the value of a rank-0 definition, absent for every other shape
+interface HostChannelRef { length: number; has_t: boolean; axis_kind: 0 | 1 | 2 | 3; scalar?: number; }  // scalar: added 2026-10-28 (session-sets spec §5.2) — the value of a rank-0 definition, absent for every other shape; axis_kind: added 2026-12-20 — the recorded axis as the IDLH `axis_kind` code below (0 none, 1 seconds, 2 hertz, 3 lap), always 0 when has_t is false, so a math cell says "bins (f)" for a spectrum
 ```
 A `table` cell's `value` on success is
 `{ model: TableModel, results: CellResult[][] }` (added post-sign,

@@ -1,6 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 
-import { decodeHostChannel, type DecodedHostChannel } from "./hostChannel";
+import { type AxisKindValue, decodeHostChannel, type DecodedHostChannel } from "./hostChannel";
 
 /** One JSON error crossing every fallible command (C3 §2). `detail`'s shape
  *  depends on `kind`; absent when there is nothing structured to add. Kept
@@ -45,6 +45,10 @@ export interface HostChannelRef {
   /** u32 */
   length: number;
   has_t: boolean;
+  /** What the recorded axis measures, as C3 §3.4's `axis_kind` code
+   *  ({@link AxisKind}: 0 none, 1 seconds, 2 hertz, 3 lap number). Always 0
+   *  when `has_t` is false. */
+  axis_kind: AxisKindValue;
   /** The value itself when the definition is rank 0 (one value on no axis),
    *  so it binds without a `fetch_host_channel_v2` call (session-sets spec
    *  §5.2). Absent for every other shape. */

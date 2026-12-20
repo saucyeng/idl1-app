@@ -128,7 +128,7 @@ describe("buildReportDocument", () => {
           {
             name: "speed",
             label: "Speed",
-            value: { length: 1200, has_t: true },
+            value: { length: 1200, has_t: true, axis_kind: 1 as const },
             error: null,
             sample_rate_hz: 100,
             unit: { state: "known", text: "km/h" },
@@ -154,7 +154,7 @@ describe("buildReportDocument", () => {
           {
             name: "mystery",
             label: null,
-            value: { length: 4, has_t: false },
+            value: { length: 4, has_t: false, axis_kind: 0 as const },
             error: null,
             sample_rate_hz: null,
             unit: { state: "unknown", reason: "mixed operands" },
@@ -291,7 +291,7 @@ describe("buildReportDocument", () => {
 
   it("two windows, one failing — both get their own section, in selection position, never a silent gap", () => {
     const cells = [mathCell("cell-1")];
-    const lap2Outputs = [mathOutput("cell-1", { defs: [{ name: "peak", label: "Peak", value: { length: 1, has_t: false }, error: null, sample_rate_hz: null, unit: { state: "dimensionless" }, unit_notes: [] }] })];
+    const lap2Outputs = [mathOutput("cell-1", { defs: [{ name: "peak", label: "Peak", value: { length: 1, has_t: false, axis_kind: 0 as const }, error: null, sample_rate_hz: null, unit: { state: "dimensionless" }, unit_notes: [] }] })];
     const windows = [window({ colour: "--chart-1" }), window({ sessionId: "sess-2", colour: "--chart-2" })];
     const evals = [{ error: { kind: "range_out_of_bounds", message: "lap 9 does not exist" } }, { ok: lap2Outputs }];
 
@@ -306,7 +306,7 @@ describe("buildReportDocument", () => {
   it("two windows, both succeeding — a comparison table carries the shared scalar definition, one column per window", () => {
     const cells = [mathCell("cell-1")];
     function scalarOutputs(len: number) {
-      return [mathOutput("cell-1", { defs: [{ name: "peak_g", label: "Peak g", value: { length: len, has_t: false }, error: null, sample_rate_hz: null, unit: { state: "known", text: "g" }, unit_notes: [] }] })];
+      return [mathOutput("cell-1", { defs: [{ name: "peak_g", label: "Peak g", value: { length: len, has_t: false, axis_kind: 0 as const }, error: null, sample_rate_hz: null, unit: { state: "known", text: "g" }, unit_notes: [] }] })];
     }
     const windows = [window({ colour: "--chart-1" }), window({ sessionId: "sess-2", colour: "--chart-2" })];
     const evals = [{ ok: scalarOutputs(1) }, { ok: scalarOutputs(1) }];

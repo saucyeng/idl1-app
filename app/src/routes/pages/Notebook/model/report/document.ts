@@ -45,8 +45,8 @@ import { parse } from "../../plotForm/parse";
 import type { PlotProps, TimePlotProps } from "../../plotForm/types";
 import type { ProseBlock as ProseBlockData } from "../proseBlocks";
 import type { CombinedChannelPayload } from "../channelBindDriver";
-import { formatRate, formatUnit, type UnitDisplay } from "../unitText";
-import { defValueText } from "../defValueText";
+import { formatUnit, type UnitDisplay } from "../unitText";
+import { defRateText, defValueText } from "../defValueText";
 import { X_MODE_OPTIONS, type XMode } from "../xMode";
 
 /** The report's cover page: title, when it was built, and the provenance a
@@ -351,7 +351,7 @@ function buildDefTable(cellId: string, output: CellOutput, entries: string[]): D
       label: def.label,
       valueText: defValueText(def),
       unit,
-      rateText: formatRate(def.sample_rate_hz),
+      rateText: defRateText(def),
     };
   });
   return { kind: "defTable", cellId, rows };

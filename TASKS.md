@@ -1113,8 +1113,9 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
     - [ ] `workbook data` takes no time window or definition filter: one 10 s question returned 2 GB.
     - [x] A workbook written for one ride opens on it: C2 §1 `opens_on` (Isaac, 2026-11-24).
           Next: `workbook eval` could default `--session`/`--main-lap` from it.
-    - [ ] The math cell's result line calls a spectrum "513 samples (t) 463.4 Hz": it should say
+    - [x] The math cell's result line calls a spectrum "513 samples (t) 463.4 Hz": it should say
           bins on `(f)`, without the source rate (2026-11-24, build 191).
+          Done 2026-12-20: "513 bins (f)", no rate; the marker carries `axis_kind` (C3 §3.4).
     - [ ] Two-input transfer (frame from both wheels at once): one-input coherence above 2–3 Hz
           undersells both wheel paths (helmet-cam workbook, 2026-11-24).
     - [x] With no ride selected, every math line shows `math_unknown_channel ... not in this

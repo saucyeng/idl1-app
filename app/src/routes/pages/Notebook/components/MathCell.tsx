@@ -1,8 +1,8 @@
 import type { CellDefResult, CellOutput, IpcError } from "../../../../ipc/workbook";
 import { cellStateLine } from "../model/cellStateLine";
-import { defValueText } from "../model/defValueText";
+import { defRateText, defValueText } from "../model/defValueText";
 import type { MathAwaitingRow } from "../model/mathAwaitsSelection";
-import { formatRate, formatUnit } from "../model/unitText";
+import { formatUnit } from "../model/unitText";
 
 /** Renders one `IpcError` as plain text — `kind: message`, never a raw stack (CLAUDE.md §5). */
 function ErrorText({ error }: { error: IpcError }) {
@@ -13,12 +13,12 @@ function ErrorText({ error }: { error: IpcError }) {
  *  summary or its own error (ledger R21/R22), and — since task R3 — its
  *  unit and sample rate, the gap this component used to leave blank even
  *  though `CellDefResult.unit`/`.sample_rate_hz` were already on the wire
- *  (ruling R166). Uses `model/unitText.ts`'s `formatUnit`/`formatRate` so
+ *  (ruling R166). Uses `formatUnit` and `defRateText` so
  *  this exact text can never disagree with what the report prints for the
  *  same definition. */
 function DefRow({ def }: { def: CellDefResult }) {
   const unit = formatUnit(def.unit);
-  const rate = formatRate(def.sample_rate_hz);
+  const rate = defRateText(def);
   return (
     <div className="math-cell-def">
       <span className="math-cell-def-name">{def.label ?? def.name}</span>
