@@ -1149,11 +1149,13 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
         over Wi-Fi took six attempts. What went wrong:
     - [ ] Closing the app mid-sync (a nightly install) stops it and nothing resumes it. Resume an
           interrupted sync on the next launch; retry with backoff while the peer is reachable.
-    - [ ] The peer dropping off Wi-Fi mid-run is not noticed: every item times out in turn and the
+    - [x] The peer dropping off Wi-Fi mid-run is not noticed: every item times out in turn and the
           counter keeps climbing (`sessions (81/367)` → `(92/367)`) as if it were working. Detect a
           dead peer (a few consecutive connect failures), pause, and say so.
-    - [ ] After the peer came back, the running sync kept dialling its old address/port; re-resolve
+          Done 2026-12-20: 3 failures in a row, then a TCP check; the run stops and says so.
+    - [x] After the peer came back, the running sync kept dialling its old address/port; re-resolve
           the peer (mDNS) before each retry.
+          Done 2026-12-20: the run now stops on a dead peer, and the next run resolves it afresh.
     - [ ] A run cut short leaves sessions with `session.json` but no `data.parquet` (107 of 179), and
           `library rebuild` cannot repair them: it finds the blob through `data.parquet` (see the
           "Rebuild should find the blob" item below). Install `session.json` only after its

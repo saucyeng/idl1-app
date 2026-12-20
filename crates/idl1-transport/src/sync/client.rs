@@ -98,6 +98,61 @@ pub struct SyncRunResult {
     /// Wall-clock duration of the whole run (manifest fetch to last action),
     /// milliseconds. With the byte fields it gives the run's throughput.
     pub elapsed_ms: u64,
+    /// Items that failed this run (each logged; the run went on). A
+    /// Rust-side detail like [`Self::videos_skipped`].
+    pub failed_items: u32,
+    /// Why the run stopped before its last item, `None` when it went to the
+    /// end: the peer stopped answering ([`DEAD_PEER_FAILURES`] items in a row
+    /// failed and a plain TCP connect to it failed too). What did transfer is
+    /// counted above as usual. A Rust-side detail; the command layer turns it
+    /// into an error after indexing the sessions that arrived.
+    pub stopped: Option<String>,
+}
+
+/// Items in a row that may fail before the client checks whether the peer is
+/// still there (2026-12-20: a peer that dropped off Wi-Fi made every item
+/// time out in turn while the counter kept climbing, as if it were working).
+pub const DEAD_PEER_FAILURES: u32 = 3;
+
+/// How long the liveness check waits for a TCP connect to the peer.
+const PEER_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Whether something accepts a TCP connection at `addr` within
+/// [`PEER_PROBE_TIMEOUT`]: the check made after [`DEAD_PEER_FAILURES`] failed
+/// items, to tell a dead peer from items failing for their own reasons.
+async fn peer_answers(addr: SocketAddr) -> bool {
+    matches!(tokio::time::timeout(PEER_PROBE_TIMEOUT, tokio::net::TcpStream::connect(addr)).await, Ok(Ok(_)))
+}
+
+/// Counts consecutive failed items for one run and decides, after each
+/// failure, whether the peer is gone. Returns the reason to stop, if any.
+struct DeadPeerWatch {
+    addr: SocketAddr,
+    in_a_row: u32,
+}
+
+impl DeadPeerWatch {
+    /// After an item: `ok` resets the count; a failure that makes
+    /// [`DEAD_PEER_FAILURES`] in a row checks the peer, and returns why the
+    /// run should stop when it does not answer.
+    async fn after_item(&mut self, ok: bool, peer_name: &str) -> Option<String> {
+        if ok {
+            self.in_a_row = 0;
+            return None;
+        }
+        self.in_a_row += 1;
+        if self.in_a_row < DEAD_PEER_FAILURES {
+            return None;
+        }
+        if peer_answers(self.addr).await {
+            self.in_a_row = 0;
+            return None;
+        }
+        Some(format!(
+            "lost contact with {peer_name} ({}): {} items in a row failed and it no longer accepts connections; what arrived is kept, sync again when it is back",
+            self.addr, self.in_a_row
+        ))
+    }
 }
 
 /// Whether this build holds video blobs (C4 §6, video spec §10 item 3):
@@ -358,8 +413,9 @@ pub async fn sync_with_peer(
     let mut result = SyncRunResult::default();
     result.videos_skipped += drop_video_pulls(&mut plan.actions, &remote_manifest, holds_video());
     let mut sessions_touched: BTreeSet<String> = BTreeSet::new();
+    let mut watch = DeadPeerWatch { addr, in_a_row: 0 };
 
-    for phase in PHASES {
+    'phases: for phase in PHASES {
         let mut actions: Vec<&SyncAction> =
             plan.actions.iter().filter(|a| phase_of_action(a, &remote_manifest, &local_manifest) == phase).collect();
         if phase == "videos" {
@@ -383,19 +439,27 @@ pub async fn sync_with_peer(
             for action in actions {
                 let base = done;
                 let on_bytes = |n: u64| on_progress(SyncProgress { done: (base + n).min(total), total: Some(total), phase });
-                run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &on_bytes)
+                let ok = run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &on_bytes)
                     .await;
                 done += item_of(action).size_bytes;
                 on_progress(SyncProgress { done: done.min(total), total: Some(total), phase });
+                if let Some(why) = watch.after_item(ok, &peer.name).await {
+                    result.stopped = Some(why);
+                    break 'phases;
+                }
             }
             continue;
         }
         let total = actions.len() as u64;
         on_progress(SyncProgress { done: 0, total: Some(total), phase });
         for (i, action) in actions.into_iter().enumerate() {
-            run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &|_| {})
+            let ok = run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &|_| {})
                 .await;
             on_progress(SyncProgress { done: (i + 1) as u64, total: Some(total), phase });
+            if let Some(why) = watch.after_item(ok, &peer.name).await {
+                result.stopped = Some(why);
+                break 'phases;
+            }
         }
     }
 
@@ -521,7 +585,7 @@ async fn run_one_action(
     result: &mut SyncRunResult,
     sessions_touched: &mut BTreeSet<String>,
     on_bytes: &(dyn Fn(u64) + Send + Sync),
-) {
+) -> bool {
     let item = item_of(action);
     let outcome = match action {
         SyncAction::Pull(_) | SyncAction::PullForMerge(_) => {
@@ -531,14 +595,21 @@ async fn run_one_action(
             Ok(PushOutcome::Sent) => Ok((false, None)),
             Ok(PushOutcome::SkippedVideo) => {
                 result.videos_skipped += 1;
-                return;
+                return true;
             }
             Err(e) => Err(e),
         },
     };
     match outcome {
-        Ok((is_pull, install_outcome)) => tally_success(item, is_pull, install_outcome, result, sessions_touched),
-        Err(e) => eprintln!("sync: {:?} {} failed: {e}", item.class, item.key),
+        Ok((is_pull, install_outcome)) => {
+            tally_success(item, is_pull, install_outcome, result, sessions_touched);
+            true
+        }
+        Err(e) => {
+            eprintln!("sync: {:?} {} failed: {e}", item.class, item.key);
+            result.failed_items += 1;
+            false
+        }
     }
 }
 
@@ -1218,6 +1289,45 @@ mod tests {
         assert_eq!(std::fs::read(blob_path(&local_root, &sha)).unwrap(), content);
 
         server.shutdown().await;
+        let _ = std::fs::remove_dir_all(&local_root);
+        let _ = std::fs::remove_dir_all(&remote_root);
+    }
+
+    #[tokio::test]
+    async fn sync_with_peer_the_peer_vanishes_mid_run_stops_early_keeping_what_arrived() {
+        // Arrange — ten blobs on the peer; the server shuts down once the first one has arrived.
+        let local_root = temp_data_root();
+        let remote_root = temp_data_root();
+        for i in 0..10u8 {
+            let content = vec![i; 64];
+            let path = blob_path(&remote_root, &digest(&content));
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, content).unwrap();
+        }
+        let token = "tok-vanish";
+        let server = start_test_server(remote_root.clone(), token).await;
+        let addr = server.local_addr();
+        let peer = test_peer(token);
+        let first = Arc::new(tokio::sync::Notify::new());
+        let notify = first.clone();
+        let down = tokio::spawn(async move {
+            notify.notified().await;
+            server.shutdown().await;
+        });
+        let on_progress = move |p: SyncProgress| {
+            if p.done >= 1 && p.total.is_some() {
+                first.notify_one();
+            }
+        };
+
+        // Act
+        let result = sync_with_peer(&local_root, &peer, addr, 1000, &SyncSelection::everything(), &on_progress).await.unwrap();
+
+        // Assert
+        down.await.unwrap();
+        assert!(result.stopped.as_deref().is_some_and(|w| w.contains("lost contact")), "{:?}", result.stopped);
+        assert!(result.blobs_transferred >= 1 && result.blobs_transferred < 10, "{}", result.blobs_transferred);
+        assert_eq!(result.failed_items, DEAD_PEER_FAILURES);
         let _ = std::fs::remove_dir_all(&local_root);
         let _ = std::fs::remove_dir_all(&remote_root);
     }

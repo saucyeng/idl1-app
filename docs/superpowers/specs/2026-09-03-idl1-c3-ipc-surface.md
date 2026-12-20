@@ -2921,6 +2921,10 @@ define. A UI offering the rename must say so.
 ruling R88, L11 Task 1, widened from the three named above; `app/src/ipc/sync.ts`
 already documents `phase` as free-form, so this widening breaks no caller):
 `"manifest" | "blobs" | "sessions" | "workbooks" | "tracks" | "profiles"`.
+A run whose peer stops answering (3 items in a row fail and a TCP connect to
+it fails too; 2026-12-20) stops early and rejects with `sync`, "lost contact
+with <name> …", after indexing the sessions that did arrive; the last-sync time
+is not moved. A retry resolves the peer's address afresh.
 Return:
 ```ts
 interface SyncResult {

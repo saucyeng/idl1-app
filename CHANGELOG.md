@@ -6,6 +6,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A sync notices when the other device drops off [no-docs] (2026-12-20).** A peer that left
+  Wi-Fi mid-run made every remaining item time out in turn while the counter kept climbing, as if
+  it were working. Now, after 3 items in a row fail, the client tries a plain TCP connect to the
+  peer; if that fails too the run stops, the sessions that arrived are indexed, and the sync
+  reports "lost contact with <name> …; what arrived is kept, sync again when it is back". The
+  next run looks the peer's address up afresh. C3 §3.9.
 - **Rebuild repairs a ride with no data [no-docs] (2026-12-20).** An import that never finished
   (or a sync cut short) leaves a `session.json` and a blob but no `data.parquet`, and Rebuild
   refused such a session because the parquet is what names its blob: 107 of 179 sessions on

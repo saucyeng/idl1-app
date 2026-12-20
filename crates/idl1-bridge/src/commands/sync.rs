@@ -536,6 +536,12 @@ pub(crate) async fn run_one_sync(
             }
         }
     }
+    // A run the peer walked away from (idl1-transport's dead-peer watch) is
+    // reported as an error once what arrived is indexed, so the UI says so
+    // instead of "done", and the last-sync time is not moved.
+    if let Some(why) = &result.stopped {
+        return Err(IpcError::new(IpcErrorKind::Sync, why.clone()));
+    }
 
     last_sync.lock().unwrap_or_else(|e| e.into_inner()).insert(peer_id, now_ms());
     Ok(result)
