@@ -6,6 +6,11 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **The Solve bar shows the window count from the start [no-docs] (2026-12-20).** An automatic
+  solve sat on a bare "Solving…" until its first window finished: the engine reported progress
+  only after each window, and the force identification runs before the first. The solver now
+  reports 0 of the planned windows as soon as it has planned them (idl-rs `SolveProgress`), so the
+  bar reads "Solving: 0 of N windows" from then on. C3 §3.16 says so.
 - **A spectrum's math line says "513 bins (f)" [no-docs] (2026-12-20).** A math cell called a
   spectrum "513 samples (t) 463.4 Hz": the count on a time axis, at the source channel's rate.
   The `HostChannelRef` marker now carries the value's `axis_kind` (C3 §3.4, the IDLH code: 0 none,

@@ -1026,7 +1026,9 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
           (main-thread) commands like `get_settings` waited over a minute and the notebook's cell
           runtime timed out at boot ("failed to start"; Retry did not recover). R201: find what
           the main thread waits on during a solve; the manual Solve button over a long range hits it too.
-    - [ ] The Solve bar shows "Solving…" with no window count during an automatic solve.
+    - [x] The Solve bar shows "Solving…" with no window count during an automatic solve.
+          Done 2026-12-20: the solver reports 0 of N once its windows are planned. A bike fit and
+          loading the ride still show "Solving…" (no count is known yet then).
     - [x] Camera IMU (2026-11-23): sync by the camera's accelerometer (`imu`), and `Cam_*` channels
           from GPMF ACCL/GYRO/GRAV. Spec `2026-11-23-idl1-camera-imu-DRAFT.md`.
     - [ ] Camera IMU next: head orientation (CORI) and head-relative-to-bike angles once the solver
