@@ -31,6 +31,8 @@ function result(overrides: Partial<SyncResult> = {}): SyncResult {
     profile_bytes: 0,
     bike_log_bytes: 0,
     elapsed_ms: 0,
+    sessions_decoded: 0,
+    sessions_incomplete: [],
     ...overrides,
   };
 }

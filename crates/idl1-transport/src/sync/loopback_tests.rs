@@ -217,6 +217,38 @@ async fn two_peers_a_session_imported_on_a_only_its_blob_data_parquet_and_sessio
     b.shutdown().await;
 }
 
+/// The ride of 2026-12-13: its raw log and notes arrived, its `data.parquet`
+/// did not, and nothing said so. Here a directory sits where B's
+/// `data.parquet` belongs, so installing it fails, and the run names the
+/// session.
+#[tokio::test]
+async fn two_peers_a_session_whose_data_parquet_fails_the_rest_arrives_and_the_session_is_named() {
+    // Arrange
+    let a = start_instance("a").await;
+    let b = start_instance("b").await;
+    pair(&a, &b).await;
+    let session_id = "0123456789abcdef";
+    let blob_sha = seed_session(&a.data_root, session_id);
+    let blocked = b.data_root.join("sessions").join(session_id).join("data.parquet");
+    std::fs::create_dir_all(blocked.join("in-the-way")).unwrap();
+
+    // Act
+    let result = run_sync(&b, &a, 1000).await;
+
+    // Assert
+    let failed: Vec<_> = result.sessions_failed.iter().map(|f| (f.session_id.as_str(), f.class)).collect();
+    assert_eq!(failed, vec![(session_id, idl_library::sync::diff::SyncClass::DataParquet)]);
+    assert!(!result.sessions_failed[0].reason.is_empty());
+    assert_eq!(result.failed_items, 1);
+    assert!(blob_path(&b.data_root, &blob_sha).is_file());
+    assert!(b.data_root.join("sessions").join(session_id).join("session.json").is_file());
+    let leftovers = std::fs::read_dir(b.data_root.join("tmp")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "part")).count();
+    assert_eq!(leftovers, 0, "no .part left in tmp/");
+
+    a.shutdown().await;
+    b.shutdown().await;
+}
+
 /// Proves design doc §7's "desktop → phone workbook sync" half: a
 /// workbook that exists on A only lands on B with A's content, driven
 /// through the real `PUT /workbook/<id>` route (A pushes; B has nothing

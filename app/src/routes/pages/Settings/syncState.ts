@@ -1,4 +1,4 @@
-import type { DiscoveredPeer, PeerSighting, PeerStatus, Progress, SyncResult, SyncStatus } from "../../../ipc/sync";
+import type { DiscoveredPeer, IncompleteSession, PeerSighting, PeerStatus, Progress, SyncResult, SyncStatus } from "../../../ipc/sync";
 
 /** One paired peer as shown in the Sync section's peer list. Mirrors
  *  `sync.ts`'s {@link PeerStatus} field-for-field (C3 §3.9) — kept as a
@@ -222,10 +222,39 @@ export function describeSyncResult(result: SyncResult): string {
     parts.push(`${result.bike_log_updated} bike log ${result.bike_log_updated === 1 ? "entry" : "entries"} updated`);
   }
 
+  if (result.sessions_decoded > 0) {
+    parts.push(`${result.sessions_decoded} decoded here`);
+  }
+
+  const incomplete = describeIncomplete(result.sessions_incomplete);
+  const tail = incomplete === null ? "" : ` ${incomplete}`;
   if (result.conflicts === 0) {
-    return `${parts.join(", ")} cleanly.`;
+    return `${parts.join(", ")}${incomplete === null ? " cleanly" : ""}.${tail}`;
   }
 
   parts.push(`${result.conflicts} conflict cell${result.conflicts === 1 ? "" : "s"} to resolve`);
-  return `${parts.join(", ")}.`;
+  return `${parts.join(", ")}.${tail}`;
+}
+
+/** What {@link IncompleteSession.missing}'s entries are called on screen. */
+const MISSING_LABEL: Record<IncompleteSession["missing"][number], string> = {
+  raw_log: "raw log",
+  data: "ride data",
+  notes: "notes",
+};
+
+/** Names the rides a sync did not fully deliver, what each lacks and why,
+ *  e.g. "1 ride did not fully arrive: 12/13/2026 (ride data missing: timed
+ *  out)." Rides are named by local date, or by the start of their id when
+ *  the date is unknown.
+ *
+ * @param sessions - `SyncResult.sessions_incomplete`.
+ * @returns The sentence, or `null` when every ride arrived. */
+export function describeIncomplete(sessions: readonly IncompleteSession[]): string | null {
+  if (sessions.length === 0) return null;
+  const rides = sessions.map((s) => {
+    const name = s.start_utc_ms === null ? s.session_id.slice(0, 8) : new Date(s.start_utc_ms).toLocaleDateString();
+    return `${name} (${s.missing.map((m) => MISSING_LABEL[m]).join(", ")} missing: ${s.reason})`;
+  });
+  return `${sessions.length} ride${sessions.length === 1 ? "" : "s"} did not fully arrive: ${rides.join("; ")}.`;
 }

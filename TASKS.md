@@ -945,7 +945,17 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
       catalogs nothing until it runs a sync itself (a pull carries the
       versions from the manifest). Thread the versions through the PUT, or
       have the pusher ask the receiver to pull; and tell the user when items
-      are refused, which today the phone does not.
+      are refused, which today the phone does not. (2026-12-21: a sync started
+      on the receiver now decodes such a ride from its raw log and names what is
+      missing; a push still does neither.)
+- [ ] **`data.parquet` is over twice the size of the raw log, mostly timestamps** (Isaac asked,
+      2026-12-21). The 2026-12-13 ride is a 317 MB log and a 729 MB `data.parquet`. Seven time columns
+      take 342 MB of it: each IMU's recorded time is stored twice (`imuN_t_recorded_us` and
+      `imuN_hg_t_recorded_us`), uncompressed at about 9 bytes a sample, and in the row group checked
+      both equal `t`. The derived `IMUn_AccelX/Y/Z` columns take about 100 MB. Re-encoding a sample of
+      row groups with pyarrow: `DELTA_BINARY_PACKED` on the time columns gives about 435 MB for the
+      whole file, plus zstd about 385 MB. Lossless, but a C1 format change (importer version, every
+      ride rebuilt): Isaac decides. Measure decode speed and phone import time first.
 - [ ] **Bench-measure the logger's sustained samples/s** (Isaac, 2026-10-15).
       Estimated at about 20,000/s. Test single-channel highs (one IMU at
       3840/7680 Hz) and wide configs (all three IMUs at 1920 Hz, high-g on),
@@ -1176,6 +1186,8 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
     - [ ] A sync that ends "cleanly" says nothing about what it could not send: here 107 sessions
           arrived as `session.json` only, because the sending PC had no `data.parquet` for them either.
           Report "N sessions have no data on either side".
+          Part done 2026-12-21: files this device failed to receive are named, and a ride with a raw log
+          and no `data.parquet` is decoded here. A ride with no log on either side is still silent.
   - [ ] **Import pipeline gaps (Isaac, 2026-11-25: "needs some love").** Found moving the library:
     - [ ] 107 of 179 sessions on the old PC had a `session.json` and a blob but no `data.parquet`
           (imports that never finished: the memory-check crashes of 2026-11-23 and earlier). Nothing

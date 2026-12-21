@@ -16,6 +16,14 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
   peer; if that fails too the run stops, the sessions that arrived are indexed, and the sync
   reports "lost contact with <name> …; what arrived is kept, sync again when it is back". The
   next run looks the peer's address up afresh. C3 §3.9.
+- **Long rides sync whole, and a sync names any ride that did not [no-docs] (2026-12-21).** The
+  2026-12-13 ride (3 h 14 min) reached the desktop as a raw log and notes only: its 729 MB
+  `data.parquet` was over the 512 MiB cap, so it was refused, it was missing from the data panel,
+  and the sync still said "finished". A pulled raw log or `data.parquet` may now be up to 2 GiB and
+  streams to disk, so a phone does not hold it in memory. A ride that arrives without its
+  `data.parquet` is decoded from its raw log on the spot, keeping its notes. Anything still missing
+  is named by date, with the reason, in the sync toast and summary (`SyncResult.sessions_decoded`,
+  `sessions_incomplete`). C3 §3.9.
 - **Rebuild repairs a ride with no data [no-docs] (2026-12-20).** An import that never finished
   (or a sync cut short) leaves a `session.json` and a blob but no `data.parquet`, and Rebuild
   refused such a session because the parquet is what names its blob: 107 of 179 sessions on

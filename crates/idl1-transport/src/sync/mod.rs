@@ -15,7 +15,7 @@ pub mod selection;
 pub mod server;
 pub mod wire;
 
-pub use client::{fetch_library, fetch_peer_manifest, pair_with_peer, sync_with_peer, SyncProgress, SyncRunResult};
+pub use client::{fetch_library, fetch_peer_manifest, pair_with_peer, sync_with_peer, FailedSessionFile, SyncProgress, SyncRunResult};
 pub use discovery::{advertise, browse, build_txt, parse_txt, Advertisement, DiscoveredPeer, SERVICE_TYPE};
 pub use identity::{Identity, DEFAULT_NAME};
 pub use pairing_link::{build_link, lan_addrs, parse_link, PairingLink};

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  describeIncomplete,
   describeSyncResult,
   peerDisplayName,
   syncStateReducer,
@@ -27,7 +28,7 @@ function syncResult(overrides: Partial<SyncResult> = {}): SyncResult {
     tracks_updated: 0,
     profiles_updated: 0, bike_log_updated: 0,
     blob_bytes: 0, session_bytes: 0, workbook_bytes: 0, track_bytes: 0, profile_bytes: 0, bike_log_bytes: 0,
-    elapsed_ms: 0,
+    elapsed_ms: 0, sessions_decoded: 0, sessions_incomplete: [],
     ...overrides,
   };
 }
@@ -192,6 +193,43 @@ describe("syncStateReducer", () => {
     // Assert
     expect(summary).toMatch(/merged cleanly|no conflicts/i);
     expect(summary).not.toMatch(/session|track|profile/i);
+  });
+
+  it("describeSyncResult — a ride decoded here — says so and stays clean", () => {
+    // Arrange
+    const result = syncResult({ sessions_updated: 1, sessions_decoded: 1 });
+
+    // Act
+    const summary = describeSyncResult(result);
+
+    // Assert
+    expect(summary).toMatch(/1 decoded here cleanly/);
+  });
+
+  it("describeSyncResult — a ride incomplete — names its date, what is missing and why, and not cleanly", () => {
+    // Arrange
+    const start = new Date(2026, 11, 13, 10, 21).getTime();
+    const result = syncResult({
+      sessions_incomplete: [{ session_id: "35823a3eb3bd4c50", start_utc_ms: start, missing: ["data"], reason: "timed out" }],
+    });
+
+    // Act
+    const summary = describeSyncResult(result);
+
+    // Assert
+    expect(summary).toContain(`1 ride did not fully arrive: ${new Date(start).toLocaleDateString()} (ride data missing: timed out).`);
+    expect(summary).not.toMatch(/cleanly/);
+  });
+
+  it("describeIncomplete — no date known — names the ride by the start of its id", () => {
+    // Arrange
+    const sessions = [{ session_id: "35823a3eb3bd4c50", start_utc_ms: null, missing: ["raw_log" as const, "notes" as const], reason: "refused" }];
+
+    // Act
+    const text = describeIncomplete(sessions);
+
+    // Assert
+    expect(text).toBe("1 ride did not fully arrive: 35823a3e (raw log, notes missing: refused).");
   });
 
   it("describeSyncResult — sessions/tracks/profiles updated — each is named", () => {

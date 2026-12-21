@@ -134,6 +134,25 @@ pub struct SyncResultDto {
     /// Wall-clock duration of the whole run, milliseconds; with the byte
     /// fields it gives the run's throughput.
     pub elapsed_ms: u64,
+    /// Sessions decoded here from their raw log because their `data.parquet`
+    /// did not arrive (added 2026-12-21).
+    pub sessions_decoded: u32,
+    /// Sessions this device should have received and does not hold in full,
+    /// after decoding what it could (added 2026-12-21).
+    pub sessions_incomplete: Vec<IncompleteSessionDto>,
+}
+
+/// A session a sync did not fully deliver to this device (C3 §3.9).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct IncompleteSessionDto {
+    pub session_id: String,
+    /// Recording start, epoch milliseconds; `None` when the peer did not say.
+    pub start_utc_ms: Option<i64>,
+    /// What is missing, each at most once: `"raw_log"`, `"data"` (the decoded
+    /// file, without which the session is not listed) or `"notes"`.
+    pub missing: Vec<&'static str>,
+    /// Why, from the last step that failed.
+    pub reason: String,
 }
 
 impl From<idl1_transport::sync::SyncRunResult> for SyncResultDto {
@@ -153,8 +172,48 @@ impl From<idl1_transport::sync::SyncRunResult> for SyncResultDto {
             profile_bytes: r.profile_bytes,
             bike_log_bytes: r.bike_log_bytes,
             elapsed_ms: r.elapsed_ms,
+            sessions_decoded: 0,
+            sessions_incomplete: incomplete_sessions(&r.sessions_failed, &HashSet::new(), &[]),
         }
     }
+}
+
+/// One entry per session in `failed` (a run's undelivered files), less any
+/// `data.parquet` whose session is in `decoded`, plus each session in
+/// `decode_errors` (session id, why), whose reason wins because decoding came
+/// last. Order: as `failed` lists them, then `decode_errors`.
+fn incomplete_sessions(failed: &[idl1_transport::sync::FailedSessionFile], decoded: &HashSet<String>, decode_errors: &[(String, String)]) -> Vec<IncompleteSessionDto> {
+    use idl_library::sync::diff::SyncClass;
+    let mut out: Vec<IncompleteSessionDto> = Vec::new();
+    let mut add = |id: &str, start: Option<i64>, missing: &'static str, reason: &str| match out.iter_mut().find(|s| s.session_id == id) {
+        Some(s) => {
+            if !s.missing.contains(&missing) {
+                s.missing.push(missing);
+            }
+            s.reason = reason.to_string();
+        }
+        None => out.push(IncompleteSessionDto { session_id: id.to_string(), start_utc_ms: start, missing: vec![missing], reason: reason.to_string() }),
+    };
+    for f in failed {
+        let missing = match f.class {
+            SyncClass::DataParquet if decoded.contains(&f.session_id) => continue,
+            SyncClass::DataParquet => "data",
+            SyncClass::Blob => "raw_log",
+            _ => "notes",
+        };
+        add(&f.session_id, f.start_utc_ms, missing, &f.reason);
+    }
+    for (id, why) in decode_errors {
+        add(id, None, "data", why);
+    }
+    out
+}
+
+/// The sessions a run touched or failed to deliver that have no
+/// `data.parquet` here, each once, sorted: the ones to decode locally.
+fn sessions_without_data(data_root: &std::path::Path, run: &idl1_transport::sync::SyncRunResult) -> Vec<String> {
+    let ids: std::collections::BTreeSet<&String> = run.sessions_touched.iter().chain(run.sessions_failed.iter().map(|f| &f.session_id)).collect();
+    ids.into_iter().filter(|id| !data_root.join("sessions").join(id).join("data.parquet").is_file()).cloned().collect()
 }
 
 /// `start_pairing`'s return (C3 §3.9's `PairingCode`).
@@ -511,6 +570,11 @@ fn resolve_peer_and_addr(peer_id: &str, peers: &[Peer], discovered: &HashMap<Str
 /// `catalog.sqlite` already exists; a re-index failure is swallowed for
 /// the same reason `rescan_tracks_via` documents: the sync itself already
 /// succeeded, and `rebuild_catalog` remains the recovery path.
+///
+/// A session left with a raw log and no `data.parquet` is decoded here from
+/// that log (2026-12-21) before the run counts as over, reported under the
+/// progress phase `"decoding"`; what still is not complete is in
+/// [`SyncResultDto::sessions_incomplete`].
 pub(crate) async fn run_one_sync(
     running: &std::sync::Mutex<HashSet<String>>,
     last_sync: &std::sync::Mutex<HashMap<String, i64>>,
@@ -519,12 +583,18 @@ pub(crate) async fn run_one_sync(
     addr: SocketAddr,
     selection: &idl1_transport::sync::SyncSelection,
     on_progress: &(dyn Fn(idl1_transport::sync::SyncProgress) + Send + Sync),
-) -> Result<idl1_transport::sync::SyncRunResult, IpcError> {
+) -> Result<SyncResultDto, IpcError> {
     let peer_id = peer.peer_id.clone();
     if !running.lock().unwrap_or_else(|e| e.into_inner()).insert(peer_id.clone()) {
         return Err(IpcError::new(IpcErrorKind::Sync, format!("a sync with {} is already running", peer.name)));
     }
     let result = idl1_transport::sync::sync_with_peer(data_root, peer, addr, now_ms(), selection, on_progress).await;
+    // Decoding is part of the run: a second sync started meanwhile would
+    // fetch the same files again.
+    let (decoded, decode_errors) = match &result {
+        Ok(run) => decode_sessions_without_data(&crate::commands::import::ImportRunner::for_this_device(), data_root, run, on_progress).await,
+        Err(_) => Default::default(),
+    };
     running.lock().unwrap_or_else(|e| e.into_inner()).remove(&peer_id);
     let result = result.map_err(IpcError::from)?;
 
@@ -544,7 +614,37 @@ pub(crate) async fn run_one_sync(
     }
 
     last_sync.lock().unwrap_or_else(|e| e.into_inner()).insert(peer_id, now_ms());
-    Ok(result)
+    let sessions_incomplete = incomplete_sessions(&result.sessions_failed, &decoded, &decode_errors);
+    Ok(SyncResultDto { sessions_decoded: decoded.len() as u32, sessions_incomplete, ..SyncResultDto::from(result) })
+}
+
+/// Decodes each of [`sessions_without_data`] from its raw log, one at a time
+/// off the async workers. Returns the ids decoded, and the ids that failed
+/// with why. A session with no logger blob here is in neither.
+async fn decode_sessions_without_data(
+    runner: &crate::commands::import::ImportRunner,
+    data_root: &std::path::Path,
+    run: &idl1_transport::sync::SyncRunResult,
+    on_progress: &(dyn Fn(idl1_transport::sync::SyncProgress) + Send + Sync),
+) -> (HashSet<String>, Vec<(String, String)>) {
+    let ids = sessions_without_data(data_root, run);
+    let (mut decoded, mut errors) = (HashSet::new(), Vec::new());
+    let total = Some(ids.len() as u64);
+    for (i, id) in ids.into_iter().enumerate() {
+        on_progress(idl1_transport::sync::SyncProgress { done: i as u64, total, phase: "decoding" });
+        let (runner, root, session_id) = (runner.clone(), data_root.to_path_buf(), id.clone());
+        let outcome = tauri::async_runtime::spawn_blocking(move || crate::commands::import::decode_stored_log(&runner, &root, &session_id)).await;
+        match outcome {
+            Ok(Ok(true)) => {
+                decoded.insert(id);
+            }
+            Ok(Ok(false)) => {}
+            Ok(Err(e)) => errors.push((id, e.message)),
+            Err(e) => errors.push((id, format!("decoding stopped: {e}"))),
+        }
+        on_progress(idl1_transport::sync::SyncProgress { done: i as u64 + 1, total, phase: "decoding" });
+    }
+    (decoded, errors)
 }
 
 /// C3 §3.9 `sync_now(peer_id, progress)`: resolves `peer_id`'s address from
@@ -567,8 +667,7 @@ pub async fn sync_now(
     let on_progress = |p: idl1_transport::sync::SyncProgress| {
         let _ = progress.send(crate::commands::device::Progress { done: p.done, total: p.total, phase: p.phase.to_string() });
     };
-    let result = run_one_sync(&state.running, &state.last_sync, &data_dir.0, &peer, addr, &idl1_transport::sync::SyncSelection::everything(), &on_progress).await?;
-    Ok(SyncResultDto::from(result))
+    run_one_sync(&state.running, &state.last_sync, &data_dir.0, &peer, addr, &idl1_transport::sync::SyncSelection::everything(), &on_progress).await
 }
 
 /// The `selection` argument of `sync_selection` as it arrives over IPC: raw
@@ -663,8 +762,7 @@ pub async fn sync_selection(
     let report = |p: idl1_transport::sync::SyncProgress| {
         let _ = on_progress.send(crate::commands::device::Progress { done: p.done, total: p.total, phase: p.phase.to_string() });
     };
-    let result = run_one_sync(&state.running, &state.last_sync, &data_dir.0, &peer, addr, &selection, &report).await?;
-    Ok(SyncResultDto::from(result))
+    run_one_sync(&state.running, &state.last_sync, &data_dir.0, &peer, addr, &selection, &report).await
 }
 
 /// How a browsed row compares with this device's own copy (library tiers spec 4a).
@@ -1414,7 +1512,7 @@ mod tests {
         let peer_status = PeerStatusDto { peer_id: "p1".to_string(), name: "Pit Tablet".to_string(), online: true, protocol_version: 1, paired_at_ms: 42, auto_sync: idl1_transport::sync::AutoSync::Off };
         let this_device = ThisDeviceDto { peer_id: "self".to_string(), name: "idl1".to_string() };
         let sync_status = SyncStatusDto { paired_peers: vec![peer_status.clone()], discovered_peers: Vec::new(), last_sync_utc_ms: Some(7), this_device };
-        let sync_result = SyncResultDto { blobs_transferred: 1, workbooks_merged: 2, conflicts: 3, sessions_updated: 4, tracks_updated: 5, profiles_updated: 6, bike_log_updated: 7, blob_bytes: 8, session_bytes: 9, workbook_bytes: 10, track_bytes: 11, profile_bytes: 12, bike_log_bytes: 13, elapsed_ms: 14 };
+        let sync_result = SyncResultDto { blobs_transferred: 1, workbooks_merged: 2, conflicts: 3, sessions_updated: 4, tracks_updated: 5, profiles_updated: 6, bike_log_updated: 7, blob_bytes: 8, session_bytes: 9, workbook_bytes: 10, track_bytes: 11, profile_bytes: 12, bike_log_bytes: 13, elapsed_ms: 14, sessions_decoded: 15, sessions_incomplete: Vec::new() };
         let pairing_offer = PairingOfferDto { code: "004200".to_string(), expires_at_ms: 99 };
 
         // Act
@@ -1438,7 +1536,7 @@ mod tests {
             result_keys,
             vec![
                 "bike_log_bytes", "bike_log_updated", "blob_bytes", "blobs_transferred", "conflicts", "elapsed_ms", "profile_bytes", "profiles_updated",
-                "session_bytes", "sessions_updated", "track_bytes", "tracks_updated", "workbook_bytes", "workbooks_merged"
+                "session_bytes", "sessions_decoded", "sessions_incomplete", "sessions_updated", "track_bytes", "tracks_updated", "workbook_bytes", "workbooks_merged"
             ]
         );
 
@@ -1669,6 +1767,66 @@ mod tests {
             (dto.blob_bytes, dto.session_bytes, dto.workbook_bytes, dto.track_bytes, dto.profile_bytes, dto.bike_log_bytes, dto.elapsed_ms),
             (100, 20, 3, 4, 5, 6, 700)
         );
+    }
+
+    // -- sessions that did not fully arrive (2026-12-21) --
+
+    fn failed(id: &str, class: idl_library::sync::diff::SyncClass, reason: &str) -> idl1_transport::sync::FailedSessionFile {
+        idl1_transport::sync::FailedSessionFile { session_id: id.to_string(), class, reason: reason.to_string(), start_utc_ms: Some(5) }
+    }
+
+    #[test]
+    fn incomplete_sessions_a_data_parquet_decoded_here_is_not_listed() {
+        // Arrange
+        use idl_library::sync::diff::SyncClass;
+        let files = [failed("aa", SyncClass::DataParquet, "over the cap"), failed("bb", SyncClass::DataParquet, "timed out")];
+
+        // Act
+        let out = incomplete_sessions(&files, &HashSet::from(["aa".to_string()]), &[]);
+
+        // Assert
+        assert_eq!(out, vec![IncompleteSessionDto { session_id: "bb".into(), start_utc_ms: Some(5), missing: vec!["data"], reason: "timed out".into() }]);
+    }
+
+    #[test]
+    fn incomplete_sessions_several_files_of_one_session_are_one_entry_with_the_last_reason() {
+        // Arrange
+        use idl_library::sync::diff::SyncClass;
+        let files = [failed("aa", SyncClass::Blob, "timed out"), failed("aa", SyncClass::DataParquet, "timed out"), failed("aa", SyncClass::SessionJson, "timed out")];
+
+        // Act
+        let out = incomplete_sessions(&files, &HashSet::new(), &[("aa".to_string(), "not enough memory".to_string())]);
+
+        // Assert
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].missing, vec!["raw_log", "data", "notes"]);
+        assert_eq!(out[0].reason, "not enough memory");
+    }
+
+    #[test]
+    fn decode_sessions_without_data_an_unreadable_log_is_an_error_and_a_session_without_a_log_is_neither() {
+        // Arrange — "aa.." has a blob whose header names it and nothing after it.
+        let dir = tempfile::tempdir().unwrap();
+        let named = "aabbccddeeff00112233445566778899";
+        let mut head = b"IDL1\x01\x00\x99\x06\x00\x00".to_vec();
+        head.extend((0..32).step_by(2).map(|i| u8::from_str_radix(&named[i..i + 2], 16).unwrap()));
+        head.resize(64, 0);
+        idl_library::blob::write_blob(dir.path(), &head).unwrap();
+        let run = idl1_transport::sync::SyncRunResult { sessions_touched: vec![named.to_string(), "0123456789abcdef".to_string()], ..Default::default() };
+        let phases = std::sync::Mutex::new(Vec::new());
+
+        // Act
+        let (decoded, errors) = tauri::async_runtime::block_on(decode_sessions_without_data(
+            &crate::commands::import::ImportRunner::InProcess,
+            dir.path(),
+            &run,
+            &|p| phases.lock().unwrap().push((p.phase, p.done, p.total)),
+        ));
+
+        // Assert
+        assert!(decoded.is_empty());
+        assert_eq!(errors.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), vec![named]);
+        assert_eq!(phases.lock().unwrap().last(), Some(&("decoding", 2, Some(2))));
     }
 
     // -- review fixes: typed argument errors, here edge cases, running guard --

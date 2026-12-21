@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { peerLibrary, syncSelection, type Progress } from "../../../ipc/sync";
+import { describeIncomplete } from "./syncState";
 import {
   describeBackendReason,
   describeTransferred,
@@ -112,7 +113,9 @@ export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
       const alive = mountedRef.current;
       if (alive) setProgress(null);
       if (outcome.ok) {
-        toast.success(`Pulled from ${peerName}`, { description: describeTransferred(outcome.result) });
+        const incomplete = describeIncomplete(outcome.result.sessions_incomplete);
+        if (incomplete === null) toast.success(`Pulled from ${peerName}`, { description: describeTransferred(outcome.result) });
+        else toast.error(`Pulled from ${peerName}, but not every ride arrived`, { description: incomplete });
         if (alive) fetchLibrary(() => !mountedRef.current);
       } else {
         if (alive) setPullError(outcome.message);

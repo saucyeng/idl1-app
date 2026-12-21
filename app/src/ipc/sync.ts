@@ -191,6 +191,23 @@ export interface SyncResult {
   bike_log_bytes: number;
   /** Wall-clock length of the run, ms. */
   elapsed_ms: number;
+  /** u32, sessions decoded here from their raw log because their
+   *  `data.parquet` did not arrive (added 2026-12-21). */
+  sessions_decoded: number;
+  /** Sessions this device should have received and does not hold in full,
+   *  after decoding what it could (added 2026-12-21). */
+  sessions_incomplete: IncompleteSession[];
+}
+
+/** A session a sync did not fully deliver to this device (C3 §3.9). */
+export interface IncompleteSession {
+  session_id: string;
+  /** Recording start, ms since epoch; `null` when the peer did not say. */
+  start_utc_ms: number | null;
+  /** `"data"` is the decoded file, without which the session is not listed. */
+  missing: ("raw_log" | "data" | "notes")[];
+  /** Why, from the last step that failed. */
+  reason: string;
 }
 
 /** `start_pairing`'s return (C3 §3.9's `PairingCode`). */
@@ -209,7 +226,8 @@ export async function syncStatus(): Promise<SyncStatus> {
 
 /** Syncs with `peerId` (C3 §3.9). `Progress.done`/`.total` are a mixed
  *  blobs+cells count; `phase` disambiguates ("manifest", "blobs",
- *  "sessions", "workbooks", "tracks", "profiles", "bike_log", "videos"). */
+ *  "sessions", "workbooks", "tracks", "profiles", "bike_log", "videos",
+ *  then "decoding" when a raw log is decoded here). */
 export async function syncNow(
   peerId: string,
   onProgress: (p: Progress) => void

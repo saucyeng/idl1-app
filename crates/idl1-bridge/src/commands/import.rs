@@ -143,6 +143,34 @@ pub enum ImportRunner {
     Worker(std::path::PathBuf),
 }
 
+impl ImportRunner {
+    /// Desktop runs an import in a child, so running out of memory ends the
+    /// child with a message rather than the app; phones cannot start one.
+    pub fn for_this_device() -> Self {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            Self::InProcess
+        } else {
+            std::env::current_exe().map(Self::Worker).unwrap_or(Self::InProcess)
+        }
+    }
+}
+
+/// Decodes a session that has no `data.parquet` from its raw log already in
+/// the library (a sync that delivered the log and not the decoded file).
+/// Every `session.json` field is kept. `Ok(false)`, touching nothing, when no
+/// logger blob's header names the session: an imported GPX, CSV or FIT ride,
+/// or a log that has not arrived. Fails as [`import_file`] does, including
+/// `resource_exhausted` when the machine is short of memory.
+pub(crate) fn decode_stored_log(runner: &ImportRunner, data_dir: &Path, session_id: &str) -> Result<bool, IpcError> {
+    let digest = idl_library::blob::find_log_blob_for_session(data_dir, session_id)
+        .map_err(|e| IpcError::new(IpcErrorKind::Io, e.to_string()))?;
+    let Some(digest) = digest else { return Ok(false) };
+    let path = idl_library::blob::blob_path(data_dir, &digest);
+    // A blob has no extension; the parser tells the two logger formats apart.
+    import_file_with(runner, data_dir, &path.to_string_lossy(), Some("idl1"), |_| {})?;
+    Ok(true)
+}
+
 /// An import's heap peak, bytes, for a log of `file_len` bytes: about 8×
 /// (measured 2026-11-22: a 271 MB `.idl1` reached 1.96 GB before the
 /// allocation failed, 7.2×).
@@ -296,14 +324,7 @@ pub fn import_file(
     data_dir: tauri::State<'_, DataDir>,
     cache: tauri::State<'_, crate::session_cache::SessionCache>,
 ) -> Result<ImportOutcome, IpcError> {
-    // Desktop runs the import in a child, so running out of memory ends the
-    // child with a message rather than the app; phones cannot start one.
-    let runner = if cfg!(any(target_os = "android", target_os = "ios")) {
-        ImportRunner::InProcess
-    } else {
-        std::env::current_exe().map(ImportRunner::Worker).unwrap_or(ImportRunner::InProcess)
-    };
-    let outcome = import_file_with(&runner, &data_dir.0, &path, importer_id.as_deref(), |phase| {
+    let outcome = import_file_with(&ImportRunner::for_this_device(), &data_dir.0, &path, importer_id.as_deref(), |phase| {
         let _ = progress.send(Progress { done: 0, total: None, phase: phase.to_string() });
     })?;
     // A re-import under an existing `session_id` rewrites that session's
@@ -533,6 +554,44 @@ mod tests {
         // Assert
         assert_eq!(outcome.session.source_format, "idl0");
         assert_eq!(phases, vec!["reading", "decoding", "materializing"]);
+
+        let _ = std::fs::remove_dir_all(&data_root);
+    }
+
+    #[test]
+    fn decode_stored_log_notes_and_raw_log_without_data_parquet_decodes_and_keeps_the_notes() {
+        // Arrange — import a ride, add a note, then lose its data.parquet.
+        let data_root = temp_root();
+        let path = temp_file("session.idl0", &minimal_idl0_buffer(16_384));
+        let id = import_file_via(&data_root, &path, None, |_| {}).unwrap().session.session_id;
+        let dir = data_root.join("sessions").join(&id);
+        let json = std::fs::read_to_string(dir.join("session.json")).unwrap();
+        let mut doc: serde_json::Value = serde_json::from_str(&json).unwrap();
+        doc["short_comment"] = "Smiley".into();
+        std::fs::write(dir.join("session.json"), doc.to_string()).unwrap();
+        std::fs::remove_file(dir.join("data.parquet")).unwrap();
+
+        // Act
+        let decoded = decode_stored_log(&ImportRunner::InProcess, &data_root, &id).unwrap();
+
+        // Assert
+        assert!(decoded);
+        assert!(dir.join("data.parquet").is_file());
+        assert!(std::fs::read_to_string(dir.join("session.json")).unwrap().contains("Smiley"));
+
+        let _ = std::fs::remove_dir_all(&data_root);
+    }
+
+    #[test]
+    fn decode_stored_log_no_raw_log_names_the_session_is_false() {
+        // Arrange
+        let data_root = temp_root();
+
+        // Act
+        let decoded = decode_stored_log(&ImportRunner::InProcess, &data_root, "0123456789abcdef").unwrap();
+
+        // Assert
+        assert!(!decoded);
 
         let _ = std::fs::remove_dir_all(&data_root);
     }

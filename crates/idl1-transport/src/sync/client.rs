@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt;
 use idl_rs::store::atomic::sha256_hex;
 use idl_library::blob::blob_path;
 use idl_library::library_summary::LibrarySummary;
-use idl_library::sync::apply::{install, install_blob_file, InstallContext, InstallOutcome};
+use idl_library::sync::apply::{install, install_blob_file, install_data_parquet_file, InstallContext, InstallOutcome};
 use idl_library::sync::diff::{plan_sync, SyncAction, SyncClass, SyncItem};
 use idl_library::sync::ids::{is_valid_id, safe_join, IdClass};
 use idl_library::sync::manifest::{build_manifest, Manifest, BLOB_KIND_VIDEO};
@@ -101,12 +101,49 @@ pub struct SyncRunResult {
     /// Items that failed this run (each logged; the run went on). A
     /// Rust-side detail like [`Self::videos_skipped`].
     pub failed_items: u32,
+    /// Files of a session that this device should have received and did not,
+    /// in the order they failed (2026-12-21): the raw log, `data.parquet` or
+    /// `session.json`. Pulls only; a failed derived channel is not listed,
+    /// because the app recomputes it. The command layer decodes what it can
+    /// from the raw log and reports the rest.
+    pub sessions_failed: Vec<FailedSessionFile>,
     /// Why the run stopped before its last item, `None` when it went to the
     /// end: the peer stopped answering ([`DEAD_PEER_FAILURES`] items in a row
     /// failed and a plain TCP connect to it failed too). What did transfer is
     /// counted above as usual. A Rust-side detail; the command layer turns it
     /// into an error after indexing the sessions that arrived.
     pub stopped: Option<String>,
+}
+
+/// One file of a session that a pull did not deliver.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FailedSessionFile {
+    pub session_id: String,
+    /// `Blob` (the raw log), `DataParquet` or `SessionJson`.
+    pub class: SyncClass,
+    /// Why, as the failing step reported it.
+    pub reason: String,
+    /// The recording's start, ms since the Unix epoch, from the peer's
+    /// library summary; `None` when the peer did not give one.
+    pub start_utc_ms: Option<i64>,
+}
+
+/// The [`FailedSessionFile`]s a failed pull of `item` means: one for a
+/// session-scoped file, one per session decoded from it for a raw log
+/// (a manifest names a session's blob on its `data.parquet` entry), none for
+/// anything else.
+fn failed_session_files(item: &SyncItem, remote_manifest: &Manifest, reason: &str) -> Vec<FailedSessionFile> {
+    let ids: Vec<String> = match item.class {
+        SyncClass::DataParquet | SyncClass::SessionJson => item.session_id.iter().cloned().collect(),
+        SyncClass::Blob => remote_manifest
+            .sessions
+            .iter()
+            .filter(|s| s.data_parquet.as_ref().and_then(|d| d.blob_sha256.as_deref()) == Some(item.key.as_str()))
+            .map(|s| s.session_id.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    ids.into_iter().map(|session_id| FailedSessionFile { session_id, class: item.class, reason: reason.to_string(), start_utc_ms: None }).collect()
 }
 
 /// Items in a row that may fail before the client checks whether the peer is
@@ -267,6 +304,12 @@ const MAX_DOCUMENT_BODY_BYTES: u64 = 16 * 1024 * 1024;
 /// server bounds what this client will accept from a `GET` against a peer.
 const MAX_RAW_FILE_BODY_BYTES: u64 = 512 * 1024 * 1024;
 
+/// Cap on a pulled raw log or `data.parquet`, bytes (2 GiB). Both stream to
+/// disk, so the cap bounds disk, not memory. It was 512 MiB until 2026-12-21,
+/// when a 3 h 14 min ride's 729 MB `data.parquet` was refused; at that ride's
+/// rate 2 GiB is about 9 h of `data.parquet`.
+const MAX_SESSION_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+
 /// Write buffer for a pulled item's `.part` file, bytes (1 MiB): fewer, larger
 /// writes than one per network chunk.
 const WRITE_BUFFER_BYTES: usize = 1024 * 1024;
@@ -275,13 +318,14 @@ const WRITE_BUFFER_BYTES: usize = 1024 * 1024;
 /// so at most 10 a second); one final callback always follows the last byte.
 const PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// The per-class response-body cap a pulled item is held to (R102, the
-/// reverse of `server.rs`'s per-route `read_body(_, MAX_*_BODY_BYTES)`
-/// calls): `Blob`/`Derived`/`DataParquet` are the large/raw tier, every
+/// The per-class response-body cap a pulled item is held to (R102):
+/// `Blob`/`DataParquet` stream to disk and get [`MAX_SESSION_FILE_BYTES`],
+/// `Derived` is assembled in memory and keeps the raw-file cap, and every
 /// other class is the small-document tier.
 fn body_cap(class: SyncClass) -> u64 {
     match class {
-        SyncClass::Blob | SyncClass::Derived | SyncClass::DataParquet => MAX_RAW_FILE_BODY_BYTES,
+        SyncClass::Blob | SyncClass::DataParquet => MAX_SESSION_FILE_BYTES,
+        SyncClass::Derived => MAX_RAW_FILE_BODY_BYTES,
         SyncClass::SessionJson | SyncClass::Workbook | SyncClass::Track | SyncClass::Profile | SyncClass::Bike => MAX_DOCUMENT_BODY_BYTES,
     }
 }
@@ -463,6 +507,16 @@ pub async fn sync_with_peer(
         }
     }
 
+    // Rides are known by their date, which only the peer's catalog holds for
+    // one that did not arrive. A peer that will not say costs the date only.
+    if !result.sessions_failed.is_empty() && result.stopped.is_none() {
+        if let Ok(summary) = fetch_library(addr, peer).await {
+            for failed in &mut result.sessions_failed {
+                failed.start_utc_ms = summary.sessions.iter().find(|s| s.session_id == failed.session_id).map(|s| s.timestamp_utc_ms).filter(|ms| *ms > 0);
+            }
+        }
+    }
+
     result.sessions_updated = sessions_touched.len() as u32;
     result.sessions_touched = sessions_touched.into_iter().collect(); // BTreeSet -> already sorted
     result.elapsed_ms = started.elapsed().as_millis() as u64;
@@ -608,6 +662,9 @@ async fn run_one_action(
         Err(e) => {
             eprintln!("sync: {:?} {} failed: {e}", item.class, item.key);
             result.failed_items += 1;
+            if !matches!(action, SyncAction::Push(_)) {
+                result.sessions_failed.extend(failed_session_files(item, remote_manifest, &e.message));
+            }
             false
         }
     }
@@ -903,8 +960,8 @@ async fn pull_and_install(
     if item.class == SyncClass::Blob {
         // Lead ruling E1: a blob streams to its `.part`, is hashed from the
         // file and renamed into place; it is never held in memory. A video
-        // has no size cap; everything else keeps the raw-file cap.
-        let cap = if is_video_blob(remote_manifest, &item.key) { u64::MAX } else { MAX_RAW_FILE_BODY_BYTES };
+        // has no size cap; a raw log keeps its class's.
+        let cap = if is_video_blob(remote_manifest, &item.key) { u64::MAX } else { body_cap(item.class) };
         let part = download_to_part(client, base_url, &peer.token, data_root, item, cap, on_bytes).await?;
         let (root, key, file) = (data_root.to_path_buf(), item.key.clone(), part.clone());
         let install_result = match tokio::task::spawn_blocking(move || install_blob_file(&root, &key, &file)).await {
@@ -912,6 +969,24 @@ async fn pull_and_install(
             Err(e) => Err(sync_error(format!("install Blob {}: {e}", item.key))),
         };
         // Complete either way: renamed into `blobs/`, or refused (R102).
+        let _ = tokio::fs::remove_file(&part).await;
+        return install_result;
+    }
+    if item.class == SyncClass::DataParquet {
+        // Streamed like a blob: a long ride's is far too large to assemble in
+        // a phone's memory.
+        let part = download_to_part(client, base_url, &peer.token, data_root, item, body_cap(item.class), on_bytes).await?;
+        let install_result = match (build_install_context(item, remote_manifest), session_id_of(item)) {
+            (Ok(ctx), Ok(session_id)) => {
+                let (root, id, file) = (data_root.to_path_buf(), session_id.to_string(), part.clone());
+                match tokio::task::spawn_blocking(move || install_data_parquet_file(&root, &id, &file, &ctx)).await {
+                    Ok(r) => r.map_err(|e| sync_error(format!("install DataParquet {}: {e}", item.key))),
+                    Err(e) => Err(sync_error(format!("install DataParquet {}: {e}", item.key))),
+                }
+            }
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        };
+        // Complete either way: renamed into place, or refused (R102).
         let _ = tokio::fs::remove_file(&part).await;
         return install_result;
     }
@@ -1235,6 +1310,18 @@ mod tests {
         // Assert
         assert_eq!(result.sessions_updated, 1);
         assert_eq!(result.sessions_touched, vec!["session-a".to_string()]);
+    }
+
+    #[test]
+    fn body_cap_a_729_mb_data_parquet_and_a_raw_log_that_size_fit() {
+        // Arrange — the ride of 2026-12-13, refused by the old 512 MiB cap.
+        let ride_bytes = 729_366_780;
+
+        // Act
+        let caps = (body_cap(SyncClass::DataParquet), body_cap(SyncClass::Blob));
+
+        // Assert
+        assert!(caps.0 > ride_bytes && caps.1 > ride_bytes, "{caps:?}");
     }
 
     #[tokio::test]
@@ -1937,19 +2024,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&local_root);
     }
 
-    /// R102 finding 1, raw-file tier: `Blob` (`server.rs`'s
-    /// `MAX_RAW_FILE_BODY_BYTES`) — the direct mirror of `server.rs`'s own
-    /// `blob_put_over_the_raw_file_body_cap_is_413_and_nothing_is_written`,
-    /// same bound, other direction (a `GET` this client is pulling, not a
-    /// `PUT` it is accepting). R178: see the document-tier test above for
+    /// R102 finding 1, session-file tier: `Blob` and `DataParquet` are held
+    /// to [`MAX_SESSION_FILE_BYTES`]. R178: see the document-tier test above for
     /// why this is a raw claimed-`Content-Length` response rather than a
-    /// real 512 MiB+ file.
+    /// real 2 GiB+ file.
     #[tokio::test]
-    async fn download_item_a_raw_file_tier_response_over_the_cap_is_refused_and_nothing_is_written() {
+    async fn download_item_a_session_file_response_over_the_cap_is_refused_and_nothing_is_written() {
         // Arrange
         let local_root = temp_data_root();
         let placeholder_digest = "a".repeat(64);
-        let claimed_len = MAX_RAW_FILE_BODY_BYTES + 1;
+        let claimed_len = MAX_SESSION_FILE_BYTES + 1;
         let raw_response = format!("HTTP/1.1 200 OK\r\nContent-Length: {claimed_len}\r\nConnection: close\r\n\r\nnope").into_bytes();
         let addr = spawn_raw_response_server(raw_response).await;
         let base_url = format!("http://{addr}/idl1/v1");

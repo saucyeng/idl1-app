@@ -24,7 +24,7 @@ import { normalizePairCode } from "./pairCode";
 import type { PrefsStore } from "./prefsStore";
 import type { RouteId } from "../../types";
 import { startPeerAppearedWatch, startSyncStatusPoll, type PeerAppearedWatchDeps, type SyncStatusPollDeps } from "./syncPoll";
-import { describeSyncResult, peerDisplayName, syncStateReducer, type SyncState } from "./syncState";
+import { describeIncomplete, describeSyncResult, peerDisplayName, syncStateReducer, type SyncState } from "./syncState";
 import {
   onPeerAppeared,
   pairPeer,
@@ -55,7 +55,7 @@ function announceSyncFinished(result: SyncResult): void {
     result.tracks_updated +
     result.profiles_updated +
     result.bike_log_updated;
-  const descriptor = toastFor({ kind: "syncFinished", changed });
+  const descriptor = toastFor({ kind: "syncFinished", changed, incomplete: describeIncomplete(result.sessions_incomplete) });
   const raise = descriptor.tone === "good" ? toast.success : descriptor.tone === "info" ? toast.info : toast.error;
   raise(descriptor.title, { description: descriptor.detail });
 }

@@ -2964,6 +2964,20 @@ interface SyncResult {
                                  // transferred, pull and push combined
                                  // (added 2026-10-16; progress phase
                                  // "bike_log" follows "profiles")
+  sessions_decoded: number;     // u32, sessions decoded on this device from
+                                 // their raw log because their `data.parquet`
+                                 // did not arrive (added 2026-12-21)
+  sessions_incomplete: IncompleteSession[]; // sessions this device should
+                                 // have received and does not hold in full,
+                                 // after decoding what it could (added
+                                 // 2026-12-21)
+}
+interface IncompleteSession {
+  session_id: string;
+  start_utc_ms: number | null;  // recording start; null when the peer did
+                                 // not say
+  missing: ("raw_log" | "data" | "notes")[]; // "data" is `data.parquet`
+  reason: string;               // from the last step that failed
 }
 ```
 **Phase `"videos"` (added 2026-10-18, lead ruling on the video lane's E2).**
@@ -2973,7 +2987,16 @@ move only there, after every `session.json` has merged, so the
 merged files. `done`/`total` are bytes in this phase. Video blob transfers
 count in `blobs_transferred`. Blob transfers stream from and to disk (no
 whole-file buffering). Video blobs have no size cap; other files keep
-transport's 512 MiB cap.
+transport's 512 MiB cap (raised for some pulls 2026-12-21, below).
+
+**Large sessions (added 2026-12-21).** A pulled raw log or `data.parquet`
+streams to disk and may be up to 2 GiB. Derived channels, and every file
+received by `PUT`, keep the 512 MiB cap. After the transfer, a session that
+has a logger blob here and no `data.parquet` is decoded from that blob under a
+last phase, `"decoding"` (`done`/`total` in sessions), as `import_file` would,
+with its `session.json` kept. What is still missing is listed in
+`sessions_incomplete`; it covers pulls only, since a device cannot see what a
+peer did with a pushed file.
 Errors: `sync`, `not_found` (unknown/unpaired `peer_id`).
 
 **Added post-sign (2026-09-07, lead ruling R102, L11 Task 10 review).**
