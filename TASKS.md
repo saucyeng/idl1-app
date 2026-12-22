@@ -1411,3 +1411,14 @@ easier than the other linkage software", and more accurate than tape-measuring t
       instant centre; check the shock stroke against the shock's spec (GT Force 230x65)
 - [ ] Linkage saved with the bike (alongside its calibration in `bikes/<id>.json`) so the estimator's 4-bar
       rear model reads it directly (idl-rs `ml/idlml/bike/fourbar.py` consumes the tool's JSON today)
+
+## Phone agent (2026-12-22)
+
+The agent's tools are the `idl-rs` commands themselves (Isaac); no second tool set.
+
+- [x] `session show` and `session laps` carry bike, setup sheet, solver channels, and each lap's track and times
+- [x] A table row reads the ride and lap its `context` names (was the open ride's numbers, with no error)
+- [x] No comparison command: the table language already does it (`mean`, `std` over `{col[]}`), matched against
+      scipy on Walden `7b3cf253`. The agent gets it as a recipe.
+- [ ] Phone tabs: Device, Data, Chat, Workbook (Isaac, 2026-12-22; mockup first)
+- [ ] Commands callable from inside the app, then the chat loop

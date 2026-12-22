@@ -255,9 +255,14 @@ export function tableView(value: TableCellValue, lapTimeSecs: LapTimeLookup = ()
   const { model, results } = value;
   const mainIndex = mainRowIndex(model, lapTimeSecs);
 
+  // Rows of several rides (C2 §4 `context.sessionId`): "Lap 1" alone would
+  // not say whose, so the author's row id leads.
+  const mixed = new Set(model.rows.flatMap((row) => (row.context ? [row.context.sessionId] : []))).size > 1;
+
   const rows = model.rows.map((row, r) => {
     const context = row.context;
-    const label = context?.lapNumber !== undefined ? `Lap ${context.lapNumber}` : row.id;
+    const lap = context?.lapNumber !== undefined ? `Lap ${context.lapNumber}` : null;
+    const label = lap === null ? row.id : mixed ? `${row.id} · ${lap}` : lap;
     const cells = model.columns.map((column, c) => {
       const result = results[r]?.[c];
       if (result === undefined) {

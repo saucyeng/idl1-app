@@ -17,6 +17,7 @@ use std::time::SystemTime;
 use idl_rs::math::MathLapContext;
 use idl_rs::session::handle::{SessionHandle, SessionMetaInput};
 use idl_rs::store::atomic::{sha256_hex, write_atomic, AtomicWriteErrorKind};
+use idl_rs::workbook::v3::table_value::{row_session_demand, RowSession, RowSessions};
 use idl_rs::workbook::v3::front_matter::{parse_front_matter, render_front_matter, FrontMatter};
 use idl_rs::workbook::v3::{
     parse_workbook, render_prose_html, render_workbook, CellDoc, CellError, CellKindToken, Demand, EvalObserver, EvalPlan,
@@ -26,7 +27,7 @@ use idl_rs::workbook::v3::{
 use crate::error::{IpcError, IpcErrorKind};
 use crate::session_cache::SessionCache;
 use crate::session_source::{
-    load_lazy_session_handle, load_window_context_from, read_session_json_once, session_dir, WindowDto,
+    load_lazy_session_handle, load_window_context_from, read_session_json_once, session_dir, SpanDto, WindowDto,
 };
 use crate::state::{DataDir, Hashes, Watchers};
 use crate::watcher::{ExpectedHashSet, WorkbookWatcher};
@@ -477,7 +478,7 @@ fn build_cell_outputs(
     // by `(cell_id, name)`, so every cell — including the offending one —
     // always gets its own result back; no defensive net needed here.
     let cell_results = idl_rs::workbook::v3::eval_cells(doc, structural, handle, lap_ctx);
-    cell_outputs_from(&cell_results, doc, handle, lap_ctx, session_bound)
+    cell_outputs_from(&cell_results, doc, handle, lap_ctx, session_bound, &RowSessions::new())
 }
 
 /// [`build_cell_outputs`] from an evaluation that has already run — a shared
@@ -490,6 +491,7 @@ fn cell_outputs_from(
     handle: &SessionHandle,
     lap_ctx: &MathLapContext,
     session_bound: bool,
+    rides: &RowSessions,
 ) -> Vec<CellOutput> {
     // A table's `[name]` reads these definitions before the session's
     // channels (C2 §4, ruling Q6 of 2026-10-28).
@@ -521,7 +523,7 @@ fn cell_outputs_from(
                 })
                 .collect();
 
-            let value = table_cell_value(cell_eval.kind, cell_doc, session_bound, handle, lap_ctx, &definitions);
+            let value = table_cell_value(cell_eval.kind, cell_doc, session_bound, handle, lap_ctx, &definitions, rides);
 
             let before = cell_doc
                 .prose_before
@@ -552,6 +554,60 @@ fn cell_outputs_from(
             }
         })
         .collect()
+}
+
+/// Runs `build` with the rides `doc`'s table rows name beyond `window`
+/// ([`row_session_demand`]), each opened over its whole recording with only
+/// the definitions its tables read. Those evaluations are planned, admitted
+/// and shared by key like a window's own. A ride that cannot be opened,
+/// evaluated or decoded is an error in its own rows, never a failed window:
+/// `build` runs again when a decode it asked of a ride was refused, so those
+/// rows say so rather than naming an unknown channel.
+#[allow(clippy::too_many_arguments)]
+fn with_row_sessions<T>(
+    cache: &SessionCache,
+    data_dir: &Path,
+    markdown: &str,
+    doc: &idl_rs::workbook::v3::WorkbookDoc,
+    structural: &[WorkbookError],
+    window: &WindowDto,
+    lap_ctx: &MathLapContext,
+    build: impl Fn(&RowSessions) -> T,
+) -> T {
+    let mut rides = RowSessions::new();
+    let mut sources = Vec::new();
+    for (id, names) in row_session_demand(doc, &window.session_id, lap_ctx) {
+        let ride = WindowDto { session_id: id.clone(), span: SpanDto::Session, colour: String::new() };
+        let opened = (|| {
+            let (handle, source) = load_lazy_session_handle(data_dir, &id, cache)?;
+            let session_json = read_session_json_once(data_dir, &id);
+            let lap_ctx = load_window_context_from(data_dir, &ride, &session_json)?;
+            let document = evaluation_key(data_dir, markdown, Some((&ride, &session_json.bytes)));
+            let read: Vec<&str> = names.iter().map(String::as_str).collect();
+            let key = crate::eval_registry::EvalKey::from_parts(&[document.as_hex().as_bytes(), b"rows", read.join("\n").as_bytes()]);
+            let evaluation = cache.evals().get_or_evaluate(&key, |observer| {
+                let demand = Demand::closure(names.iter().cloned());
+                evaluate_planned(cache, data_dir, doc, structural, Some(&id), &handle, Some(&*source), &lap_ctx, demand, None, observer)
+            })?;
+            let definitions = idl_rs::workbook::v3::table_value::definition_values(evaluation.cells());
+            sources.push((id.clone(), source));
+            Ok::<_, IpcError>(RowSession { handle, lap_ctx, definitions })
+        })();
+        let opened = opened.map_err(|e| match e.kind {
+            IpcErrorKind::NotFound => format!("ride {id} is not on this device"),
+            _ => e.message,
+        });
+        rides.insert(id, opened);
+    }
+    let built = build(&rides);
+    let mut refused = false;
+    for (id, source) in sources {
+        if let Some(e) = source.take_first_error() {
+            rides.insert(id, Err(e.message));
+            refused = true;
+        }
+    }
+    if refused { build(&rides) } else { built }
 }
 
 /// Annotates `err`'s `detail` with `"window": i` (C3 §3.4 `eval_workbook_v2`:
@@ -643,7 +699,9 @@ fn eval_workbook_v2_via(
             // be given is this window's failure, not the whole call's.
             match evaluation {
                 Ok(evaluation) => {
-                    let ok = cell_outputs_from(evaluation.cells(), &doc, &handle, &lap_ctx, true);
+                    let ok = with_row_sessions(cache, data_dir, &markdown, &doc, &structural, window, &lap_ctx, |rides| {
+                        cell_outputs_from(evaluation.cells(), &doc, &handle, &lap_ctx, true, rides)
+                    });
                     // Building the table cells reads channels through this
                     // window's own source, outside the shared evaluation; a
                     // decode they could not be given is this window's
@@ -962,6 +1020,8 @@ fn evaluation_key(
 /// `[name]` resolves to `definitions` (this window's evaluated definitions)
 /// before a stored channel (C2 §4, ruling Q6 of 2026-10-28). A `rowSource:
 /// "sessions"` table is `null` here: it belongs to `eval_session_set`.
+///
+/// `rides` holds the other rides the document's rows name ([`row_sessions`]).
 fn table_cell_value(
     kind: CellKindToken,
     cell_doc: &CellDoc,
@@ -969,6 +1029,7 @@ fn table_cell_value(
     handle: &SessionHandle,
     lap_ctx: &MathLapContext,
     definitions: &idl_rs::table::DefinitionValues,
+    rides: &RowSessions,
 ) -> Option<serde_json::Value> {
     if kind != CellKindToken::Table || !session_bound {
         return None;
@@ -980,7 +1041,7 @@ fn table_cell_value(
         return None;
     }
     let (planned, results) =
-        idl_rs::workbook::v3::table_value::evaluate_table_in_window(model, definitions, handle, lap_ctx);
+        idl_rs::workbook::v3::table_value::evaluate_table_in_window(model, definitions, handle, lap_ctx, rides);
     Some(serde_json::json!({ "model": planned, "results": results }))
 }
 
@@ -2796,6 +2857,30 @@ version: 3
         assert!(value.get("model").is_some());
         let results = value.get("results").unwrap().as_array().unwrap();
         assert_eq!(results[0][0]["value"], serde_json::json!(5.0));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn eval_workbook_a_tables_rows_of_two_rides_each_show_their_own_and_a_missing_ride_says_so() {
+        // Arrange
+        let root = temp_root();
+        seed_session(&root, "s1", "ChanA", vec![1.0, 2.0], vec![0, 100_000]);
+        seed_session(&root, "s2", "ChanA", vec![5.0, 9.0], vec![0, 100_000]);
+        let table_json = r#"{"columns":[{"id":"c1","template":"max([ChanA])"},{"id":"c2","template":"max([twice])"}],"rows":[{"id":"r1","context":{"sessionId":"s1"}},{"id":"r2","context":{"sessionId":"s2"}},{"id":"r3","context":{"sessionId":"s9"}}],"cells":[[{},{}],[{},{}],[{},{}]]}"#;
+        let markdown = format!(
+            "---\nid: {WB_ID}\nname: Test\nversion: 3\n---\n\n```math id=aaaaaaaa\ntwice = [ChanA] * 2\n```\n\n```table id=bbbbbbbb\n{table_json}\n```\n"
+        );
+        write_workbook(&root, "test.idl1wb", &markdown);
+
+        // Act
+        let out = eval_session(&SessionCache::new(), &root, "s1");
+
+        // Assert
+        let results = &out[1].value.as_ref().unwrap()["results"];
+        assert_eq!([&results[0][0]["value"], &results[0][1]["value"]], [&serde_json::json!(2.0), &serde_json::json!(4.0)]);
+        assert_eq!([&results[1][0]["value"], &results[1][1]["value"]], [&serde_json::json!(9.0), &serde_json::json!(18.0)]);
+        assert_eq!(results[2][0]["error"], serde_json::json!("ride s9 is not on this device"));
 
         let _ = std::fs::remove_dir_all(&root);
     }

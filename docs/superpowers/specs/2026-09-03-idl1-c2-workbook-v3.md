@@ -1651,6 +1651,21 @@ that row (R217 item 3). The caller declares the row scope; it is never
 inferred from how many laps the context happens to carry, because a one-lap
 session is not a row context.
 
+**A row reads the ride it names (2026-12-22).** Until this date the evaluator
+matched an authored row on `lapNumber` alone and ignored `sessionId`, so a row
+naming another ride silently showed the open ride's numbers. Now:
+
+- A row whose `sessionId` is another ride reads that ride's channels, laps and
+  definitions, the definitions evaluated over that whole ride. Without
+  `lapNumber` it reads the whole ride.
+- When any row of a table names a lap of the open ride that the selected window
+  does not cover, all of that table's lap rows for the open ride read the whole
+  ride, so they compare like with like and do not change with the selection.
+- A ride that is not on this device, or a lap that ride does not have, is an
+  error in each formula cell of the row. Literal cells keep their value, and
+  `{col[]}` gathers the rows that have one.
+- An empty `sessionId` is the open ride.
+
 **Still outstanding:** there is no app-side `TableModel` UI — a derived lap
 table evaluates and crosses the wire, and nothing renders it yet. The same is true of the `ChartSlot(lapTable)` migration row
 in §6: the migration writes the field, and the field does not yet change

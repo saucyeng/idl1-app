@@ -6,6 +6,17 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A table row reads the ride and lap it names [docs] (2026-12-22).** A row bound to another ride
+  showed the open ride's numbers with no error, and a row bound to a lap outside the selected window
+  showed the whole ride's. Each now reads its own ride and lap, definitions included, in the app and
+  in `workbook eval`/`data`, so runs from different days compare in one table and the table does not
+  change with the lap selected. A ride that is not on this device, or a lap that does not exist, is
+  an error in that row. Rows from several rides are labelled with their row id as well as the lap.
+- **`session show` and `session laps` say what an agent needs [docs] (2026-12-22).** `session show`
+  now carries the ride's bike, the setup sheet it started with, its laps, and the physics solver's
+  channels; the agent primer (`AGENTS.md`) already promised the setup. Each lap has its track, its
+  start and end, whether it is an out or in lap, and whether it is ignored, so laps on different
+  trails are not compared by mistake. Existing JSON fields are unchanged.
 - **Importer-version gate [no-docs] (2026-12-20).** Each importer's output on a fixture is
   fingerprinted and checked against its committed (version, fingerprint) history, so changing what
   an importer (or the shared `Time`/`Distance` synthesis) writes without a new importer version now

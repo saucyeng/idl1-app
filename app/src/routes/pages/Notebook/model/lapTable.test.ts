@@ -179,6 +179,18 @@ describe("tableView", () => {
     expect(view.rows[0].cells.map((c) => c.text)).toEqual(["—", "—", "—"]);
   });
 
+  it("view — an authored table whose rows name two rides — each lap label says which row it is", () => {
+    const rows = [
+      { id: "Before", context: { sessionId: "s1", lapNumber: 1 } },
+      { id: "After", context: { sessionId: "s2", lapNumber: 1 } },
+    ];
+    const model = lapTableModel({ rowSource: "authored", mainRowId: null, rows });
+
+    const view = tableView({ model, results: [] });
+
+    expect(view.rows.map((row) => row.label)).toEqual(["Before · Lap 1", "After · Lap 1"]);
+  });
+
   it("view — an authored table with no row context — labels rows by id", () => {
     const model = lapTableModel({ rowSource: "authored", mainRowId: null, rows: [{ id: "r0" }] });
 
