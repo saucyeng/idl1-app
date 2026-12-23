@@ -3,6 +3,27 @@
 Read `CLAUDE.md` and the design doc before starting any task. Lanes and waves
 are defined in `docs/superpowers/specs/2026-09-02-idl1-rewrite-design.md` §10.
 
+## Finish line (2026-12-22)
+
+A rider who has never met Isaac gets an IDL1, installs the app, records a ride, and gets a useful lap
+comparison without messaging anyone. Work that moves this test forward goes first.
+
+Trial week, from 2026-12-22, on branch `week/handoff`:
+
+- One fix or feature per commit, each with its tests, so any one can be reverted alone.
+- Read the existing path end to end first, and extend the function that already does the job. A new
+  function, file, command or dependency needs a reason in the commit message.
+- Experiments stay on their own branches and are kept only if they beat what exists on real rides.
+- No change to the log format, wire protocols, contracts or sync model without Isaac's yes.
+
+Known gaps against the test, in order:
+
+- [x] Set up a logger with a blank SD card from the phone
+- [ ] A sync started on the phone delivers the ride data
+- [ ] Every ride names its bike (3 of 179 did on 2026-11-25)
+- [ ] A setup guide written for a rider: install, connect, record, download, compare laps
+- [ ] Walk the whole test on the desktop app with an empty library, and add what breaks to this list
+
 ## M0 — foundations (`docs/superpowers/plans/2026-09-02-idl1-m0.md`)
 
 - [x] Task 1 ecosystem report
@@ -927,16 +948,11 @@ Analysis gaps from `173461a2` (Python was needed for each; `agent-gaps.md`):
 
 ## Mobile lead backlog (2026-10-15)
 
-- [ ] **A logger with no config can't be given one from the app** (Isaac,
-      2026-10-31). A fresh SD card has no `idl0_config.json`, so
-      `CONFIG_READ_BEGIN` gets SPEC §7.2's `0x81` "no config file" ack and the
-      Device screen shows "Couldn't read the logger's settings". `configBar`
-      needs a read config before it shows `SendBar`, so only "Read from logger"
-      is offered and nothing can ever be sent. Treat `0x81` as "no config yet"
-      (today `read_config` tags it `TransportErrorKind::Ble`, so the screen
-      can't tell it from a failed link) and start the draft from
-      `defaultConfig`. Found bringing up a new IDL1 on firmware 0.3.0-beta.16;
-      that board's config was pushed from a laptop over BLE instead.
+- [x] **A logger with no config can be given one from the phone** (found by Isaac 2026-10-31, done
+      2026-12-22). Android reads `0x81` as `config`, and the Logger screen offers starting settings.
+- [ ] The same on Windows: `btleplug` drops the ACK byte (SPEC §14a), so a logger with no config
+      still looks like a failed read. Needs another signal, such as a line in the FF04 status.
+- [ ] On-phone check of the above with a blank SD card (Isaac, 2 minutes).
 - [ ] **A sync started on the phone never delivers `data.parquet`** (Isaac,
       2026-11-02). The pushing side PUTs it, but `handle_data_parquet_put`
       (`transport/src/sync/server.rs`) installs with an empty
