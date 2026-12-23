@@ -29,7 +29,9 @@ import { commandForEvent, formatShortcut, MENU_COMMAND_IDS, MENUS, usesCommandGl
 import { DEFAULT_SIDEBAR_STATE, withSidebarState, type SidebarState } from "./sidebarPrefs";
 import { helpPaletteCommands, tabSwitchCommands, tieredPaletteCommands } from "./commands";
 import { Toaster } from "../components/Toaster";
-import { updateWiring } from "./channelUpdate";
+import { BUILD, updateWiring } from "./channelUpdate";
+import { sendFeedback } from "./feedback";
+import { aboutRows } from "../routes/pages/Settings/about";
 import { openUpdatePanel, runUpdateCheck, startUpdateChecker } from "./updateState";
 import UpdatePanel from "./UpdatePanel";
 import CrashBanner from "./CrashBanner";
@@ -232,6 +234,7 @@ export default function AppShell() {
       [MENU_COMMAND_IDS.viewCyclePreset, cycleLayoutPreset],
       [MENU_COMMAND_IDS.viewCommandPalette, () => setPaletteOpen((open) => !open)],
       [MENU_COMMAND_IDS.helpAbout, () => setAboutOpen(true)],
+      [MENU_COMMAND_IDS.helpSendFeedback, () => sendFeedback(state.route, aboutRows(state.engineVersion, BUILD))],
       [MENU_COMMAND_IDS.helpWelcome, () => setWelcomeOpen(true)],
       [
         MENU_COMMAND_IDS.helpCheckForUpdates,
@@ -267,7 +270,7 @@ export default function AppShell() {
     return () => {
       for (const [id, handler] of owned) unregisterCommand(id, handler);
     };
-  }, [onNavigate, toggleSidebar, updateIo, dataRootPath]);
+  }, [onNavigate, toggleSidebar, updateIo, dataRootPath, state.route, state.engineVersion]);
 
   // The View menu's three toggles (maths graph, properties, dense output)
   // are *not* registered here. They are the Notebook toolbar's own

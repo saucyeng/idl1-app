@@ -191,6 +191,7 @@ export const MENUS: readonly Menu[] = [
       command(MENU_COMMAND_IDS.helpCliReference, "CLI reference", null),
       command(MENU_COMMAND_IDS.helpReleaseNotes, "Release notes", null),
       command(MENU_COMMAND_IDS.helpCheckForUpdates, "Check for updates…", null),
+      command(MENU_COMMAND_IDS.helpSendFeedback, "Send feedback…", null),
       command(MENU_COMMAND_IDS.helpAbout, "About idl1", null),
     ],
   },

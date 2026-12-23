@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AppChannel } from "../../../ipc/appUpdate";
 import { BUILD, checkForUpdatesNow, effectiveChannel } from "../../../shell/channelUpdate";
+import { sendFeedback } from "../../../shell/feedback";
 import { openUpdateLink } from "../../../shell/openUpdateLink";
 import { openUpdatePanel, restartToUpdate, useUpdateState, versionLabel } from "../../../shell/updateState";
 import { installUpdate, relaunchApp } from "../../../ipc/updater";
@@ -23,11 +24,11 @@ export interface AboutSectionProps {
 }
 
 /** The About section: app/engine/schema/build metadata rows
- *  ({@link aboutRows}), then App updates.
+ *  ({@link aboutRows}), Send feedback (`shell/feedback.ts`), then App
+ *  updates.
  *
- * idl0's Licenses button (generated from Flutter's package graph) and
- * Report-issue button (an `example.com` placeholder) are not carried
- * across — idl1 has no equivalent license-page generator wired into its
+ * idl0's Licenses button (generated from Flutter's package graph) is not
+ * carried across — idl1 has no equivalent license-page generator wired into its
  * build, and Licenses appears only if bundled license text is available,
  * which it is not in wave 2, so the control is omitted rather than shown
  * disabled or linking out. */
@@ -41,6 +42,9 @@ export default function AboutSection({ engineVersion, store }: AboutSectionProps
           <SpecRow key={row.label} label={row.label} value={row.value} />
         ))}
       </div>
+      <Button className="h-12 text-base" onClick={() => sendFeedback(null, rows)}>
+        Send feedback
+      </Button>
       <AppUpdates store={store} />
     </div>
   );

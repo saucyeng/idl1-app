@@ -66,7 +66,7 @@ export function tieredPaletteCommands(available: ReadonlySet<string>, run: (id: 
 }
 
 /** The Help commands `menuModel.ts`'s Help menu names but `commandTiers.ts`
- *  does not (ruling R244/R249): none of the four has a ribbon group to hang
+ *  does not (ruling R244/R249): none of them has a ribbon group to hang
  *  a tier off, the reason `tieredPaletteCommands` above cannot reach them —
  *  exactly the extension point this module's doc comment describes, "a
  *  later lane registers more commands by building its own `ShellCommand[]`
@@ -81,6 +81,7 @@ export function helpPaletteCommands(available: ReadonlySet<string>, run: (id: st
     [COMMAND_IDS.helpCliReference, "CLI reference"],
     [COMMAND_IDS.helpReleaseNotes, "Release notes"],
     [COMMAND_IDS.helpCheckForUpdates, "Check for updates…"],
+    [COMMAND_IDS.helpSendFeedback, "Send feedback…"],
     [COMMAND_IDS.helpAbout, "About idl1"],
   ];
   return entries

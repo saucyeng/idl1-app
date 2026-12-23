@@ -119,6 +119,8 @@ export const COMMAND_IDS = {
    *  already owns, without the periodic checker's network round trip
    *  `help.checkForUpdates` performs. */
   helpReleaseNotes: "help.releaseNotes",
+  /** Opens a new feedback issue in the browser (`shell/feedback.ts`). */
+  helpSendFeedback: "help.sendFeedback",
 } as const;
 
 /** Every id in {@link COMMAND_IDS}. */

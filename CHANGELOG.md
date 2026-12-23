@@ -4,6 +4,12 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- **Send feedback [no-docs] (2026-12-22).** Settings ▸ About, and Help on the desktop, open a new
+  issue in the private `saucyeng/idl1-feedback` repository with the screen, build and device filled
+  in. Nothing is sent until the person submits it in the browser.
+
 ### Changed
 
 - **A new logger can be set up from the phone [no-docs] (2026-12-22).** A logger whose SD card has
