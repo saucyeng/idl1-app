@@ -2,7 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { defaultConfig } from "./config/defaults";
 import { setBikeProfile, setGps, setImuEnabled, setImuRate } from "./config/edit";
-import { changedSections } from "./loggerDraft";
+import { changedSections, newLoggerConfig } from "./loggerDraft";
+import { preparePush } from "./push";
+
+describe("newLoggerConfig", () => {
+  it("newLoggerConfig — a logger with no config file — records all three IMUs, as its firmware already does", () => {
+    const { imu } = newLoggerConfig();
+
+    for (const slot of [imu.imu0, imu.imu1, imu.imu2]) {
+      expect(slot.enabled).toBe(true);
+      expect(Object.values(slot.channels).every(Boolean)).toBe(true);
+    }
+  });
+
+  it("newLoggerConfig — sent unedited — passes validation", () => {
+    const result = preparePush(newLoggerConfig(), "idl1");
+
+    expect(result.ok).toBe(true);
+  });
+});
 
 describe("changedSections", () => {
   it("changedSections — identical copies — empty", () => {

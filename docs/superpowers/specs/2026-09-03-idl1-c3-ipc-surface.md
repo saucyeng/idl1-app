@@ -2685,9 +2685,11 @@ through the landed `ble_config::reassemble_config_reads`;
 `ble_config::configs_match` is what a caller uses for the verify half of a
 push.
 
-Errors: `ble`, `not_found`, `config` (the device returned something
-unparseable — this is the §2 `config` kind's own meaning, a config
-document malformed on the wire), `internal`.
+Errors: `ble`, `not_found`, `config` (the logger has no config file: SPEC
+§7.2's `0x81` answer to READ_BEGIN, ruling R64.3; text corrected
+2026-12-22), `internal` (the bytes are not UTF-8). The app answers `config`
+by offering starting settings to send. Windows cannot read the ACK byte
+(SPEC §14a), so there a logger with no config file rejects with `ble`.
 
 **`list_recent_device_files(device_id: string)`**
 *Added 2026-10-14 (Isaac: check for new sessions without WiFi; SPEC §7.2

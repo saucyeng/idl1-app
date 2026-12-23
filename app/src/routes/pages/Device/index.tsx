@@ -20,6 +20,7 @@ import DeviceFiles from "./DeviceFiles";
 import DeviceList from "./DeviceList";
 import { describeIpcError } from "./errors";
 import type { DeviceIpcError } from "./errors";
+import { newLoggerConfig } from "./loggerDraft";
 import HeroCard from "./HeroCard";
 import IdentitySheet from "./IdentitySheet";
 import { setBikeProfile } from "./config/edit";
@@ -208,7 +209,16 @@ export default function Device() {
         setDraft(config);
         setConfigRead("idle");
       })
-      .catch(() => setConfigRead("failed"));
+      .catch((err: DeviceIpcError) => {
+        if (err.kind !== "config") {
+          setConfigRead("failed");
+          return;
+        }
+        // The logger has no config file (C3 §3.8): offer starting settings.
+        setLoggerConfig(null);
+        setDraft(newLoggerConfig());
+        setConfigRead("idle");
+      });
   }, []);
 
   // Reconnects after the logger restarts itself: after Send to logger (the
@@ -590,7 +600,7 @@ export default function Device() {
   const tiles = moduleTiles({ status: statusState.status, config: draft, linkLost, firmwareVerdict });
   const hardware = hardwareFromName(activeConnection?.name ?? "");
   const sendBar =
-    activeConnection !== null && loggerConfig !== null && draft !== null ? (
+    activeConnection !== null && draft !== null ? (
       <SendBar
         deviceId={activeConnection.device_id}
         base={loggerConfig}
@@ -606,7 +616,7 @@ export default function Device() {
   // Logger settings always offers Read and Send. Before any config has been
   // read (or after a failed read) only Read applies.
   const configBar =
-    activeConnection === null ? null : sendBar !== null && loggerConfig !== null && draft !== null ? (
+    activeConnection === null ? null : sendBar !== null && draft !== null ? (
       <SendBar
         deviceId={activeConnection.device_id}
         base={loggerConfig}

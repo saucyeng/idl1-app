@@ -6,6 +6,11 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Changed
 
+- **A new logger can be set up from the phone [no-docs] (2026-12-22).** A logger whose SD card has
+  no config file showed "Couldn't read the logger's settings" and offered no way to send any. The
+  phone now says it is a new logger and fills in starting settings to change and send, with all
+  three IMUs on, as the firmware records with no file. Windows Bluetooth hides the logger's reason
+  for refusing the read, so the desktop app still shows the failed read. C3 §3.8.
 - **A table row reads the ride and lap it names [docs] (2026-12-22).** A row bound to another ride
   showed the open ride's numbers with no error, and a row bound to a lap outside the selected window
   showed the whole ride's. Each now reads its own ride and lap, definitions included, in the app and

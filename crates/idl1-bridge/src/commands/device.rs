@@ -967,22 +967,10 @@ where
 /// loop internally), then decodes the returned bytes as UTF-8.
 ///
 /// Invalid UTF-8 is this layer's own decode failure (`internal`), not a
-/// device-side rejection. `config` (lead ruling R64.3: "a device-reported
-/// config error on read (0x81) maps to the config kind... transport
-/// failures stay ble") stays reserved for that device-reported case — no
-/// extra mapping code is added here for it, because the existing blanket
-/// `impl From<TransportError> for IpcError` (`error.rs`) already maps
-/// `TransportErrorKind::Config` to `IpcErrorKind::Config`, so R64.3's rule
-/// is satisfied automatically the moment `read_config` ever tags that case
-/// with `TransportErrorKind::Config`. As landed today it does not:
-/// `read_config` (and the `send_command(ConfigReadBegin)` it calls
-/// internally) construct every failure, including SPEC §7.2's `0x81` "no
-/// config file" ACK, via this crate's `ble_error()` helper, which always
-/// uses `TransportErrorKind::Ble` — the same platform limitation
-/// `device_rejected` hits (`send_command` never surfaces the raw ACK byte
-/// on `btleplug`'s desktop backends), so `config` is unreachable from this
-/// command today, same as `device_rejected` is from `device_control`. See
-/// this task's report for the flag to the lead.
+/// device-side rejection. `config` means the logger has no config file
+/// (SPEC §7.2's `0x81`, lead ruling R64.3): Android's `read_config` tags it
+/// `TransportErrorKind::Config`. Windows never sees the ACK byte (SPEC §14a),
+/// so there the same refusal arrives as `ble`.
 async fn pull_config_via<T, F, Fut>(
     connections: &ConnectionMap<T>,
     device_id: &str,
@@ -2608,9 +2596,29 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn pull_config_via_no_config_file_maps_to_config() {
+        // Arrange
+        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
+            read_config_result: Err(TransportError::new(TransportErrorKind::Config, "the logger has no config file")),
+            ..Default::default()
+        }));
+        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
+        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
+
+        // Act
+        let err = pull_config_via(&connections, "AA:BB", || async {
+            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
+        })
+        .await
+        .unwrap_err();
+
+        // Assert
+        assert_eq!(err.kind, IpcErrorKind::Config);
+    }
+
+    #[tokio::test]
     async fn pull_config_via_transport_failure_maps_to_ble_not_config() {
-        // Arrange — `read_config` as landed always tags failures (including
-        // SPEC §7.2's `0x81` "no config file" ACK) as `TransportErrorKind::Ble`.
+        // Arrange
         let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
             read_config_result: Err(TransportError::new(TransportErrorKind::Ble, "Config TX read failed")),
             ..Default::default()

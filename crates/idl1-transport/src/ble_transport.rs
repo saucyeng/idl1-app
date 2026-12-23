@@ -97,8 +97,9 @@ pub trait BleTransport {
     async fn read_back(&self, begin: ControlCommand) -> Result<Vec<u8>, TransportError>;
 
     /// Reads the live config back via CMD_CONFIG_READ_BEGIN (SPEC §7.2).
-    /// Returns `TransportErrorKind::Ble` if READ_BEGIN ACKs `0x81` (no
-    /// config file).
+    /// Returns `TransportErrorKind::Config` if READ_BEGIN ACKs `0x81` (no
+    /// config file) on a backend that reports the ACK byte
+    /// (`ble_control::ack_result`), and `Ble` for any other failure.
     async fn read_config(&self) -> Result<Vec<u8>, TransportError> {
         self.read_back(ControlCommand::ConfigReadBegin).await
     }

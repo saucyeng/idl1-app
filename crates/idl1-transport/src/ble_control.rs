@@ -1,6 +1,8 @@
 //! SPEC §7.2 control-characteristic (FF03) command bytes and the ACK
 //! protocol every write to it returns.
 
+use crate::{TransportError, TransportErrorKind};
+
 /// Single-byte commands written to the Control characteristic (FF03),
 /// Write with Response (SPEC §7.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,9 +74,70 @@ impl AckCode {
     }
 }
 
+/// Maps the raw ATT status of a write onto SPEC §7.2's ACK codes. `command`
+/// is the Control command written, or `None` for a Config RX chunk. A
+/// negative or out-of-range `status` (a platform error, not a device ACK) is
+/// a refusal.
+///
+/// `ConfigReadBegin` answered `0x81` means the logger has no config file
+/// (SPEC §7.2), so that one refusal is `TransportErrorKind::Config`; every
+/// other is `Ble`. Only backends that report the device's own ACK byte
+/// (Android's) can use this: `btleplug` on Windows drops it (SPEC §14a).
+pub fn ack_result(command: Option<ControlCommand>, status: i32) -> Result<(), TransportError> {
+    let code = u8::try_from(status).map(AckCode::from_byte).unwrap_or(AckCode::Unknown(u8::MAX));
+    if code.is_success() {
+        return Ok(());
+    }
+    if command == Some(ControlCommand::ConfigReadBegin) && code == AckCode::Precondition {
+        return Err(TransportError::new(TransportErrorKind::Config, "the logger has no config file"));
+    }
+    let what = command.map_or_else(|| "a Config RX chunk".to_string(), |c| format!("{c:?}"));
+    Err(TransportError::new(
+        TransportErrorKind::Ble,
+        format!("the device refused {what}: ACK {status:#04x} ({code:?})"),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ack_result_success_is_ok() {
+        assert!(ack_result(Some(ControlCommand::WifiOn), 0).is_ok());
+    }
+
+    #[test]
+    fn ack_result_config_read_precondition_is_no_config_file() {
+        let err = ack_result(Some(ControlCommand::ConfigReadBegin), 0x81).unwrap_err();
+
+        assert_eq!(err.kind, TransportErrorKind::Config);
+    }
+
+    #[test]
+    fn ack_result_other_refusals_stay_ble() {
+        // Arrange — a busy config read is transient, and 0x81 on a commit or
+        // a chunk is a rejected push; neither means "no config file".
+        let refusals = [
+            (Some(ControlCommand::ConfigReadBegin), 0x80),
+            (Some(ControlCommand::ConfigReadBegin), 0x03),
+            (Some(ControlCommand::ConfigCommit), 0x81),
+            (None, 0x81),
+        ];
+
+        for (command, status) in refusals {
+            // Act
+            let err = ack_result(command, status).unwrap_err();
+
+            // Assert
+            assert_eq!(err.kind, TransportErrorKind::Ble, "{command:?} {status:#04x}");
+        }
+    }
+
+    #[test]
+    fn ack_result_negative_status_is_a_refusal() {
+        assert!(ack_result(Some(ControlCommand::WifiOn), -1).is_err());
+    }
 
     #[test]
     fn control_command_as_byte_matches_spec_table_for_every_variant() {

@@ -1,3 +1,5 @@
+import { defaultConfig } from "./config/defaults";
+import { setImuEnabled } from "./config/edit";
 import type { DeviceConfig } from "./config/model";
 
 /**
@@ -44,6 +46,19 @@ function sameJson(a: unknown, b: unknown): boolean {
     if (!sameJson(ao[key], bo[key])) return false;
   }
   return true;
+}
+
+/**
+ * The settings offered to a logger that has no config file: the app's
+ * defaults with all three IMUs on. The firmware already records all three
+ * when it finds no file (`fill_defaults`, idl0_config.c), so sending
+ * `defaultConfig` as it is, with every IMU off, would stop it recording
+ * motion. `device_id` stays empty: the app doesn't know the logger's base
+ * MAC at this point, and the firmware takes it from the chip, never from
+ * this file (SPEC §3.6).
+ */
+export function newLoggerConfig(): DeviceConfig {
+  return (["imu0", "imu1", "imu2"] as const).reduce((config, slot) => setImuEnabled(config, slot, true), defaultConfig(""));
 }
 
 /** The labels of every section `draft` changed from `base`, in display

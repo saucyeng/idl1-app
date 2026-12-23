@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use idl1_transport::ble_config;
-use idl1_transport::ble_control::{AckCode, ControlCommand};
+use idl1_transport::ble_control::{ack_result, ControlCommand};
 use idl1_transport::ble_status::{self, DeviceStatus};
 use idl1_transport::ble_transport::{uuids, BleTransport};
 use idl1_transport::{ConnectionInfo, DiscoveredDevice, TransportError, TransportErrorKind};
@@ -115,16 +115,6 @@ async fn ensure_permissions() -> Result<(), TransportError> {
             TransportErrorKind::PermissionDenied,
             "Bluetooth permission was not granted — allow Nearby devices for idl1 in system settings",
         ))
-    }
-}
-
-/// Maps a Control write's raw status onto SPEC §7.2's ACK codes.
-fn ack_result(cmd: &str, status: i32) -> Result<(), TransportError> {
-    let code = u8::try_from(status).map(AckCode::from_byte).unwrap_or(AckCode::Unknown(u8::MAX));
-    if code.is_success() {
-        Ok(())
-    } else {
-        Err(ble_error(format!("the device refused {cmd}: ACK {status:#04x} ({code:?})")))
     }
 }
 
@@ -275,7 +265,7 @@ impl BleTransport for AndroidBle {
 
     async fn send_command(&self, cmd: ControlCommand) -> Result<(), TransportError> {
         let status = self.write(uuids::CONTROL, &[cmd.as_byte()]).await?;
-        ack_result(&format!("{cmd:?}"), status)
+        ack_result(Some(cmd), status)
     }
 
     async fn push_config(&self, config_json: &[u8]) -> Result<(), TransportError> {
@@ -284,7 +274,7 @@ impl BleTransport for AndroidBle {
         let chunk_size_bytes = self.current()?.mtu.saturating_sub(ATT_WRITE_OVERHEAD).max(20);
         for chunk in ble_config::chunk_config(config_json, chunk_size_bytes) {
             let status = self.write(uuids::CONFIG_RX, chunk).await?;
-            ack_result("a Config RX chunk", status)?;
+            ack_result(None, status)?;
         }
         self.send_command(ControlCommand::ConfigCommit).await
     }
@@ -305,27 +295,6 @@ impl BleTransport for AndroidBle {
         }
         let mut chunks = chunks.into_iter();
         ble_config::reassemble_config_reads(move || Ok(chunks.next().unwrap()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ack_result_success_ok_precondition_is_a_refusal_not_a_retry() {
-        let ok = ack_result("WifiOn", 0);
-        let refused = ack_result("ConfigReadBegin", 0x81);
-
-        assert!(ok.is_ok());
-        assert!(refused.unwrap_err().message.contains("0x81"));
-    }
-
-    #[test]
-    fn ack_result_negative_status_is_unknown_not_success() {
-        let result = ack_result("WifiOn", -1);
-
-        assert!(result.is_err());
     }
 }
 

@@ -14,8 +14,9 @@ import { checkPushMode, preparePush } from "./push";
 /** Props for {@link SendBar}. */
 export interface SendBarProps {
   deviceId: string;
-  /** The config last read from (or sent to) the logger. */
-  base: DeviceConfig;
+  /** The config last read from (or sent to) the logger. Null when the logger
+   *  has no config file, so `draft` is all new. */
+  base: DeviceConfig | null;
   /** `base` plus the unsent edits. */
   draft: DeviceConfig;
   status: DeviceStatus | null;
@@ -48,10 +49,10 @@ export default function SendBar({ deviceId, base, draft, hardware, status, onSen
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmRead, setConfirmRead] = useState(false);
-  const changed = useMemo(() => changedSections(base, draft), [base, draft]);
+  const changed = useMemo(() => (base === null ? [] : changedSections(base, draft)), [base, draft]);
   const prepared = useMemo(() => preparePush(draft, hardware), [draft, hardware]);
   const mode = checkPushMode(status);
-  const dirty = changed.length > 0;
+  const dirty = base === null || changed.length > 0;
   if (!dirty && !alwaysShow) return null;
 
   const errors = prepared.ok ? [] : prepared.issues.filter((i) => i.severity === "error");
@@ -87,14 +88,18 @@ export default function SendBar({ deviceId, base, draft, hardware, status, onSen
   return (
     <div className={`flex flex-col gap-2 rounded-[var(--radius-card)] border bg-surface p-3 ${dirty ? "border-hivis" : "border-rule"}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-fg">{dirty ? "Unsent changes" : "Matches the logger"}</span>
-        {dirty && (
+        <span className="text-sm font-medium text-fg">{base === null ? "New logger: no settings yet" : dirty ? "Unsent changes" : "Matches the logger"}</span>
+        {base !== null && dirty && (
           <button type="button" className="text-xs text-fg-dim underline" onClick={onDiscard} disabled={sending}>
             Discard
           </button>
         )}
       </div>
-      {dirty && <span className="text-xs text-fg-dim">{changed.join(" · ")}</span>}
+      {base === null ? (
+        <span className="text-xs text-fg-dim">These are the starting settings. Change what you need, then send them.</span>
+      ) : (
+        dirty && <span className="text-xs text-fg-dim">{changed.join(" · ")}</span>
+      )}
       {errors.map((issue) => (
         <p key={issue.path + issue.message} className="font-mono text-xs text-brand-accent">
           {issue.message}
