@@ -226,7 +226,6 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
     title: "Data",
     tab: "data",
     menu: [
-      MENU_COMMAND_IDS.goSimulate,
       MENU_COMMAND_IDS.libraryImportFiles,
       MENU_COMMAND_IDS.libraryImportFolder,
       MENU_COMMAND_IDS.libraryRebuild,
@@ -266,6 +265,7 @@ export const NOT_IN_PHONE_MENUS: Readonly<Partial<Record<MenuCommandId, string>>
   [MENU_COMMAND_IDS.goDevice]: "a tab",
   [MENU_COMMAND_IDS.goData]: "a tab",
   [MENU_COMMAND_IDS.goNotebook]: "a tab",
+  [MENU_COMMAND_IDS.goSimulate]: "Bikes, beside Rides and Tracks in Data",
   [MENU_COMMAND_IDS.goSettings]: "the Settings button in the title strip",
   [MENU_COMMAND_IDS.viewToggleDense]: "the Workbook toolbar's View button",
   [MENU_COMMAND_IDS.libraryRescan]: "Rebuild catalog, run from the notebook",
@@ -280,11 +280,9 @@ export const NOT_IN_PHONE_MENUS: Readonly<Partial<Record<MenuCommandId, string>>
 };
 
 /** The menu items behind `route`'s "⋯" on a phone, labelled as in
- *  {@link MENUS} except that a command opening another screen carries that
- *  screen's title. */
+ *  {@link MENUS}. */
 export function phoneMenu(route: RouteId, available: ReadonlySet<string>): { id: MenuCommandId; label: string; enabled: boolean }[] {
   const labels = new Map(MENUS.flatMap((menu) => menu.items).flatMap((item) => (item.kind === "command" ? [[item.id, item.label] as const] : [])));
-  labels.set(MENU_COMMAND_IDS.goSimulate, PHONE_SCREENS.simulate.title);
   return PHONE_SCREENS[route].menu.map((id) => ({ id, label: labels.get(id) ?? id, enabled: available.has(id) }));
 }
 

@@ -1,5 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
+import { ChevronLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/number-field";
 import { SelectField } from "@/components/ui/select-field";
 import { copyBike, createBike, listBikes, type Bike, type BikeNaming } from "@/ipc/bikelog";
+import { resolveLayout } from "@/shell/layout";
 import { useSidebarSlotNode } from "@/shell/sidebarSlot";
 import { getActiveRoute } from "@/shell/routeVisibility";
 import {
@@ -27,6 +29,7 @@ import {
   type SimSetupView,
 } from "@/ipc/simulate";
 
+import NotesSheet from "../Device/NotesSheet";
 import { BikeTree } from "./BikeTree";
 import { KinematicsPanel } from "./KinematicsPanel";
 import { SuspensionPanel } from "./SuspensionPanel";
@@ -66,6 +69,18 @@ function writePref(v: string): void {
 function message(e: unknown): string {
   if (e !== null && typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
   return String(e);
+}
+
+/** Tracks `window.innerWidth` for `shell/layout.ts` — each width-dependent
+ *  page keeps its own copy of this listener (`Notebook/index.tsx`). */
+function useWindowWidth(): number {
+  const [widthPx, setWidthPx] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidthPx(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return widthPx;
 }
 
 /**
@@ -113,6 +128,10 @@ export default function SimulatePage() {
   const [speed, setSpeed] = useState(0.25);
   const [status, setStatus] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const phone = resolveLayout(useWindowWidth()) === "narrow";
+  const [stageOpen, setStageOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const openBikeName = bikes.find((b) => b.bike_id === bikeId)?.name ?? null;
 
   // --- bikes ---
   const refreshBikes = useCallback(async () => {
@@ -438,11 +457,59 @@ export default function SimulatePage() {
   const fitKey = `${bikeId ?? ""}|${photo?.url ?? (blank ? "blank" : "")}|${setup === null ? "axles" : "setup"}`;
   const gears = (setup?.params.cassette_teeth ?? view?.params.cassette_teeth ?? []).map((t, i) => ({ value: String(i), label: `${i + 1} · ${t}T` }));
 
+  const bikeTree = (
+      <BikeTree
+        bikes={bikes}
+        activeId={bikeId}
+        compare={compare}
+        phone={phone ? { onOpenStage: () => setStageOpen(true), onNotes: () => setNotesOpen(true) } : undefined}
+        onOpen={(id) => void openBike(id)}
+        onToggleCompare={(id) => setCompare((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+        onCreate={makeBike}
+        onCopy={copyFrom}
+        families={
+          <>
+            {setup !== null ? <SetupPanel setup={setup} placing={placing} onPlacing={(key) => {
+                setPlacing(key);
+                // on a phone the point is placed on the stage, which is another screen
+                if (key !== null) setStageOpen(true);
+              }} onChange={edit} selected={selected} onSelect={setSelected} photoLinks={kin?.photo_links ?? null} /> : <p className="text-xs text-[var(--fg-dim)]">{photo !== null || blank ? "Click both axles on the stage first." : "Add a photo, or start on a blank canvas."}</p>}
+            {bikeId !== null && (
+              <ParamFamilies
+                bikeId={bikeId}
+                version={paramsVersion}
+                onEffective={setParams}
+                onWheelbase={(m) => setup !== null && edit({ ...setup, wheelbase_m: m })}
+                onDropTarget={(fn) => (geometryDropRef.current = fn)}
+              />
+            )}
+          </>
+        }
+      />
+  );
+
+  // A phone has no sidebar, so the bikes are this page's first screen and the
+  // stage opens from one of them.
+  if (phone && !stageOpen) {
+    return (
+      <div className="h-full overflow-y-auto">
+        {status !== null && <p className="border-b border-[var(--rule)] px-3 py-2 text-sm text-[var(--fg-dim)]">{status}</p>}
+        {bikeTree}
+        <NotesSheet open={notesOpen} onClose={() => setNotesOpen(false)} bikeName={openBikeName} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-end gap-3 border-b border-[var(--rule)] px-3 py-2">
-        <span className="self-center text-sm font-medium">{bikes.find((b) => b.bike_id === bikeId)?.name ?? "No bike open"}{dirty ? " •" : ""}</span>
-        <div className="flex gap-1" role="tablist" aria-label="Simulate view">
+        {phone && (
+          <Button className="h-11" onClick={() => setStageOpen(false)}>
+            <ChevronLeft /> Bikes
+          </Button>
+        )}
+        <span className="self-center text-sm font-medium">{openBikeName ?? "No bike open"}{dirty ? " •" : ""}</span>
+        <div className="flex gap-1 max-[599px]:order-last max-[599px]:w-full max-[599px]:[&>button]:h-11 max-[599px]:[&>button]:flex-1 max-[599px]:[&>button]:px-1" role="tablist" aria-label="Simulate view">
           {(["setup", "kinematics", "suspension", "playback"] as const).map((m) => (
             <Button key={m} size="sm" role="tab" aria-selected={mode === m} filled={mode === m} emphasis={mode === m ? "good" : "normal"} disabled={m !== "setup" && setup === null} onClick={() => setMode(m)}>
               {m === "setup" ? "Setup" : m === "kinematics" ? "Kinematics" : m === "suspension" ? "Suspension" : "Playback"}
@@ -614,29 +681,7 @@ export default function SimulatePage() {
       </div>
       {sidebar !== null &&
         createPortal(
-          <BikeTree
-            bikes={bikes}
-            activeId={bikeId}
-            compare={compare}
-            onOpen={(id) => void openBike(id)}
-            onToggleCompare={(id) => setCompare((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
-            onCreate={makeBike}
-            onCopy={copyFrom}
-            families={
-              <>
-                {setup !== null ? <SetupPanel setup={setup} placing={placing} onPlacing={setPlacing} onChange={edit} selected={selected} onSelect={setSelected} photoLinks={kin?.photo_links ?? null} /> : <p className="text-xs text-[var(--fg-dim)]">{photo !== null || blank ? "Click both axles on the stage first." : "Add a photo, or start on a blank canvas."}</p>}
-                {bikeId !== null && (
-                  <ParamFamilies
-                    bikeId={bikeId}
-                    version={paramsVersion}
-                    onEffective={setParams}
-                    onWheelbase={(m) => setup !== null && edit({ ...setup, wheelbase_m: m })}
-                    onDropTarget={(fn) => (geometryDropRef.current = fn)}
-                  />
-                )}
-              </>
-            }
-          />,
+          bikeTree,
           sidebar
         )}
     </div>

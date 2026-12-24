@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, Copy, GitBranch, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, Ellipsis, GitBranch, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TextField } from "@/components/ui/select-field";
 import type { Bike, BikeNaming } from "@/ipc/bikelog";
 
@@ -39,6 +40,9 @@ export interface BikeTreeProps {
   onCopy: (fromId: string, naming: BikeNaming, kind: "variant" | "copy") => Promise<void>;
   /** The open bike's parameter families. */
   families: ReactNode;
+  /** Set on a phone, where there is no hover to show a row's icons: the
+   *  open bike has two buttons under it and the rest in its own menu. */
+  phone?: { onOpenStage: () => void; onNotes: () => void };
 }
 
 /** What a form is making, if one is open. */
@@ -50,7 +54,7 @@ type Making = { kind: "new" } | { kind: "variant"; from: Bike } | { kind: "copy"
  * it, a tick to run a bike with the others, and forms to make a new bike,
  * a variant, or a copy for someone else's bike of the same model.
  */
-export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, onCreate, onCopy, families }: BikeTreeProps) {
+export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, onCreate, onCopy, families, phone }: BikeTreeProps) {
   const [making, setMaking] = useState<Making>(null);
   // rows folded shut: a bike's variants and families, or a variant's families
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
@@ -69,7 +73,7 @@ export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, on
     const shut = folded.has(b.bike_id);
     return (
       <div key={b.bike_id} className="flex flex-col">
-        <div className={`group flex h-8 items-center gap-1 rounded-[var(--radius)] pr-1 ${open ? "bg-[var(--control-active)]" : "hover:bg-[var(--control)]"}`} style={{ paddingLeft: 4 + depth * 14 }}>
+        <div className={`group flex h-8 max-[599px]:h-11 items-center gap-1 rounded-[var(--radius)] pr-1 ${open ? "bg-[var(--control-active)]" : "hover:bg-[var(--control)]"}`} style={{ paddingLeft: 4 + depth * 14 }}>
           <Checkbox checked={compare.has(b.bike_id)} onCheckedChange={() => onToggleCompare(b.bike_id)} aria-label={`Run ${b.name || b.bike_id} with the others`} title="Run with the others" />
           <button
             type="button"
@@ -93,12 +97,27 @@ export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, on
                 });
               }
             }}
-            className="min-w-0 flex-1 truncate text-left text-sm"
+            className="min-w-0 flex-1 truncate text-left text-sm max-[599px]:h-full max-[599px]:text-base"
             title={b.variant_of !== undefined ? `A variant: a change to try on ${b.variant_of}` : undefined}
           >
             {b.name || b.bike_id}
           </button>
-          <span className="invisible flex gap-0.5 group-hover:visible group-focus-within:visible">
+          {phone !== undefined && open && b.variant_of === undefined && (
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label={`${b.name || b.bike_id} menu`} className="grid size-11 shrink-0 place-items-center outline-none">
+                <Ellipsis aria-hidden className="size-5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-60">
+                <DropdownMenuItem className="min-h-11 text-base" onSelect={phone.onNotes}>
+                  Notes and setup
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 text-base" onSelect={() => setMaking({ kind: "copy", from: b })}>
+                  Copy as someone else's bike
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <span hidden={phone !== undefined} className="invisible flex gap-0.5 group-hover:visible group-focus-within:visible">
             <Button size="icon-sm" aria-label="New variant" title="Try a change: a variant of this bike, compared side by side before you fit anything" onClick={() => setMaking({ kind: "variant", from: b })}>
               <GitBranch />
             </Button>
@@ -109,7 +128,19 @@ export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, on
             )}
           </span>
         </div>
-        {!shut && open && <div className="flex flex-col gap-3 py-2 pr-1" style={{ paddingLeft: 10 + depth * 14 }}>{families}</div>}
+        {!shut && open && <div className="flex flex-col gap-3 py-2 pr-1" style={{ paddingLeft: 10 + depth * 14 }}>
+            {phone !== undefined && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button className="h-14 text-base" filled emphasis="good" onClick={phone.onOpenStage}>
+                  Simulate
+                </Button>
+                <Button className="h-14 text-base" onClick={() => setMaking({ kind: "variant", from: b })}>
+                  Try a change
+                </Button>
+              </div>
+            )}
+            {families}
+          </div>}
         {!shut && variants.map((v) => row(v, depth + 1, []))}
       </div>
     );

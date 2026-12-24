@@ -1,4 +1,4 @@
-import { ChevronRightIcon, DatabaseIcon, WrenchIcon } from "lucide-react";
+import { ChevronRightIcon, DatabaseIcon, WrenchIcon, ListFilter } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -709,17 +709,21 @@ export default function Data() {
     /* The list's own controls: which list, what is in it, and the sync that
        moves it (one tap, Isaac 2026-10-16). Everything else is in the menu. */
     <div className="flex items-center justify-between gap-2 border-b border-rule px-3 py-1.5">
-      <Tabs value={filters.view} onValueChange={(v) => filterDispatch({ type: "SET_VIEW", view: v as "sessions" | "tracks" })}>
+      <Tabs
+        value={filters.view}
+        onValueChange={(v) => (v === "bikes" ? runCommand(MENU_COMMAND_IDS.goSimulate) : filterDispatch({ type: "SET_VIEW", view: v as "sessions" | "tracks" }))}
+      >
         <TabsList className="h-11">
-          <TabsTrigger value="sessions" className="px-3 text-base">Rides</TabsTrigger>
-          <TabsTrigger value="tracks" className="px-3 text-base">Tracks</TabsTrigger>
+          <TabsTrigger value="sessions" className="text-base">Rides</TabsTrigger>
+          <TabsTrigger value="tracks" className="text-base">Tracks</TabsTrigger>
+          <TabsTrigger value="bikes" className="text-base">Bikes</TabsTrigger>
         </TabsList>
       </Tabs>
       <span className="flex gap-2">
-        <Button type="button" className="h-11" onClick={() => setFilterSheetOpen(true)}>
-          Filter{activeCount(filters) > 0 && ` (${activeCount(filters)})`}
+        <Button type="button" className="h-11 min-w-11 px-2" aria-label="Filter and sort" onClick={() => setFilterSheetOpen(true)}>
+          <ListFilter /> {activeCount(filters) > 0 && activeCount(filters)}
         </Button>
-        <Button type="button" className="h-11" onClick={() => setSyncOpen(true)}>
+        <Button type="button" className="h-11 px-3" onClick={() => setSyncOpen(true)}>
           Sync
         </Button>
       </span>
