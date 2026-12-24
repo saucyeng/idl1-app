@@ -6,12 +6,20 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
 
 ### Added
 
+- **Bikes on a phone [no-docs] (2026-12-23).** Bikes are the third list in Data, with each bike's
+  variants under it. The list was only in the desktop sidebar, so a phone could not choose, add or
+  copy a bike. Try a change makes a variant; Simulate opens the bike or variant.
 - **Send feedback [no-docs] (2026-12-22).** Settings ▸ About, and Help on the desktop, open a new
   issue in the private `saucyeng/idl1-feedback` repository with the screen, build and device filled
   in. Nothing is sent until the person submits it in the browser.
 
 ### Changed
 
+- **The phone layout has three tabs and one menu per screen [no-docs] (2026-12-23).** Device, Data
+  and Workbook, with Settings in the title strip. Five tabs ran past the edge of a 390 px screen, and
+  one menu held every desktop command. Data is one row of controls over the rides, a ride opens on
+  its laps with Open workbook at the top, and its actions are in its own menu. Every menu command has
+  one home on the phone, which a test checks. File ▸ Rebuild catalog works; it was always greyed out.
 - **A new logger can be set up from the phone [no-docs] (2026-12-22).** A logger whose SD card has
   no config file showed "Couldn't read the logger's settings" and offered no way to send any. The
   phone now says it is a new logger and fills in starting settings to change and send, with all

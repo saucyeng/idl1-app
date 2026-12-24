@@ -24,6 +24,16 @@ Known gaps against the test, in order:
 - [ ] A setup guide written for a rider: install, connect, record, download, compare laps
 - [ ] Walk the whole test on the desktop app with an empty library, and add what breaks to this list
 
+## Phone layout (2026-12-23, `docs/superpowers/specs/2026-12-22-idl1-phone-workflows-DRAFT.md`)
+
+- [x] Three tabs, one menu per screen, and a test that every menu command has a home
+- [x] Data as one row over the rides; a ride opens on its laps
+- [x] Bikes and their variants in Data
+- [ ] On-phone check of the above (Isaac)
+- [ ] A ride's laps name their track: five laps on four trails read as one list of times
+- [ ] A track lists its laps across rides, with Compare
+- [ ] Chat
+
 ## M0 — foundations (`docs/superpowers/plans/2026-09-02-idl1-m0.md`)
 
 - [x] Task 1 ecosystem report
