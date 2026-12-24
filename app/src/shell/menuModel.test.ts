@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   commandForEvent,
+  DESKTOP_ONLY_COMMANDS,
   formatShortcut,
   MENU_COMMAND_IDS,
   MENUS,
+  PHONE_SCREENS,
+  phoneMenu,
   resolveMenus,
   usesCommandGlyph,
 } from "./menuModel";
@@ -72,6 +75,36 @@ describe("MENUS", () => {
     const trailing = MENUS.filter((menu) => menu.items[menu.items.length - 1]?.kind === "separator").map((m) => m.id);
 
     expect(trailing).toEqual([]);
+  });
+});
+
+describe("PHONE_SCREENS", () => {
+  const phoneIds = Object.values(PHONE_SCREENS).flatMap((screen) => screen.menu);
+
+  it("phone layout — every menu command — has one home, or is named as desktop only", () => {
+    // Arrange
+    const all = MENUS.flatMap((menu) => menu.items.filter((item) => item.kind === "command").map((item) => item.id));
+
+    // Act
+    const homes = [...phoneIds, ...DESKTOP_ONLY_COMMANDS];
+
+    // Assert: a new command fails here until someone decides where a rider finds it
+    expect([...homes].sort()).toEqual([...all].sort());
+  });
+
+  it("phone layout — tabs — are Device, Data and Workbook", () => {
+    const tabs = Object.entries(PHONE_SCREENS).filter(([id, screen]) => screen.tab === id).map(([, screen]) => screen.title);
+
+    expect(tabs).toEqual(["Device", "Data", "Workbook"]);
+  });
+
+  it("phoneMenu — a command with no handler registered — is listed but disabled", () => {
+    const items = phoneMenu("notebook", new Set([MENU_COMMAND_IDS.workbookOpen]));
+
+    expect(items.slice(0, 2)).toEqual([
+      { id: MENU_COMMAND_IDS.workbookOpen, label: "Open", enabled: true },
+      { id: MENU_COMMAND_IDS.workbookNew, label: "New workbook", enabled: false },
+    ]);
   });
 });
 

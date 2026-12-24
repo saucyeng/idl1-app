@@ -1,18 +1,18 @@
+import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { runCommand, useRegisteredCommands } from "./commandRegistry";
-import { resolveMenus, usesCommandGlyph } from "./menuModel";
+import type { RouteId } from "../routes/types";
+import { PHONE_SCREENS, phoneMenu, resolveMenus, usesCommandGlyph } from "./menuModel";
 
 /**
  * The title bar's menu bar (ruling R220 item 1): File, Edit, View, Go,
@@ -31,48 +31,30 @@ import { resolveMenus, usesCommandGlyph } from "./menuModel";
  * A menu bar where each title needs its own click is the single clearest
  * tell that a bar is not a real one.
  */
-export default function MenuBar({ className, collapsed = false }: { className?: string; collapsed?: boolean }) {
+export default function MenuBar({ className, phoneRoute }: { className?: string; phoneRoute?: RouteId }) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const available = useRegisteredCommands();
   const commandGlyph = typeof navigator !== "undefined" && usesCommandGlyph(navigator.userAgent);
   const menus = resolveMenus(available, commandGlyph);
 
-  // Narrow layouts (R220 item 3): five titles do not fit beside the window
-  // controls on a phone, so the whole bar becomes one "⋯" button and each
-  // menu keeps its identity as a labelled section inside it. Same tree,
-  // same resolution, same handlers — only the disclosure changes.
-  if (collapsed) {
+  // Phone widths: one "⋯" holding the commands of the screen it sits on
+  // (`PHONE_SCREENS`), and nothing when that screen has none.
+  if (phoneRoute !== undefined) {
+    const items = phoneMenu(phoneRoute, available);
+    if (items.length === 0) return null;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Menu"
-          className={cn(
-            "h-[var(--shell-title-bar-h)] px-2 text-body-small text-fg-dim outline-none hover:text-fg",
-            className,
-          )}
+          aria-label={`${PHONE_SCREENS[phoneRoute].title} menu`}
+          className={cn("grid size-11 place-items-center text-fg outline-none", className)}
         >
-          ⋯
+          <Ellipsis aria-hidden size={20} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={0} className="min-w-56">
-          {menus.map((menu, menuIndex) => (
-            <DropdownMenuGroup key={menu.id}>
-              {menuIndex > 0 && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>{menu.label}</DropdownMenuLabel>
-              {menu.items.map((item) =>
-                item.kind === "separator" ? null : (
-                  <DropdownMenuItem
-                    key={item.id}
-                    disabled={!item.enabled}
-                    onSelect={() => {
-                      runCommand(item.id);
-                    }}
-                  >
-                    {item.label}
-                    {item.shortcutLabel !== null && <DropdownMenuShortcut>{item.shortcutLabel}</DropdownMenuShortcut>}
-                  </DropdownMenuItem>
-                )
-              )}
-            </DropdownMenuGroup>
+        <DropdownMenuContent align="end" sideOffset={0} className="min-w-60">
+          {items.map((item) => (
+            <DropdownMenuItem key={item.id} disabled={!item.enabled} className="min-h-11 text-base" onSelect={() => runCommand(item.id)}>
+              {item.label}
+            </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { ROUTES, type RouteId } from "../routes/types";
+import { PHONE_SCREENS } from "./menuModel";
 import { ACTIVITY_ICONS } from "./activityIcons";
 import { badgeLabel, type ActivityBadges } from "./activityBadges";
 
@@ -21,8 +22,9 @@ const BADGE_TONE_CLASS = {
 
 /**
  * The narrow-layout (< 600 px) navigation bar (ruling R220 item 3): the
- * four activities as a 48 px bottom tab bar, with the status bar folded
- * into it.
+ * screens `PHONE_SCREENS` gives a tab as a 48 px bottom tab bar, with the
+ * status bar folded into it. Five tabs did not fit a 390 px phone: the bar
+ * ran past the edge and the page slid sideways with it.
  *
  * "Folded in" is literal: at this width there is no second bottom band. The
  * two things the status bar actually reports — a background job running and
@@ -43,8 +45,8 @@ export default function BottomBar({ activeRoute, onNavigate, badges }: BottomBar
       className="shell-chrome flex h-[var(--shell-activity-bar-w)] shrink-0 items-stretch border-t border-rule bg-surface"
       aria-label="Primary"
     >
-      {ROUTES.map((route) => {
-        const active = route.id === activeRoute;
+      {ROUTES.filter((route) => PHONE_SCREENS[route.id].tab === route.id).map((route) => {
+        const active = route.id === PHONE_SCREENS[activeRoute].tab;
         const Icon = ACTIVITY_ICONS[route.id];
         const badge = badges[route.id];
         return (
@@ -54,13 +56,13 @@ export default function BottomBar({ activeRoute, onNavigate, badges }: BottomBar
             aria-current={active ? "page" : undefined}
             onClick={() => onNavigate(route.id)}
             className={cn(
-              "relative flex min-h-[var(--hit-target)] flex-1 flex-col items-center justify-center gap-0.5 text-nav font-medium uppercase tracking-[0.05em]",
+              "relative flex min-h-[var(--hit-target)] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-nav font-medium uppercase tracking-[0.05em]",
               active ? "text-fg" : "text-fg-dim",
             )}
           >
             <Icon aria-hidden size={16} strokeWidth={1.5} />
             <span className={cn("rounded-[var(--radius-structural)] px-3", active && "border border-hivis bg-surface-2")}>
-              {route.label}
+              {PHONE_SCREENS[route.id].title}
             </span>
             {badge !== null && (
               <span

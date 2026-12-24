@@ -1,13 +1,17 @@
+import { ChevronLeft, Settings } from "lucide-react";
+
 import { cn } from "@/lib/utils";
+import type { RouteId } from "../routes/types";
 import MenuBar from "./MenuBar";
+import { PHONE_SCREENS } from "./menuModel";
 import WindowControls from "./WindowControls";
 import { usesCustomTitleBar } from "./windowChrome";
 
 /** Props for {@link TitleBar}. */
 export interface TitleBarProps {
-  /** True on narrow layouts (R220 item 3): the five menu titles collapse
-   *  into one "⋯" button and there is no room for anything else. */
-  collapsed?: boolean;
+  /** Set at phone widths: the screen showing. The strip then names it and
+   *  carries its "⋯" and the Settings button instead of the menu titles. */
+  phone?: { route: RouteId; onNavigate: (route: RouteId) => void };
 }
 
 /**
@@ -26,10 +30,17 @@ export interface TitleBarProps {
  * the header itself, so a press that lands on a menu title or a window
  * control is a click on that control and not a drag. The attribute is
  * present or absent, never `"false"` — Tauri tests for presence.
+ *
+ * At phone widths the strip is a touch target tall and reads like a phone
+ * app's: a back arrow on a screen opened from a tab, the screen's title,
+ * its "⋯", and Settings, which is the one destination without a tab.
  */
-export default function TitleBar({ collapsed = false }: TitleBarProps) {
+export default function TitleBar({ phone }: TitleBarProps) {
   const customTitleBar = typeof navigator !== "undefined" && usesCustomTitleBar(navigator.userAgent);
   const dragRegion = customTitleBar ? "" : undefined;
+
+  const screen = phone === undefined ? null : PHONE_SCREENS[phone.route];
+  const parentTab = phone !== undefined && screen !== null && screen.tab !== phone.route ? screen.tab : null;
 
   return (
     /* `shell-chrome` is the whole stacking story now (ruling R221.1): one
@@ -38,20 +49,44 @@ export default function TitleBar({ collapsed = false }: TitleBarProps) {
        the one-element-at-a-time habit R221.1 ends. */
     <header
       className={cn(
-        "shell-chrome flex h-[var(--shell-title-bar-h)] shrink-0 items-center border-b border-rule bg-surface pl-3 text-body-small",
-        customTitleBar ? "pr-0" : "pr-3",
+        "shell-chrome flex shrink-0 items-center border-b border-rule bg-surface text-body-small",
+        phone === undefined ? "h-[var(--shell-title-bar-h)] pl-3" : "h-[var(--hit-target)]",
+        phone !== undefined && parentTab === null && "pl-3",
+        !customTitleBar && phone === undefined && "pr-3",
       )}
     >
-      <span
-        data-tauri-drag-region={dragRegion}
-        className="mr-2 font-mono text-title-2 font-semibold tracking-[var(--tracking-kicker)] text-fg"
-      >
-        idl1
-      </span>
+      {phone !== undefined && parentTab !== null && (
+        <button type="button" aria-label={`Back to ${PHONE_SCREENS[parentTab].title}`} className="grid size-11 place-items-center" onClick={() => phone.onNavigate(parentTab)}>
+          <ChevronLeft aria-hidden size={22} />
+        </button>
+      )}
+      {screen === null ? (
+        <span
+          data-tauri-drag-region={dragRegion}
+          className="mr-2 font-mono text-title-2 font-semibold tracking-[var(--tracking-kicker)] text-fg"
+        >
+          idl1
+        </span>
+      ) : (
+        <h1 data-tauri-drag-region={dragRegion} className="truncate text-lg font-semibold text-fg">
+          {screen.title}
+        </h1>
+      )}
 
-      <MenuBar collapsed={collapsed} />
+      {phone === undefined && <MenuBar />}
 
       <div data-tauri-drag-region={dragRegion} className="h-full flex-1" />
+
+      {phone !== undefined && (
+        <>
+          <MenuBar phoneRoute={phone.route} />
+          {phone.route !== "settings" && (
+            <button type="button" aria-label="Settings" className="grid size-11 place-items-center text-fg" onClick={() => phone.onNavigate("settings")}>
+              <Settings aria-hidden size={20} />
+            </button>
+          )}
+        </>
+      )}
 
       {customTitleBar && <WindowControls className="-mr-px ml-1" />}
     </header>

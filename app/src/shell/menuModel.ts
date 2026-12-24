@@ -21,6 +21,7 @@
  * undo history, the activity bar's destinations and the About dialog, none
  * of them notebook commands — are still declared here.
  */
+import type { RouteId } from "../routes/types";
 import { COMMAND_IDS, commandById, type CommandId, type Shortcut } from "./commandTiers";
 
 export type { Shortcut };
@@ -196,6 +197,92 @@ export const MENUS: readonly Menu[] = [
     ],
   },
 ];
+
+/** One screen of the phone layout. */
+export interface PhoneScreen {
+  /** The screen's name in the title strip, and on its tab when it has one. */
+  title: string;
+  /** The bottom tab lit while this screen shows: its own id for a tab, the
+   *  tab it was opened from otherwise, `null` for none. */
+  tab: RouteId | null;
+  /** The commands behind the screen's one "⋯" button, in order. */
+  menu: readonly MenuCommandId[];
+}
+
+/**
+ * The phone layout (phone-workflows spec §1–2): three tabs, with the bikes
+ * under Data and Settings behind the title strip's own button, and each
+ * screen's "⋯" holding only the commands that act on that screen.
+ *
+ * A command in {@link MENUS} is here exactly once or in
+ * {@link DESKTOP_ONLY_COMMANDS}; `menuModel.test.ts` fails otherwise, so a
+ * new command cannot ship without someone deciding where a rider finds it.
+ */
+export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
+  // the logger card carries its own menu, which changes with the connection
+  device: { title: "Device", tab: "device", menu: [] },
+  data: {
+    title: "Data",
+    tab: "data",
+    menu: [MENU_COMMAND_IDS.goSimulate, MENU_COMMAND_IDS.libraryImportFiles, MENU_COMMAND_IDS.libraryImportFolder],
+  },
+  notebook: {
+    title: "Workbook",
+    tab: "notebook",
+    menu: [
+      MENU_COMMAND_IDS.workbookOpen,
+      MENU_COMMAND_IDS.workbookNew,
+      MENU_COMMAND_IDS.workbookSave,
+      MENU_COMMAND_IDS.workbookExportReport,
+      MENU_COMMAND_IDS.editUndo,
+      MENU_COMMAND_IDS.editRedo,
+      MENU_COMMAND_IDS.editInsertVideoCell,
+      MENU_COMMAND_IDS.viewToggleDense,
+      MENU_COMMAND_IDS.helpWorkbookReference,
+    ],
+  },
+  simulate: { title: "Bikes", tab: "data", menu: [] },
+  settings: {
+    title: "Settings",
+    tab: null,
+    menu: [
+      MENU_COMMAND_IDS.libraryRescan,
+      MENU_COMMAND_IDS.libraryRebuild,
+      MENU_COMMAND_IDS.helpWelcome,
+      MENU_COMMAND_IDS.helpReleaseNotes,
+      MENU_COMMAND_IDS.helpCheckForUpdates,
+      MENU_COMMAND_IDS.helpSendFeedback,
+      MENU_COMMAND_IDS.helpAbout,
+    ],
+  },
+};
+
+/** Commands the phone layout leaves out: it has no sidebar, columns, file
+ *  manager or keyboard, and the tabs and the Settings button do the rest of
+ *  the Go menu's work. */
+export const DESKTOP_ONLY_COMMANDS: readonly MenuCommandId[] = [
+  MENU_COMMAND_IDS.libraryRevealFolder,
+  MENU_COMMAND_IDS.viewToggleSidebar,
+  MENU_COMMAND_IDS.viewToggleCells,
+  MENU_COMMAND_IDS.viewToggleGraph,
+  MENU_COMMAND_IDS.viewToggleProperties,
+  MENU_COMMAND_IDS.viewCyclePreset,
+  MENU_COMMAND_IDS.viewCommandPalette,
+  MENU_COMMAND_IDS.goDevice,
+  MENU_COMMAND_IDS.goData,
+  MENU_COMMAND_IDS.goNotebook,
+  MENU_COMMAND_IDS.goSettings,
+  MENU_COMMAND_IDS.helpCliReference,
+];
+
+/** The menu items behind `route`'s "⋯" on a phone, labelled as in
+ *  {@link MENUS} except that a command opening another screen carries that
+ *  screen's title. */
+export function phoneMenu(route: RouteId, available: ReadonlySet<string>): { id: MenuCommandId; label: string; enabled: boolean }[] {
+  const labels = new Map(MENUS.flatMap((menu) => menu.items).flatMap((item) => (item.kind === "command" ? [[item.id, item.label] as const] : [])));
+  labels.set(MENU_COMMAND_IDS.goSimulate, PHONE_SCREENS.simulate.title);
+  return PHONE_SCREENS[route].menu.map((id) => ({ id, label: labels.get(id) ?? id, enabled: available.has(id) }));
+}
 
 /** Whether this machine prints ⌘ rather than Ctrl. Read from a user-agent
  *  string rather than the deprecated `navigator.platform`, the same source

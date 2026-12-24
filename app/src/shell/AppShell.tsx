@@ -352,11 +352,11 @@ export default function AppShell() {
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-bg text-fg">
       {/* One 32 px title bar at every width (R220 items 1 and 3). Narrow
           layouts have no room for five menu titles beside the window
-          controls, so the bar collapses its menus into one "⋯" button
-          rather than disappearing — the strip is also where a window with
+          controls, so the bar names the screen and carries its "⋯" and
+          Settings (`PHONE_SCREENS`) rather than disappearing — the strip is also where a window with
           `decorations: false` is dragged, maximized and closed, and where
           the ruling puts the narrow layout's commands. */}
-      <TitleBar collapsed={narrow} />
+      <TitleBar phone={narrow ? { route: state.route, onNavigate } : undefined} />
 
       <div className="flex min-h-0 flex-1">
         {!narrow && (
