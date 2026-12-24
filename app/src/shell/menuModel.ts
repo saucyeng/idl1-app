@@ -132,6 +132,7 @@ export const MENUS: readonly Menu[] = [
       tiered(MENU_COMMAND_IDS.libraryImportFolder),
       tiered(MENU_COMMAND_IDS.libraryRescan),
       tiered(MENU_COMMAND_IDS.libraryRebuild),
+      command(MENU_COMMAND_IDS.libraryMaintenance, "Check and repair library", null),
       tiered(MENU_COMMAND_IDS.libraryRevealFolder),
       separator("file-2"),
       tiered(MENU_COMMAND_IDS.workbookSave),
@@ -224,7 +225,13 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
   data: {
     title: "Data",
     tab: "data",
-    menu: [MENU_COMMAND_IDS.goSimulate, MENU_COMMAND_IDS.libraryImportFiles, MENU_COMMAND_IDS.libraryImportFolder],
+    menu: [
+      MENU_COMMAND_IDS.goSimulate,
+      MENU_COMMAND_IDS.libraryImportFiles,
+      MENU_COMMAND_IDS.libraryImportFolder,
+      MENU_COMMAND_IDS.libraryRebuild,
+      MENU_COMMAND_IDS.libraryMaintenance,
+    ],
   },
   notebook: {
     title: "Workbook",
@@ -246,8 +253,6 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
     title: "Settings",
     tab: null,
     menu: [
-      MENU_COMMAND_IDS.libraryRescan,
-      MENU_COMMAND_IDS.libraryRebuild,
       MENU_COMMAND_IDS.helpWelcome,
       MENU_COMMAND_IDS.helpReleaseNotes,
       MENU_COMMAND_IDS.helpCheckForUpdates,
@@ -259,8 +264,9 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
 
 /** Commands the phone layout leaves out: it has no sidebar, columns, file
  *  manager or keyboard, and the tabs and the Settings button do the rest of
- *  the Go menu's work. */
+ *  the Go menu's work. Rescan is Rebuild catalog run from the notebook. */
 export const DESKTOP_ONLY_COMMANDS: readonly MenuCommandId[] = [
+  MENU_COMMAND_IDS.libraryRescan,
   MENU_COMMAND_IDS.libraryRevealFolder,
   MENU_COMMAND_IDS.viewToggleSidebar,
   MENU_COMMAND_IDS.viewToggleCells,

@@ -134,7 +134,7 @@ function ScanPreviewLine({ row, checked, onToggle }: { row: ScanPreviewRow; chec
  *  second queue. Files run **one at a time, serialised** (R13: this machine
  *  is memory-bound, import is CPU/I/O-heavy) — the driving effect below
  *  never starts a second `importFile` call while one is `"running"`. */
-export function ImportPanel() {
+export function ImportPanel({ phone = false }: { phone?: boolean }) {
   const [state, dispatch] = useImportQueue();
   const [importers, setImporters] = useState<ImporterInfo[]>([]);
   const [importersErrorText, setImportersErrorText] = useState<string | null>(null);
@@ -330,38 +330,41 @@ export function ImportPanel() {
           <p className="font-mono text-sm text-good">Drop to import</p>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="text"
-          className="w-64"
-          value={pastedPath}
-          onChange={(e) => setPastedPath(e.target.value)}
-          placeholder="C:\path\to\file.idl0"
-          aria-label="Paste a file path"
-        />
-        <Select value={importerId ?? "auto"} onValueChange={(v) => setImporterId(v === "auto" ? null : v)}>
-          <SelectTrigger size="sm" aria-label="Importer">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="auto">Auto-detect</SelectItem>
-            {importers.map((importer) => (
-              <SelectItem key={importer.id} value={importer.id}>
-                {importer.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button type="button" size="sm" onClick={handleImportClick} disabled={pastedPath.trim().length === 0}>
-          Import
-        </Button>
-        <Button type="button" size="sm" onClick={handleFolderClick} className="ml-auto">
-          Import folder…
-        </Button>
-        <Button type="button" size="sm" emphasis="good" filled onClick={handleBrowseClick}>
-          <UploadIcon /> Browse…
-        </Button>
-      </div>
+      {/* On a phone Import and Import folder are in the Data menu, and there is no path to paste. */}
+      {!phone && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="text"
+            className="w-64"
+            value={pastedPath}
+            onChange={(e) => setPastedPath(e.target.value)}
+            placeholder="C:\path\to\file.idl0"
+            aria-label="Paste a file path"
+          />
+          <Select value={importerId ?? "auto"} onValueChange={(v) => setImporterId(v === "auto" ? null : v)}>
+            <SelectTrigger size="sm" aria-label="Importer">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto-detect</SelectItem>
+              {importers.map((importer) => (
+                <SelectItem key={importer.id} value={importer.id}>
+                  {importer.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button type="button" size="sm" onClick={handleImportClick} disabled={pastedPath.trim().length === 0}>
+            Import
+          </Button>
+          <Button type="button" size="sm" onClick={handleFolderClick} className="ml-auto">
+            Import folder…
+          </Button>
+          <Button type="button" size="sm" emphasis="good" filled onClick={handleBrowseClick}>
+            <UploadIcon /> Browse…
+          </Button>
+        </div>
+      )}
       {scanState.status === "scanning" && (
         <p className="font-mono text-sm text-fg-dim">Scanning {scanState.folder}…</p>
       )}

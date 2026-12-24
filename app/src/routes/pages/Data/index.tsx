@@ -23,6 +23,8 @@ import { ActiveChips } from "./ActiveChips";
 import { NewRidesSection } from "./NewRidesSection";
 import NotesSheet from "../Device/NotesSheet";
 import SyncSection from "../Settings/SyncSection";
+import { runCommand, useCommand } from "../../../shell/commandRegistry";
+import { MENU_COMMAND_IDS } from "../../../shell/menuModel";
 import { prefsStore } from "../Settings/appPrefsStore";
 import { DetailPane } from "./DetailPane";
 import { dataLayout } from "./layout";
@@ -188,8 +190,12 @@ function SessionRowView({
   pushTargets,
   pushBusy,
   onPush,
+  phone,
 }: {
   row: SessionRow;
+  /** Phone widths: the row is two lines of text, and tapping it opens the
+   *  ride, whose laps are there rather than under the row. */
+  phone: boolean;
   /** Whether this session's own `{ kind: "session" }` window is currently
    *  selected — drives the checkbox and the gutter bar. */
   checked: boolean;
@@ -236,15 +242,30 @@ function SessionRowView({
           aria-label={checked ? "Selected" : "Select session"}
           className="shrink-0 data-[state=unchecked]:opacity-50"
         />
-        <span className="w-16 shrink-0 font-mono text-sm text-fg">{row.timeText}</span>
-        <span className="flex-[2] font-mono text-sm text-fg">{row.riderText === "" ? "—" : row.riderText}</span>
-        <span className="flex-[2] font-mono text-sm text-fg-dim">{row.bikeText === "" ? "—" : row.bikeText}</span>
-        <span className="w-20 shrink-0 font-mono text-sm text-fg-dim">{row.durationText}</span>
-        <span className="w-14 shrink-0 font-mono text-sm text-fg-dim">{row.lapCountText}</span>
-        <Badge className="shrink-0">.{row.sourceFormat}</Badge>
-        <PushMenu targets={pushTargets} busy={pushBusy} variant="icon" onPush={onPush} />
+        {phone ? (
+          <span className="flex min-h-14 min-w-0 flex-1 flex-col justify-center">
+            <span className="flex justify-between gap-2 text-base text-fg">
+              <span>{row.timeText}</span>
+              <span>{row.lapCountText === "1" ? "1 lap" : `${row.lapCountText} laps`}</span>
+            </span>
+            <span className="flex justify-between gap-2 text-sm text-fg-dim">
+              <span className="truncate">{row.bikeText === "" ? "No bike set" : row.bikeText}</span>
+              <span>{row.durationText}</span>
+            </span>
+          </span>
+        ) : (
+          <>
+            <span className="w-16 shrink-0 font-mono text-sm text-fg">{row.timeText}</span>
+            <span className="flex-[2] font-mono text-sm text-fg">{row.riderText === "" ? "—" : row.riderText}</span>
+            <span className="flex-[2] font-mono text-sm text-fg-dim">{row.bikeText === "" ? "—" : row.bikeText}</span>
+            <span className="w-20 shrink-0 font-mono text-sm text-fg-dim">{row.durationText}</span>
+            <span className="w-14 shrink-0 font-mono text-sm text-fg-dim">{row.lapCountText}</span>
+            <Badge className="shrink-0">.{row.sourceFormat}</Badge>
+            <PushMenu targets={pushTargets} busy={pushBusy} variant="icon" onPush={onPush} />
+          </>
+        )}
       </DenseRow>
-      {expanded && laps !== null && (
+      {!phone && expanded && laps !== null && (
         <div className="flex flex-col bg-surface-2 pl-9">
           {lapsErrorText !== null ? (
             <p role="alert" className="px-3 py-1.5 font-mono text-xs text-brand-accent">
@@ -332,6 +353,7 @@ export default function Data() {
   const [deletedSessionNotice, setDeletedSessionNotice] = useState<string | null>(null);
   const width = useWindowWidth();
   const layout = dataLayout(width);
+  const phone = layout.rail === "sheet";
 
   /** Fetches `list_sessions` and applies the result, ignoring a stale
    *  response if the caller has already unmounted/moved on. */
@@ -507,6 +529,7 @@ export default function Data() {
   );
 
   const groups = useMemo(() => groupSessionRows(rows), [rows]);
+  const focusedRow = rows.find((row) => row.sessionId === focusedSessionId);
 
   /** Ticked sessions that pass the current filters and search; hidden ticks
    *  stay ticked but are not pushed. */
@@ -582,6 +605,21 @@ export default function Data() {
           })
         }
         onClose={closeDetail}
+        phone={
+          phone
+            ? {
+                // the sheet sits over every tab, so it closes with the switch
+                onOpenWorkbook: () => {
+                  closeDetail();
+                  runCommand(MENU_COMMAND_IDS.goNotebook);
+                },
+                onRescanTracks: handleRescanTracks,
+                onForget: handleForgetSession,
+                onDelete: handleDeleteSession,
+                busy: maintenanceState.status === "running",
+              }
+            : undefined
+        }
       />
     ) : null;
 
@@ -601,7 +639,27 @@ export default function Data() {
   const sidebarNode = useSidebarSlotNode("data");
   const railInSidebar = sidebarNode !== null && filters.view === "sessions";
 
-  const maintenanceToolbar = (
+  useCommand(MENU_COMMAND_IDS.libraryRebuild, maintenanceState.status !== "running", handleRebuildCatalog);
+  useCommand(MENU_COMMAND_IDS.libraryMaintenance, true, () => {
+    runCommand(MENU_COMMAND_IDS.goData);
+    setMaintenancePanelOpen((open) => !open);
+  });
+
+  const maintenanceStatus = (
+    <>
+      {maintenanceState.status === "running" && <p className="font-mono text-sm text-fg-dim">Running {maintenanceState.action}…</p>}
+      {maintenanceState.status === "done" && <p className="font-mono text-sm text-fg-dim">{maintenanceState.result}</p>}
+      {maintenanceState.status === "failed" && (
+        <p role="alert" className="font-mono text-sm text-brand-accent">
+          {maintenanceState.error}
+        </p>
+      )}
+    </>
+  );
+
+  const maintenanceToolbar = phone ? (
+    maintenanceState.status !== "idle" && <div className="border-b border-rule px-3 py-2">{maintenanceStatus}</div>
+  ) : (
     <div role="toolbar" aria-label="Maintenance" className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
       <Button type="button" size="sm" onClick={handleRebuildCatalog} disabled={maintenanceState.status === "running"}>
         <DatabaseIcon /> Rebuild catalog
@@ -623,17 +681,50 @@ export default function Data() {
       >
         <WrenchIcon /> {maintenancePanelOpen ? "Hide maintenance panel" : "Maintenance panel"}
       </Button>
-      {maintenanceState.status === "running" && <p className="font-mono text-sm text-fg-dim">Running {maintenanceState.action}…</p>}
-      {maintenanceState.status === "done" && <p className="font-mono text-sm text-fg-dim">{maintenanceState.result}</p>}
-      {maintenanceState.status === "failed" && (
-        <p role="alert" className="font-mono text-sm text-brand-accent">
-          {maintenanceState.error}
-        </p>
-      )}
+      {maintenanceStatus}
     </div>
   );
 
-  const viewAndSortToolbar = (
+  const sortControl = (
+    <div role="toolbar" aria-label="Sort" className="flex items-center gap-2">
+      <Select value={filters.sortField} onValueChange={(v) => filterDispatch({ type: "SET_SORT_FIELD", field: v as SortField })}>
+        <SelectTrigger size="sm" aria-label="Sort by">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {sortFieldsForView(filters.view).map((field) => (
+            <SelectItem key={field} value={field}>
+              {FIELD_LABELS[field]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button type="button" size="icon-sm" onClick={() => filterDispatch({ type: "TOGGLE_SORT_DIRECTION" })} aria-label="Toggle sort direction">
+        {filters.sortAscending ? "↑" : "↓"}
+      </Button>
+    </div>
+  );
+
+  const viewAndSortToolbar = phone ? (
+    /* The list's own controls: which list, what is in it, and the sync that
+       moves it (one tap, Isaac 2026-10-16). Everything else is in the menu. */
+    <div className="flex items-center justify-between gap-2 border-b border-rule px-3 py-1.5">
+      <Tabs value={filters.view} onValueChange={(v) => filterDispatch({ type: "SET_VIEW", view: v as "sessions" | "tracks" })}>
+        <TabsList className="h-11">
+          <TabsTrigger value="sessions" className="px-3 text-base">Rides</TabsTrigger>
+          <TabsTrigger value="tracks" className="px-3 text-base">Tracks</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <span className="flex gap-2">
+        <Button type="button" className="h-11" onClick={() => setFilterSheetOpen(true)}>
+          Filter{activeCount(filters) > 0 && ` (${activeCount(filters)})`}
+        </Button>
+        <Button type="button" className="h-11" onClick={() => setSyncOpen(true)}>
+          Sync
+        </Button>
+      </span>
+    </div>
+  ) : (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-3 py-2">
       <Tabs value={filters.view} onValueChange={(v) => filterDispatch({ type: "SET_VIEW", view: v as "sessions" | "tracks" })}>
         <TabsList>
@@ -641,23 +732,7 @@ export default function Data() {
           <TabsTrigger value="tracks">Tracks</TabsTrigger>
         </TabsList>
       </Tabs>
-      <div role="toolbar" aria-label="Sort" className="flex items-center gap-2">
-        <Select value={filters.sortField} onValueChange={(v) => filterDispatch({ type: "SET_SORT_FIELD", field: v as SortField })}>
-          <SelectTrigger size="sm" aria-label="Sort by">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {sortFieldsForView(filters.view).map((field) => (
-              <SelectItem key={field} value={field}>
-                {FIELD_LABELS[field]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button type="button" size="icon-sm" onClick={() => filterDispatch({ type: "TOGGLE_SORT_DIRECTION" })} aria-label="Toggle sort direction">
-          {filters.sortAscending ? "↑" : "↓"}
-        </Button>
-      </div>
+      {sortControl}
     </div>
   );
 
@@ -699,30 +774,28 @@ export default function Data() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {!railInSidebar && filters.view === "sessions" && layout.rail === "sheet" && (
-          <div role="toolbar" aria-label="Filters" className="flex items-center justify-between gap-2 border-b border-rule px-3 py-2">
-            <Button type="button" size="sm" onClick={() => setFilterSheetOpen(true)}>
-              Filters {activeCount(filters) > 0 && `(${activeCount(filters)})`}
-            </Button>
-          </div>
-        )}
-
         <NewRidesSection />
 
-        <div role="toolbar" aria-label="Import" className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-3 py-2">
-          <ImportPanel />
-          <div className="flex items-center gap-2">
-            <Button type="button" size="sm" onClick={() => setBikeNotesOpen(true)}>
-              Bike notes
-            </Button>
-            {/* The core routine's sync step, one tap from the library
-                (Isaac, 2026-10-16): pair a phone by QR, or sync a paired one. */}
-            <Button type="button" emphasis="accent" filled className="h-9 px-4" onClick={() => setSyncOpen(true)}>
-              Sync
-            </Button>
+        {phone ? (
+          <div className="px-3">
+            <ImportPanel phone />
           </div>
-        </div>
-        {filters.view === "sessions" && selectedSessionIds.length >= 2 && (
+        ) : (
+          <div role="toolbar" aria-label="Import" className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-3 py-2">
+            <ImportPanel />
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" onClick={() => setBikeNotesOpen(true)}>
+                Bike notes
+              </Button>
+              {/* The core routine's sync step, one tap from the library
+                  (Isaac, 2026-10-16): pair a phone by QR, or sync a paired one. */}
+              <Button type="button" emphasis="accent" filled className="h-9 px-4" onClick={() => setSyncOpen(true)}>
+                Sync
+              </Button>
+            </div>
+          </div>
+        )}
+        {filters.view === "sessions" && selectedSessionIds.length >= (phone ? 1 : 2) && (
           <div role="toolbar" aria-label="Selected sessions" className="flex flex-wrap items-center gap-2 border-b border-rule px-3 py-2">
             <span className="font-mono text-xs text-fg-dim">{selectedSessionIds.length} selected</span>
             <FitExportButton
@@ -774,20 +847,22 @@ export default function Data() {
             </p>
           ) : (
             <div className="flex flex-col">
-              <BrandTableHeader className="sticky top-0 z-10 bg-bg px-3">
-                <span className="w-4 shrink-0" aria-hidden />
-                <span className="w-16 shrink-0">Time</span>
-                <span className="flex-[2]">Rider</span>
-                <span className="flex-[2]">Bike</span>
-                <span className="w-20 shrink-0">Duration</span>
-                <span className="w-14 shrink-0">Laps</span>
-                <span className="w-16 shrink-0">Source</span>
-              </BrandTableHeader>
+              {!phone && (
+                <BrandTableHeader className="sticky top-0 z-10 bg-bg px-3">
+                  <span className="w-4 shrink-0" aria-hidden />
+                  <span className="w-16 shrink-0">Time</span>
+                  <span className="flex-[2]">Rider</span>
+                  <span className="flex-[2]">Bike</span>
+                  <span className="w-20 shrink-0">Duration</span>
+                  <span className="w-14 shrink-0">Laps</span>
+                  <span className="w-16 shrink-0">Source</span>
+                </BrandTableHeader>
+              )}
               {groups.map((group) => (
                 <Collapsible key={group.groupKey} defaultOpen>
                   <CollapsibleTrigger className="group flex w-full items-center gap-1.5 border-b border-rule bg-surface px-3 py-1.5 font-mono text-xs font-medium tracking-[var(--tracking-label)] text-fg-dim uppercase outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-focus">
                     <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" aria-hidden />
-                    <span>{group.groupKey}</span>
+                    <span>{phone ? group.groupKey.replace(" (none)", "") : group.groupKey}</span>
                     <span className="text-fg-faint">({group.rows.length})</span>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
@@ -795,6 +870,7 @@ export default function Data() {
                       <SessionRowView
                         key={row.sessionId}
                         row={row}
+                        phone={phone}
                         checked={selection.some((w) => w.sessionId === row.sessionId && w.span.kind === "session")}
                         expanded={row.sessionId === focusedSessionId}
                         onSelect={(e) => selectSession(row.sessionId, e)}
@@ -826,8 +902,9 @@ export default function Data() {
       )}
 
       {!railInSidebar && layout.rail === "sheet" && (
-        <BrandSheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen} title="Filters">
-          {railContent}
+        <BrandSheet open={filterSheetOpen} onOpenChange={setFilterSheetOpen} title="Filter and sort">
+          {sortControl}
+          {filters.view === "sessions" && railContent}
         </BrandSheet>
       )}
       {layout.detail === "sheet" && (
@@ -837,7 +914,7 @@ export default function Data() {
             setDetailSheetOpen(open);
             if (!open) closeDetail();
           }}
-          title="Session detail"
+          title={phone && focusedRow !== undefined ? `${focusedRow.dateText}, ${focusedRow.timeText}` : "Session detail"}
           className="sm:max-w-full"
         >
           {detailContent ?? (

@@ -70,6 +70,8 @@ export const COMMAND_IDS = {
   libraryImportFolder: "library.importFolder",
   libraryRescan: "library.rescan",
   libraryRebuild: "library.rebuild",
+  /** Verify, quarantine and importer rebuilds: the Data page's maintenance panel. */
+  libraryMaintenance: "library.maintenance",
   /** Ruling R244/R249 (Welcome-commands lane): reveals `<data>` in the OS
    *  file manager, via the `@tauri-apps/plugin-opener` `revealItemInDir`
    *  call the shell now registers (`AppShell.tsx`). */

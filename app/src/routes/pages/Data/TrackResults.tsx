@@ -99,8 +99,8 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
           <BrandTableHeader className="sticky top-0 z-10 bg-bg px-3">
             <span className="flex-[2]">Name</span>
             <span className="flex-[2]">Venue</span>
-            <span className="flex-1">Created</span>
-            <span className="flex-1">Updated</span>
+            <span className="flex-1 max-[599px]:hidden">Created</span>
+            <span className="flex-1 max-[599px]:hidden">Updated</span>
           </BrandTableHeader>
           {rows.map((row) => (
             <DenseRow
@@ -109,7 +109,7 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
               role="row"
               aria-selected={row.trackId === selectedTrackId}
               selected={row.trackId === selectedTrackId}
-              className="cursor-pointer px-3"
+              className="cursor-pointer px-3 max-[599px]:min-h-11"
               onClick={() => setSelectedTrackId(row.trackId)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
@@ -119,8 +119,8 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
             >
               <span className="flex-[2] font-mono text-sm text-fg">{row.name}</span>
               <span className="flex-[2] font-mono text-sm text-fg-dim">{row.venueText}</span>
-              <span className="flex-1 font-mono text-sm text-fg-dim">{row.createdText}</span>
-              <span className="flex-1 font-mono text-sm text-fg-dim">{row.updatedText}</span>
+              <span className="flex-1 font-mono text-sm text-fg-dim max-[599px]:hidden">{row.createdText}</span>
+              <span className="flex-1 font-mono text-sm text-fg-dim max-[599px]:hidden">{row.updatedText}</span>
             </DenseRow>
           ))}
         </div>

@@ -1,10 +1,11 @@
-import { XIcon } from "lucide-react";
+import { Ellipsis, XIcon } from "lucide-react";
 import { useCallback, useEffect, useReducer, useState } from "react";
 
 import { NoteBlock } from "../../../components/brand/NoteBlock";
 import { SectionHead } from "../../../components/brand/SectionHead";
 import { IconBtn } from "../../../components/brand/ToolGroup";
 import { Button } from "../../../components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader as BrandTableHeader, TableRow } from "../../../components/ui/table";
 import { listTracks, type SessionDetail, type TrackSummary } from "../../../ipc/catalog";
@@ -54,6 +55,9 @@ interface DetailPaneProps {
    *  only when the session has GPS. */
   onCreateTrack: () => void;
   onClose: () => void;
+  /** Set on a phone, where the ride carries its own actions and there is no
+   *  toolbar of them above the list. */
+  phone?: { onOpenWorkbook: () => void; onRescanTracks: () => void; onForget: () => void; onDelete: () => void; busy: boolean };
 }
 
 /** [[DetailPane]]'s own `list_tracks` (C3 §3.2) fetch state, for
@@ -138,7 +142,7 @@ function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSave
  *  a colour picker for this session's own `{ kind: "session" }` window when
  *  one is selected, and [[LapTable]]'s rows are clickable and each carry
  *  their own picker when selected as a `{ kind: "lap" }` window. */
-export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsChange, onSetColour, onMetadataSaved, onCreateTrack, onClose }: DetailPaneProps) {
+export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsChange, onSetColour, onMetadataSaved, onCreateTrack, onClose, phone }: DetailPaneProps) {
   const [tracksState, tracksDispatch] = useReducer(tracksReducer, { status: "loading" });
 
   // This session's own windows only — a colour picker or a lap-row click
@@ -178,12 +182,12 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3" role="region" aria-label="Session detail">
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-mono text-sm font-medium text-fg">
-          {view.venue} · {view.eventName === "" ? "—" : view.eventName}
+          {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : detail.bike || "No bike set"}
         </h2>
         <div className="flex items-center gap-2">
           {/* Ruling R222 item 3's second placement: the agent is told which
               session the user was looking at when they asked. */}
-          <AskAnAgentButton variant="icon" context={{ session_id: detail.session_id }} />
+          {phone === undefined && <AskAnAgentButton variant="icon" context={{ session_id: detail.session_id }} />}
           {sessionWindowIndex !== -1 && (
             <ColourPicker
               label="Session colour"
@@ -191,13 +195,42 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
               onChange={(token) => onSetColour(sessionWindowIndex, token)}
             />
           )}
-          <IconBtn icon={XIcon} label="Close" onClick={onClose} />
+          {phone === undefined ? (
+            <IconBtn icon={XIcon} label="Close" onClick={onClose} />
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label="Ride menu" className="grid size-11 place-items-center text-fg outline-none">
+                <Ellipsis aria-hidden size={20} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-60">
+                {canExportFit(detail) && (
+                  <DropdownMenuItem className="min-h-11 text-base" onSelect={onCreateTrack}>
+                    Create track from this ride
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem className="min-h-11 text-base" disabled={phone.busy} onSelect={phone.onRescanTracks}>
+                  Find laps again
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 text-base" disabled={phone.busy} onSelect={phone.onForget}>
+                  Remove from library, keep the file
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 text-base text-brand-accent" disabled={phone.busy} onSelect={phone.onDelete}>
+                  Delete ride and its file
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
       {shouldPromptForStart(detail) && <UnknownStartPrompt detail={detail} onSaved={onMetadataSaved} />}
 
-      <Button type="button" className="h-11" onClick={() => dispatchRideFlow({ type: "OPEN", key: sessionKey(detail.session_id), expanded: true })}>
+      {phone !== undefined && (
+        <Button type="button" emphasis="good" filled className="h-14 shrink-0 text-base" onClick={phone.onOpenWorkbook}>
+          Open workbook
+        </Button>
+      )}
+      <Button type="button" className="h-11 shrink-0" onClick={() => dispatchRideFlow({ type: "OPEN", key: sessionKey(detail.session_id), expanded: true })}>
         Ride notes and setup
       </Button>
 
@@ -207,13 +240,15 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
 
       <AddVideoButton detail={detail} onLinked={onMetadataSaved} />
 
-      {canExportFit(detail) && (
+      {phone === undefined && canExportFit(detail) && (
         <Button type="button" size="sm" className="self-start" onClick={onCreateTrack}>
           Create track from this ride
         </Button>
       )}
 
-      <div className="flex flex-col gap-2">
+      {/* On a phone the laps come first: they are what the ride is opened for,
+          and the channel table alone is several screens long. */}
+      <div className="flex flex-col gap-2 max-[599px]:order-2">
         <SectionHead>Metadata</SectionHead>
         {tracksState.status === "error" && (
           <NoteBlock className="border-brand-accent text-brand-accent">
@@ -223,7 +258,7 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
         <MetadataForm detail={detail} tracks={tracksState.status === "ready" ? tracksState.tracks : []} onSaved={onMetadataSaved} />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 max-[599px]:order-3">
         <SectionHead>Channels</SectionHead>
         {view.channels.length === 0 ? (
           <p className="font-mono text-sm text-fg-dim">No channels recorded for this session.</p>
@@ -256,7 +291,7 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 max-[599px]:order-1">
         <SectionHead>Laps</SectionHead>
         {lapsErrorText !== null ? (
           <p role="alert" className="font-mono text-sm text-brand-accent">
