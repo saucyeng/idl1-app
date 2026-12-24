@@ -621,23 +621,26 @@ export default function NotebookToolbar(props: NotebookToolbarProps) {
                 pressed again, which `isLayoutPresetId` drops, so a preset
                 can be re-applied but never un-applied into a state with no
                 name. */}
-            <ToggleGroup
-              type="single"
-              density="tight"
-              aria-label="Layout preset"
-              value={props.activePreset === "custom" ? "" : props.activePreset}
-              onValueChange={(id: string) => {
-                if (isLayoutPresetId(id)) props.onPresetChange(id);
-              }}
-            >
-              {LAYOUT_PRESETS.map((preset) => (
-                <ToggleGroupItem key={preset.id} value={preset.id} title={preset.title}>
-                  <span aria-hidden>{preset.glyph}</span>
-                  {labelled && <span className="ml-[var(--nb-pad)]">{preset.label}</span>}
-                  {!labelled && <span className="sr-only">{preset.label}</span>}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            {/* Presets arrange columns, and paper widths have none. */}
+            {props.columnsToggleAvailable && (
+              <ToggleGroup
+                type="single"
+                density="tight"
+                aria-label="Layout preset"
+                value={props.activePreset === "custom" ? "" : props.activePreset}
+                onValueChange={(id: string) => {
+                  if (isLayoutPresetId(id)) props.onPresetChange(id);
+                }}
+              >
+                {LAYOUT_PRESETS.map((preset) => (
+                  <ToggleGroupItem key={preset.id} value={preset.id} title={preset.title}>
+                    <span aria-hidden>{preset.glyph}</span>
+                    {labelled && <span className="ml-[var(--nb-pad)]">{preset.label}</span>}
+                    {!labelled && <span className="sr-only">{preset.label}</span>}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
           </div>
         );
 
