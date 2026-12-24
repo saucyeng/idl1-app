@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   commandForEvent,
-  DESKTOP_ONLY_COMMANDS,
   formatShortcut,
   MENU_COMMAND_IDS,
   MENUS,
+  NOT_IN_PHONE_MENUS,
   PHONE_SCREENS,
   phoneMenu,
   resolveMenus,
@@ -81,12 +81,12 @@ describe("MENUS", () => {
 describe("PHONE_SCREENS", () => {
   const phoneIds = Object.values(PHONE_SCREENS).flatMap((screen) => screen.menu);
 
-  it("phone layout — every menu command — has one home, or is named as desktop only", () => {
+  it("phone layout — every menu command — has one home, or a reason to have none", () => {
     // Arrange
     const all = MENUS.flatMap((menu) => menu.items.filter((item) => item.kind === "command").map((item) => item.id));
 
     // Act
-    const homes = [...phoneIds, ...DESKTOP_ONLY_COMMANDS];
+    const homes = [...phoneIds, ...Object.keys(NOT_IN_PHONE_MENUS)];
 
     // Assert: a new command fails here until someone decides where a rider finds it
     expect([...homes].sort()).toEqual([...all].sort());

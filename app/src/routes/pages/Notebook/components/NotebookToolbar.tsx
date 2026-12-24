@@ -340,9 +340,11 @@ export default function NotebookToolbar(props: NotebookToolbarProps) {
   // The groups that exist at all for this row, at their real widths.
   // `panels` is absent at paper/narrow widths (decision 29), and reserving
   // its nominal width for a group that never renders is the same class of
-  // error R216 item 4 fixed, just in the safe direction.
+  // error R216 item 4 fixed, just in the safe direction. `file` and
+  // `library` are absent there too: the phone's Workbook and Data menus
+  // hold their commands (`shell/menuModel.ts`'s `PHONE_SCREENS`).
   const specs = useMemo(() => {
-    const present = NOTEBOOK_TOOLBAR_GROUPS.filter((spec) => spec.id !== "panels" || props.columnsToggleAvailable);
+    const present = NOTEBOOK_TOOLBAR_GROUPS.filter((spec) => props.columnsToggleAvailable || !["panels", "file", "library"].includes(spec.id));
     return withMeasuredGroupWidths(measured, present);
   }, [measured, props.columnsToggleAvailable]);
 
@@ -715,9 +717,15 @@ export default function NotebookToolbar(props: NotebookToolbarProps) {
       {layout.overflow.length > 0 && (
         <Popover>
           <PopoverTrigger asChild>
-            <Button type="button" size="icon-sm" emphasis="normal" aria-label="More toolbar controls" title="More toolbar controls">
-              ⋯
-            </Button>
+            {props.columnsToggleAvailable ? (
+              <Button type="button" size="icon-sm" emphasis="normal" aria-label="More toolbar controls" title="More toolbar controls">
+                ⋯
+              </Button>
+            ) : (
+              <Button type="button" size="sm" emphasis="normal">
+                View
+              </Button>
+            )}
           </PopoverTrigger>
           {/* The menu lists each collapsed group under its own label
               (R212), so a control is found by the name of the group it

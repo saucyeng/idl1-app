@@ -216,7 +216,7 @@ export interface PhoneScreen {
  * screen's "⋯" holding only the commands that act on that screen.
  *
  * A command in {@link MENUS} is here exactly once or in
- * {@link DESKTOP_ONLY_COMMANDS}; `menuModel.test.ts` fails otherwise, so a
+ * {@link NOT_IN_PHONE_MENUS} with a reason; `menuModel.test.ts` fails otherwise, so a
  * new command cannot ship without someone deciding where a rider finds it.
  */
 export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
@@ -244,7 +244,6 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
       MENU_COMMAND_IDS.editUndo,
       MENU_COMMAND_IDS.editRedo,
       MENU_COMMAND_IDS.editInsertVideoCell,
-      MENU_COMMAND_IDS.viewToggleDense,
       MENU_COMMAND_IDS.helpWorkbookReference,
     ],
   },
@@ -262,24 +261,23 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
   },
 };
 
-/** Commands the phone layout leaves out: it has no sidebar, columns, file
- *  manager or keyboard, and the tabs and the Settings button do the rest of
- *  the Go menu's work. Rescan is Rebuild catalog run from the notebook. */
-export const DESKTOP_ONLY_COMMANDS: readonly MenuCommandId[] = [
-  MENU_COMMAND_IDS.libraryRescan,
-  MENU_COMMAND_IDS.libraryRevealFolder,
-  MENU_COMMAND_IDS.viewToggleSidebar,
-  MENU_COMMAND_IDS.viewToggleCells,
-  MENU_COMMAND_IDS.viewToggleGraph,
-  MENU_COMMAND_IDS.viewToggleProperties,
-  MENU_COMMAND_IDS.viewCyclePreset,
-  MENU_COMMAND_IDS.viewCommandPalette,
-  MENU_COMMAND_IDS.goDevice,
-  MENU_COMMAND_IDS.goData,
-  MENU_COMMAND_IDS.goNotebook,
-  MENU_COMMAND_IDS.goSettings,
-  MENU_COMMAND_IDS.helpCliReference,
-];
+/** Commands in none of the phone's menus, each with the reason. */
+export const NOT_IN_PHONE_MENUS: Readonly<Partial<Record<MenuCommandId, string>>> = {
+  [MENU_COMMAND_IDS.goDevice]: "a tab",
+  [MENU_COMMAND_IDS.goData]: "a tab",
+  [MENU_COMMAND_IDS.goNotebook]: "a tab",
+  [MENU_COMMAND_IDS.goSettings]: "the Settings button in the title strip",
+  [MENU_COMMAND_IDS.viewToggleDense]: "the Workbook toolbar's View button",
+  [MENU_COMMAND_IDS.libraryRescan]: "Rebuild catalog, run from the notebook",
+  [MENU_COMMAND_IDS.libraryRevealFolder]: "no file manager to show it in",
+  [MENU_COMMAND_IDS.viewToggleSidebar]: "no sidebar",
+  [MENU_COMMAND_IDS.viewToggleCells]: "no columns",
+  [MENU_COMMAND_IDS.viewToggleGraph]: "no columns",
+  [MENU_COMMAND_IDS.viewToggleProperties]: "no columns",
+  [MENU_COMMAND_IDS.viewCyclePreset]: "no columns",
+  [MENU_COMMAND_IDS.viewCommandPalette]: "no keyboard",
+  [MENU_COMMAND_IDS.helpCliReference]: "no command line",
+};
 
 /** The menu items behind `route`'s "⋯" on a phone, labelled as in
  *  {@link MENUS} except that a command opening another screen carries that
