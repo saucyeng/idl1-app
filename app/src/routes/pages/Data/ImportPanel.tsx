@@ -318,6 +318,15 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
   };
 
   const percent = overallPercent(state);
+  const failed = state.items.filter((item) => item.status === "failed");
+
+  /** A phone's importer choice: the failed files again, read as `id`. */
+  const handleImportAs = (id: string) => {
+    for (const item of failed) {
+      dispatch({ type: "DISMISS", id: item.id });
+      dispatch({ type: "ENQUEUE", path: item.path, importerId: id });
+    }
+  };
 
   return (
     <div className="relative flex flex-col gap-2">
@@ -330,7 +339,8 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
           <p className="font-mono text-sm text-good">Drop to import</p>
         </div>
       )}
-      {/* On a phone Import and Import folder are in the Data menu, and there is no path to paste. */}
+      {/* On a phone Import and Import folder are in the Data menu, and there is no path to paste.
+          The importer choice is under the list, once a file fails. */}
       {!phone && (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -435,6 +445,22 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
       {state.items.length > 0 && <ul className="flex flex-col">{state.items.map((item) => (
         <ImportRow key={item.id} item={item} onDismiss={() => dispatch({ type: "DISMISS", id: item.id })} />
       ))}</ul>}
+      {/* The desktop row picks the importer first. A phone detects it, and
+          asks only once a file could not be read. */}
+      {phone && failed.length > 0 && (
+        <Select value="" onValueChange={handleImportAs}>
+          <SelectTrigger aria-label="Importer" className="mb-2 h-11 w-full text-base">
+            <SelectValue placeholder="Import it as…" />
+          </SelectTrigger>
+          <SelectContent>
+            {importers.map((importer) => (
+              <SelectItem key={importer.id} value={importer.id} className="min-h-11 text-base">
+                {importer.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </div>
   );
 }

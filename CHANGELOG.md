@@ -20,6 +20,8 @@ All notable changes to idl1 are recorded here. Format: Semantic Versioning.
   one menu held every desktop command. Data is one row of controls over the rides, a ride opens on
   its laps with Open workbook at the top, and its actions are in its own menu. Every menu command has
   one home on the phone, which a test checks. File ▸ Rebuild catalog works; it was always greyed out.
+  A file that fails to import offers the importers to read it with, the workbook's name and
+  unsaved-edits dot stay in its toolbar, and a ride shows its file type.
 - **A new logger can be set up from the phone [no-docs] (2026-12-22).** A logger whose SD card has
   no config file showed "Couldn't read the logger's settings" and offered no way to send any. The
   phone now says it is a new logger and fills in starting settings to change and send, with all
