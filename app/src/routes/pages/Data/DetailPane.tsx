@@ -182,7 +182,7 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3" role="region" aria-label="Session detail">
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-mono text-sm font-medium text-fg">
-          {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : detail.bike || "No bike set"}
+          {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : `${detail.bike || "No bike set"} · .${detail.source_format}`}
         </h2>
         <div className="flex items-center gap-2">
           {/* Ruling R222 item 3's second placement: the agent is told which
