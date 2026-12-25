@@ -647,6 +647,8 @@ export default function NotebookToolbar(props: NotebookToolbarProps) {
       case "window":
         return (
           <div className="flex min-w-0 flex-nowrap items-center gap-[var(--nb-gap)] font-mono text-[length:var(--nb-text-label)]" aria-label="Selected windows">
+            {/* the file group carries the name, and a phone has no file group */}
+            {!props.columnsToggleAvailable && workbookChip()}
             {chipGroups.length === 0 ? (
               <span className="truncate text-fg-faint">{NO_SELECTION_TEXT}</span>
             ) : (
