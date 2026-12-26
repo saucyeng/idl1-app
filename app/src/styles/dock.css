@@ -1,26 +1,20 @@
-/* The Dockview theme, in idl1's own tokens (ruling R239: "styled from the
- * shell tokens").
+/*
+ * The Dockview theme, in idl1's own tokens ("styled from the shell tokens").
  *
- * Dockview ships its themes as flat `--dv-*` custom properties on a class,
- * and a consumer theme is exactly that: one class declaring the same
- * property names. So this file declares none of the colours it uses --
- * every value is a `var()` onto `styles/tokens.css`, which is the only
- * file in the repo allowed a hex literal (`tokenSheet.test.ts`).
+ * Dockview ships its themes as flat `--dv-*` custom properties on a class, and a consumer theme is exactly that: one
+ * class declaring the same property names. So this file declares none of the colours it uses -- every value is a
+ * `var()` onto `styles/tokens.css`, which is the only file in the repo allowed a hex literal (`tokenSheet.test.ts`).
  *
- * That indirection is also the whole of the light/dark answer. Dark is the
- * only palette authored today; UI-DIRECTION decision 5's light mode
- * re-declares the same token NAMES under a `data-theme` selector and
- * nothing else. Because every rule here forwards a token rather than a
- * colour, the dock follows that switch the moment it exists, with no
- * second Dockview theme to keep in step. `color-scheme` is deliberately
- * absent for the same reason -- it belongs with the palette, on the
- * document, not on one component inside it.
+ * That indirection is also the whole of the light/dark answer. Dark is the only palette authored today; UI-DIRECTION
+ * decision 5's light mode re-declares the same token NAMES under a `data-theme` selector and nothing else. Because
+ * every rule here forwards a token rather than a colour, the dock follows that switch the moment it exists, with no
+ * second Dockview theme to keep in step. `color-scheme` is deliberately absent for the same reason -- it belongs with
+ * the palette, on the document, not on one component inside it.
  *
- * Ruling R221 still holds: nothing here states a z-index. The dock lives
- * inside the single `shell-content` stacking context like every other
- * piece of route content, and Dockview's own `--dv-overlay-z-index`
- * (inherited from the bundled base sheet) only ever orders elements
- * *within* that context. */
+ * Ruling R221 still holds: nothing here states a z-index. The dock lives inside the single `shell-content` stacking
+ * context like every other piece of route content, and Dockview's own `--dv-overlay-z-index` (inherited from the
+ * bundled base sheet) only ever orders elements *within* that context.
+ */
 
 .dockview-theme-idl1 {
   /* ---- Surfaces ---- */
@@ -37,9 +31,10 @@
   --dv-inactivegroup-visiblepanel-tab-color: var(--fg-dim);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--fg-faint);
 
-  /* ---- Hairlines. Every rule in the app is --rule (UI-1), including the
-     ones between dock panels: a splitter that drew itself a different grey
-     would be the only disagreeing line on screen. ---- */
+  /*
+   * ---- Hairlines. Every rule in the app is --rule, including the ones between dock panels: a splitter that drew
+   * itself a different grey would be the only disagreeing line on screen. ----
+   */
   --dv-separator-border: var(--rule);
   --dv-tab-divider-color: var(--rule);
   --dv-paneview-header-border-color: var(--rule);
@@ -88,14 +83,13 @@
   min-height: 0;
 }
 
-/* Groups are see-through, and every panel but the Notebook's paints its
- * own --bg. Chart pixels are drawn by the sandbox iframe (R69), a fixed
- * layer *under* the dock that the cell frames leave transparent; an opaque
- * group background painted over every chart. Dockview renders panel
- * content in an overlay beside its group, not inside it, so the group
- * itself has to be clear, and a panel's own background stands in for it.
- * The shell behind is the same --bg. `Notebook/index.tsx` clips the
- * sandbox to the Notebook panel's rect, so no other panel shows charts. */
+/*
+ * Groups are see-through, and every panel but the Notebook's paints its own --bg. Chart pixels are drawn by the sandbox
+ * iframe, a fixed layer *under* the dock that the cell frames leave transparent; an opaque group background painted
+ * over every chart. Dockview renders panel content in an overlay beside its group, not inside it, so the group itself
+ * has to be clear, and a panel's own background stands in for it. The shell behind is the same --bg.
+ * `Notebook/index.tsx` clips the sandbox to the Notebook panel's rect, so no other panel shows charts.
+ */
 .dockview-theme-idl1 {
   --dv-group-view-background-color: transparent;
 }

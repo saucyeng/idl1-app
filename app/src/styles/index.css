@@ -3,15 +3,16 @@
 @import "./tokens.css";
 @import "./report-print.css";
 @import "./paper.css";
-/* Ruling R247: the studio output's own type scale. After `paper.css`, which
- * is the same document's mobile rendering under a different root class —
- * the two never match a common element, so the order between them is
- * documentation, not cascade. */
+/*
+ * The studio output's own type scale. After `paper.css`, which is the same document's mobile rendering under a
+ * different root class — the two never match a common element, so the order between them is documentation, not cascade.
+ */
 @import "./notebook.css";
-/* Ruling R239's tiling frame. The library's own sheet is imported from the
- * installed package, bundled by Vite into the app's one stylesheet —
- * never a CDN (CLAUDE.md §3: "offline-first means bundled"). `./dock.css`
- * follows it so idl1's theme class wins on equal specificity. */
+/*
+ * Ruling R239's tiling frame. The library's own sheet is imported from the installed package, bundled by Vite into the
+ * app's one stylesheet — never a CDN ("offline-first means bundled"). `./dock.css` follows it so idl1's theme class
+ * wins on equal specificity.
+ */
 @import "dockview/dist/styles/dockview.css";
 @import "./dock.css";
 
@@ -31,13 +32,13 @@ body,
   overflow: hidden;
 }
 
-/* UI-4: mount-and-hide (UI-DIRECTION "Persistence", decision 13) renders
- * every route always, hiding the inactive ones with the `hidden` attribute
- * (`shell/RouteHost.tsx`). The UA stylesheet already sets `display: none`
- * for `[hidden]`, but a route panel's own layout classes (e.g. a flex
- * container) can carry equal specificity and land later in the cascade —
- * this rule guarantees `hidden` always wins, which is the entire point of
- * using the attribute over an ad hoc "is this the active route" class. */
+/*
+ * Mount-and-hide (UI-DIRECTION "Persistence") renders every route always, hiding the inactive ones with the `hidden`
+ * attribute (`shell/RouteHost.tsx`). The UA stylesheet already sets `display: none` for `[hidden]`, but a route panel's
+ * own layout classes (e.g. a flex container) can carry equal specificity and land later in the cascade — this rule
+ * guarantees `hidden` always wins, which is the entire point of using the attribute over an ad hoc "is this the active
+ * route" class.
+ */
 @layer utilities {
   .shell-route-panel[hidden] {
     display: none;
@@ -84,9 +85,10 @@ body,
   }
 }
 
-/* One of idl0's two permitted animations (UI-DIRECTION decision 18):
- * `PulsingDot`'s ~0.9s opacity pulse, the recording dash light. No colour
- * literal here — the dot's colour is the caller's `currentColor`. */
+/*
+ * One of idl0's two permitted animations: `PulsingDot`'s ~0.9s opacity pulse, the recording dash light. No colour
+ * literal here — the dot's colour is the caller's `currentColor`.
+ */
 @layer utilities {
   @keyframes pulse-dot {
     0%,
@@ -103,11 +105,11 @@ body,
   }
 }
 
-/* `sonner`'s vendored stylesheet (imported by `components/ui/sonner.tsx`)
- * hardcodes a box-shadow and a sans-serif font stack that `Toaster.tsx`'s
- * `style` prop cannot reach (UI-DIRECTION decision 23: zero elevation;
- * decision 24/type scale: mono, tabular). Overridden here, not in the
- * vendored file, so `sonner`'s package.json version stays untouched. */
+/*
+ * `sonner`'s vendored stylesheet (imported by `components/ui/sonner.tsx`) hardcodes a box-shadow and a sans-serif font
+ * stack that `Toaster.tsx`'s `style` prop cannot reach (zero elevation; decision 24/type scale: mono, tabular).
+ * Overridden here, not in the vendored file, so `sonner`'s package.json version stays untouched.
+ */
 @layer utilities {
   [data-sonner-toaster] {
     font-family: var(--font-mono);
@@ -125,24 +127,21 @@ body,
   }
 }
 
-/* The Notebook density scope (ruling R212 item 1, Isaac 2026-09-11:
- * "everything needs to be compact on the notebook"). A root carrying
- * `idl-dense` retunes every shared `components/ui/*` primitive *inside* it
- * to `tokens.css`'s `--nb-*` scale, so a control gets its compact size from
- * one place instead of each call site picking its own `h-8`/`px-3`/`text-sm`
- * — R212's "no per-component ad-hoc sizes".
+/*
+ * The Notebook density scope ("everything needs to be compact on the notebook"). A root carrying `idl-dense` retunes
+ * every shared `components/ui/*` primitive *inside* it to `tokens.css`'s `--nb-*` scale, so a control gets its compact
+ * size from one place instead of each call site picking its own `h-8`/`px-3`/`text-sm` — R212's "no per-component
+ * ad-hoc sizes".
  *
- * Why `@layer utilities` and not `components`: Tailwind's own `h-8`/`px-3`
- * utilities, which the generated primitives carry, sit in the utilities
- * layer and would otherwise win by layer order regardless of specificity.
- * Same layer + a higher-specificity selector (`.idl-dense button` is 0,1,1
- * against `.h-8`'s 0,1,0) is what makes the scope actually reach them.
- * Nothing here is `!important`: a call site that genuinely needs a
- * different size can still say so with a two-class selector of its own.
+ * Why `@layer utilities` and not `components`: Tailwind's own `h-8`/`px-3` utilities, which the generated primitives
+ * carry, sit in the utilities layer and would otherwise win by layer order regardless of specificity. Same layer + a
+ * higher-specificity selector (`.idl-dense button` is 0,1,1 against `.h-8`'s 0,1,0) is what makes the scope actually
+ * reach them. Nothing here is `!important`: a call site that genuinely needs a different size can still say so with a
+ * two-class selector of its own.
  *
- * Scope, deliberately: the four Notebook surfaces R212 names (toolbar, node
- * cards, palette rail, Properties form) opt in by carrying the class. The
- * Data / Device / Settings pages never do — they stay touch-first. */
+ * Scope, deliberately: the four Notebook surfaces R212 names (toolbar, node cards, palette rail, Properties form) opt
+ * in by carrying the class. The Data / Device / Settings pages never do — they stay touch-first.
+ */
 @layer utilities {
   .idl-dense {
     font-size: var(--nb-text-body);
@@ -185,8 +184,10 @@ body,
     padding-inline: 0;
   }
 
-  /* A drag-to-scrub slider's track (Properties form, R212 item 5) — the one
-   * control whose height is its own hit area rather than a text box. */
+  /*
+   * A drag-to-scrub slider's track (Properties form) — the one control whose height is its own hit area rather than a
+   * text box.
+   */
   .idl-dense input[type="range"] {
     height: var(--nb-control-h);
   }

@@ -1,12 +1,11 @@
-/* idl1 design tokens (UI-1). This is the ONLY file in the repo allowed to
- * contain a hex colour literal — everything else references these custom
- * properties, directly or through the shadcn / `@theme inline` mapping below
- * (enforced by `tokenSheet.test.ts`).
+/*
+ * idl1 design tokens. This is the ONLY file in the repo allowed to contain a hex colour literal — everything else
+ * references these custom properties, directly or through the shadcn / `@theme inline` mapping below (enforced by
+ * `tokenSheet.test.ts`).
  *
- * Dark is the design and the only palette authored here (UI-DIRECTION
- * decision 5). A later light-mode selector, keyed off a `data-theme`
- * attribute, re-declares these same custom-property NAMES with light
- * values and nothing else — no light values are written in this pass.
+ * Dark is the design and the only palette authored here. A later light-mode selector, keyed off a `data-theme`
+ * attribute, re-declares these same custom-property NAMES with light values and nothing else — no light values are
+ * written in this pass.
  */
 
 :root {
@@ -39,11 +38,11 @@
     transparent 5px
   );
 
-  /* Ruling R237: the same soft hatch as --gap-hatch, a second tone, for a
-     burst-seam span (C1 §3.3) -- corrected data, not missing data, so it
-     must read as visually distinct from --gap-hatch at a glance. Built
-     from --info (a hue no chart series or status colour otherwise borrows
-     for a background band) at the same faint 1px-on-5px duty cycle. */
+  /*
+   * The same soft hatch as --gap-hatch, a second tone, for a burst-seam span (C1 §3.3) -- corrected data, not missing
+   * data, so it must read as visually distinct from --gap-hatch at a glance. Built from --info (a hue no chart series
+   * or status colour otherwise borrows for a background band) at the same faint 1px-on-5px duty cycle.
+   */
   --seam-hatch: repeating-linear-gradient(
     45deg,
     var(--info) 0,
@@ -82,7 +81,7 @@
   --text-body-small: 12px; /* --fg-dim */
   --text-label-1: 12px; /* weight 500 */
   --text-label-2: 11px; /* weight 500, --fg-dim */
-  --text-nav: 8.5px; /* uppercase, tighter tracking (Isaac, 2026-10-16: smaller tab labels) */
+  --text-nav: 8.5px; /* uppercase, tighter tracking (smaller tab labels) */
 
   --tracking-label: 0.1em; /* uppercase labels (brandLabelTracking 1.6px @ 12px) */
   --tracking-kicker: 0.14em; /* kickers (brandKickerTracking 2.0) */
@@ -99,50 +98,43 @@
   --row-rhythm: 6px; /* DenseRow vertical rhythm */
   --hit-target: 44px; /* new: touch-first surfaces (Device, notebook output) */
 
-  /* ---- Notebook density scale (ruling R212 item 1) ----
-   * ONE scale for every control that lives inside the Notebook page: the
-   * top toolbar, the maths graph's node cards, the source palette rail,
-   * the Properties form's inputs and its sliders. Isaac, 2026-09-11:
-   * "everything needs to be compact on the notebook".
+  /*
+   * ---- Notebook density scale ---- ONE scale for every control that lives inside the Notebook page: the top toolbar,
+   * the maths graph's node cards, the source palette rail, the Properties form's inputs and its sliders. Isaac,
+   * 2026-09-11: "everything needs to be compact on the notebook".
    *
-   * Consumed two ways, never re-derived as a per-component literal
-   * (R212's "no per-component ad-hoc sizes"): through `index.css`'s
-   * `.idl-dense` scope class, which retunes the shared `components/ui/*`
-   * primitives for everything inside it, and as arbitrary values
-   * (`h-[var(--nb-control-h)]`) on the few hand-rolled elements the scope
-   * rules deliberately do not reach.
+   * Consumed two ways, never re-derived as a per-component literal (R212's "no per-component ad-hoc sizes"): through
+   * `index.css`'s `.idl-dense` scope class, which retunes the shared `components/ui/*` primitives for everything inside
+   * it, and as arbitrary values (`h-[var(--nb-control-h)]`) on the few hand-rolled elements the scope rules
+   * deliberately do not reach.
    *
-   * The Data / Device / Settings pages never carry `.idl-dense` — they are
-   * touch-first (UI-DIRECTION decision 15) and keep `--hit-target`. */
+   * The Data / Device / Settings pages never carry `.idl-dense` — they are touch-first and keep `--hit-target`.
+   */
   --nb-control-h: 22px; /* every button / input / select / toggle inside the Notebook */
   --nb-text-label: 11px; /* labels, mono data, node-card rows */
   --nb-text-body: 12px; /* body text on a Notebook control surface */
   --nb-pad: 4px; /* a control's inner padding */
   --nb-gap: 6px; /* gap between controls, and between toolbar groups' members */
 
-  /* ---- Notebook rendered-markdown type scale (ruling R247) ----
-   * The scale `styles/notebook.css` draws a prose block with. Until R247
-   * the app had class names for every one of these elements and no rules
-   * behind them, so `pulldown-cmark`'s `<h1>`/`<h2>`/`<p>` all arrived at
-   * the browser default (16px/400/margin 0) and a heading was
-   * indistinguishable from the sentence under it.
+  /*
+   * ---- Notebook rendered-markdown type scale ---- The scale `styles/notebook.css` draws a prose block with. Until
+   * R247 the app had class names for every one of these elements and no rules behind them, so `pulldown-cmark`'s
+   * `<h1>`/`<h2>`/`<p>` all arrived at the browser default (16px/400/margin 0) and a heading was indistinguishable from
+   * the sentence under it.
    *
-   * ONE size is stated (`--nb-prose-body`) and the headings are ratios off
-   * it. That is what makes R247's "the scale tightens in Dense, it does not
-   * vanish" true by construction rather than by a second table kept in
-   * step: Dense re-declares the body size and the rhythm, the ratios are
-   * shared, and the hierarchy survives at both densities.
+   * ONE size is stated (`--nb-prose-body`) and the headings are ratios off it. That is what makes R247's "the scale
+   * tightens in Dense, it does not vanish" true by construction rather than by a second table kept in step: Dense
+   * re-declares the body size and the rhythm, the ratios are shared, and the hierarchy survives at both densities.
    *
-   * `--nb-prose-body` is deliberately today's rendered size, not
-   * `--text-body`: R247 keeps the reading size and fixes the hierarchy, so
-   * nobody's open workbook reflows on upgrade. Dense drops to `--text-body`
-   * (14px), which is the app's own body size everywhere else.
+   * `--nb-prose-body` is deliberately today's rendered size, not `--text-body`: R247 keeps the reading size and fixes
+   * the hierarchy, so nobody's open workbook reflows on upgrade. Dense drops to `--text-body` (14px), which is the
+   * app's own body size everywhere else.
    *
-   * Rhythm is in `em`, not px, so it tracks whichever body size is in
-   * force. A heading takes more space above than below — the space belongs
-   * to the section it opens, which is what makes a document scannable. */
+   * Rhythm is in `em`, not px, so it tracks whichever body size is in force. A heading takes more space above than
+   * below — the space belongs to the section it opens, which is what makes a document scannable.
+   */
   --nb-prose-body: 16px; /* rendered markdown's own body size */
-  --nb-prose-body-dense: var(--text-body); /* 14px; Dense mode's (R216 item 3) */
+  --nb-prose-body-dense: var(--text-body); /* 14px; Dense mode's */
   --nb-prose-scale-h1: 1.5;
   --nb-prose-scale-h2: 1.25;
   --nb-prose-scale-h3: 1.125;
@@ -160,16 +152,16 @@
   --nb-def-name-col: 16ch; /* a math definition's label column, so values line up down the list */
   --nb-def-name-max: 40ch; /* ...and its ceiling, so one sentence-long label cannot eat the row */
 
-  /* ---- Shell chrome (ruling R220): the four fixed bands of the window,
-   * stated once here rather than as a literal on each component. The
-   * anatomy is VS Code's, at R212's density — the title bar is already
-   * R216's 32 px custom bar, the status bar is exactly one dense control
-   * tall (`--nb-control-h`), and the activity bar is the one band sized
-   * for a touch target rather than a pointer. ---- */
+  /*
+   * ---- Shell chrome: the four fixed bands of the window, stated once here rather than as a literal on each component.
+   * The anatomy is VS Code's, at R212's density — the title bar is already R216's 32 px custom bar, the status bar is
+   * exactly one dense control tall (`--nb-control-h`), and the activity bar is the one band sized for a touch target
+   * rather than a pointer. ----
+   */
   --shell-title-bar-h: 32px; /* R216's custom title bar; also the narrow title strip */
   --shell-activity-bar-w: 48px; /* the four activity icons' column, and the narrow tab bar's height */
   --shell-status-bar-h: 22px; /* the bottom band: session, jobs, memory, preset */
-  --shell-ribbon-h: 48px; /* R225's Notebook ribbon: one 44 px big button plus its margin (Isaac: a few px taller) */
+  --shell-ribbon-h: 48px; /* R225's Notebook ribbon: one 44 px big button plus its margin (a few px taller) */
   /* The one z-index the shell's layout states (ruling R221.1). Every
    * chrome region carries it; the content container carries none and
    * isolates instead, so nothing inside a route -- the sandbox iframe host
@@ -190,8 +182,7 @@
   --radius: 7px; /* brandControlRadiusSoft; shadcn's --radius */
   --radius-card: 0px; /* cards, dialogs, sheets, menus, toasts: 0 + 1px --rule border */
 
-  /* ---- Elevation: none. No shadow token is defined (UI-DIRECTION: depth
-   * is a surface step + hairline, never box-shadow). ---- */
+  /* ---- Elevation: none. No shadow token is defined (depth is a surface step + hairline, never box-shadow). ---- */
 
   /* ---- shadcn variable mapping ----
    * Every shadcn variable below is a var(...) reference onto a token above,
@@ -220,7 +211,7 @@
   --shadcn-accent: var(--control-active); /* see NAME COLLISION note above — not `--accent` */
   --foreground: var(--fg);
   --muted-foreground: var(--fg-dim);
-  --border: var(--rule); /* every hairline is --rule (UI-DIRECTION §"App shell", decision 2) */
+  --border: var(--rule); /* every hairline is --rule (UI-DIRECTION §"App shell") */
   --input: var(--rule);
   --ring: var(--focus);
   --destructive: var(--accent); /* the brand alert colour, unmodified */
