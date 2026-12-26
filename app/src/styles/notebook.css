@@ -1,27 +1,18 @@
 /*
- * The Notebook output's own stylesheet.
+ * The Notebook output's own stylesheet: layout and a type scale for rendered prose (`pulldown-cmark`'s
+ * `<h1>`/`<h2>`/`<p>`) and for math, table and error cells.
  *
- * Two things live here, and they are the same bug seen twice: until R247 the notebook had semantic class names for
- * everything it renders -- `prose-block`, `math-cell-def`, `cell-error-text` -- and no rules behind any of them.
- * `pulldown-cmark`'s `<h1>`/`<h2>`/`<p>` therefore arrived at the browser default (16px, weight 400, zero margin), so a
- * heading read exactly like the sentence under it and two paragraphs ran together; and a math definition's five sibling
- * `<span>`s were laid out by nothing at all, so a label, its error and its unit concatenated into
- * `km/hmath_unknown_channel: ... unit unknown`. Both are fixed by layout and a type scale, not by punctuation.
- *
- * Scoped under `.cell-list`, the studio output's own root, exactly as `paper.css` scopes the same document's mobile
- * rendering under `.paper-view`. The two are deliberately separate sheets: paper is a touch-first sans column at a 72ch
- * measure, this is the dense mono studio, and one sheet trying to be both is how a "notebook" and a "document" start
- * disagreeing about what a heading is.
+ * Scoped under `.cell-list`, the studio output's own root, as `paper.css` scopes the same document's mobile rendering
+ * under `.paper-view`. The two are deliberately separate sheets: paper is a touch-first sans column at a 72ch measure,
+ * this is the dense mono studio.
  *
  * Every value is a `tokens.css` custom property. No colour literal appears here (`tokenSheet.test.ts`), and no size
- * does either -- the whole scale is `--nb-prose-*`, so Dense re-declares four token NAMES below and the hierarchy
- * follows without a second table of numbers.
+ * does either: the whole scale is `--nb-prose-*`.
  */
 
 /*
- * ---- Dense ---- Re-declares the same token names against the same scope, which is the pattern `dock.css` uses for
- * light mode: the rules below never learn that Dense exists. The heading RATIOS are not re-declared -- R247: the scale
- * tightens here, it does not vanish.
+ * ---- Dense ---- Re-declares the same token names against the same scope, so the rules below never learn that Dense
+ * exists. The heading RATIOS are not re-declared: the scale tightens, it does not vanish.
  */
 .cell-list[data-dense="true"] {
   --nb-prose-body: var(--nb-prose-body-dense);
@@ -332,10 +323,10 @@
   font-style: italic;
 }
 
-/* Every error the notebook renders in place, in the one token the app
- * already uses for a failure (`--accent`, UI-1: "alert/error/destructive").
- * Stated once here rather than per cell kind, which is how `MathCell`'s
- * came to have no colour at all while `TableCell`'s had `text-destructive`. */
+/*
+ * Every error the notebook renders in place, in the app's failure token (`--accent`), stated once here rather than per
+ * cell kind.
+ */
 .cell-list .cell-error-text {
   color: var(--accent);
 }

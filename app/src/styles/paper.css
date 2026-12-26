@@ -1,15 +1,11 @@
 /*
- * The mobile paper view's stylesheet (design doc line 154). The screen counterpart of `report-print.css`: the same
- * `report-*` class names, because both views are drawn by the same per-block renderer
- * (`Notebook/components/reportBlocks.tsx`), but every rule here is scoped under `.paper-view` and every colour is a
- * `tokens.css` custom property rather than a paper black/white/gray -- paper is drawn inside the app, on the app's own
- * background, and inherits the app's theme.
+ * The mobile paper view's stylesheet. The screen counterpart of `report-print.css`: the same `report-*` class names,
+ * because both views are drawn by the same per-block renderer (`Notebook/components/reportBlocks.tsx`), but every rule
+ * here is scoped under `.paper-view` and every colour is a `tokens.css` custom property, because paper inherits the
+ * app's theme.
  *
  * Nothing here is inside a `@media` block: `.paper-view` only ever mounts at `paperViewActive` widths
- * (`model/paperView.ts`), so the width condition is decided once, in TypeScript, rather than restated as a second
- * breakpoint here that could drift from the 600 px in `shell/layout.ts`. `report-print.css`'s own rules cannot reach
- * this view either way: they live inside `@media print`, and its `#report-print-root` container is a different element
- * entirely.
+ * (`model/paperView.ts`), so the width condition is decided once, in TypeScript.
  */
 
 .paper-view {

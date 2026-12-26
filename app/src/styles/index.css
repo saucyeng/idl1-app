@@ -9,22 +9,20 @@
  */
 @import "./notebook.css";
 /*
- * Ruling R239's tiling frame. The library's own sheet is imported from the installed package, bundled by Vite into the
- * app's one stylesheet — never a CDN ("offline-first means bundled"). `./dock.css` follows it so idl1's theme class
- * wins on equal specificity.
+ * The dock's own sheet, imported from the installed package and bundled by Vite into the app's one stylesheet, never a
+ * CDN. `./dock.css` follows it so idl1's theme class wins on equal specificity.
  */
 @import "dockview/dist/styles/dockview.css";
 @import "./dock.css";
 
-/* Ruling R221.1: the window is the app's frame, not a page that scrolls.
+/*
+ * The window is the app's frame, not a page that scrolls.
  *
- * Tailwind's preflight zeroes the body margin but leaves `html`, `body` and
- * `#root` at `height: auto` with `overflow: visible`, so anything taller
- * than the viewport -- a flex item that failed to shrink, a route that grew
- * by a pixel -- scrolled the whole shell inside the window, title bar and
- * status bar with it. Pinning all three to the viewport and forbidding
- * overflow at the document level leaves the editor area's content container
- * as the only thing that can scroll, which is what the chrome frames. */
+ * Tailwind's preflight zeroes the body margin but leaves `html`, `body` and `#root` at `height: auto` with `overflow:
+ * visible`, so anything taller than the viewport would scroll the whole shell inside the window. Pinning all three and
+ * forbidding overflow at the document level leaves the editor area's content container as the only thing that can
+ * scroll.
+ */
 html,
 body,
 #root {
@@ -33,11 +31,9 @@ body,
 }
 
 /*
- * Mount-and-hide (UI-DIRECTION "Persistence") renders every route always, hiding the inactive ones with the `hidden`
- * attribute (`shell/RouteHost.tsx`). The UA stylesheet already sets `display: none` for `[hidden]`, but a route panel's
- * own layout classes (e.g. a flex container) can carry equal specificity and land later in the cascade — this rule
- * guarantees `hidden` always wins, which is the entire point of using the attribute over an ad hoc "is this the active
- * route" class.
+ * Every route is always rendered, the inactive ones hidden with the `hidden` attribute (`shell/RouteHost.tsx`). The UA
+ * stylesheet already sets `display: none` for `[hidden]`, but a route panel's own layout classes (e.g. a flex
+ * container) can carry equal specificity and land later in the cascade — this rule guarantees `hidden` always wins.
  */
 @layer utilities {
   .shell-route-panel[hidden] {
@@ -45,24 +41,19 @@ body,
   }
 }
 
-/* Ruling R221.1: one stacking layer for all chrome, one isolated content
- * container, and no z-index anywhere in between.
+/*
+ * One stacking layer for all chrome, one isolated content container, and no z-index anywhere in between.
  *
- * `.shell-chrome` goes on every chrome region -- title bar, activity bar,
- * sidebar frame, editor toolbar row, timeline strip, status bar. They are
- * not one DOM element (chrome surrounds the content on four sides, so a
- * single wrapper would have to position everything absolutely), but they
- * are one *layer*: one class, one z-index, declared once here.
+ * `.shell-chrome` goes on every chrome region: title bar, activity bar, sidebar frame, editor toolbar row, timeline
+ * strip, status bar. They can't be one DOM element (chrome surrounds the content on four sides), but they are one
+ * *layer*: one class, one z-index, declared once here.
  *
- * `.shell-content` goes on the single container holding `RouteHost`.
- * `isolation: isolate` makes it a stacking context, so every z-index a
- * route declares inside it -- a sticky table header, a cell's overlay
- * chrome, and the sandbox iframe host's own `zIndex: 0` -- is scoped to
- * that context and cannot reach past chrome. `overflow: hidden` because
+ * `.shell-content` goes on the single container holding `RouteHost`. `isolation: isolate` makes it a stacking context,
+ * so every z-index a route declares inside it is scoped there and cannot reach past chrome. `overflow: hidden` because
  * this container itself scrolls on neither axis: the panes inside it do.
  *
- * See `shell/stackingLayers.ts` for the model and the reason
- * `isolation: isolate` is used rather than `contain: paint`. */
+ * See `shell/stackingLayers.ts` for the model and the reason `isolation: isolate` is used rather than `contain: paint`.
+ */
 @layer utilities {
   .shell-chrome {
     position: relative;
@@ -75,19 +66,18 @@ body,
     overflow: hidden;
   }
 
-  /* The one layer above the chrome (ruling R221.1): the global error
-   * banner, which reports a failure that may have taken the app tree with
-   * it and has to be readable over every region. The only element in the
-   * app that states a stacking value other than `--z-chrome`, and it states
-   * it from a token rather than an ad hoc number. */
+  /*
+   * The one layer above the chrome: the global error banner, which reports a failure that may have taken the app tree
+   * with it and has to be readable over every region.
+   */
   .shell-alert {
     z-index: var(--z-global-banner);
   }
 }
 
 /*
- * One of idl0's two permitted animations: `PulsingDot`'s ~0.9s opacity pulse, the recording dash light. No colour
- * literal here — the dot's colour is the caller's `currentColor`.
+ * `PulsingDot`'s ~0.9s opacity pulse, the recording dash light. No colour literal here — the dot's colour is the
+ * caller's `currentColor`.
  */
 @layer utilities {
   @keyframes pulse-dot {
@@ -107,8 +97,7 @@ body,
 
 /*
  * `sonner`'s vendored stylesheet (imported by `components/ui/sonner.tsx`) hardcodes a box-shadow and a sans-serif font
- * stack that `Toaster.tsx`'s `style` prop cannot reach (zero elevation; decision 24/type scale: mono, tabular).
- * Overridden here, not in the vendored file, so `sonner`'s package.json version stays untouched.
+ * stack that `Toaster.tsx`'s `style` prop cannot reach. Overridden here, not in the vendored file.
  */
 @layer utilities {
   [data-sonner-toaster] {
@@ -128,10 +117,9 @@ body,
 }
 
 /*
- * The Notebook density scope ("everything needs to be compact on the notebook"). A root carrying `idl-dense` retunes
- * every shared `components/ui/*` primitive *inside* it to `tokens.css`'s `--nb-*` scale, so a control gets its compact
- * size from one place instead of each call site picking its own `h-8`/`px-3`/`text-sm` — R212's "no per-component
- * ad-hoc sizes".
+ * The Notebook density scope. A root carrying `idl-dense` retunes every shared `components/ui/*` primitive *inside* it
+ * to `tokens.css`'s `--nb-*` scale, so a control gets its compact size from one place instead of each call site picking
+ * its own `h-8`/`px-3`/`text-sm`.
  *
  * Why `@layer utilities` and not `components`: Tailwind's own `h-8`/`px-3` utilities, which the generated primitives
  * carry, sit in the utilities layer and would otherwise win by layer order regardless of specificity. Same layer + a
@@ -139,30 +127,23 @@ body,
  * reach them. Nothing here is `!important`: a call site that genuinely needs a different size can still say so with a
  * two-class selector of its own.
  *
- * Scope, deliberately: the four Notebook surfaces R212 names (toolbar, node cards, palette rail, Properties form) opt
- * in by carrying the class. The Data / Device / Settings pages never do — they stay touch-first.
+ * Only the four Notebook surfaces (toolbar, node cards, palette rail, Properties form) carry the class. The Data /
+ * Device / Settings pages never do: they stay touch-first.
  */
 @layer utilities {
   .idl-dense {
     font-size: var(--nb-text-body);
   }
 
-  /* Every control surface: the generated primitives all render a real
-   * `<button>`/`<input>`/`<select>`, or carry a `data-slot` xyflow-style
-   * hook, so one selector list covers `button.tsx`, `input.tsx`,
-   * `select.tsx`, `toggle-group.tsx` and any hand-rolled sibling. Checkbox,
-   * radio and colour inputs are excluded: they are square by nature and a
-   * forced 22 px height would stretch them.
+  /*
+   * Every control surface: the generated primitives all render a real `<button>`/`<input>`/`<select>`, or carry a
+   * `data-slot` xyflow-style hook, so one selector list covers `button.tsx`, `input.tsx`, `select.tsx`,
+   * `toggle-group.tsx` and any hand-rolled sibling. Checkbox, radio and colour inputs are excluded: they are square by
+   * nature and a forced 22 px height would stretch them.
    *
-   * `.ribbon-big` is excluded for the reason this comment's last paragraph
-   * offers as the escape hatch: R225's ribbon buttons are 44 px
-   * icon-over-label shapes, not control boxes, and the scope was written
-   * before they existed. Squashed to `--nb-control-h` they still lay their
-   * icon over their label — 28 px of content in a 22 px box, centred, so
-   * the label's lower half was clipped by the ribbon row's own
-   * `overflow-hidden` (found by measurement, 2026-09-20). The opt-out is
-   * one class on `RibbonButton.tsx`'s `BIG_BASE`, which is also where the
-   * 44 px lives; naming the height twice is what would drift. */
+   * `.ribbon-big` is excluded because the ribbon buttons are 44 px icon-over-label shapes: at `--nb-control-h` their
+   * labels would be clipped. The class is on `RibbonButton.tsx`'s `BIG_BASE`, which is also where the 44 px lives.
+   */
   .idl-dense button:not(.ribbon-big),
   .idl-dense [data-slot="select-trigger"],
   .idl-dense [data-slot="toggle-group-item"],

@@ -1,19 +1,12 @@
 /*
- * The Dockview theme, in idl1's own tokens ("styled from the shell tokens").
+ * The Dockview theme, in idl1's own tokens: one class declaring Dockview's flat `--dv-*` custom properties. Every value
+ * is a `var()` onto `styles/tokens.css`, which is the only file in the repo allowed a hex literal
+ * (`tokenSheet.test.ts`), so a light palette there would carry the dock with it. `color-scheme` is absent for the same
+ * reason: it belongs with the palette, on the document.
  *
- * Dockview ships its themes as flat `--dv-*` custom properties on a class, and a consumer theme is exactly that: one
- * class declaring the same property names. So this file declares none of the colours it uses -- every value is a
- * `var()` onto `styles/tokens.css`, which is the only file in the repo allowed a hex literal (`tokenSheet.test.ts`).
- *
- * That indirection is also the whole of the light/dark answer. Dark is the only palette authored today; UI-DIRECTION
- * decision 5's light mode re-declares the same token NAMES under a `data-theme` selector and nothing else. Because
- * every rule here forwards a token rather than a colour, the dock follows that switch the moment it exists, with no
- * second Dockview theme to keep in step. `color-scheme` is deliberately absent for the same reason -- it belongs with
- * the palette, on the document, not on one component inside it.
- *
- * Ruling R221 still holds: nothing here states a z-index. The dock lives inside the single `shell-content` stacking
- * context like every other piece of route content, and Dockview's own `--dv-overlay-z-index` (inherited from the
- * bundled base sheet) only ever orders elements *within* that context.
+ * Nothing here states a z-index. The dock lives inside the single `shell-content` stacking context like every other
+ * piece of route content, and Dockview's own `--dv-overlay-z-index` (inherited from the bundled base sheet) only ever
+ * orders elements *within* that context.
  */
 
 .dockview-theme-idl1 {
@@ -40,9 +33,10 @@
   --dv-paneview-header-border-color: var(--rule);
   --dv-paneview-active-outline-color: var(--focus);
 
-  /* ---- Drag affordances. The dock zone lights up in the "go" colour, the
-     one R220's status chips already use for a live/OK state; the sash
-     under the pointer picks up the same. ---- */
+  /*
+   * ---- Drag affordances. The dock zone and the sash under the pointer light up in the "go" colour the status chips
+   * use for a live/OK state. ----
+   */
   --dv-drag-over-background-color: color-mix(in srgb, var(--good) 22%, transparent);
   --dv-drag-over-border-color: var(--good);
   --dv-edge-dock-indicator-color: var(--good);
@@ -51,9 +45,10 @@
   --dv-icon-hover-background-color: var(--control-active);
   --dv-tabs-container-scrollbar-color: var(--fg-faint);
 
-  /* ---- Geometry. 35px is Dockview's own default and is two pixels off
-     the ribbon's 40px row; 32 lines the tab strip up with the density
-     scale R212 set for every other strip of controls in the shell. ---- */
+  /*
+   * ---- Geometry. Dockview's own default is 35px; 32 lines the tab strip up with every other strip of controls in the
+   * shell. ----
+   */
   --dv-tabs-and-actions-container-height: 32px;
   --dv-tabs-and-actions-container-font-size: var(--nb-text-label);
   --dv-tab-font-size: var(--nb-text-label);
@@ -67,9 +62,10 @@
   --dv-overlay-z-index: 1;
 }
 
-/* The tab strip is chrome over the document, so it reads in the mono face
- * every other strip of shell chrome does (R212's density scale), not in
- * the body face the notebook's own content uses. */
+/*
+ * The tab strip is chrome over the document, so it reads in the mono face every other strip of shell chrome does, not
+ * in the notebook content's body face.
+ */
 .dockview-theme-idl1 .dv-tab {
   font-family: var(--font-mono);
 }

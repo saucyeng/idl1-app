@@ -1,9 +1,8 @@
 /*
- * The report's print stylesheet (`runs/2026-09-09/report-plan.md` task R2). `#report-print-root` is the only thing
- * `Notebook/index.tsx`'s "Export report" action ever mounts `ReportView` into -- it holds a purpose-built document,
- * never the notebook column, which cannot be printed (the plan's §1.2: every chart container is `position: fixed` in
- * viewport pixels in a different document). No `@font-face` here: this file reuses the same IBM Plex faces `fonts.css`
- * already registers globally -- the report is printed from this same host document, so nothing needs re-declaring.
+ * The report's print stylesheet. `#report-print-root` is the only thing `Notebook/index.tsx`'s "Export report" action
+ * ever mounts `ReportView` into: a purpose-built document, never the notebook column, which cannot be printed (every
+ * chart container is `position: fixed` in viewport pixels in a different document). No `@font-face` here: `fonts.css`
+ * already registers the faces in this same document.
  */
 
 #report-print-root {
@@ -79,11 +78,9 @@
   }
 
   /*
-   * A chart (task R6) and its caption stay on one page together -- a caption naming the chart's windows stranded on the
-   * next page from the chart itself would be worse than no caption at all. The chart's own `<svg>` (`renderChart.ts`)
-   * already carries concrete colours baked in at render time from the report's own static print palette
-   * (`model/report/printPalette.ts`), so it needs no colour override here -- the report's colour key (the selection
-   * block) is what lets a reader read those same hues off the page.
+   * A chart and its caption stay on one page together. The chart's own `<svg>` (`renderChart.ts`) carries concrete
+   * colours baked in at render time from the report's print palette (`model/report/printPalette.ts`), so it needs no
+   * colour override here.
    */
   .report-chart {
     break-inside: avoid;
