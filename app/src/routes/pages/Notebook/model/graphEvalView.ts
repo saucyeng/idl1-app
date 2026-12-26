@@ -1,19 +1,12 @@
 /**
- * What each node on the maths map is *doing* right now — the map as the evaluation view, rather than a picture of the
- * last completed run.
+ * What each node on the maths map is *doing* right now.
  *
- * Isaac, 2026-09-20: "maybe we can integrate this better into the flow map, so i can see at a glance where it's
- * working, and if one of the steps has an error, which branches won't calculate."
+ * A view layer over `model/graphStatus.ts`, whose `computeNodeStatuses` answers C2 §3.7's question: did this definition
+ * evaluate, in every selected window, and if not is that a typo (red) or a session gap (grey)? This module adds the
+ * live states the notebook knows about per *cell* (`model/cellStatus.ts`) and the blocked subgraph
+ * (`model/blockedCells.ts`).
  *
- * This is a **view layer over** `model/graphStatus.ts`, not a replacement for it. `computeNodeStatuses` answers the
- * question C2 §3.7 asks — did this definition evaluate, in every selected window, and if not is that a typo (red) or a
- * session gap (grey)? That answer is unchanged and still authoritative. This module adds the three live states the
- * notebook already knows about per *cell* (`model/cellStatus.ts`) and the blocked subgraph (`model/blockedCells.ts`),
- * so the same card can say "this one is reading IMU0_AccelZ right now" and "this branch is not going to calculate at
- * all".
- *
- * Pure: no React, no DOM, no clock, no IPC. Nothing here triggers an evaluation — the map is a reader of state, never a
- * cause of it (CLAUDE.md §3's interaction-path rule).
+ * Nothing here triggers an evaluation: the map is a reader of state, never a cause of it.
  */
 import type { BlockedBy, FailingNode } from "./blockedCells";
 import type { CellStatus } from "./cellStatus";
@@ -23,14 +16,12 @@ import type { NodeStatusResult } from "./graphStatus";
 /**
  * One node's live state on the map.
  *
- * `"pending"`, `"ok"`, `"error"` and `"grey"` are `model/graphStatus.ts`'s
- * own four, unchanged in meaning. The rest are R250's:
+ * `"pending"`, `"ok"`, `"error"` and `"grey"` are `model/graphStatus.ts`'s own four. The rest:
  *
  * - `"fetching"` — this node's cell is reading channels (a progress arc).
  * - `"evaluating"` / `"rendering"` — this node's cell is working (a pulse).
- * - `"blocked"` — an upstream node failed, so this one will not calculate.
- *   Dimmed, with its incoming edges dashed, and **no glyph**: a status
- *   implies the node was asked to run, and this one was not.
+ * - `"blocked"` — an upstream node failed, so this one will not calculate. Dimmed, with its incoming edges dashed, and
+ *   **no glyph**: a status implies the node was asked to run, and this one was not.
  */
 export type NodeEvalState = "pending" | "fetching" | "evaluating" | "rendering" | "ok" | "error" | "grey" | "blocked";
 
@@ -49,7 +40,7 @@ export interface NodeEvalView {
   blockedBy: BlockedBy | null;
   /** This node's own error text, for `"error"`; `null` otherwise. */
   error: string | null;
-  /** R132's named split ("2 of 3 windows"), carried through unchanged. */
+  /** The named split across windows ("2 of 3 windows"). */
   split: string | null;
 }
 
@@ -75,21 +66,15 @@ export interface NodeEvalViewInputs {
  *
  * Precedence, first match wins:
  *
- * 1. `"blocked"` — an upstream failure. Above everything, for the same
- *    reason the cell frame puts it first: a blocked node's "pending" is a
- *    lie, since nothing is going to finish it.
+ * 1. `"blocked"` — an upstream failure. A blocked node's "pending" is a lie, since nothing is going to finish it.
  * 2. `"error"` — a real evaluation failure.
- * 3. `"grey"` — decision 44's session gap. Above the live states because it
- *    is not a phase this node passes through: this session simply has no
- *    such input, whatever the document is doing.
- * 4. The owning cell's live state, when it is working. Above `"ok"` so a
- *    node that is re-reading its channels reads as busy rather than as
- *    finished with last time's answer.
+ * 3. `"grey"` — a session gap. Above the live states because it is not a phase this node passes through: this session
+ *   simply has no such input.
+ * 4. The owning cell's live state, when it is working. Above `"ok"` so a node that is re-reading its channels reads as
+ *   busy rather than as finished with last time's answer.
  * 5. `"ok"` / `"pending"` — `computeNodeStatuses`' own answer.
  *
- * A node with no owning cell (an unresolved source) has no live state to
- * take; it falls through to its own status, which is the only thing known
- * about it.
+ * A node with no owning cell (an unresolved source) has no live state to take; it falls through to its own status.
  */
 export function computeNodeEvalViews(inputs: NodeEvalViewInputs): Map<string, NodeEvalView> {
   const views = new Map<string, NodeEvalView>();
@@ -131,16 +116,13 @@ export function computeNodeEvalViews(inputs: NodeEvalViewInputs): Map<string, No
 }
 
 /**
- * The hover/focus card's text for one node (the R250 spec's §3.3): its
- * state, how long it has been in it, its error, its "blocked by".
+ * The hover/focus card's text for one node: its state, how long it has been in it, its error, its "blocked by".
  *
- * One string, newline-separated, because that is what a `title` attribute
- * renders — the same affordance every other card on this canvas already
- * uses for its `def_line`. Lines with nothing to say are left out rather
- * than printed empty.
+ * One string, newline-separated, because that is what a `title` attribute renders. Lines with nothing to say are left
+ * out rather than printed empty.
  *
- * @param durationMs How long this node has been in its current state, or
- *   `null` when it has not been timed. Passed in: this module has no clock.
+ * @param durationMs How long this node has been in its current state, or `null` when it has not been timed. Passed in:
+ *   this module has no clock.
  */
 export function describeNodeEval(view: NodeEvalView, durationMs: number | null): string {
   const lines: string[] = [];

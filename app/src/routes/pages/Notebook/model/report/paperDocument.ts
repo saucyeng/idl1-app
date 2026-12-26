@@ -1,23 +1,11 @@
 /**
- * The screen (paper-view) filter over a {@link ReportDocument} — ruling
- * R184 item 2: `cover` and `appendix` are **print furniture** and are
- * dropped on screen, everything else is kept, in order.
+ * The screen (paper-view) filter over a {@link ReportDocument}: `cover` and `appendix` are **print furniture** and are
+ * dropped on screen, everything else is kept, in order. Print and paper share one builder (`buildReportDocument`), so
+ * what differs between them can only differ here.
  *
- * A sibling of `document.ts`, never an option inside it: print and paper
- * share one builder (`buildReportDocument`), so a block that appears in
- * one and not the other can only differ here, in a pure list filter that
- * is trivially testable — rather than through a mode flag threaded down
- * the builder's whole call tree.
- *
- * Why these two and no others. `cover` is a title page: a generated-at
- * timestamp plus app/engine/importer versions, information a live viewer
- * already has in its own chrome and which would push the actual content
- * off a phone's first screen. `appendix` is the printed document's
- * "why isn't X in here" section, collected because a reader of paper on a
- * desk cannot ask; on screen the same reasons are already in place, as
- * `absence` blocks sitting exactly where the missing content would have
- * been. **Every `absence` block is kept** — R166 item 7's "never a silent
- * gap" is a property of the content, not of the paper it prints on.
+ * `cover` is a generated-at timestamp plus versions, which a live viewer already has in its own chrome. `appendix`
+ * collects the reasons things are missing; on screen the same reasons are already in place, as `absence` blocks sitting
+ * where the missing content would have been, and every one of those is kept.
  */
 import type { ReportBlock, ReportDocument } from "./document";
 
@@ -35,16 +23,11 @@ export function blockShowsOnScreen(block: ReportBlock): boolean {
 }
 
 /**
- * The cell `document`'s block came from, or `null` for a block that
- * belongs to the document rather than to any one cell (`session`,
- * `selection`, `windowSection`, `windowFailure`, `comparison`, and the two
- * print-furniture kinds).
+ * The cell `document`'s block came from, or `null` for a block that belongs to the document rather than to any one cell
+ * (`session`, `selection`, `windowSection`, `windowFailure`, `comparison`, and the two print-furniture kinds).
  *
- * Paper's tap-to-edit gesture is one delegated handler over this value: a
- * block that has a cell id is tappable and carries it in `data-cell-id`;
- * a block without one is inert. Every tappable kind opens an editor —
- * ruling R185 item 1 amended R184's `js`-only sheet so a `math` or
- * `table` block opens the code editor rather than doing nothing.
+ * Paper's tap-to-edit gesture is one delegated handler over this value: a block that has a cell id is tappable and
+ * carries it in `data-cell-id`; a block without one is inert.
  *
  * @param block - The block to read.
  */

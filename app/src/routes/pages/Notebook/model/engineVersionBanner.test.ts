@@ -48,8 +48,8 @@ describe("engineVersionBanner", () => {
 });
 
 /**
- * Decision 62's workbook half: the build that last evaluated this file against the build the reader is on. The recorded
- * value is an advisory front-matter key (C2 §3.7's `graph` precedent, preserved), read here and never written.
+ * The build that last evaluated this workbook against the build the reader is on. The recorded value is an advisory
+ * front-matter key (C2 §3.7), read here and never written.
  */
 describe("parseEvaluatedWith", () => {
   it("parseEvaluatedWith — front matter carrying the key — returns the recorded version", () => {

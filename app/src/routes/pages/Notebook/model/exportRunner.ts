@@ -1,9 +1,7 @@
 /**
- * The overlay export loop (video step 3, 2026-11-23): for each frame of the
- * plan, read the readouts at that frame's session time, draw the layer,
- * send it to ffmpeg; then wait for the file. Every side effect is injected,
- * so the loop is tested without the app. It runs off the drawing path (an
- * export is a job, not an interaction), one frame in flight at a time.
+ * The overlay export loop: for each frame of the plan, read the readouts at that frame's session time, draw the layer,
+ * send it to ffmpeg; then wait for the file. Every side effect is injected, so the loop is tested without the app. It
+ * runs off the drawing path (an export is a job, not an interaction), one frame in flight at a time.
  */
 import type { ExportDone, ExportRequest } from "../../../../ipc/export";
 import type { ReadoutHandle, ReadoutTail, ReadoutValues } from "../../../../ipc/readout";

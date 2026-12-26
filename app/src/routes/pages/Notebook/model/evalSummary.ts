@@ -1,10 +1,6 @@
 /**
- * Which cell states count as done, working, failed and blocked (ruling
- * R250's status-bar summary). The shape and the wording live in
- * `state/evalSummary.ts`, which the shell reads; this module holds the one
- * rule that is a notebook rule — the classification of a `CellStatus`.
- *
- * Pure.
+ * Which cell states count as done, working, failed and blocked in the status bar's summary. The shape and the wording
+ * live in `state/evalSummary.ts`, which the shell reads.
  */
 import { NO_EVAL_SUMMARY, type EvalSummary } from "../../../../state/evalSummary";
 import type { CellStatus } from "./cellStatus";

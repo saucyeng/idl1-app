@@ -1,8 +1,6 @@
 /**
- * Pure read/write of the `canvas` front-matter key (video overlay spec §2,
- * agreed 2026-11-15): the overlay frame's shape and where each cell sits on
- * it. Same discipline as `graphLayout.ts`: the byte-range scan of
- * `cells.ts`, never a cell body, never the rest of front matter.
+ * Pure read/write of the `canvas` front-matter key: the overlay frame's shape and where each cell sits on it. Same
+ * discipline as `graphLayout.ts`: the byte-range scan of `cells.ts`, never a cell body, never the rest of front matter.
  *
  * **Strict.** The canonical shape is
  *
@@ -14,9 +12,8 @@
  *     7e570001: { x: 0, y: 0, w: 1, h: 1, z: 0 }
  * ```
  *
- * with `size` and `theme` optional (defaults `"16:9"`, `overlay`) and
- * numbers as decimals. Anything else under `canvas:` reads as absent, and a
- * write replaces the whole key. **Advisory:** nothing here changes a value.
+ * with `size` and `theme` optional (defaults `"16:9"`, `overlay`) and numbers as decimals. Anything else under
+ * `canvas:` reads as absent, and a write replaces the whole key. **Advisory:** nothing here changes a value.
  */
 
 import { scanCells } from "./cells";
@@ -85,9 +82,8 @@ export function readCanvasLayout(markdown: string): CanvasLayout | null {
   let size: CanvasSize = "16:9";
   let theme: CanvasLayout["theme"] = "overlay";
   const cells: Record<string, CanvasBox> = {};
-  // Both the form this module writes (a flow map per cell) and the block
-  // form the engine writes when it saves the workbook's front matter back
-  // (its YAML writer, 2026-11-23: `size: 4:3` unquoted, one key per line).
+  // Both the form this module writes (a flow map per cell) and the block form the engine writes when it saves the
+  // workbook's front matter back (its YAML writer:`size: 4:3` unquoted, one key per line).
   const unquote = (v: string) => v.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
   let i = block.start + 1;
   let inCells = false;

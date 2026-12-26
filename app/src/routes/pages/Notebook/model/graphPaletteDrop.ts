@@ -7,8 +7,8 @@
  * it or builds math on it.
  *
  * **A definition or constant becomes a new definition** in the last math cell in document order (`GraphModel.groups`'
- * order) — R160's `addNodeFromChannel`/`addNodeFromConstant` path. With no math cell at all a constant drop creates one
- * (id `newCellId`); a definition can't be dropped onto a document with no math cell, since it lives in one.
+ * order). With no math cell at all a constant drop creates one (id `newCellId`); a definition can't be dropped onto a
+ * document with no math cell, since it lives in one.
  *
  * **Name — reuse the source's own name, sanitised, deduplicated against existing definitions only.** An invalid
  * character (a constant name may contain spaces) becomes `_`.

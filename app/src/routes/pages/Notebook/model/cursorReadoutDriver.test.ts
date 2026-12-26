@@ -82,9 +82,7 @@ describe("makeCursorReadoutDriver", () => {
       100,
       timer
     );
-    // The stale, pre-drag viewport a caller must NOT use once a gesture has
-    // panned the picture (review-fixes-9-10.md Important: `ChartCell.tsx`
-    // previously passed this instead of the live one).
+    // The stale, pre-drag viewport a caller must NOT use once a gesture has panned the picture.
     const stalePreDragViewport: Viewport = { startUs: 0, endUs: 1_000_000, pixelWidth: 800 };
     const liveDraggedViewport: Viewport = { startUs: 500_000, endUs: 1_500_000, pixelWidth: 800 };
 

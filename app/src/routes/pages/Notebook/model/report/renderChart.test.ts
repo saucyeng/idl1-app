@@ -7,17 +7,12 @@ import { AxisKind } from "../../../../../ipc/hostChannel";
 import type { CombinedChannelPayload } from "../timeCharts";
 import { buildPlotOptions, MissingChannelDataError } from "./renderChart";
 
-/** The real `@observablehq/plot` module, statically imported here (not by
- *  `renderChart.ts`'s own production path, which awaits it dynamically so
- *  it lands in a lazily-fetched chunk, plan §2.3). A *mark* constructor
- *  (`Plot.lineY`, `Plot.dot`, …) does no DOM work at all — only
- *  `Plot.plot(...)` itself needs a real `document` (confirmed against this
- *  worktree's actual `@observablehq/plot`; there is no `jsdom` here and
- *  adding one is out of this lane's scope, ruling R173's amendment) — so
- *  `buildPlotOptions` can be exercised with the genuine mark objects it
- *  will build in production, asserting on their real, documented fields
- *  (`data`, `channels.x/y.value`, `stroke`, `strokeWidth`) rather than a
- *  stub that exists only to be called. */
+/**
+ * The real `@observablehq/plot` module, statically imported here (`renderChart.ts` awaits it dynamically so it lands in
+ * a lazily-fetched chunk). A *mark* constructor (`Plot.lineY`, `Plot.dot`, …) does no DOM work — only `Plot.plot(...)`
+ * needs a real `document`, and there is no `jsdom` here — so `buildPlotOptions` runs with the genuine mark objects and
+ * the tests assert on their documented fields (`data`, `channels.x/y.value`, `stroke`, `strokeWidth`).
+ */
 function payload(overrides: Partial<CombinedChannelPayload> = {}): CombinedChannelPayload {
   return {
     length: 4,

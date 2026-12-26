@@ -1,22 +1,14 @@
 /**
  * The eight series colours for a **white ground**, shared by every view that draws one: the printed report
- * (`printPalette.ts`) and the paper view forced light (`paperPalette.ts`). One module owns the values, tested once, so
- * a print chart and a paper chart can never disagree about what series 3 is.
+ * (`printPalette.ts`) and the paper view forced light (`paperPalette.ts`), so the two can't disagree about what series
+ * 3 is. Page furniture (grid, axis text, background) stays with each view.
  *
- * What is *not* shared is each view's own page furniture — print's grid, axis text and black-on-white page belong to
- * print, paper's to paper. R185 item 3's "never the print palette" means paper does not call `buildPrintPalette`; the
- * series hues themselves are data, not one view's property.
+ * Each entry is that slot's own `--chart-N` hue at a lightness lowered until its WCAG relative-luminance contrast ratio
+ * against white first reached {@link WHITE_CONTRAST_TARGET} — a numeric search, since WCAG's formula has no closed-form
+ * inverse for lightness. Keeping hue and slot order means a chart recognised on screen is recognisably the same chart
+ * on white. Chosen for contrast; free to retune.
  *
- * **Derived from `tokens.css`, not replaced**: each entry is that slot's own `--chart-N` hue at a lightness lowered
- * until its WCAG relative-luminance contrast ratio against white first reached {@link WHITE_CONTRAST_TARGET} — a
- * numeric search, since WCAG's formula has no closed-form inverse for lightness. Keeping hue and slot order means a
- * chart Isaac recognises on screen is recognisably the same chart on white.
- *
- * **A first pass chosen for contrast, not a brand-approved palette**. Isaac is expected to retune these; nothing here
- * should require archaeology to change.
- *
- * Colour literals are permitted in this module for the same reason `tokens.css` and `printPalette.ts` carry the
- * exemption: defining a palette is its entire job.
+ * Colour literals are permitted in this module because defining a palette is its entire job.
  */
 
 /**

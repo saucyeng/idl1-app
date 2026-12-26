@@ -1,14 +1,11 @@
 /**
  * The paper view's palette, chosen by the user's own paper theme: `"app"` follows the app's live tokens, `"light"` and
- * `"dark"` force one regardless of what the app is set to. Isaac's reason for a second toggle at all is daylight: a
- * dark notebook read on a phone at a trailside is not the same problem as a dark notebook read indoors.
+ * `"dark"` force one regardless of what the app is set to. It has its own toggle because a notebook read on a phone in
+ * daylight is a different problem from one read indoors.
  *
- * **Never `buildPrintPalette`, but the same eight series colours.** Print's palette is frozen for the printed page (no
- * live token reads, ever), and its grid, axis text and white page belong to it. The series hues on a white ground are
- * not print's property though: they are data, owned by `seriesOnWhite.ts` and imported by both, so a chart printed and
- * the same chart read on light paper cannot disagree about which lap is which.
- *
- * The light *furniture* below is paper's own — a screen forced light and a sheet of A4 are still different media.
+ * Never `buildPrintPalette`: print's palette is frozen for the printed page, and its grid, axis text and white page
+ * belong to it. The series hues on a white ground are shared, from `seriesOnWhite.ts`, so a printed chart and the same
+ * chart on light paper agree about which lap is which. The light *furniture* below is paper's own.
  *
  * DOM-free: the `CssVarReader` is injected, so every branch below is testable with no browser.
  */
@@ -27,10 +24,8 @@ export type PaperScheme = "light" | "dark";
 export const PAPER_LIGHT_CONTRAST_TARGET = WHITE_CONTRAST_TARGET;
 
 /**
- * The eight colours light paper draws series in, in `--chart-1`… `--chart-8` slot order: `seriesOnWhite.ts`'s shared
- * values, the same eight the printed report uses. Paper reaching for the same hues as print is the point — one "series
- * on white" answer, tested once — and is not the same thing as paper calling `buildPrintPalette`, which R185 item 3
- * forbids and this module still never does.
+ * The eight colours light paper draws series in, in `--chart-1`…`--chart-8` slot order: `seriesOnWhite.ts`'s shared
+ * values, the same eight the printed report uses.
  */
 export const PAPER_LIGHT_SERIES_COLOURS: readonly string[] = SERIES_ON_WHITE;
 
@@ -78,12 +73,10 @@ const PAPER_LIGHT_PLOT_THEME: PlotThemeOptions = {
 /**
  * Which scheme paper is actually drawn in, from the two stored choices.
  *
- * `"light"` and `"dark"` force, ignoring `appTheme` entirely — that is what makes them forces rather than defaults.
- * `"app"` follows, and following lands on dark either way today: `themeAttribute` stamps `"dark"` for the `"dark"`
- * choice, and `"system"` degrades to dark as well, because `tokens.css` authors no light theme at all (decision 5's
- * non-goal, asserted by `styles/tokenSheet.test.ts`). `appTheme` is still a real parameter rather than an assumption
- * baked in here: the day light tokens land, the `"app"` branch starts returning `"light"` on its own, and the stored
- * `"app"` choice is what makes that possible without rewriting anyone's pref.
+ * `"light"` and `"dark"` force, ignoring `appTheme` entirely. `"app"` follows, and following lands on dark either way
+ * today: `"system"` degrades to dark, because `tokens.css` authors no light theme (asserted by
+ * `styles/tokenSheet.test.ts`). `appTheme` is a parameter so the `"app"` branch can return `"light"` once light tokens
+ * exist, with no stored choice rewritten.
  *
  * @param appTheme - The app's own theme choice (`Settings/prefs.ts`'s `ui.theme`).
  * @param paperTheme - The user's stored paper theme (`ui.paper_theme`).

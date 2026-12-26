@@ -1,15 +1,11 @@
 /**
- * Paper's palette: the **app's own theme**, not print's black-on-white ("theme is inherited"; daylight readability is
- * Isaac's call, not a guess made here). The screen counterpart of `printPalette.ts`, built to the same {@link
- * PrintPalette} shape so the shared block renderer (`components/reportBlocks.tsx`) takes one palette type and neither
- * view is the special case.
+ * Paper's palette when it follows the **app's own theme**: the screen counterpart of `printPalette.ts`, built to the
+ * same {@link PrintPalette} shape so the shared block renderer (`components/reportBlocks.tsx`) takes one palette type.
  *
- * Where print freezes its colours (`tokens.css`'s dark palette is illegible on white paper), paper is drawn *in* the
- * app, on the app's own background, so it reads the live document's `--chart-N` custom properties exactly as every
- * on-screen chart already does — a lap that is azure in the notebook is azure on paper.
+ * Paper is drawn *in* the app, on the app's own background, so it reads the live document's `--chart-N` custom
+ * properties as every on-screen chart does — a lap that is azure in the notebook is azure on paper.
  *
- * DOM-free itself: the `CssVarReader` is injected (`theme/series.ts`'s `documentVars()` at the real call site), which
- * is what makes this module's fallback behaviour testable with no browser.
+ * DOM-free itself: the `CssVarReader` is injected (`theme/series.ts`'s `documentVars()` at the real call site).
  */
 import type { CssVarReader } from "../../theme/series";
 import { seriesPalette } from "../../theme/series";

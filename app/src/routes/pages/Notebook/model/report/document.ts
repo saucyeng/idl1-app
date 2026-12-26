@@ -1,27 +1,18 @@
 /**
- * The report's document model (`runs/2026-09-09/report-plan.md` tasks R1/R4/R6). Pure: no React, no DOM, no IPC import
- * — this module turns already-fetched data into a flat, typed, ordered block list that `components/ReportView.tsx`
- * (tasks R2/R6) renders and `model/report/toPdf.ts` (task R7) will one day feed to a PDF writer. Every test in
- * `document.test.ts` exercises this module directly, with no jsdom.
+ * The report's document model: turns already-fetched data into a flat, typed, ordered block list that
+ * `components/ReportView.tsx` renders. No DOM and no IPC here.
  *
- * **Per-window, not primary-window-only (task R4).** The screen only ever shows the *primary* window (`index.tsx`'s
- * `primaryWindow`) — this document does not inherit that limit (plan §4): one `windowSection` (or, for a window whose
- * own evaluation failed, {@link WindowFailureBlock} — R121, never dropped, never merged into a neighbour) per entry of
- * `windows`/`evals`, in selection order, plus a {@link ComparisonBlock} of every scalar definition once more than one
- * window is selected (plan §4: two laps is the normal case, not an edge case).
+ * **Per window.** One `windowSection` (or, for a window whose own evaluation failed, {@link WindowFailureBlock}) per
+ * entry of `windows`/`evals`, in selection order, plus a {@link ComparisonBlock} of every scalar definition once more
+ * than one window is selected.
  *
- * **Charts (task R6).** A `js` cell never appears inline in a window's own content — unlike a `math`/`table` cell, its
- * chart is not per-window content at all: `plotForm`-generated code always overlays every selected window in the one
- * chart it draws (plan §4), because that is how `timeCharts.ts`'s `CombinedChannelPayload` already arrives (every
- * window's samples in one array, `w`-tagged). So every `js` cell is decided exactly **once**, in document-cell order,
- * by {@link buildChartBlocks} — never once per selected window — and its block (a {@link ChartSlotBlock}, carrying its
- * own printed caption — see {@link formatChartCaption} — or a chart {@link AbsenceBlock}) is placed after every
- * window's own section, grouped with the others (plan §4: "overlay charts grouped after them"). Per **ruling R173**'s
- * split, this module decides *that* a chart belongs there and *what* it is made of — the parsed `PlotProps`, the
- * already-fetched channel data — and never constructs an `SVGSVGElement` or touches the DOM itself; only
- * `model/report/renderChart.ts` (task R5), called from `ReportView`, does that. A cell `plotForm.parse` rejects (custom
- * code) or whose `PlotProps` is an FFT chart (not yet supported by `renderChart.ts`) is a named absence instead, never
- * a silent gap.
+ * **Charts.** A `js` cell's chart overlays every selected window (`timeCharts.ts`'s `CombinedChannelPayload` carries
+ * every window's samples in one array, `w`-tagged), so every `js` cell is decided exactly **once**, in document-cell
+ * order, by {@link buildChartBlocks}, and its block (a {@link ChartSlotBlock} with its printed caption, or a chart
+ * {@link AbsenceBlock}) is placed after every window's own section. This module decides *that* a chart belongs there
+ * and *what* it is made of; only `model/report/renderChart.ts`, called from `ReportView`, touches the DOM. A cell
+ * `plotForm.parse` rejects (custom code) or whose `PlotProps` is an FFT chart (not supported by `renderChart.ts`) is a
+ * named absence, never a silent gap.
  */
 import type { CellOutput, IpcError, WindowEval } from "../../../../../ipc/workbook";
 import type { SessionSummary } from "../../../../../ipc/catalog";
@@ -36,8 +27,10 @@ import { formatUnit, type UnitDisplay } from "../unitText";
 import { defRateText, defValueText } from "../defValueText";
 import { X_MODE_OPTIONS, type XMode } from "../xMode";
 
-/** The report's cover page: title, when it was built, and the provenance a
- *  reader would need to reproduce any number in it (plan §3.1 item 1). */
+/**
+ * The report's cover page: title, when it was built, and the provenance a reader would need to reproduce any number in
+ * it.
+ */
 export interface CoverBlock {
   kind: "cover";
   title: string;
@@ -53,9 +46,8 @@ export interface CoverBlock {
 }
 
 /**
- * One session's identity block (plan §3.1 item 2) — one per distinct session across the whole selection, not just the
- * primary window's. A field recorded as `""` (C1 §6) renders `"not recorded"` here, never blank: the empty string is
- * resolved to that text in this block already, so `ReportView` never has to repeat the rule.
+ * One session's identity block, one per distinct session across the whole selection. A field recorded as `""` (C1 §6)
+ * is resolved to `"not recorded"` in this block already, so `ReportView` never has to repeat the rule.
  */
 export interface SessionBlock {
   kind: "session";
@@ -71,9 +63,10 @@ export interface SessionBlock {
   deviceId: string;
 }
 
-/** One selected window's row in the report's selection block (plan §3.1
- *  item 3) — every window in the selection, in order, independent of
- *  which window's content sections got built. */
+/**
+ * One selected window's row in the report's selection block: every window in the selection, in order, independent of
+ * which window's content sections got built.
+ */
 export interface SelectionRow {
   label: string;
   colour: string;
@@ -84,8 +77,7 @@ export interface SelectionBlock {
   windows: SelectionRow[];
 }
 
-/** One heading marking the start of a window's content sections — one per
- *  entry of the selection (task R4). */
+/** One heading marking the start of a window's content sections, one per entry of the selection. */
 export interface WindowSectionBlock {
   kind: "windowSection";
   label: string;
@@ -148,8 +140,8 @@ export interface TableBlock {
 
 /**
  * A cell this report could not include, named rather than silently dropped — a `math`/`table` cell with no evaluated
- * output for a window, or (task R6) a `js` cell whose code is custom (`plotForm.parse` returned `null`), whose chart is
- * an FFT/spectrum chart (not yet supported by `renderChart.ts`), or whose channel data was not supplied to this build.
+ * output for a window, or a `js` cell whose code is custom (`plotForm.parse` returned `null`), whose chart is an
+ * FFT/spectrum chart (not supported by `renderChart.ts`), or whose channel data was not supplied to this build.
  */
 export interface AbsenceBlock {
   kind: "absence";
@@ -158,15 +150,12 @@ export interface AbsenceBlock {
 }
 
 /**
- * One `js` cell this report **will** render (task R6) — everything `renderChart.ts` needs and nothing it doesn't: the
- * parsed form state, and that cell's own channel-data map (`channelId` -> {@link CombinedChannelPayload}, every mark's
- * channel already resolved — {@link buildChartBlocks} never emits this block otherwise). No `SVGSVGElement` here — this
- * module stays DOM-free; `ReportView` is what calls `renderChart`. `windowLabels` is every window this chart's data
- * actually spans (deduplicated, selection order not guaranteed — read from the channel payloads themselves), for
- * `ReportView`'s caption. `caption` ({@link formatChartCaption}) is that caption's full printed text -- the window
- * names plus the worksheet's X mode and the point count the data was *actually* reduced to (plan §3.4), never the
- * budget that was requested: a zoomed-out static chart has no hover/zoom to check that against, so a wrong number here
- * is a specific false statement about the signal, worse than no caption at all.
+ * One `js` cell this report **will** render: the parsed form state and that cell's own channel-data map (`channelId` ->
+ * {@link CombinedChannelPayload}, every mark's channel already resolved). `windowLabels` is every window this chart's
+ * data actually spans (deduplicated, selection order not guaranteed — read from the channel payloads themselves).
+ * `caption` ({@link formatChartCaption}) is the full printed text: the window names, the worksheet's X mode and the
+ * point count the data was *actually* reduced to, never the budget that was requested, since a static chart has no
+ * hover or zoom to check it against.
  */
 export interface ChartSlotBlock {
   kind: "chartSlot";
@@ -191,10 +180,10 @@ export interface ComparisonRow {
   cells: (string | null)[];
 }
 
-/** Scalar definitions (`sample_rate_hz === null`, or `value.has_t ===
- *  false`, plan §4) across every window, one column per selected window —
- *  present only once more than one window is selected (plan §3.1 item 5:
- *  "when more than one window is selected"). */
+/**
+ * Scalar definitions (`sample_rate_hz === null`, or `value.has_t === false`) across every window, one column per
+ * selected window — present only once more than one window is selected.
+ */
 export interface ComparisonBlock {
   kind: "comparison";
   columns: SelectionRow[];
@@ -203,8 +192,7 @@ export interface ComparisonBlock {
 
 /**
  * Every diagnostic this document collected while it was built: unit notes, structural cell errors, and every absence's
- * reason — gathered once here rather than scattered per-section, so a reader can find "why isn't X in this report" in
- * one place (plan §3.1 item 6).
+ * reason, gathered here so a reader can find "why isn't X in this report" in one place.
  */
 export interface AppendixBlock {
   kind: "appendix";
@@ -229,8 +217,7 @@ export interface ReportDocument {
   blocks: ReportBlock[];
 }
 
-/** `plotForm.parse` rejected this cell's code — the plan's own quoted
- *  example (§1.2): "never as a gap." */
+/** `plotForm.parse` rejected this cell's code. */
 function customCodeReason(cellId: string): string {
   return `Chart \`${cellId}\` is custom code and could not be included in this report.`;
 }
@@ -344,16 +331,13 @@ function buildTable(cellId: string, output: CellOutput): TableBlock {
   return { kind: "table", cellId, rows };
 }
 
-/** Builds the content blocks (prose/defTable/table) for one window's
- *  already-succeeded evaluation, in document order, and appends every
- *  diagnostic it finds to `entries` (mutated in place — this function's
- *  one side effect, kept local to this file).
+/**
+ * Builds the content blocks (prose/defTable/table) for one window's already-succeeded evaluation, in document order,
+ * and appends every diagnostic it finds to `entries` (mutated in place).
  *
- *  A `js`-kind cell contributes **no** def/table/absence content here — its
- *  chart is not per-window content at all (this module's own doc comment,
- *  task R6) — but its surrounding prose still runs through this per-window
- *  walk exactly like every other cell's, since prose *is* window-position
- *  narrative and a window's own section is still the right place for it. */
+ * A `js`-kind cell contributes **no** def/table/absence content here (see the module doc), but its surrounding prose
+ * still runs through this per-window walk like every other cell's.
+ */
 function buildContentBlocks(
   cells: readonly ScannedCell[],
   proseBlocks: ReadonlyMap<string, ProseBlockData>,
@@ -368,8 +352,7 @@ function buildContentBlocks(
     const before = proseBlocks.get(`${cell.id}::before`);
     if (before !== undefined) blocks.push(proseToBlock(before));
 
-    // A video cell has no output to print and is left out (lead ruling
-    // 2026-10-18, lane-video-app E7), like a js cell here.
+    // A video cell has no output to print and is left out, like a js cell here.
     if (cell.kind !== "js" && cell.kind !== "video") {
       const output = byId.get(cell.id);
       if (output === undefined) {
@@ -441,11 +424,10 @@ export function formatChartCaption(windowLabels: readonly string[], xMode: XMode
 }
 
 /**
- * Builds every `js`-kind cell's chart block, once each, in document-cell order (task R6) — never once per window, see
- * this module's doc comment. A cell whose code `plotForm.parse` rejects, whose parsed chart is FFT (not yet renderable,
- * `renderChart.ts`), or that names a channel `chartChannelData` has no entry for, becomes a named {@link AbsenceBlock};
- * otherwise a {@link ChartSlotBlock} carrying exactly what `renderChart.ts` needs, plus its printed {@link
- * formatChartCaption} caption.
+ * Builds every `js`-kind cell's chart block, once each, in document-cell order. A cell whose code `plotForm.parse`
+ * rejects, whose parsed chart is FFT, or that names a channel `chartChannelData` has no entry for, becomes a named
+ * {@link AbsenceBlock}; otherwise a {@link ChartSlotBlock} carrying what `renderChart.ts` needs, plus its printed
+ * {@link formatChartCaption} caption.
  */
 function buildChartBlocks(
   cells: readonly ScannedCell[],
@@ -506,10 +488,10 @@ function isScalarDef(def: CellOutput["defs"][number]): boolean {
   return def.sample_rate_hz === null || (def.value !== null && !def.value.has_t);
 }
 
-/** Builds the comparison table (plan §4/§3.1 item 5): one row per scalar
- *  definition `name`, one column per selected window, matched across every
- *  window that evaluated it. `null` when fewer than two windows are
- *  selected — the table has nothing to compare. */
+/**
+ * Builds the comparison table: one row per scalar definition `name`, one column per selected window, matched across
+ * every window that evaluated it. `null` when fewer than two windows are selected.
+ */
 function buildComparisonTable(
   windows: readonly SelectionWindow[],
   evals: readonly (WindowEval | undefined)[],
@@ -560,29 +542,30 @@ function proseToBlock(block: ProseBlockData): ReportProseBlock {
 
 export interface BuildReportDocumentInput {
   cells: readonly ScannedCell[];
-  /** The whole workbook source — the one place a `js` cell's own code text
-   *  comes from (task R6): `ScannedCell.bodyRange` is a byte range into
-   *  this string, not a string itself. */
+  /**
+   * The whole workbook source, the one place a `js` cell's own code text comes from: `ScannedCell.bodyRange` is a byte
+   * range into this string, not a string itself.
+   */
   markdown: string;
   proseBlocks: ReadonlyMap<string, ProseBlockData>;
-  /** `windows[i]`'s own `evalWorkbookV2` result (`ruling R121`'s
-   *  `WindowEval`), aligned 1:1 with `windows` by index. A window with no
-   *  corresponding entry (still pending) contributes no section, only an
-   *  appendix note — the caller is expected to wait for a settled
-   *  evaluation before building a report at all (plan §3.4). */
+  /**
+   * `windows[i]`'s own `evalWorkbookV2` result, aligned 1:1 with `windows` by index. A window with no corresponding
+   * entry (still pending) contributes no section, only an appendix note — the caller is expected to wait for a settled
+   * evaluation before building a report at all.
+   */
   evals: readonly (WindowEval | undefined)[];
   windows: readonly SelectionWindow[];
   sessions: readonly SessionSummary[];
   /**
    * One entry per `js`-kind cell this build has channel data for — `channelId` -> {@link CombinedChannelPayload},
-   * already combined across every selected window (task R6). A cell absent from this map, or present with an empty
-   * inner map, is not renderable this build (`buildChartBlocks`'s own doc comment names the resulting absence reason).
+   * already combined across every selected window. A cell absent from this map, or present with an empty inner map, is
+   * not renderable this build.
    */
   chartChannelData: ReadonlyMap<string, ReadonlyMap<string, CombinedChannelPayload>>;
-  /** Decision 54's worksheet-level X-axis mode, for every chart's printed
-   *  caption ({@link formatChartCaption}, plan §3.4) — one value for the
-   *  whole document, matching the worksheet setting it names (never
-   *  per-chart, `model/xMode.ts`'s own doc comment). */
+  /**
+   * The worksheet-level X-axis mode, for every chart's printed caption ({@link formatChartCaption}): one value for the
+   * whole document, never per chart.
+   */
   xMode: XMode;
   /** This build's own app version (`@tauri-apps/api/app`'s `getVersion`) — read by the caller, not here, so this function stays pure. */
   appVersion: string;
@@ -591,11 +574,9 @@ export interface BuildReportDocumentInput {
 }
 
 /**
- * Builds a {@link ReportDocument} from a settled evaluation of every
- * selected window (task R4 — plan §4: "two laps is the normal case, not
- * an edge case"). `input.evals: []`/`input.windows: []` (nothing selected)
- * still returns a document — cover and an empty selection block, no window
- * sections, no comparison table.
+ * Builds a {@link ReportDocument} from a settled evaluation of every selected window. `input.evals: []`/`input.windows:
+ * []` (nothing selected) still returns a document — cover and an empty selection block, no window sections, no
+ * comparison table.
  */
 export function buildReportDocument(input: BuildReportDocumentInput): ReportDocument {
   const { cells, markdown, proseBlocks, evals, windows, sessions, chartChannelData, xMode, appVersion, generatedAtMs } = input;

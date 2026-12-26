@@ -1,14 +1,11 @@
 /**
- * Subgraph collapse/expand and canvas search, over `graphModel.ts`'s already-built `GraphModel` — pure, no
- * `@xyflow/react`, no rendering. A math cell's subgraph boundary is C2 §3.7.3's own definition, computed here directly
- * from `GraphModel.edges`' cell membership rather than re-deriving it from the document a second time.
+ * Subgraph collapse/expand and canvas search over `graphModel.ts`'s `GraphModel`. A math cell's subgraph boundary is C2
+ * §3.7.3's own definition, computed from `GraphModel.edges`' cell membership.
  *
- * **Inputs/outputs, as this module can see them.** §3.7.3 also counts a `js` cell's chart binding and a prose `${…}`
- * span as making a definition an "output" — `graphModel.ts` does not track either (Task 5's own scope), so
- * `subgraphsFor` only sees the dependency-edge half of §3.7.3's definition: a definition referenced by another cell's
- * definition. A definition charted only by a `js` cell, or interpolated only in prose, is therefore classified
- * `"internal"` here and hides when its cell collapses even though §3.7.3 says it should count as an output and stay
- * visible — a real gap, flagged in the lane's report, not resolved here.
+ * **Known gap.** §3.7.3 also counts a `js` cell's chart binding and a prose `${…}` span as making a definition an
+ * "output". `graphModel.ts` tracks neither, so `subgraphsFor` only sees a definition referenced by another cell's
+ * definition: one charted only by a `js` cell, or interpolated only in prose, is classified `"internal"` here and hides
+ * when its cell collapses, though §3.7.3 says it should stay visible.
  */
 
 import type { GraphModel } from "./graphModel";
@@ -26,10 +23,10 @@ export interface SubgraphInfo {
   /** This cell's own definition node ids that some other cell's
    *  definition references. */
   outputIds: string[];
-  /** This cell's own definition node ids that are neither an input nor
-   *  referenced from outside — decision 39's "intermediate datasets never
-   *  appear unless the user names them", read at cell scope; these hide
-   *  when the cell collapses. */
+  /**
+   * This cell's own definition node ids that are neither an input nor referenced from outside; these hide when the cell
+   * collapses.
+   */
   internalIds: string[];
 }
 

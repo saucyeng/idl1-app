@@ -1,27 +1,17 @@
 /**
  * The report's own print palette and plot theme. `ReportView` renders onto a page `styles/report-print.css` forces to
- * `color: black; background: white` — the screen's dark-theme `seriesPalette`/`plotTheme` (`theme/series.ts`,
- * `theme/plotTheme.ts`), read from `tokens.css` via `documentVars()`, are illegible there: amber `--chart-3` is a
- * highlighter stroke on white, a `#353a32` grid disappears, `#9a968a` axis text washes out. This module supplies the
- * report's own, static replacements. **No `documentVars()` here, or anywhere on the report path** — these values do not
- * read the live document's custom properties; that is the point.
+ * `color: black; background: white`, where the screen's dark-theme colours are illegible: amber `--chart-3` is a
+ * highlighter stroke on white, a `#353a32` grid disappears, `#9a968a` axis text washes out. **No `documentVars()` here,
+ * or anywhere on the report path**: these values must not follow the live document's custom properties.
  *
- * The eight series colours below are **derived from `tokens.css`'s `--chart-1`…`--chart-8` hues, not replaced**: same
- * hue, same slot order, lightness lowered until each clears {@link PRINT_CONTRAST_TARGET} against white. This is a
- * **first pass chosen for contrast, not a brand-approved palette** — Isaac is expected to retune these; nothing here
- * should require archaeology to change.
+ * **One call site, one value, both consumers.** `ReportView` calls {@link buildPrintPalette} exactly once per report
+ * render and threads the single {@link PrintPalette} it returns to both the `chartSlot` charts
+ * (`theme`/`seriesColours`, fed straight to `renderChart`) and every `--chart-N` swatch/border it draws (`resolve`). A
+ * second way to turn a `--chart-N` token into a colour on the report path could make the report's own colour key lie
+ * about which line is which.
  *
- * **One call site, one value, both consumers (R174's expensive half).** `ReportView` calls {@link buildPrintPalette}
- * exactly once per report render and threads the single {@link PrintPalette} it returns to both the `chartSlot` charts
- * (`theme`/`seriesColours`, fed straight to `renderChart`) and every `--chart-N` swatch/border it draws (`resolve`).
- * There is deliberately no second way to turn a `--chart-N` token into a colour on the report path — if there were, a
- * future edit could update one without the other, and the report's own colour key (the selection block) would silently
- * start lying about which line is which.
- *
- * Colour literals are permitted in this module only — the same exemption `tokens.css` and `report-print.css` already
- * carry, because this module's entire job is defining a palette (`tokenSheet.test.ts` bans hex/rgb literals everywhere
- * else). The eight series colours themselves now live in `seriesOnWhite.ts`; what is left here is print's own page
- * furniture.
+ * Colour literals are permitted here because defining a palette is this module's job. The eight series colours live in
+ * `seriesOnWhite.ts`; what is here is print's own page furniture.
  */
 import type { PlotThemeOptions } from "../../theme/plotTheme";
 import { SERIES_ON_WHITE, WHITE_CONTRAST_TARGET } from "./seriesOnWhite";
@@ -34,11 +24,9 @@ import { SERIES_ON_WHITE, WHITE_CONTRAST_TARGET } from "./seriesOnWhite";
 export const PRINT_CONTRAST_TARGET = WHITE_CONTRAST_TARGET;
 
 /**
- * The eight print series colours, in `--chart-1`…`--chart-8` slot order — `seriesOnWhite.ts`'s shared values, which
- * that module's own doc comment explains the derivation of. Not print's own copy any more: the paper view forced light
- * draws the same eight, and two hand-tuned copies of the same hues is exactly the drift R186 exists to stop.
+ * The eight print series colours, in `--chart-1`…`--chart-8` slot order: `seriesOnWhite.ts`'s shared values.
  *
- * What stays print's below is the page furniture those colours sit on — the grid, the axis text, the white page.
+ * What is print's own below is the page furniture those colours sit on — the grid, the axis text, the white page.
  */
 export const PRINT_SERIES_COLOURS: readonly string[] = SERIES_ON_WHITE;
 
