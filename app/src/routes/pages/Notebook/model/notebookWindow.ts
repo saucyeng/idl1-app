@@ -16,6 +16,8 @@ export interface NotebookWindow {
   detail: SessionDetail | null;
   /** Its place in its session, µs; null until known. */
   span: AbsoluteSpan | null;
+  /** The whole session's length, µs; null until known. */
+  sessionSpanUs: number | null;
 }
 
 /** The selected windows, in selection order.
@@ -39,6 +41,7 @@ export function notebookWindows(
       descriptor: { sessionId: selection.sessionId, span: window.span, colour: selection.colour, label },
       detail,
       span: windowSpanFor(selection, detailsByWindow, spanUsByWindow),
+      sessionSpanUs: spanUsByWindow.get(key) ?? null,
     };
   });
 }
