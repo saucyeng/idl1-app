@@ -15,7 +15,7 @@ import {
   formatSectorGates,
 } from "./trackDetailFormat";
 import { initialTrackDraft, isTrackDraftDirty, normalizeTrackDraft, toTrackSaveDraft, type TrackNameVenueDraft } from "./trackDraft";
-import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "../../../components/VenueField";
 import { toTrackRow } from "./trackRow";
 
 /** Props for [[TrackDetailPane]]. */

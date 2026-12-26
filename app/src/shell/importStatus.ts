@@ -1,3 +1,4 @@
+import { fileNameOf } from "../state/filePaths";
 import type { ImportQueueState } from "../state/ImportQueue";
 import type { IndexProgressEvent } from "../ipc/index_job";
 
@@ -23,15 +24,6 @@ export interface ImportChip {
    *  every item successful, `"failed"` when it drained with at least one
    *  failure — the chip's colour, not its text. */
   tone: "running" | "done" | "failed";
-}
-
-/** The file's own name out of an absolute path, handling both separators
- *  because a path from the Windows picker and one pasted from a POSIX shell
- *  both reach the queue verbatim. Falls back to the whole string for a path
- *  with no separator at all. */
-export function fileNameOf(path: string): string {
-  const parts = path.split(/[\\/]/);
-  return parts[parts.length - 1] || path;
 }
 
 /** The chip for `state`, `msSinceDrain` milliseconds after the queue last

@@ -13,7 +13,7 @@ import { fetchMapTile, fetchSessionFixes, MAP_MAX_ZOOM, previewTrackRuns, type L
 import { describeLibraryError } from "../../../state/libraryErrors";
 import { lapKindMark } from "../../../state/lapKind";
 import { formatRescanSessionsLabel } from "./trackDetailFormat";
-import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "../../../components/VenueField";
 import {
   formatRunDuration,
   formatSessionTime,

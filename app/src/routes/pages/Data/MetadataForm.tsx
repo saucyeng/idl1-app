@@ -6,8 +6,8 @@ import { saveSessionMetadata, type SessionDetail, type TrackSummary } from "../.
 import { SectionHead } from "../../../components/brand/SectionHead";
 import { describeLibraryError } from "../../../state/libraryErrors";
 import { initialDraft, isDirty, normalizeDraft, toSavePayload, type MetadataDraft } from "./metadataDraft";
-import { useLibraryVenues, VenueField } from "./VenueField";
-import { visitedTrackVenue } from "./venueChoices";
+import { useLibraryVenues, VenueField } from "../../../components/VenueField";
+import { visitedTrackVenue } from "../../../state/venueChoices";
 
 /** Props for [[MetadataForm]]. */
 interface MetadataFormProps {

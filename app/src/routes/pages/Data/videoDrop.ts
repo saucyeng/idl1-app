@@ -1,5 +1,6 @@
 import type { VideoMatch } from "../../../ipc/video";
-import { linkErrorText } from "../Notebook/model/videoSpan";
+import { fileNameOf } from "../../../state/filePaths";
+import { linkErrorText } from "../../../state/videoLinkText";
 
 /** What to do with each dropped video (video spec §4.1's drop flow). */
 export interface VideoDropPlan {
@@ -9,16 +10,6 @@ export interface VideoDropPlan {
   choose: { path: string; sessionIds: string[] }[];
   /** Unreadable, or no ride overlaps: one message each. */
   failed: string[];
-}
-
-/** Whether a dropped path is a video (linked, not imported as a log). */
-export function isVideoPath(path: string): boolean {
-  return /\.mp4$/i.test(path);
-}
-
-/** The file name of `path`, for messages. */
-export function fileNameOf(path: string): string {
-  return path.split(/[\\/]/).pop() ?? path;
 }
 
 /** Sorts `match_videos`' answers into link, choose and failed. */

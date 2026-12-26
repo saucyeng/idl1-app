@@ -12,9 +12,9 @@ import {
   describeMoveProgress,
   describeMoveResult,
   moveProgressFraction,
-  pickLibraryFolder,
 } from "./moveLibrary";
 import { prefsStore, type AutoSolve } from "../../../state/prefs";
+import { pickFolder } from "../../../state/pickFolder";
 import { useSavedText } from "./useSavedText";
 
 function describeDataDirError(error: unknown): string {
@@ -99,7 +99,7 @@ export default function DataSection() {
   function handlePickMoveTarget(): void {
     setMoveError(null);
     setMoveResult(null);
-    void pickLibraryFolder(info?.resolved_path ?? "")
+    void pickFolder(info?.resolved_path ?? "")
       .then((chosen) => {
         if (chosen !== null) {
           setMoveTarget(chosen);

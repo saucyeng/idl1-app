@@ -26,7 +26,7 @@ import NotesSheet from "../Device/NotesSheet";
 import SyncSection from "../Settings/SyncSection";
 import { runCommand, useCommand } from "../../../shell/commandRegistry";
 import { MENU_COMMAND_IDS } from "../../../shell/menuModel";
-import { prefsStore } from "../Settings/appPrefsStore";
+import { prefsStore } from "../../../state/prefs";
 import { DetailPane } from "./DetailPane";
 import { dataLayout } from "./layout";
 import { formatLapTimeMs } from "../../../state/format";

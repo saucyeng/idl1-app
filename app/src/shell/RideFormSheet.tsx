@@ -8,10 +8,10 @@ import { attachBikeLog, bikeForName, getBikeLog, listBikes } from "../ipc/bikelo
 import type { Bike, BikeLogView } from "../ipc/bikelog";
 import { getSession, listSessions, listTracks, rideSummary, saveSessionMetadata } from "../ipc/catalog";
 import type { RideSummary, SessionDetail, TrackSummary } from "../ipc/catalog";
-import { useLibraryVenues, VenueField } from "../routes/pages/Data/VenueField";
-import { visitedTrackVenue } from "../routes/pages/Data/venueChoices";
+import { useLibraryVenues, VenueField } from "../components/VenueField";
+import { visitedTrackVenue } from "../state/venueChoices";
 import { formatDateMs, formatDurationMs, formatLapTimeMs, formatTimeMs } from "../state/format";
-import { formatWhen } from "../routes/pages/Device/notesModel";
+import { formatWhen } from "../state/notesModel";
 import { windowWidth } from "../state/windowWidth";
 import { dispatchRideFlow, draftsToSave, sessionIdFor, useRideFlow } from "./rideFlow";
 import type { RideFlowState } from "./rideFlow";

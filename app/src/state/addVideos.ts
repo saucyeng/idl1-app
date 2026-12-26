@@ -1,7 +1,8 @@
 import { open } from "@tauri-apps/plugin-dialog";
 
 import { linkVideo } from "../ipc/video";
-import { linkErrorText, linkProgressText } from "../routes/pages/Notebook/model/videoSpan";
+import { fileNameOf } from "./filePaths";
+import { linkErrorText, linkProgressText } from "./videoLinkText";
 
 /** What one "Add video" run did: how many files were linked, and a message
  *  per file that was not. */
@@ -27,7 +28,7 @@ export async function pickAndLinkVideos(sessionId: string, onBusy: (text: string
   if (picked === null) return null;
   const outcome: AddVideosOutcome = { linked: 0, errors: [] };
   for (const path of Array.isArray(picked) ? picked : [picked]) {
-    const fileName = path.split(/[\\/]/).pop() ?? path;
+    const fileName = fileNameOf(path);
     onBusy(`Linking ${fileName}`);
     try {
       await linkVideo(sessionId, path, (p) => onBusy(linkProgressText(fileName, p)));

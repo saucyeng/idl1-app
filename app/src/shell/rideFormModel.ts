@@ -1,6 +1,6 @@
 import type { BikeLogView, RunningSheet } from "../ipc/bikelog";
 import type { RideSummary, SessionDetail, SessionMetadataPatch } from "../ipc/catalog";
-import { SHEET_SECTIONS } from "../routes/pages/Device/sheetFields";
+import { SHEET_SECTIONS } from "../state/sheetFields";
 import { countsForFastest } from "../state/lapKind";
 
 /** Pure helpers for the ride form sheet (ride-form mockup, 2026-10-16). */

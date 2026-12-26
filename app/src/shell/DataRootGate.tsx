@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getDataDir, setDataDir } from "../ipc/app";
 import { libraryRoot } from "./libraryRoot";
-import { pickLibraryFolder } from "../routes/pages/Settings/moveLibrary";
+import { pickFolder } from "../state/pickFolder";
 import { describeMissingDataRoot, missingDataRootFrom, type MissingDataRoot } from "./missingDataRoot";
 
 /** Props for {@link DataRootGate}. */
@@ -95,7 +95,7 @@ export default function DataRootGate({ children }: DataRootGateProps) {
 
   function handleChooseFolder(root: MissingDataRoot): void {
     setState({ status: "missing", root, busy: true, note: null });
-    void pickLibraryFolder(root.path)
+    void pickFolder(root.path)
       .then((chosen) => {
         if (chosen === null) {
           setState({ status: "missing", root, busy: false, note: null });

@@ -15,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { importFile, listImporters, type ImporterInfo } from "../../../ipc/import";
 import { scanFolder } from "../../../ipc/library";
 import { describeLibraryError } from "../../../state/libraryErrors";
-import { pickImportFile, pickImportFolder, resolvePastedPath } from "./FilePicker";
+import { pickFolder } from "../../../state/pickFolder";
+import { pickImportFile, resolvePastedPath } from "./FilePicker";
 import {
   defaultSelectedPaths,
   importableRows,
@@ -28,8 +29,7 @@ import {
 import { nextItemToStart, runImport } from "./importDriver";
 import { canStopAfterCurrent, overallPercent, type ImportItem, useImportQueue, type ImportQueueAction } from "../../../state/ImportQueue";
 import { useVideoDrop, VideoRideChooser } from "./VideoRideChooser";
-import { isPhotoPath } from "@/routes/pages/Simulate/model";
-import { isVideoPath } from "./videoDrop";
+import { isPhotoPath, isVideoPath } from "../../../state/filePaths";
 
 /** One line of the queue: path, status, and (while running) phase + a
  *  count. Dismiss is only offered once the item is terminal — the reducer
@@ -216,7 +216,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
   };
 
   const handleFolderClick = () => {
-    pickImportFolder(pastedPath)
+    pickFolder(pastedPath)
       .then((folder) => {
         if (folder === null) return; // cancelled
         setScanState({ status: "scanning", folder });
