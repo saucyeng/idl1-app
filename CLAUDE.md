@@ -1,110 +1,56 @@
-# CLAUDE.md — idl1 Standing Orders
+# CLAUDE.md
 
-Read this file and `docs/superpowers/specs/2026-09-02-idl1-rewrite-design.md`
-before any task. The design doc is the architecture; `docs/IDL0_SPEC.md` is the
-device/wire contract (Parts 1–2, §3–10 are current; the app-side parts describe
-idl0 and are rewritten lane by lane — a lane's SPEC section, once written, wins).
+What an agent can't learn from the code. Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (which part owns which
+job); build, test and regenerate as [CONTRIBUTING.md](CONTRIBUTING.md) says; open work is in [TASKS.md](TASKS.md).
 
-## 1. Ambiguity policy
+## Working with Isaac
 
-A wrong assumption costs more than a question. If a field type, an edge-case
-behaviour, a layer placement or a signature is not stated in the design doc, a
-contract (C1–C4), or the lane's SPEC section — stop and ask. Do not infer, do
-not pick "the reasonable one", do not treat silence as approval.
+- A wrong assumption costs more than a question. If a field, an edge case, a layer or a signature isn't settled by the
+  code, a contract or a spec, ask. Don't take silence as a yes.
+- Asking is not stopping. Look ahead for the questions, ask each as soon as you see it, and keep working on everything
+  that doesn't depend on the answer.
+- No change to the log formats, wire protocols, contracts (`docs/specs/c*.md`) or sync model without Isaac's yes.
 
-Asking is not stopping (Isaac, 2026-10-13). Plan far enough ahead to find the
-ambiguities before the work reaches them, ask each one as soon as it is seen,
-and keep working on every task that does not depend on the answer. Only the
-blocked task waits.
+## Where code goes
 
-## 2. Layers
+- Physics of the bike or bytes on disk: `rust/core`. The ride library: `rust/library`. Bytes on the wire:
+  `crates/idl1-transport`. Pixels or clicks: `app/src`. `crates/idl1-bridge` is thin glue and the only crate the UI sees.
+- Before anything lands in `rust/`: would someone using the command line, with no app, need it? If not, it belongs here.
+- `rust/core` is pure: `std::fs`, and no Tauri, async runtime, network or SQLite.
+- Extend the owner named in ARCHITECTURE.md. A replacement is done when the old thing is deleted.
+- Changing a bridge command changes `app/src/ipc/` and `docs/specs/c3-ipc.md` in the same commit.
 
-  The idl-rs submodule (`rust/`) is the engine product; it never knows the app exists.
-
-    rust/core/            idl-rs          PURE engine. Signal processing, parsing, importers,
-                                          workbook evaluation, and the on-disk formats
-                                          (data.parquet, session.json, atomic writes). No Tauri,
-                                          no async runtime, no network, no SQLite. std::fs only.
-    rust/library/         idl-library     The ride library over the engine: catalog (SQLite),
-                                          CAS blobs, import/index/set jobs, bike log, sync model.
-    rust/cli/             idl-rs-cli      The idl-rs binary. Depends on core and library.
-
-  The app side lives in this repo, in one Cargo workspace (root `Cargo.toml`):
-
-    crates/idl1-transport/ idl1-transport I/O: BLE, WiFi transfer, config push, LAN sync.
-                                          Never depends on Tauri. Never does DSP.
-    crates/idl1-bridge/    idl1-bridge    #[tauri::command] glue over core, library and transport.
-                                          only crate the frontend sees. Thin.
-    app/src-tauri/                        Tauri app crate: builder, plugin registration, mobile plugins.
-    app/src/                              TypeScript UI. Talks only to idl1-bridge commands.
-
-  Split done 2026-11-12 (Isaac; TASKS.md "idl-rs as a standalone engine"): UI prep and
-  pixels live in idl1-bridge, the library manager in idl-library. Never move them back.
-
-**Rust = numbers, JS = pictures.** No number the sync model depends on is
-computed in JavaScript; no chart is drawn in Rust. Heavy arrays cross IPC as raw
-bytes (`tauri::ipc::Response`), never JSON. Nothing on the interaction path
-waits on IPC (Isaac, 2026-11-15): a call made during a gesture or playback is
-never awaited by the drawing, and at most one is in flight per consumer, newest
-wins. Fetches that move data stay on gesture settle.
-
-**Decision rule:** physics of the bike or bytes on disk → `core`. Bytes on the
-wire → `transport`. Pixels or clicks → `app/src`. And before anything lands in
-the idl-rs repo: would someone using the CLI, with no app, need it? If not, it
-belongs on the app side (`idl1-bridge`), however pure it is.
-
-## 3. Principles (quote these in reviews)
+## Principles
 
 - The workbook is a file; the app is a live viewer of it.
-- Sync sources; sync outputs only when content-addressed by their inputs.
-- The catalog is an index — deletable, rebuildable, never synced.
+- Rust computes numbers, TypeScript draws pictures. Heavy arrays cross as raw bytes, never JSON.
+- Sync sources; sync outputs only when they are addressed by the content of their inputs.
+- The catalog is an index: deletable, rebuildable, never synced.
 - Time is recorded, not assumed: every sample keeps its hardware timestamp.
 - Log files and blobs are immutable. `data.parquet` is a function of (blob, importer version).
-- Offline-first means bundled: no CDN, ever.
-- No renderer-only parameters.
-- Nothing blocks the main thread (R201). A Tauri command that touches the filesystem beyond a stat, talks to a device or the network, or computes over a session is `#[tauri::command(async)]` and reports progress over a `Channel`; the webview never waits on it. In the UI, work over more than a frame's worth of data leaves the render path.
+- Offline first means bundled: the shipped app never loads anything from a CDN.
+- No parameter that only the renderer knows about.
+- Nothing blocks the main thread. A command that reads files, talks to a device or the network, or computes over a
+  session is `#[tauri::command(async)]` and reports progress over a `Channel`.
+- Nothing on the interaction path waits on IPC. During a gesture or playback, at most one call is in flight per consumer
+  and the newest wins; fetches that move data happen when the gesture settles.
 
-## 4. Testing
+## Code
 
-Arrange / Act / Assert with blank lines between. Names: `thing — condition — result`.
-Rust tests inline `#[cfg(test)]`; TypeScript tests beside the module as `*.test.ts` (vitest).
-Test what we own: wiring, physics, round-trips, merge rules. Not sci-rs, nalgebra,
-Tauri, Plot. Coverage: Rust > 90 % (`cargo tarpaulin`); pure TS modules > 80 %;
-UI rendering is not unit-tested.
+- Tests: arrange, act, assert, with blank lines between; named `thing — condition — result`.
+- Units on every number. Typed errors, never `Err(String)`; bad data never crashes.
+- Comment what the code can't say: a reason, a unit, a hardware fact. No history, dates or names.
+- Never run `cargo fmt`; the Rust is formatted by hand. Never run `cargo test --workspace`.
+- A test run that reports zero passed is a failure, not a pass.
 
-## 5. Documentation and errors
+## Generated files
 
-Doc comment on every public symbol; units on every numeric value; `// TODO(idl0):`
-never bare `// TODO`. All failures are typed (`TransportError`, core error enums,
-the C3 IPC error shape) — never `Err(String)`, never a crash on bad data.
+Regenerate in the same commit; CI compares them. Commands are in CONTRIBUTING.md: the workbook reference, the function
+catalog, the CLI reference with its JSON copy, and the wire goldens.
 
-## 6. Spec discipline
+## Git
 
-Every task declares one of: spec-first (write the SPEC section before code),
-spec-during (SPEC section in the same PR), or "no spec change needed" — said out
-loud. Every task touching shipped behaviour updates `CHANGELOG.md` and/or `TASKS.md`. A task that changes a generated source (the maths builtin catalog, the CLI command table, a wire encoder) regenerates its outputs in the same commit: `idl-rs docs workbook`, `docs workbook --json` (the editor's builtin catalog, R249), `docs cli`, and for a wire encoder `cargo run -p idl1-bridge --bin wire-golden -- --out app/src/ipc/golden` (the encoders live in the bridge since 2026-11-12); CI diff-gates all four.
-Every `CHANGELOG.md` entry carries `[docs]` or `[no-docs]` as its first tag,
-saying whether it changed user-facing documentation (R222 item 5).
-
-## 7. Repo hygiene
-
-- idl-rs is not rustfmt-formatted; never run `cargo fmt`. Match style by hand.
-- No AI attribution trailers in commits, ever. The lead pushes `main` (both repos, submodule first); lanes never push. CI on `main` is the gate (§8), and a red push is fixed forward at once: every push to `main` also publishes the nightly build Isaac runs.
-- Lanes touch only their own crate/directory. Cross-lane needs are contract changes, through the lead.
-- After changing an `idl1-bridge` command signature, update `app/src/ipc/` and the C3 contract together.
-
-## 8. Compute rules
-
-**No local build limits (Isaac, 2026-11-25).** The dev machine is a Core Ultra 7 265 (20 threads, 64 GB). The old
-memory-bound rules (R13, R216, R245: two cargo processes, commit-free checks, a jobs cap) are retired. Build, test
-and solve real rides locally as needed; run the full suites before a push when the change warrants it.
-
-**CI is still the gate (Isaac, 2026-10-15).** GitHub Actions runs every gate on each push to `main`: the Rust suites (`ci.yml`, three parallel jobs: engine, idl1-bridge, idl1-transport), `tsc`, madge and vitest; Release's builds compile the app crate, and Release publishes only after CI passes for that commit. The lead watches CI and fixes forward. There is no separate test branch: nightly *is* the work-in-progress channel.
-
-- Every test run must report a non-zero `passed` count (a filter matching nothing is a failed gate, not a pass).
-- The full engine suite: `cargo test -p idl-rs -p idl-library -p idl-rs-cli`. Never `--workspace`.
-- No reruns to hunt flakiness unless the lead asks; a known-flaky test is rerun alone by name, once.
-- A task that changes a `pub` signature in `core` adds `cargo check -p idl-rs-cli --tests`.
-- App-side crates (`crates/*`, `app/src-tauri`) build in the root workspace; the idl-rs crates build in `rust/`. Both use the shared target dir from the machine-local `saucyeng/.cargo/config.toml` (outside every repo; the public idl-rs repo carries no machine paths).
-- A lane that touches `idl1-bridge` or `app/src-tauri` adds `cargo check -p app` run from `app/src-tauri` at its merge gate: CI does not compile the app crate, only Release's builds do (R199).
-- Never `cargo fmt`, `cargo tarpaulin`, or `cargo doc` inside a task. Readers (reviewers, adjudicators) never build.
+- No AI attribution trailers in commits, ever.
+- The lead pushes `main`, submodule first; other agents never push. Every push to `main` publishes the nightly build
+  Isaac rides with, so fix a red push at once.
+- User-visible changes get a line in `CHANGELOG.md`; finished tasks leave `TASKS.md`.
