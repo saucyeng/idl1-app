@@ -74,10 +74,11 @@ export type LapKind = "normal" | "out" | "in" | "long";
 export interface LapDetail {
   /** int, 1-based (C1 §6 laps[].lap_number) */
   lap_number: number;
-  /** C1 §6 laps[].kind (2026-11-13): an out lap (pit exit to start/finish)
-   *  or an in lap (start/finish to pit entry) is listed but left out of the
-   *  fastest lap and averages, like an ignored lap; so is a long lap (over
-   *  1.6x the median, most likely a missed start/finish crossing). */
+  /**
+   * C1 §6 laps[].kind: an out lap (pit exit to start/finish) or an in lap (start/finish to pit entry) is listed but
+   * left out of the fastest lap and averages, like an ignored lap; so is a long lap (over 1.6x the median, most likely
+   * a missed start/finish crossing).
+   */
   kind: LapKind;
   /** i64, UTC ms */
   start_timestamp_ms: number;
@@ -247,9 +248,10 @@ export interface TrackSummary {
   updated_at_ms: number;
 }
 
-/** A gate: two lat/lon endpoints, decimal degrees (C3 §3.2, ruling R86).
- *  The `.idl0t` file stores degrees x1e7 (SPEC §17b.1); that scaling is a
- *  wire detail of the file, never of the IPC surface. */
+/**
+ * A gate: two lat/lon endpoints, decimal degrees (C3 §3.2). The `.idl0t` file stores degrees x1e7; that scaling is a
+ * wire detail of the file, never of the IPC surface.
+ */
 export interface Gate {
   lat1: number;
   lon1: number;
@@ -278,18 +280,20 @@ export interface GpsFix {
   lon: number;
 }
 
-/** A track's lap-timing geometry: a single start/finish gate, or a
- *  separate start and finish gate (C3 §3.2). Sealed union tagged by
- *  `kind`. A circuit's `out_lap_gate` (pit exit) and `in_lap_gate` (pit
- *  entry) are optional gates (2026-11-13); `null` = no such gate. */
+/**
+ * A track's lap-timing geometry: a single start/finish gate, or a separate start and finish gate (C3 §3.2). Sealed
+ * union tagged by `kind`. A circuit's `out_lap_gate` (pit exit) and `in_lap_gate` (pit entry) are optional gates;
+ * `null` = no such gate.
+ */
 export type LapTiming =
   | { kind: "circuit"; start_finish: Gate; out_lap_gate: Gate | null; in_lap_gate: Gate | null }
   | { kind: "point_to_point"; start: Gate; finish: Gate };
 
-/** The full `.idl0t` artifact content — the engine's
- *  `track_artifact::model::Track` (`idl-rs` core) serialised (C3 §3.2).
- *  **REVISED (2026-09-06, L8x, ruling R86)** — the four fields C3 §6 open
- *  question 10 left `unknown` are now typed, decimal degrees on the wire. */
+/**
+ * The full `.idl0t` artifact content — the engine's `track_artifact::model::Track` (`idl-rs` core) serialised (C3
+ * §3.2). **REVISED** — the four fields C3 §6 open question 10 left `unknown` are now typed, decimal degrees on the
+ * wire.
+ */
 export interface TrackDetail {
   track_id: string;
   name: string;
@@ -304,10 +308,10 @@ export interface TrackDetail {
   reference_polyline: GpsFix[];
 }
 
-/** `save_track`'s argument (C3 §3.2, ruling R86). One command for create
- *  and edit: `track_id: null` creates (the command mints a UUID v4 and
- *  both timestamps); a string edits, preserving `created_at_ms` and
- *  bumping `updated_at_ms` to now. */
+/**
+ * `save_track`'s argument (C3 §3.2). One command for create and edit: `track_id: null` creates (the command mints a
+ * UUID v4 and both timestamps); a string edits, preserving `created_at_ms` and bumping `updated_at_ms` to now.
+ */
 export interface TrackDraft {
   track_id: string | null;
   name: string;
@@ -318,7 +322,7 @@ export interface TrackDraft {
   reference_polyline: GpsFix[];
 }
 
-/** `save_track`'s return (C3 §3.2, ruling R86). */
+/** `save_track`'s return (C3 §3.2). */
 export interface SaveTrackResult {
   track: TrackDetail;
   /** Sessions whose `track_visits_library_hash` no longer matches the
@@ -328,7 +332,7 @@ export interface SaveTrackResult {
   warnings: string[];
 }
 
-/** `delete_track`'s return (C3 §3.2, ruling R86). */
+/** `delete_track`'s return (C3 §3.2). */
 export interface DeleteTrackReport {
   track_id: string;
   stale_session_ids: string[];
@@ -411,10 +415,11 @@ export async function getTrack(trackId: string): Promise<TrackDetail> {
   return invoke<TrackDetail>("get_track", { trackId });
 }
 
-/** The nine editable `session.json` fields (C3 §3.2, ruling R59). `""` is
- *  the only "not set" representation — C1 §6 defines no null for these.
- *  Whole-block replace, not a sparse patch: every field is required, so a
- *  concurrent editor cannot half-apply one. */
+/**
+ * The nine editable `session.json` fields (C3 §3.2). `""` is the only "not set" representation — C1 §6 defines no null
+ * for these. Whole-block replace, not a sparse patch: every field is required, so a concurrent editor cannot half-apply
+ * one.
+ */
 export interface SessionMetadataPatch {
   rider: string;
   bike: string;
@@ -427,27 +432,27 @@ export interface SessionMetadataPatch {
   tag: string;
 }
 
-/** Replaces `sessionId`'s nine editable `session.json` fields (C3 §3.2,
- *  ruling R59). Every other key (`laps`, `track_visits`, the lap-flag
- *  fields, `bike_profile_snapshot`, `schema_version`) is left untouched.
- *  Re-reads and returns `getSession`'s own `SessionDetail` so the caller
- *  redraws from canonical truth rather than from what it hoped it wrote.
- *  Explicit save action, never on keystroke. */
+/**
+ * Replaces `sessionId`'s nine editable `session.json` fields (C3 §3.2). Every other key (`laps`, `track_visits`, the
+ * lap-flag fields, `bike_profile_snapshot`, `schema_version`) is left untouched. Re-reads and returns `getSession`'s
+ * own `SessionDetail` so the caller redraws from canonical truth rather than from what it hoped it wrote. Explicit save
+ * action, never on keystroke.
+ */
 export async function saveSessionMetadata(sessionId: string, metadata: SessionMetadataPatch): Promise<SessionDetail> {
   return invoke<SessionDetail>("save_session_metadata", { sessionId, metadata });
 }
 
-/** Removes `sessionId`'s session directory and catalog rows (C3 §3.2,
- *  ruling R59). `deleteBlob: true` additionally removes the blob at
- *  `blobs/sha256/<2>/<62>` when no other session still references it
- *  (blobs are content-addressed and shared by construction, C4 §3);
- *  `false` keeps it (idl0's "Forget session"). Explicit, destructive user
- *  action — always confirm first. */
+/**
+ * Removes `sessionId`'s session directory and catalog rows (C3 §3.2). `deleteBlob: true` additionally removes the blob
+ * at `blobs/sha256/<2>/<62>` when no other session still references it (blobs are content-addressed and shared by
+ * construction, C4 §3); `false` keeps it (idl0's "Forget session"). Explicit, destructive user action — always confirm
+ * first.
+ */
 export async function deleteSession(sessionId: string, deleteBlob: boolean): Promise<void> {
   return invoke<void>("delete_session", { sessionId, deleteBlob });
 }
 
-/** `rescan_tracks`'s return (C3 §3.2, ruling R83). */
+/** `rescan_tracks`'s return (C3 §3.2). */
 export interface RescanReport {
   session_id: string;
   /** u32 */
@@ -464,31 +469,31 @@ export interface RescanReport {
   elapsed_ms: number;
 }
 
-/** Re-runs visit and lap detection for one session against the *current*
- *  track library and rewrites `session.json`'s `laps`/`track_visits`/stamp
- *  fields (C3 §3.2, ruling R83/L2b Task 8). Re-indexes that session's
- *  catalog rows too when `catalog.sqlite` already exists; a catalog-
- *  indexing failure is folded into `warnings` rather than failing the
- *  call. Explicit user action ("Rescan tracks"), never a hot path. */
+/**
+ * Re-runs visit and lap detection for one session against the *current* track library and rewrites `session.json`'s
+ * `laps`/`track_visits`/stamp fields (C3 §3.2). Re-indexes that session's catalog rows too when `catalog.sqlite`
+ * already exists; a catalog-indexing failure is folded into `warnings` rather than failing the call. Explicit user
+ * action ("Rescan tracks"), never a hot path.
+ */
 export async function rescanTracks(sessionId: string): Promise<RescanReport> {
   return invoke<RescanReport>("rescan_tracks", { sessionId });
 }
 
-/** Creates (`track.track_id === null`) or edits (`track.track_id` a string)
- *  one track (C3 §3.2, ruling R86). Validates before any write —
- *  `invalid_argument` on a failure, never a partial write. Never calls
- *  `rescanTracks` itself: `stale_session_ids` on the return names every
- *  session whose cached track visits may now be wrong, for the caller to
- *  offer a rescan per id. Explicit save action, never on keystroke. */
+/**
+ * Creates (`track.track_id === null`) or edits (`track.track_id` a string) one track (C3 §3.2). Validates before any
+ * write — `invalid_argument` on a failure, never a partial write. Never calls `rescanTracks` itself:
+ * `stale_session_ids` on the return names every session whose cached track visits may now be wrong, for the caller to
+ * offer a rescan per id. Explicit save action, never on keystroke.
+ */
 export async function saveTrack(track: TrackDraft): Promise<SaveTrackResult> {
   return invoke<SaveTrackResult>("save_track", { track });
 }
 
-/** Deletes one track (C3 §3.2, ruling R86). Does not rewrite any
- *  `session.json`; `laps.track_id` survives unattributed
- *  (`ON DELETE SET NULL`, C4 §5). `stale_session_ids` on the return names
- *  every session the caller may want to offer a rescan for. Explicit,
- *  destructive user action — always confirm first. */
+/**
+ * Deletes one track (C3 §3.2). Does not rewrite any `session.json`; `laps.track_id` survives unattributed (`ON DELETE
+ * SET NULL`, C4 §5). `stale_session_ids` on the return names every session the caller may want to offer a rescan for.
+ * Explicit, destructive user action — always confirm first.
+ */
 export async function deleteTrack(trackId: string): Promise<DeleteTrackReport> {
   return invoke<DeleteTrackReport>("delete_track", { trackId });
 }

@@ -22,7 +22,7 @@ export interface DeviceDiscovered {
 /** What connecting to a logger reported (C3 §3.8). */
 export interface ConnectionInfo {
   device_id: string;
-  /** Advertised name, e.g. `IDL0-A3F2` (SPEC §14b.5): the logger's SSID. */
+  /** Advertised name, e.g. `IDL0-A3F2`: the logger's SSID. */
   name: string;
   firmware_version: string;
   connected: boolean;
@@ -126,9 +126,10 @@ export type GpsState = "fix" | "no_fix" | "absent";
  *  (disabled in the loaded config), never on the aggregate `imu` field. */
 export type ImuState = "ok" | "partial" | "error" | "absent" | "off";
 
-/** What the logger reports about itself (SPEC §7.3). Every field except `ota_pending_verify` is
- *  nullable — `null` means "the device did not report this line", never a
- *  zero/false default. */
+/**
+ * What the logger reports about itself. Every field except `ota_pending_verify` is nullable — `null` means "the device
+ * did not report this line", never a zero/false default.
+ */
 export interface DeviceStatus {
   wifi_on: boolean | null;
   /** true while a recording session is active */
@@ -151,9 +152,10 @@ export interface DeviceStatus {
    *  doesn't report it yet. Prefer this over a client-side clock whenever
    *  present. */
   logging_elapsed_s: number | null;
-  /** Unscaled main battery ADC count. `battery_pct` is deprecated on the
-   *  wire (SPEC §7.3); the app scales this raw count itself and prefers it
-   *  whenever both are present. */
+  /**
+   * Unscaled main battery ADC count. `battery_pct` is deprecated on the wire; the app scales this raw count itself and
+   * prefers it whenever both are present.
+   */
   battery_raw: number | null;
   /** Battery cell voltage, mV (`BatteryMv` line, idl1-firmware F9).
    *  Preferred over `battery_raw` and `battery_pct` when present. */
@@ -235,7 +237,7 @@ export interface RegistryRow {
   /** u16, SPEC §5.2 */
   channel_id: number;
   data_type: "i16" | "i32" | "u8" | "u16" | "u32";
-  /** 0 = event-driven (SPEC §5.7) */
+  /** 0 = event-driven */
   sample_rate_hz: number;
   scale: number;
   offset: number;

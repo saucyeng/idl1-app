@@ -58,10 +58,11 @@ export interface SpectrogramParams {
   scaling: "density" | "spectrum" | "raw_magnitude" | "magnitude";
 }
 
-/** `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "histogram2d"`
- *  (C3 §3.6, amended by ruling R42). `x_bins`/`y_bins` must equal the
- *  command's own `width`/`height` in wave 1 — the fields are kept rather
- *  than removed because bins < pixels is the intended future extension. */
+/**
+ * `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "histogram2d"` (C3 §3.6, amended).
+ * `x_bins`/`y_bins` must equal the command's own `width`/`height` in wave 1 — the fields are kept rather than removed
+ * because bins < pixels is the intended future extension.
+ */
 export interface Histogram2dParams {
   /** The second channel; the command's own `channel` argument is the X channel. */
   y_channel: string;
@@ -69,10 +70,10 @@ export interface Histogram2dParams {
   y_bins: number;
 }
 
-/** C3 §3.6's `fetch_raster_meta_v2` return: axis domains and colour-scale
- *  bounds without decoding pixel bytes. `scale.vmin`/`scale.vmax` are
- *  resolution-independent (ruling R38) — the same channel at two chart
- *  sizes reports the same legend. */
+/**
+ * C3 §3.6's `fetch_raster_meta_v2` return: axis domains and colour-scale bounds without decoding pixel bytes.
+ * `scale.vmin`/`scale.vmax` are resolution-independent — the same channel at two chart sizes reports the same legend.
+ */
 export interface RasterMeta {
   x_domain: [number, number];
   y_domain: [number, number];
@@ -85,15 +86,13 @@ export interface RasterMeta {
    *  rule). `null` when the raster has no spectral magnitude, i.e.
    *  `kind: "histogram2d"`. */
   magnitude_unit: UnitLabel | null;
-  /** The colour ramp this raster's pixels were encoded with, sampled at
-   *  evenly spaced `t` including both endpoints: stop `i` of `n` is the
-   *  ramp at `t = i / (n - 1)`, and `n >= 16`. Each stop is opaque RGBA8
-   *  `[r, g, b, a]`; the ramp's transparent-NaN case is not a stop (see
-   *  `transparent_zero`). The app builds a legend gradient from these
-   *  stops and never reimplements the ramp (ruling R177): one Turbo, in
-   *  `core::colormap`, is the only definition. Carried per raster rather
-   *  than by a one-time command so a legend can only ever describe the
-   *  encoder that produced the pixels beside it. */
+  /**
+   * The colour ramp this raster's pixels were encoded with, sampled at evenly spaced `t` including both endpoints: stop
+   * `i` of `n` is the ramp at `t = i / (n - 1)`, and `n >= 16`. Each stop is opaque RGBA8 `[r, g, b, a]`; the ramp's
+   * transparent-NaN case is not a stop (see `transparent_zero`). The app builds a legend gradient from these stops and
+   * never reimplements the ramp: one Turbo, in `core::colormap`, is the only definition. Carried per raster rather than
+   * by a one-time command so a legend can only ever describe the encoder that produced the pixels beside it.
+   */
   ramp_stops: [number, number, number, number][];
 }
 
@@ -106,11 +105,11 @@ export const MAX_RASTER_WIDTH = 2048;
 /** See {@link MAX_RASTER_WIDTH}. */
 export const MAX_RASTER_HEIGHT = 1024;
 
-/** One **window's** raster rather than a whole session's (C3 §3.6, ruling
- *  R217 item 4). C2 §5.3's spectrogram cell fetches one of these per selected
- *  window and facets them with `fx: "w"`: a `sessionId` argument can only ask
- *  for the whole session, so two selected laps would draw the same heatmap
- *  twice. Settle-bound only (C3 §4). */
+/**
+ * One **window's** raster rather than a whole session's (C3 §3.6). C2 §5.3's spectrogram cell fetches one of these per
+ * selected window and facets them with `fx: "w"`: a `sessionId` argument can only ask for the whole session, so two
+ * selected laps would draw the same heatmap twice. Settle-bound only (C3 §4).
+ */
 export async function fetchRasterV2(
   window: Window,
   channel: string,
@@ -123,9 +122,10 @@ export async function fetchRasterV2(
   return decodeRaster(buf);
 }
 
-/** One windowed raster's axis domains and colour scale, without its pixel
- *  bytes (C3 §3.6, ruling R217 item 4). Same arguments and same clamping as
- *  {@link fetchRasterV2}. */
+/**
+ * One windowed raster's axis domains and colour scale, without its pixel bytes (C3 §3.6). Same arguments and same
+ * clamping as {@link fetchRasterV2}.
+ */
 export async function fetchRasterMetaV2(
   window: Window,
   channel: string,
@@ -137,9 +137,10 @@ export async function fetchRasterMetaV2(
   return invoke<RasterMeta>("fetch_raster_meta_v2", { window, channel, kind, width, height, params });
 }
 
-/** `fetchFftV2`'s `averaging` argument (C3 §3.6, ruling R63 (3), R76). `"none"`
- *  requires the request's segmentation to produce exactly one segment —
- *  more is `invalid_argument` with `detail: { segments: n }`. */
+/**
+ * `fetchFftV2`'s `averaging` argument (C3 §3.6, ruling R63 (3)). `"none"` requires the request's segmentation to
+ * produce exactly one segment — more is `invalid_argument` with `detail: { segments: n }`.
+ */
 export type FftAveraging = "none" | "mean" | "median" | "max";
 
 /** Decoded `fetch_fft_v2` response (C3 §3.6): one channel's FFT spectrum. Bin
@@ -187,17 +188,14 @@ export function decodeFft(buf: ArrayBuffer): DecodedFft {
   return { sampleRateHz, magnitudes };
 }
 
-/** Fetches and decodes one channel's FFT spectrum over `window` (C3 §3.6,
- *  ruling R117). `window`'s
- *  span resolves the same way `evalWorkbookV2` resolves one: `{ kind:
- *  "session" }` takes the whole channel, `{ kind: "lap", lap_number: n }`
- *  selects that lap's recording-time window from `session.json`'s
- *  `laps[]` (ruling R83), and `{ kind: "range" }` makes an FFT over a
- *  dragged range expressible for the first time. Ruling R85's order
- *  stands: slice to the window first, then apply R76's guards
- *  (`"none"`-averaging exactly-one-segment; a window too short/degenerate
- *  to derive a sample rate) to the window's own samples. Settle-bound
- *  only, same rule as `fetchRasterV2`. */
+/**
+ * Fetches and decodes one channel's FFT spectrum over `window` (C3 §3.6). `window`'s span resolves the same way
+ * `evalWorkbookV2` resolves one: `{ kind: "session" }` takes the whole channel, `{ kind: "lap", lap_number: n }`
+ * selects that lap's recording-time window from `session.json`'s `laps[]`, and `{ kind: "range" }` makes an FFT over a
+ * dragged range expressible for the first time. Ruling R85's order stands: slice to the window first, then apply R76's
+ * guards (`"none"`-averaging exactly-one-segment; a window too short/degenerate to derive a sample rate) to the
+ * window's own samples. Settle-bound only, same rule as `fetchRasterV2`.
+ */
 export async function fetchFftV2(
   window: Window,
   channel: string,

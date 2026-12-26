@@ -3,10 +3,10 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { SessionDetail } from "./catalog";
 import type { Progress } from "./import";
 
-/** One file `scanFolder` found directly inside the scanned folder
- *  (C3 §3.3, ruling R191). Nothing is imported by the scan itself — the
- *  panel enqueues `importFile` per chosen row, so progress and errors stay
- *  per file. */
+/**
+ * One file `scanFolder` found directly inside the scanned folder (C3 §3.3). Nothing is imported by the scan itself —
+ * the panel enqueues `importFile` per chosen row, so progress and errors stay per file.
+ */
 export interface ScanEntry {
   /** Absolute path — the value handed back to `importFile`. */
   path: string;
@@ -17,19 +17,21 @@ export interface ScanEntry {
   /** Importer id by extension (`listImporters`' vocabulary), or `null` when
    *  no importer covers this file. */
   importer_id: string | null;
-  /** `null` = not checked; import de-duplicates by content hash regardless
-   *  (C3 §3.3, ruling R201 item 2). Always `null` from `scanFolder`, which
-   *  never hashes — deciding this for a folder of large files was minutes
-   *  of a frozen picker. `true` would mean "importing it again is a no-op". */
+  /**
+   * `null` = not checked; import de-duplicates by content hash regardless (C3 §3.3). Always `null` from `scanFolder`,
+   * which never hashes — deciding this for a folder of large files was minutes of a frozen picker. `true` would mean
+   * "importing it again is a no-op".
+   */
   already_imported: boolean | null;
   /** i64 UTC ms from a header peek where the format offers one (`0` =
    *  the header carries no clock value); `null` when there is no peek. */
   session_start_utc_ms: number | null;
 }
 
-/** One catalogued session whose `data.parquet` was written by a different
- *  importer version than the running build (C3 §3.3). Versions are SemVer
- *  strings (ruling R194 item 3). */
+/**
+ * One catalogued session whose `data.parquet` was written by a different importer version than the running build (C3
+ * §3.3). Versions are SemVer strings.
+ */
 export interface StaleSession {
   session_id: string;
   importer_id: string;
@@ -54,8 +56,7 @@ export interface ReimportReport {
   failed: ReimportFailure[];
 }
 
-/** One file sitting in `<data>/inbox/failed/` (C3 §3.3). Never retried
- *  automatically (ruling R191). */
+/** One file sitting in `<data>/inbox/failed/` (C3 §3.3). Never retried automatically. */
 export interface InboxFailure {
   file_name: string;
   /** The C3 §2 error shape recorded when the import failed. */
@@ -72,21 +73,21 @@ export interface InboxStatus {
   failed: InboxFailure[];
 }
 
-/** Writes a user-supplied wall-clock start for a session whose importer
- *  could not determine one (C3 §3.3, C1 §3.1/§6, ruling R194). Stored in
- *  `session.json` with `timestamp_source: "user"`; `data.parquet` is never
- *  touched, because it is a function of (blob, importer version) and never
- *  of a human. Resolves with the re-read `SessionDetail`, so the caller
- *  redraws from what was written rather than an echo. Explicit user action,
- *  never a hot path. */
+/**
+ * Writes a user-supplied wall-clock start for a session whose importer could not determine one (C3 §3.3, C1 §3.1/§6).
+ * Stored in `session.json` with `timestamp_source: "user"`; `data.parquet` is never touched, because it is a function
+ * of (blob, importer version) and never of a human. Resolves with the re-read `SessionDetail`, so the caller redraws
+ * from what was written rather than an echo. Explicit user action, never a hot path.
+ */
 export async function setSessionStart(sessionId: string, timestampUtcMs: number): Promise<SessionDetail> {
   return invoke<SessionDetail>("set_session_start", { sessionId, timestampUtcMs });
 }
 
-/** Lists importable files directly inside `path` (C3 §3.3, non-recursive).
- *  Returns from directory metadata plus a 4 KiB header peek per `.idl0` —
- *  nothing is hashed and no file body is read, so it is effectively instant
- *  however large the folder is (ruling R201 item 2). Desktop only. */
+/**
+ * Lists importable files directly inside `path` (C3 §3.3, non-recursive). Returns from directory metadata plus a 4 KiB
+ * header peek per `.idl0` — nothing is hashed and no file body is read, so it is effectively instant however large the
+ * folder is. Desktop only.
+ */
 export async function scanFolder(path: string): Promise<ScanEntry[]> {
   return invoke<ScanEntry[]>("scan_folder", { path });
 }

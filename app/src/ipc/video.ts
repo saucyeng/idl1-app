@@ -3,9 +3,8 @@ import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import type { Progress } from "./import";
 import type { IpcError } from "./workbook";
 
-// C3 §3.12 (video spec `2026-10-16-idl1-video-DRAFT.md`, step 1). Types are
-// core's `idl_rs::video` serialised as is; `VideoLink` is one C1 §6
-// `videos` entry. All five commands are `async` on the Rust side (R201).
+// C3 §3.12 (video spec `2026-10-16-idl1-video-DRAFT.md`, step 1). Types are core's `idl_rs::video` serialised as is;
+// `VideoLink` is one C1 §6 `videos` entry. All five commands are `async` on the Rust side.
 
 /** How a video's `offset_s` was set (C1 §6). Only `"manual"` is never
  *  overwritten automatically; `reestimateVideoOffset` is the one way to

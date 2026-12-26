@@ -1,9 +1,9 @@
-/** Cross-language wire golden check (ruling R236): `decodeTile` against
- *  `IDLT` v2 bytes the engine itself encoded — 1024 raw samples at tier 0
- *  (one bucket per sample) split across a 4-column tile, so every bucket
- *  and every column carries real data (no NaN/sentinel — `serde_json` has
- *  no JSON spelling for `NaN`, so the golden JSON sticks to finite values).
- *  See `golden/loadFixture.ts` and `crates/idl1-bridge/src/wire_golden.rs`. */
+/**
+ * Cross-language wire golden check: `decodeTile` against `IDLT` v2 bytes the engine itself encoded — 1024 raw samples
+ * at tier 0 (one bucket per sample) split across a 4-column tile, so every bucket and every column carries real data
+ * (no NaN/sentinel — `serde_json` has no JSON spelling for `NaN`, so the golden JSON sticks to finite values). See
+ * `golden/loadFixture.ts` and `crates/idl1-bridge/src/wire_golden.rs`.
+ */
 import { describe, expect, it } from "vitest";
 
 import { loadFixture } from "./golden/loadFixture";

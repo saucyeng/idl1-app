@@ -57,9 +57,10 @@ export interface SetTable {
   row_members: number[];
 }
 
-/** A value over the set computed over the members present on this device
- *  only (ruling Q3, 2026-10-28). `missing` names each member left out, so
- *  the UI can offer to fetch it. */
+/**
+ * A value over the set computed over the members present on this device only. `missing` names each member left out, so
+ * the UI can offer to fetch it.
+ */
 export interface SetWarning {
   /** The table concerned; `null` for the whole set. */
   cell_id: string | null;

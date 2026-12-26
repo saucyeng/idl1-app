@@ -1,13 +1,9 @@
 /**
- * `fetch_gps_trace_v2`'s app-side mirror and `IDLG` v1 decoder, plus
- * `fetch_gps_trace_meta` (C3 §3.5, ruling R217 item 1) — the map cell's two
- * halves: the projected trace as bytes, and the track underlay with the axis
- * domains as JSON.
+ * `fetch_gps_trace_v2`'s app-side mirror and `IDLG` v1 decoder, plus `fetch_gps_trace_meta` (C3 §3.5) — the map cell's
+ * two halves: the projected trace as bytes, and the track underlay with the axis domains as JSON.
  *
- * **Everything here is metres.** The engine projects into one local ENU frame
- * and no latitude crosses this boundary (C2 §5.3): the trace and the underlay
- * share one frame and origin, so the sandbox draws a plane and derives
- * nothing.
+ * **Everything here is metres.** The engine projects into one local ENU frame and no latitude crosses this boundary (C2
+ * §5.3): the trace and the underlay share one frame and origin, so the sandbox draws a plane and derives nothing.
  */
 import { invoke } from "@tauri-apps/api/core";
 

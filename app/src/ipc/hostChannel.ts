@@ -43,11 +43,11 @@ export interface DecodedHostChannel {
 }
 
 const MAGIC = "IDLH";
-/** IDLH version 2 (ruling R217 item 5): `axis_kind` occupies two of version
- *  1's eight reserved bytes, so every payload offset is unchanged. The engine
- *  emits 2 and nothing emits 1 any more, so 2 is the one accepted version --
- *  accepting 1 as well would mean reading its zeroed reserved bytes as
- *  `AxisKind.None` and silently losing the axis of every v1 payload. */
+/**
+ * IDLH version 2: `axis_kind` occupies two of version 1's eight reserved bytes, so every payload offset is unchanged.
+ * The engine emits 2 and nothing emits 1 any more, so 2 is the one accepted version -- accepting 1 as well would mean
+ * reading its zeroed reserved bytes as `AxisKind.None` and silently losing the axis of every v1 payload.
+ */
 const SUPPORTED_VERSION = 2;
 const HEADER_LEN = 24;
 const HAS_T_FLAG = 0x1;
