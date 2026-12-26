@@ -57,15 +57,16 @@ export function groupKeyOf(row: SessionRow): string {
   return row.groupKey;
 }
 
-/** Maps a session/lap row click's modifier keys to a `state/selection.ts`
- *  `SelectionModifier` — the app-wide convention this task establishes for
- *  every clickable selection row (session rows here, lap rows in
- *  `lapSelection.ts`): shift-click extends the selection (`"add"`),
- *  ctrl/cmd-click toggles just the clicked window on or off (`"toggle"`),
- *  a plain click replaces the whole selection with the clicked window
- *  (`"replace"`) — idl0-parity (R96: a plain click is still how a user
- *  gets back to "just this one" after building a multi-window selection). */
-export function modifierFromClick(e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): SelectionModifier {
+/** The keys held during a click; any React mouse or key event is one. */
+export interface ClickModifiers {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+}
+
+/** What a click on a session or lap row does to the selection: shift adds,
+ *  ctrl or cmd toggles, a plain click replaces it. */
+export function modifierFromClick(e: ClickModifiers): SelectionModifier {
   if (e.shiftKey) return "add";
   if (e.ctrlKey || e.metaKey) return "toggle";
   return "replace";
@@ -107,4 +108,25 @@ export function dropDeletedSessionWindows(
 ): { windows: SelectionWindow[]; droppedCount: number } {
   const kept = windows.filter((w) => existingSessionIds.has(w.sessionId));
   return { windows: kept, droppedCount: windows.length - kept.length };
+}
+
+/** The sessions of one date and venue. */
+export interface SessionGroup {
+  groupKey: string;
+  rows: SessionRow[];
+}
+
+/** `rows` in groups, in the order each group first appears. */
+export function groupSessionRows(rows: SessionRow[]): SessionGroup[] {
+  const groups = new Map<string, SessionRow[]>();
+  for (const row of rows) {
+    const key = groupKeyOf(row);
+    const existing = groups.get(key);
+    if (existing === undefined) {
+      groups.set(key, [row]);
+    } else {
+      existing.push(row);
+    }
+  }
+  return [...groups.entries()].map(([groupKey, groupRows]) => ({ groupKey, rows: groupRows }));
 }
