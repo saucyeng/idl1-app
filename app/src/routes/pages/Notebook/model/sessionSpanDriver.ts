@@ -1,27 +1,5 @@
-/**
- * Pure, unit-tested driver for resolving one selected {@link SelectedWindow}
- * into the `SessionDetail` and recorded session span (lead pre-ruling
- * 2026-09-05 #1, `runs/2026-09-05/lanes/l6/brief-task13b.md`) that
- * `model/jsCellBinding.ts`'s `bindingFor` needs. Follows the same shape as
- * `openEvalDriver.ts` (the tightened IPC-effects rule,
- * `runs/2026-09-05/lanes/l6/review-STANDING.md`): `Notebook/index.tsx`'s
- * effect depends only on data (a stable key derived from the window, never
- * the object identity) and calls this driver, which owns every branch and
- * dispatches typed actions instead of the effect body deciding anything
- * itself.
- *
- * Migrated from `sessionId: string | null` to `window: SelectedWindow |
- * null` (C1 §6.1, ruling R111/R115/R117) — this driver resolves one
- * window's `session_id` and reads `Span`/`colour` no further, so it is
- * **per-window**: a caller with several selected windows calls
- * `runSessionSpan` once per window (its own `isStale`/dispatch pair), not
- * once for "the selection". Only `session_id` is consulted here; the
- * window's `span`/`colour` are unrelated to resolving `SessionDetail` or
- * the session's *recorded* span (the whole-session duration used to size
- * `bindingForTime`'s `initialSpan`, unaffected by which lap/range is
- * selected — R123: computation and the initial viewport are session-wide,
- * only aggregation is window-scoped, and this driver produces neither).
- */
+/** Loads one selected window's session and the session's length. Never throws: every failure is
+ *  dispatched. */
 import type { DecodedTile } from "../../../../ipc/tiles";
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { Window as SelectedWindow } from "../../../../ipc/workbook";

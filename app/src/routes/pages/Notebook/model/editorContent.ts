@@ -1,22 +1,5 @@
-/**
- * Which editor content a cell kind gets: the Properties form (with the
- * code editor beside it) for a `js` cell, the code editor alone for every
- * other kind — because the Properties form only covers the `js` Plot-chart
- * subset (C2 §5.3).
- *
- * The decision alone, so it can be read and tested without mounting
- * anything, and so there is exactly **one** answer to it. Both consumers
- * ask this module rather than re-testing `kind` themselves:
- * `components/EditorPanes.tsx` renders the result, and
- * `Notebook/index.tsx` titles the narrow sheet from it.
- *
- * That sheet is where this matters most (ruling R185 item 1). R184 item 4
- * originally made tapping a `math` or `table` block on the paper view a
- * no-op, since there was no form to open; R185 amended it — every cell
- * kind is editable on a phone, and the kinds with no form get the code
- * editor, in the same `EditorPanes` every other placement mounts, never a
- * second editor built for the phone.
- */
+/** Which editor a kind of cell gets: the form beside the code for a `js` cell, the code alone for
+ *  others. */
 import type { CellKindToken } from "./cells";
 
 /** What an open cell's editor holds.

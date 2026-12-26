@@ -1,18 +1,4 @@
-/**
- * The toolbar's window chip (ruling R212 item 4: "window chip (session +
- * laps, always visible)") — the projection from `AppState.selection` to the
- * few characters the chip shows.
- *
- * Grouped by session, because that is how the chip reads: one session name,
- * then the laps taken from it. Lap-to-lap comparison (UI-DIRECTION-2
- * decision 46: "lap to lap will be the most common case") therefore renders
- * as one chip with several lap swatches, not as three chips repeating the
- * same session name.
- *
- * Pure and dependency-free of React and the DOM (`notebookColumns.ts`'s
- * pattern). It computes no number the sync model depends on — a chip's text
- * is pixels, and the selection it describes is owned by `state/selection.ts`.
- */
+/** The toolbar's window chip: what is selected, as one name per session followed by its laps. */
 
 import type { SessionDetail } from "../../../../ipc/catalog";
 import { windowKey, type SelectionWindow } from "../../../../state/selection";
@@ -71,13 +57,8 @@ export function sessionText(sessionId: string, detail: SessionDetail | null): st
   return named ?? sessionId.slice(0, 8);
 }
 
-/**
- * `windows` grouped by session, in first-appearance order, each group
- * keeping its windows in selection order.
- *
- * @param windows `AppState.selection`, unmodified.
- * @param detailsByWindow `Notebook/index.tsx`'s `sessionDetailsByWindow` — keyed by `windowKey`, `null` for a window whose detail has not landed.
- */
+/** `windows` by session, both in selection order. `detailsByWindow` is keyed by `windowKey`; null
+ *  until loaded. */
 export function windowChipGroups(windows: readonly SelectionWindow[], detailsByWindow: ReadonlyMap<string, SessionDetail | null>): WindowChipGroup[] {
   const groups: WindowChipGroup[] = [];
 

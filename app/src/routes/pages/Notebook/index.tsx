@@ -114,7 +114,6 @@ export default function NotebookPage() {
     <GraphCanvas
       {...statuses.graph}
       markdown={state.markdown}
-      windows={state.windows}
       onCommit={document.edit.document}
       onSelectCell={setSelectedCellId}
       colourCodeNodes={ui.graph_node_colour}

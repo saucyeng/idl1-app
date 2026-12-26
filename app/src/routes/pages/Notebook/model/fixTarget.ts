@@ -1,19 +1,5 @@
-/**
- * Decides which cell a chart's "Fix" button (decision 58,
- * `runs/2026-09-07/ui/UI-DIRECTION-2.md` §D) opens. R150's binding failures
- * already name *which* channel or definition failed to resolve — this
- * module is the one place that turns that name into a cell to select
- * (`Notebook/index.tsx`'s existing `selectedCellId` mechanism, which already
- * opens the properties column via R109's portal). Pure: no React, no DOM.
- *
- * Two cases exist. A cell whose *own* code failed (a sandbox `cellError`, a
- * malformed cell) is fixed by opening that same cell — there is nothing
- * else to point at. A cell whose *chart* is empty because it references a
- * definition whose own math cell errored (R150's amendment — a bare
- * identifier, a missing FFT key) is fixed by opening the definition's own
- * declaring cell, not the chart referencing it: that is where the actual
- * mistake lives.
- */
+/** Which cell a chart's "Fix" button opens: the chart itself, or the math cell of the definition
+ *  that failed, which is where the mistake is. */
 
 /** Resolves the cell id "Fix" should open. */
 export function fixTargetCellId(input: {

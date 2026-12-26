@@ -10,7 +10,7 @@ export interface ProseBlockProps {
   content: ProseBlockContent;
   /** Every inline `${…}` span's last-received `inlineResult.text`, by span id. A span with no entry yet shows its pending placeholder. */
   inlineResults: ReadonlyMap<string, string>;
-  /** Every inline `${…}` span's last-received `spanError.message`, by span id (R66 item 2). Checked before `inlineResults` — the two are kept mutually exclusive per id by `Notebook/index.tsx`'s callbacks. */
+  /** By span id; shown before any result. */
   spanErrors?: ReadonlyMap<string, string>;
   /**
    * Ruling R132: `null` with zero or one window selected (no marker,

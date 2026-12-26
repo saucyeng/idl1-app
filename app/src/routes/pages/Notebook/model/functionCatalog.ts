@@ -111,24 +111,8 @@ export interface FunctionCatalogMismatch {
   detail?: string;
 }
 
-/**
- * Compares this module's hand-transcribed `MATH_FUNCTIONS` (C2 §3.3,
- * transcribed by hand per that section's own assignment rule — see this
- * module's doc comment) against `list_math_builtins`'s wire catalog (C3
- * §3.4). Pure and total: never throws, returns `[]` when the two agree on
- * every name's presence and status. A caller (`Notebook/index.tsx`) runs
- * this once at notebook open and surfaces any non-empty result as a
- * warning, never a thrown error (CLAUDE.md §5: a transcription drift is
- * not a reason to block the editor) and never patches `MATH_FUNCTIONS`
- * from the remote list at runtime (this file's own transcription is the
- * one this lane's `CodePane`/`mathMode.ts` completion reads; silently
- * overwriting it from a live fetch would make completion depend on session
- * order rather than this committed file).
- *
- * @param local Defaults to `MATH_FUNCTIONS`; a parameter only so this
- *   function's tests can exercise it against small fixtures instead of the
- *   full 75-entry table.
- */
+/** Where the editor's own function list differs from the engine's. The list is never changed from
+ *  the answer, or completion would depend on when it arrived. */
 export function diffFunctionCatalog(
   remote: RemoteMathBuiltin[],
   local: CatalogEntry[] = MATH_FUNCTIONS

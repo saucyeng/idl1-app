@@ -1,10 +1,4 @@
-/**
- * Decides which workbook the Notebook opens, and which chrome it shows
- * (empty state, no picker, or a picker), from `list_workbooks`' own result
- * (L6 Task 21, R66 item 3). Pure: no IPC, no React — `Notebook/index.tsx`
- * renders what this returns and never re-decides which workbook to open or
- * whether an empty/picker state applies.
- */
+/** Which workbook the page opens, or that there is none. */
 
 /** The minimum of `WorkbookSummary` this module reads (structural, so a
  *  caller passes the real `ipc/catalog.ts` type unchanged). */

@@ -578,14 +578,6 @@ function proseToBlock(block: ProseBlockData): ReportProseBlock {
   return { kind: "prose", cellId: block.cellId, position: block.position, text: block.content.text };
 }
 
-/**
- * {@link buildReportDocument}'s parameters, as one options object rather
- * than seven positional ones (task R6 review finding — three same-shaped
- * `Map`s among them, `proseBlocks`/`chartChannelData` plus the implicit
- * per-index alignment of `evals`/`windows`; transposing two same-shaped
- * positional arguments is a silent bug that typechecks, and there is
- * exactly one caller, `Notebook/index.tsx`).
- */
 export interface BuildReportDocumentInput {
   cells: readonly ScannedCell[];
   /** The whole workbook source — the one place a `js` cell's own code text

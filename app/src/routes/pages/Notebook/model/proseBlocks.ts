@@ -1,18 +1,5 @@
-/**
- * Decides which prose blocks a document shows and what each one shows right
- * now (ledger R70, revised for host-side rendering by ledger R78,
- * `runs/2026-09-03/decisions.md`). Pure: no React, no DOM, no IPC import —
- * `Notebook/components/ProseBlock.tsx` renders what this module decides,
- * `Notebook/index.tsx` drives `evalInline` from {@link spansToEvaluate}.
- *
- * A cell's prose (C2 §2.4's `prose_before`/`prose_after`) has two possible
- * states here: **raw**, the document's own text verbatim, shown before that
- * cell's first `eval_workbook` result ever arrives; and **html**, Rust's
- * rendered `prose_before_html`/`prose_after_html` (C3 §3.4) once an output
- * entry exists. Rust is the sole parser (SPEC §26.1) — an output entry is
- * authoritative even when it says there is no prose the TS fence scan
- * (`model/cells.ts`) thought it saw.
- */
+/** The prose blocks of a document. Before a cell has a result its prose is shown as typed; after
+ *  that as the engine rendered it, even when the engine found none. */
 import type { CellOutput } from "../../../../ipc/workbook";
 import { decodeByteRange, type ScannedCell } from "./cells";
 
@@ -99,7 +86,7 @@ export function proseBlocksFor(
   return blocks;
 }
 
-/** Every span across every `html` block, in block order then within-block order — the exact list `Notebook/index.tsx` issues `evalInline` for. */
+/** Every `${…}` to evaluate, in document order. */
 export function spansToEvaluate(blocks: readonly ProseBlock[]): ProseSpanRef[] {
   const spans: ProseSpanRef[] = [];
   for (const block of blocks) {

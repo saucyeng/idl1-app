@@ -1,30 +1,6 @@
-/**
- * Which Notebook-toolbar groups fit on one row at a given width (ruling
- * R212 item 4). Isaac, 2026-09-11: the old toolbar was "two rows tall
- * despite not having tools all the way across, then the 'more' button just
- * makes it scrollable, ridiculous all around".
- *
- * The rules this module encodes, and nothing else:
- *
- * 1. **One row, never wrapping, never scrolling.** There is no width at
- *    which this function reports a second line — it reports a smaller row.
- * 2. **Labels drop before groups do.** The first thing tried when the
- *    labelled row does not fit is the same six groups with their 11 px text
- *    labels hidden; only if *that* still does not fit does a group leave
- *    the row (R212: "at the tightest width labels drop before groups do").
- * 3. **A group collapses whole**, never half of it, and always from the
- *    right ({@link TOOLBAR_COLLAPSE_ORDER}) — actions first, then the
- *    workbook/worksheet group, then the view register, then the column
- *    toggles.
- * 4. **The window chip and the transport never collapse** (R212). If even
- *    they do not fit, they stay and the row truncates its own text — a
- *    reader must always be able to see what is selected and hit play.
- *
- * Pure and dependency-free (`notebookColumns.ts`'s pattern): no `react`
- * import, no DOM, nothing vitest's `node` environment cannot resolve. The
- * caller measures the row with a `ResizeObserver` (R212: "measure with a
- * ResizeObserver on the row, not window width") and hands the width here.
- */
+/** Which notebook toolbar groups fit on one row, given the row's measured width. The row never
+ *  wraps or scrolls: labels go first, then whole groups, from the right. The window chip and the
+ *  playback controls always stay. */
 
 /**
  * The six ribbon groups, left to right (ruling R225 item 3, replacing

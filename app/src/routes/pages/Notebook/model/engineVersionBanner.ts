@@ -1,23 +1,5 @@
-/**
- * Decision 62 (`runs/2026-09-07/ui/UI-DIRECTION-2.md` §D): "An engine or
- * importer version change that will regenerate derived files is announced
- * by a dismissable banner on the workbook, not a toast or silence." Pure
- * decision logic only -- `Notebook/index.tsx` fetches the inputs
- * (`ipc/engine.ts`'s `fetchEngineVersion`, `SessionSummary.engine_version`
- * for each selected session, already exposed by `ipc/catalog.ts`'s
- * `listSessions`) and `components/VersionBanner.tsx` renders the result.
- *
- * **Engine only, not importer, in this pass.** `SessionSummary` records
- * the `importer_version` a session was produced with (C1 §4.3), but no C3
- * command exposes the engine's *current* importer version to compare it
- * against -- `ImporterInfo` (`ipc/import.ts`) carries an id/label/
- * extensions, no version. Detecting an importer-version change needs a
- * contract amendment (a new field on `ImporterInfo`, or a new command);
- * per the overnight rule ("a task needing a contract decision is skipped
- * and the reason recorded, not guessed"), this module only ever compares
- * `engine_version` and says nothing about importers. The half that is
- * knowable ships now rather than waiting on the whole decision.
- */
+/** Says when results came from another version of the engine. Importer versions aren't compared,
+ *  because no command reports the current one. */
 
 /** One selected session's own recorded engine version, and its display
  *  identity for the banner's copy. */
@@ -151,9 +133,6 @@ export function workbookVersionBanner(markdown: string | null, currentVersion: s
   return { evaluatedWith, currentVersion };
 }
 
-/** The banner's own sentence, in decision 62's wording. Built here rather
- *  than in the component so the copy is testable without rendering — the
- *  same split `theme/slotStates.ts` makes. */
 export function workbookVersionBannerMessage(banner: WorkbookVersionBanner): string {
   return `Evaluated with idl1 ${banner.evaluatedWith}; you are on ${banner.currentVersion}.`;
 }

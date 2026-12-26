@@ -1,18 +1,5 @@
-/**
- * Decision 63 (`runs/2026-09-07/ui/UI-DIRECTION-2.md`, section D): an inline
- * prose `${…}` span whose definition errored renders as an `--accent`
- * `⚠ name` marker — never the stale number the span last resolved to, and
- * never the raw "${expr} failed: message" text this app showed before this
- * task. The full failure message is available only on hover (the caller's
- * `title` attribute) — R153's rule applies here too: a marker that quietly
- * degrades to plain text on error would itself be a `catch` broadening a
- * specific failure into something that reads as ordinary prose.
- *
- * Pure text builder, mirroring `theme/slotStates.ts`'s separation of
- * message text from the caller's own styling — `ProseBlock.tsx` applies the
- * `--accent` colour and the `title` attribute; this module only decides the
- * two strings.
- */
+/** What a failed `${…}` in prose shows: a marker naming it, never the last number, with the reason
+ *  on hover. */
 
 /** What a failed `${…}` span shows in place of its value. */
 export interface ProseSpanErrorMarker {

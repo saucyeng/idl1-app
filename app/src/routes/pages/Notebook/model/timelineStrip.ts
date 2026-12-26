@@ -55,20 +55,7 @@ export interface StripLane {
   windowSpan: AbsoluteSpan | null;
 }
 
-/**
- * Builds one {@link StripLane} per entry of `windows`, in list order,
- * skipping any window whose own session span hasn't resolved yet --
- * exactly `resolveWindowSpan`'s own "excluded, not treated as whole
- * session" rule (this module's own no-sentinel requirement), applied to
- * the *lane* rather than the cursor/viewport. `detailsByWindow`/
- * `spanUsByWindow` are `Notebook/index.tsx`'s own existing per-window maps
- * (`sessionDetailsByWindow`/`sessionSpanUsByWindow`) -- no new state.
- *
- * `windowSpanFor` (not a second, hand-rolled resolution) supplies each
- * lane's `windowSpan` -- ruling R138's own lesson, "resolved" gets one
- * definition shared by every consumer, applied here rather than
- * re-derived a third time.
- */
+/** A lane per window, in selection order; none for a window whose session's length isn't known yet. */
 export function stripLanesFor(
   windows: readonly SelectionWindow[],
   detailsByWindow: ReadonlyMap<string, SessionDetail | null>,
@@ -232,24 +219,8 @@ export interface BracketPx {
   endPx: number;
 }
 
-/**
- * `lane`'s viewport bracket, re-basing the worksheet's shared viewport
- * (`viewport`, an `AbsoluteSpan` in the *primary* window's own coordinate
- * frame -- `model/sharedViewport.ts`'s `SharedViewport`) onto `lane`'s own
- * window via {@link mapViewportToWindow} -- the exact same re-basing
- * `channelBindDriver.ts` applies per fetch, so the bracket the strip draws
- * and the data the charts actually fetch can never disagree (no second,
- * independently-spelled offset calculation).
- *
- * `primaryStartUs` is the primary (first) selected window's own resolved
- * `windowSpan.startUs` -- the frame every other window's mapped span is
- * re-based from (R131 Q2), matching `mapViewportToWindow`'s own parameter.
- *
- * `null` when `lane.windowSpan` hasn't resolved, or the mapped viewport has
- * no overlap with `lane`'s own window at all (`mapViewportToWindow`'s own
- * "absent, not zero-width" rule) -- the caller draws no bracket on this
- * lane, never one collapsed to a point.
- */
+/** The charts' view as it falls in this lane's window, mapped just as their data is; null when it
+ *  falls outside. */
 export function bracketForLane(lane: StripLane, stripWidthPx: number, viewport: AbsoluteSpan, primaryStartUs: number): BracketPx | null {
   if (lane.windowSpan === null) return null;
   const mapped = mapViewportToWindow(viewport, primaryStartUs, lane.windowSpan);

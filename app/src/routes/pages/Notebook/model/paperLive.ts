@@ -1,24 +1,5 @@
-/**
- * What the paper view should show right now (ruling R184, L9-PAPER-PLAN
- * task 5). Paper is **live** where the printed report is one-shot: the
- * report is built once, on a button press, from an evaluation the user
- * waited for, while paper is rebuilt as the workbook re-evaluates
- * underneath it. That difference is the whole of this module.
- *
- * The failure it exists to prevent: a phone that blanks its content, or
- * flashes half a document, every time an edit or a new lap selection
- * restarts evaluation. `buildReportDocument` is total — handed a
- * mid-evaluation state it happily returns a document in which the pending
- * windows are absences — so nothing *errors*; the reader simply watches
- * their laps disappear and come back. Paper instead keeps the last good
- * document on screen until a complete one is ready, which is what
- * "keep-last" below means.
- *
- * Pure decision logic, deliberately not a hook: `Notebook/index.tsx`
- * gathers the counts (it owns the per-window eval map and the generation
- * counter) and this module decides, so the rule is testable with no React
- * and no DOM.
- */
+/** What a phone's report shows while the workbook is evaluated again: the last complete one, until
+ *  a new one is complete. Otherwise laps would vanish and come back on every edit. */
 
 /** What the caller should do with paper this render.
  *

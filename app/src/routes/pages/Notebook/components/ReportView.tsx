@@ -3,13 +3,8 @@ import type { ReportDocument } from "../model/report/document";
 import { buildPrintPalette } from "../model/report/printPalette";
 import { ReportBlockView } from "./reportBlocks";
 
-/** Props for {@link ReportView}. `onReady`, when supplied, fires exactly
- *  once per `document` — immediately for a chart-free report, or once
- *  every `chartSlot` block has settled (rendered or failed) for one that
- *  has charts (task R6). `Notebook/index.tsx`'s print effect waits for
- *  this rather than firing on a fixed next frame, since `renderChart`'s
- *  dynamic `import()` makes chart rendering asynchronous — "the DOM has
- *  committed" is no longer the same moment as "every chart has painted". */
+/** `onReady` fires once per document, when every chart has been drawn or has failed. Printing waits
+ *  for it. */
 export interface ReportViewProps {
   document: ReportDocument;
   onReady?: () => void;

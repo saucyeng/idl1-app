@@ -1,18 +1,5 @@
-/**
- * One cell's displayed title, and the precedence between the two things
- * that can name it (C2 §5.3's `title` option, added 2026-09-11; R216's
- * centred title row, `components/CellFrame.tsx`'s `title` prop).
- *
- * Before this module, a chart could only be titled by the cell's
- * `# label:` line — which a `js` body cannot even carry, since `#` is not a
- * comment there (`graph/cellDisplayName.ts`'s `cellLabelFromBody` returns
- * `null` for one). C2 §5.3 now has a `title` field, so a chart cell can
- * name itself in the one place the rest of its picture is already stated.
- *
- * Pure: no React, no DOM, no IPC. The rule lives here rather than inline at
- * `Notebook/index.tsx`'s call site so the graph card, the report and the
- * notebook cannot disagree about what a cell is called.
- */
+/** What a cell is called: a chart's own `title`, else the cell's `# label:` line, which a `js` body
+ *  can't have. */
 import { parse } from "../plotForm/parse";
 import { cellLabelFromBody } from "../graph/cellDisplayName";
 

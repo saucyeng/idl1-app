@@ -3,21 +3,9 @@ import type { Extension } from "@codemirror/state";
 
 import type { MathBuiltinDto } from "../../../../ipc/workbook";
 
-/**
- * The editor's builtin help (ruling R222 item 2): hovering a builtin's name
- * in a `math` cell shows its catalog entry — signature, unit rule, one-line
- * description — and `F1` opens the same entry in the Docs panel.
- *
- * The entries come from `list_math_builtins`, which `Notebook/index.tsx`
- * already fetches once at notebook open for its own catalog self-check.
- * They are published here rather than threaded through props because the
- * reader is a CodeMirror extension built once per `EditorView`, not a React
- * subtree — the same reason `docsPanelStore.ts` is a module store.
- *
- * Empty until that fetch lands. A hover before then shows nothing, which is
- * the correct degradation: an empty tooltip is better than a wrong one, and
- * the fetch resolves in the first frames after the notebook opens.
- */
+/** The engine's entry for each built-in function, shown on hover and by F1. Kept here because the
+ *  reader is an editor extension, not a component. Until the entries arrive, hovering shows
+ *  nothing. */
 
 /** What one hover renders, narrowed from `MathBuiltinDto`. */
 export interface BuiltinDoc {

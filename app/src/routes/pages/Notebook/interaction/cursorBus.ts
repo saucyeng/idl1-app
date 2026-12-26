@@ -1,26 +1,6 @@
-/**
- * Pure, dependency-free publish/subscribe holder for the worksheet's shared
- * cursor (direction-2 decision 51: the cursor follows the pointer across
- * every chart; a click pins it). Plan `runs/2026-09-08/w32-time-plan.md`
- * §2.2/Task 1, ruling R134 item 8's headline finding: the sandbox is never
- * on the pointer path (the iframe is `pointer-events: none`,
- * `ChartCell.tsx:265`), so cross-chart cursor propagation is a host-realm
- * concern end to end, and it must not go through React `setState` at
- * pointer rate — up to 120 Hz on a high-rate mouse would re-render
- * `Notebook/index.tsx` and every mounted `ChartCell` on every pointer move.
- *
- * One instance per worksheet, created in `Notebook/index.tsx` and handed
- * down by ref/context, never by React state. Subscribers (a `ChartCell`'s
- * cursor-line element, the future cursor value card) apply the new state to
- * the DOM imperatively (`el.style.transform = …`, `el.hidden = …`) instead
- * of re-rendering. `pin`/`unpin` still land in React state at the caller —
- * see this module's own doc note below — because pinning is a settle-grade
- * event (it seeds the R62 readout, the context menu's `hasCursor` and
- * playback), not an interaction-rate one.
- *
- * No React, no DOM, no timers — a plain closure over a mutable state object
- * and a subscriber list.
- */
+/** The hovered instant, shared by every chart. It bypasses React: the pointer can move 120 times a
+ *  second, and each move would render every chart. Subscribers move their own line. A pinned cursor
+ *  is React state too, because the readout and playback depend on it. */
 
 /**
  * The worksheet's shared cursor, at a point in time. `tUs` is an **elapsed

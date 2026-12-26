@@ -1,23 +1,4 @@
-/**
- * Per-cell evaluation status, Jupyter-style (ruling R210, widened by ruling
- * R250). Each notebook cell reports its own state and lands its own result;
- * the notebook never shows one page-level spinner standing in for all of
- * them, and — R250 — never shows a cell with no state at all.
- *
- * Isaac, 2026-09-20: "right now it's kind of just blank charts and i dont
- * know what's going on ... i'm only seeing it green after it's calculated,
- * not the progress before." The five states this module used to hold could
- * not say what a cell was waiting *for*: the decode fraction reached the
- * frame as a separate prop and only changed the glyph's shape, an upstream
- * failure was invisible, and a cell with no output yet rendered a one-line
- * ellipsis with a 12 px spinner in its corner. The nine states below are
- * the vocabulary the frame and the maths map both draw from.
- *
- * Pure: the caller (`Notebook/index.tsx`) reads the signals this module's
- * inputs describe out of `model/workbookState.ts`, `state/decodeProgress.ts`
- * and `model/blockedCells.ts`, and hands the answer to
- * `components/CellFrame.tsx`, which renders it and nothing else.
- */
+/** What a cell is doing, in the words that its frame and the maths graph both use. */
 import type { BlockedBy } from "./blockedCells";
 
 /**
@@ -77,12 +58,7 @@ export const CELL_STATUSES: readonly CellStatus[] = [
 
 /** The signals one cell's {@link cellStatus} is decided from. */
 export interface CellStatusInputs {
-  /**
-   * Whether a result for this cell has landed from any evaluation
-   * (`Notebook/index.tsx`'s `primaryOutputs.has(cellId)`). `false` means
-   * this cell has never produced output — a freshly opened workbook before
-   * its first `eval_workbook` round trip, or a cell added since.
-   */
+  /** False for a cell that has never had a result. */
   hasOutput: boolean;
   /**
    * Whether the landed result predates the document's latest edit —
@@ -96,25 +72,9 @@ export interface CellStatusInputs {
    * would pin every edited cell to `"queued"` for the rest of the session.
    */
   stale: boolean;
-  /**
-   * Whether an `eval_workbook` round trip is in flight right now
-   * (`Notebook/index.tsx`'s in-flight count). The evaluator runs the whole
-   * workbook per call rather than one cell at a time, so this is a
-   * document-level signal — what makes the status per-cell is that only a
-   * cell actually waiting on a result (`hasOutput === false` or `stale`)
-   * reads it as `"evaluating"`; a cell whose result is already current
-   * stays `"done"` while its neighbours re-run.
-   *
-   * It narrows to this cell's own evaluation once the C3 §3.4 progress
-   * `Channel` lands (the R250 spec's §4); nothing else about this module
-   * changes when it does.
-   */
+  /** The engine evaluates the whole workbook at once, so this is true for all cells; only one
+   *  without a current result then reads as evaluating. */
   evalInFlight: boolean;
-  /**
-   * Whether the current result for this cell is an error — a sandbox
-   * render error, a failed FFT fetch, or a `CellOutput` carrying errors
-   * (`Notebook/index.tsx`'s `cellErrorMessage` is the matching message).
-   */
   hasError: boolean;
   /**
    * How far through its channel decodes this cell is, `[0, 1]`, or `null`

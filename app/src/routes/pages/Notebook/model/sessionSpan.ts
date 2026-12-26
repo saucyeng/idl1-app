@@ -1,13 +1,5 @@
-/**
- * Pure helper for the session-span fallback named in lead pre-ruling
- * 2026-09-05 #1 (`runs/2026-09-05/lanes/l6/brief-task13b.md`): when
- * `SessionSummary.duration_ms` is `null`, fall back to the recorded span
- * of a channel's coarsest tile (`MAX_TIER`, tile index 0) -- data the
- * engine produced, never `sample_count / nominal_rate_hz` recomputed in
- * TypeScript (CLAUDE.md section 2: that division is "physics of the
- * bike", `core`'s job, not this lane's). No IPC, no DOM -- the caller
- * (`Notebook/index.tsx`) fetches the tile; this module only reads it.
- */
+/** A session's length from its coarsest tile, for a session whose summary has none. Never the
+ *  sample count over the rate, which isn't how the samples were timed. */
 import { COLUMN_T_US_EMPTY, type DecodedTile } from "../../../../ipc/tiles";
 
 /**
