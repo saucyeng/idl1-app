@@ -12,11 +12,9 @@ export interface AddVideosOutcome {
 }
 
 /**
- * "Add video" (video spec §4.1): pick one or more MP4s and link each to
- * `sessionId` (C3 §3.12 `link_video`, which copies the file, never moves
- * it). Shared by the Data tab's session pane and the empty video cell.
- * `onBusy` gets each file's progress line, then `null`. Resolves `null`
- * when the picker was cancelled.
+ * "Add video": pick one or more MP4s and link each to `sessionId` (C3 §3.12 `link_video`, which copies the file, never
+ * moves it). Shared by the Data tab's session pane and the empty video cell. `onBusy` gets each file's progress line,
+ * then `null`. Resolves `null` when the picker was cancelled.
  */
 export async function pickAndLinkVideos(sessionId: string, onBusy: (text: string | null) => void): Promise<AddVideosOutcome | null> {
   let picked: string | string[] | null;
