@@ -1,7 +1,7 @@
 //! `IDLM` v1: a simulation's result over IPC (C3 §3.15; whole-bike sim loop
-//! spec §6, D1). One layout for every component the simulator grows
-//! (drivetrain now; suspension, tyres, rider later): a new component adds
-//! tracks, not a version.
+//! spec §6). One layout for every component the simulator grows (drivetrain
+//! now; suspension, tyres, rider later): a new component adds tracks, not a
+//! version.
 //!
 //! Bytes, little-endian: `"IDLM"`, `u32` version (1), `u32` header length,
 //! the header (UTF-8 JSON), zero padding to a multiple of 4, then `f32`

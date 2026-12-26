@@ -40,8 +40,7 @@ pub struct Identity {
 ///
 /// A present-but-corrupt or otherwise unreadable file is a typed
 /// [`TransportError`], **never** a silently minted replacement — a fresh id
-/// here would orphan every peer this instance is already paired with (this
-/// task's "Critical behaviour").
+/// here would orphan every peer this instance is already paired with.
 pub fn load_or_create(identity_path: &Path, hostname: Option<&str>) -> Result<Identity, TransportError> {
     match std::fs::read(identity_path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {

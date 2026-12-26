@@ -603,8 +603,8 @@ pub fn encode_run(r: &DynResult, bike: &SimBike, frame: &PhotoFrame, input: &Bum
 }
 
 /// Riding over bumps instead of prescribing the travel (whole-bike sim spec
-/// §9, stride 3): the bike whose springs ride, and the bumps' shape. The
-/// bump train gives the speed, count, spacing and lead.
+/// §9): the bike whose springs ride, and the bumps' shape. The bump train
+/// gives the speed, count, spacing and lead.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RideRequest {
     /// The bike whose parameters (masses, shock, pressures, clicks, tyre) ride.

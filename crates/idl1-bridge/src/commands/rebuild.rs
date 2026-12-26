@@ -1,6 +1,6 @@
 //! Rebuilding the catalog in the background (C3 §3.2): a [`Job`] over
 //! `idl_library::catalog`. The new catalog replaces the old one at the very
-//! end, so readers keep the old one until then and nothing has to wait.
+//! end, so readers never wait.
 
 use tauri::Manager;
 

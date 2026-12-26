@@ -1,35 +1,31 @@
-//! `IDLH` v2 binary wire encoder (C3 §3.4, ruling R59 Q3(a)'s 24-byte
-//! padded header) for a [`HostChannel`] crossing Tauri IPC as raw bytes —
-//! the byte-path half of the host-channel story; a `HostChannelRef`-shaped
-//! JSON marker stays the light "does a value exist" half. The value shapes
-//! ([`HostChannel`], [`HostChannelView`], [`AxisKind`]) are the engine's
-//! (`idl_rs::workbook::v3`); only the byte layout lives here.
+//! `IDLH` v2 binary wire encoder (C3 §3.4) for a [`HostChannel`] crossing
+//! Tauri IPC as raw bytes (a `HostChannelRef` JSON marker only says a value
+//! exists). The value shapes ([`HostChannel`], [`HostChannelView`],
+//! [`AxisKind`]) are the engine's (`idl_rs::workbook::v3`); only the byte
+//! layout lives here.
 
 use idl_rs::workbook::v3::{AxisKind, HostChannel, HostChannelView};
 
 /// Magic bytes identifying an `IDLH` payload (C3 §3.4).
 const MAGIC: &[u8; 4] = b"IDLH";
 
-/// The `IDLH` wire format's version number (C3 §3.4). **Version 2** since
-/// 2026-09-11: `axis_kind` occupies the first two of version 1's eight
-/// reserved bytes, so the header is still 24 bytes and every payload offset is
-/// unchanged — a version-1 reader handed these bytes reads the same samples at
-/// the same places.
+/// The `IDLH` wire format's version number (C3 §3.4). Version 2 put
+/// `axis_kind` in the first two of version 1's eight reserved bytes, so a
+/// version-1 reader still finds the same samples at the same offsets.
 const VERSION: u16 = 2;
 
 /// `flags` bit 0: the payload carries a non-empty `t` (recorded axis).
 const FLAG_HAS_T: u16 = 1;
 
-/// Encodes `hc`, decimated to at most `budget` points, as `IDLH` v1 bytes
-/// (C3 §3.4, ruling R59 Q3(a)'s 24-byte padded header). Little-endian
-/// throughout: `magic` (4 bytes, ASCII "IDLH") at offset 0, `version`
-/// (`u16`, `1`) at offset 4, `flags` (`u16`, bit 0 = `has_t`) at offset 6,
-/// `length` (`u32`, number of `f64` in `v`) at offset 8, `t_length` (`u32`,
-/// number of `f64` in `t`) at offset 12, `axis_kind` (`u16`, offset 16 — what
-/// the `t` values measure) and a 6-byte zero-filled `reserved` at offset 18,
-/// padding the header to 24 bytes so both payload arrays start on an 8-byte
-/// boundary. Then `t` as `t_length` times `f64` (seconds) at
-/// offset 24, then `v` as `length` times `f64` at offset `24 + t_length*8`.
+/// Encodes `hc`, decimated to at most `budget` points, as `IDLH` v2 bytes (C3
+/// §3.4). Little-endian throughout: `magic` (4 bytes, ASCII "IDLH") at offset
+/// 0, `version` (`u16`, `2`) at offset 4, `flags` (`u16`, bit 0 = `has_t`) at
+/// offset 6, `length` (`u32`, number of `f64` in `v`) at offset 8, `t_length`
+/// (`u32`, number of `f64` in `t`) at offset 12, `axis_kind` (`u16`, offset 16
+/// — what the `t` values measure) and a 6-byte zero-filled `reserved` at
+/// offset 18, padding the header to 24 bytes so both payload arrays start on
+/// an 8-byte boundary. Then `t` as `t_length` times `f64` (seconds) at offset
+/// 24, then `v` as `length` times `f64` at offset `24 + t_length*8`.
 ///
 /// Decimation (C3 §3.4) is a min/max envelope chosen by [`envelope_indices`]: `budget /
 /// 2` equal time buckets, each sending its lowest and its highest sample as two ordinary

@@ -47,8 +47,7 @@ impl From<&idl_rs::import::ImporterInfo> for ImporterInfo {
 /// C3 §3.3 `import_file`'s return: wraps the catalog row with the importer's
 /// own recovered warnings (a dropped duplicate GPX timestamp, a `.idl0`
 /// truncation recovery) — a `SessionSummary` alone (a fixed catalog-row shape)
-/// has no field to carry a per-import advisory, and dropping one would violate
-/// CLAUDE.md §5.
+/// has no field to carry a per-import advisory.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ImportOutcome {
     /// The freshly-imported session's catalog row.
@@ -59,10 +58,10 @@ pub struct ImportOutcome {
 }
 
 /// Transport-agnostic core of `list_importers` (C3 §3.3): the `"idl0"` row
-/// (`idl_rs::import::importers()` deliberately excludes it, R51 Q1/Q2 —
-/// `.idl0` has its own entry point outside that registry's scope) plus every
-/// row `idl_rs::import::importers()` enumerates, with extensions
-/// dot-prefixed for the wire.
+/// (`idl_rs::import::importers()` deliberately excludes it — `.idl0` has its
+/// own entry point outside that registry's scope) plus every row
+/// `idl_rs::import::importers()` enumerates, with extensions dot-prefixed for
+/// the wire.
 fn list_importers_via() -> Vec<ImporterInfo> {
     let mut out = vec![
         ImporterInfo { id: "idl0".to_string(), label: "IDL0 log".to_string(), extensions: vec![".idl0".to_string()] },
@@ -135,10 +134,9 @@ pub const IMPORT_WORKER_FLAG: &str = "--idl1-import-worker";
 pub enum ImportRunner {
     /// In this process (tests, and phones, which cannot start one).
     InProcess,
-    /// In a child: this executable started with [`IMPORT_WORKER_FLAG`]. An
-    /// import that runs out of memory then ends the child, not the app
-    /// (Rust aborts a process whose allocation fails; 2026-11-22 the app was
-    /// killed twice importing a 271 MB log on a machine short of memory).
+    /// In a child: this executable started with [`IMPORT_WORKER_FLAG`]. Rust
+    /// aborts a process whose allocation fails, so an import that runs out of
+    /// memory ends the child, not the app.
     Worker(std::path::PathBuf),
 }
 
@@ -171,8 +169,8 @@ pub(crate) fn decode_stored_log(runner: &ImportRunner, data_dir: &Path, session_
 }
 
 /// An import's heap peak, bytes, for a log of `file_len` bytes: about 8×
-/// (measured 2026-11-22: a 271 MB `.idl1` reached 1.96 GB before the
-/// allocation failed, 7.2×).
+/// (measured: a 271 MB `.idl1` reached 1.96 GB before the allocation failed,
+/// 7.2×).
 pub fn import_peak_estimate(file_len: u64) -> u64 {
     file_len.saturating_mul(8)
 }
@@ -264,8 +262,8 @@ fn import_file_with(
     on_progress("reading");
     // Sized before anything is read. An import's heap peak is the parsed
     // `Session` plus one channel's Arrow column plus the encoded output — the
-    // raw log itself is a memory map, not heap, since R203.3 — so twice the
-    // file size is a conservative ceiling for it.
+    // raw log itself is a memory map, not heap — so twice the file size is a
+    // conservative ceiling for it.
     let file_len = std::fs::metadata(path)
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
@@ -329,7 +327,7 @@ pub fn import_file(
     // A re-import under an existing `session_id` rewrites that session's
     // `data.parquet`, so any channel decoded from the old one is stale.
     // Harmless on a first import — nothing is resident under a session id that
-    // did not exist a moment ago.
+    // is new.
     cache.invalidate_session(&outcome.session.session_id);
     Ok(outcome)
 }
@@ -614,7 +612,7 @@ mod tests {
     fn import_file_via_unrecognised_extension_with_no_forced_id_is_invalid_argument() {
         // Arrange — `UnknownExtension` (core's own registry has no `.xyz`
         // importer) maps to the cross-cutting `InvalidArgument`, not a new
-        // `IpcErrorKind` (L2's own brief-task6 anticipated this mapping).
+        // `IpcErrorKind`.
         let data_root = temp_root();
         let path = temp_file("mystery.xyz", b"anything");
 

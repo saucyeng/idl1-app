@@ -1,23 +1,18 @@
 //! Binary tile encoder for the chart-tile IPC endpoint (C3 §3.5, v2 layout).
 //! Three little-endian regions after a fixed 32-byte header: a **sample
 //! region** (`decimate_channel`'s bucket min/max pairs), a **column region**
-//! (coarser per-pixel-column min/max/mean, so hover reads never need IPC —
-//! design §6), and a **column time region** (each column's first-sample
-//! `t_us`, exact — never synthesized from `nominal_rate_hz`; C1 §2/§3.1, "time
-//! is recorded, not assumed").
+//! (coarser per-pixel-column min/max/mean, so hover reads never need IPC ),
+//! and a **column time region** (each column's first-sample `t_us`, exact —
+//! never synthesized from `nominal_rate_hz`; C1 §3.1).
 
 use crate::chart_decimation::{column_stats, column_times_us, decimate_channel};
 
 /// Encodes one chart tile as C3 §3.5's v2 binary layout.
 ///
-/// Takes an already-materialized `(samples, t_us)` window — this is the
-/// **reference encoder**, used by tests and any caller that already holds a
-/// materialized slice. It does **not** replace
-/// `SessionHandle::decimate_tile`, which remains the non-materializing
-/// production path for a channel's sample region (master design's "no f64
-/// window is ever materialized" principle, `handle.rs`). Extending that
-/// non-materializing approach to the column and column-time regions is a
-/// recorded deferral, not built this task.
+/// Takes an already-materialized `(samples, t_us)` window: the **reference
+/// encoder**, for tests and callers that hold a slice.
+/// `SessionHandle::decimate_tile` is the non-materializing production path for
+/// a channel's sample region.
 ///
 /// `samples.len() == t_us.len()` is the caller's invariant — every sample
 /// carries a recorded time (C1 §2).
@@ -80,7 +75,8 @@ mod tests {
     use crate::chart_decimation::TILE_SIZE_BUCKETS;
 
     /// Reads the header and all three regions of `bytes` back into their
-    /// component values — the in-test decoder mirroring what L5/TS will do.
+    /// component values — the in-test decoder mirroring the TypeScript
+    /// decoder.
     fn decode(bytes: &[u8]) -> (u16, u16, u32, u32, u32, Vec<(f32, f32)>, Vec<(f32, f32, f32)>, Vec<i64>) {
         let version = u16::from_le_bytes(bytes[4..6].try_into().unwrap());
         let tier = u16::from_le_bytes(bytes[6..8].try_into().unwrap());

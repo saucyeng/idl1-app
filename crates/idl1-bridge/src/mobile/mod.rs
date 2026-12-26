@@ -1,7 +1,6 @@
-//! Android glue over the Kotlin `DevicePlugin` (SPEC §14b.1–2): the plugin
-//! handle, one typed call helper, and the plugin-backed transports. The
-//! Kotlin side is a sensor/actuator only; every policy decision is here or
-//! in `idl1-transport`.
+//! Android glue over the Kotlin `DevicePlugin`: the plugin handle, one typed
+//! call helper, and the plugin-backed transports. The Kotlin side is a
+//! sensor/actuator only; every policy decision is here or in `idl1-transport`.
 
 pub mod ble;
 pub mod wifi;

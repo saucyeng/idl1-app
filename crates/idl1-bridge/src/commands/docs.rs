@@ -1,5 +1,5 @@
 //! Docs and agent group (C3 §3.10): `read_workbook_reference`,
-//! `read_cli_reference` and `open_agent_terminal` (ruling R222 items 1–3).
+//! `read_cli_reference` and `open_agent_terminal`.
 //!
 //! Both sit in §3.10 beside `get_settings`/`get_data_dir` for the same
 //! reason those do: neither is a catalog row, an import, a workbook, a
@@ -27,11 +27,10 @@ pub const CLI_REFERENCE_RESOURCE: &str = "CLI-REFERENCE.md";
 
 /// C3 §3.10 `read_workbook_reference() -> string`.
 ///
-/// Returns the bundled `WORKBOOK-REFERENCE.md` as Markdown, for the help
-/// panel to render. Read from disk on every call rather than cached: the
-/// panel opens on a keystroke, the file is tens of kilobytes, and a cache
-/// would only matter if this were on the interaction path — it is not
-/// (R201: `async`, off the main thread).
+/// Returns the bundled `WORKBOOK-REFERENCE.md` as Markdown, for the help panel
+/// to render. Read from disk on every call rather than cached: the panel opens
+/// on a keystroke, the file is tens of kilobytes, and a cache would only
+/// matter if this were on the interaction path — it is not.
 ///
 /// Errors: `not_found` (the resource is missing from the bundle — a
 /// packaging fault, reported rather than papered over with an empty
@@ -171,10 +170,8 @@ fn check_context(context: &AgentContextArg) -> Result<(), IpcError> {
 
 /// The configured agent command, validated the same way.
 ///
-/// A bare program name or an absolute path; never a shell line. The point
-/// of the constraint is that the allowlist ruling R222 item 3 asks for is
-/// meaningful: exactly one program is ever spawned, and it is the one the
-/// user named in Settings.
+/// A bare program name or an absolute path; never a shell line, so exactly one
+/// program is ever spawned: the one the user named in Settings.
 fn check_agent_command(command: &str) -> Result<(), IpcError> {
     let trimmed = command.trim();
     if trimmed.is_empty() {
@@ -237,12 +234,9 @@ pub struct TerminalInvocation {
 /// which is why every value reaching it — the data root included — is
 /// shell-quoted rather than spliced raw.
 ///
-/// **macOS and Linux are untested** (ruling R222 item 3 says to document
-/// them as such). The macOS path drives Terminal.app through `osascript`;
-/// the Linux path calls `x-terminal-emulator`, the Debian alternatives
-/// name, which is absent on distributions that do not use it. Neither has
-/// been run on real hardware by this lane; both are written to be obvious
-/// to fix rather than clever.
+/// **macOS and Linux are untested.** The macOS path drives Terminal.app
+/// through `osascript`; the Linux path calls `x-terminal-emulator`, the Debian
+/// alternatives name, which is absent on distributions that do not use it.
 ///
 /// `wt_exe_present` is passed rather than probed so the decision is
 /// testable on any machine.
@@ -345,10 +339,9 @@ pub fn open_agent_terminal<R: tauri::Runtime>(
     let invocation = plan_agent_terminal(&data_dir.0, &settings.agent_command, &context)?;
 
     // The shell plugin's **Rust** API, not its JS one: the webview is never
-    // granted a shell permission at all (see `app/src-tauri/capabilities`),
-    // so the allowlist ruling R222 item 3 asks for is exact — this call
-    // site is the only way a process is ever spawned, and it spawns the one
-    // program Settings names.
+    // granted a shell permission (see `app/src-tauri/capabilities`). This call
+    // site is the only way a process is spawned, and it spawns the one program
+    // Settings names.
     use tauri_plugin_shell::ShellExt;
     app.shell()
         .command(&invocation.program)

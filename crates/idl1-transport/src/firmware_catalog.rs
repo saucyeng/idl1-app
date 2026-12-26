@@ -4,9 +4,8 @@
 //! Besides the app's own update check (`app_release`), this is the only call
 //! the app makes to the public internet, and it runs only on "Check now" or on
 //! opening the Firmware section with the catalog enabled — never on a timer.
-//! It lives in `idl1-transport` rather than `idl1-bridge` for the reason
-//! CLAUDE.md §2 gives: bytes on the wire belong to this crate, and
-//! `idl1-bridge` stays glue.
+//! It lives in `idl1-transport` rather than `idl1-bridge`: bytes on the wire
+//! belong to this crate, and `idl1-bridge` stays glue.
 //!
 //! Everything except [`fetch_releases`] and [`download_image`] is pure and
 //! unit-tested without a network: release-JSON parsing, asset matching,
@@ -14,19 +13,15 @@
 //!
 //! **Asset naming:** a release is installable only if it carries an asset
 //! named `idl1-firmware-<semver>.bin`; an `idl1-firmware-<semver>.bin .sha256`
-//! sidecar beside it is optional but is what arms auto-confirm. SPEC §27.7
-//! describes idl0's `idl0-firmware-v<ver>.bin.sha256`; R198 fixes idl1's names
-//! and wins here (CLAUDE.md: the app-side SPEC parts describe idl0 and are
-//! rewritten lane by lane).
+//! sidecar beside it is optional but is what arms auto-confirm.
 
 use std::cmp::Ordering;
 
 use crate::{TransportError, TransportErrorKind};
 
 /// Builds a `TransportErrorKind::Wifi` error with `message` — the catalog is
-/// an HTTP transfer like the device's own endpoints, and the app routes the
-/// two the same way (there is no "internet" error kind, and inventing one
-/// would be a cross-lane change to C3 §2 for no behavioural gain).
+/// an HTTP transfer like the device's own endpoints, and the app treats the
+/// two the same way.
 fn catalog_error(message: impl Into<String>) -> TransportError {
     TransportError::new(TransportErrorKind::Wifi, message)
 }
@@ -85,10 +80,9 @@ pub struct SemVer {
 }
 
 /// Parses `text` as semver, tolerating a leading `v` (git tags carry one,
-/// `esp_app_desc_t.version` does not). Returns `None` for anything that is
-/// not `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]` with numeric fields — R198's
-/// "device version parses as semver (else 'unknown version')" hinges on this
-/// returning `None` rather than guessing.
+/// `esp_app_desc_t.version` does not). Returns `None` for anything that is not
+/// `MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]` with numeric fields — never a
+/// guess.
 pub fn parse_semver(text: &str) -> Option<SemVer> {
     let text = text.trim();
     let text = text.strip_prefix('v').unwrap_or(text);
@@ -277,8 +271,8 @@ pub struct DownloadedImage {
     /// The image's actual SHA-256, lowercase hex.
     pub sha256: String,
     /// `true` only when the release published a sidecar *and* it matched.
-    /// This is exactly the condition R198 arms auto-confirm on; a release
-    /// with no sidecar downloads fine but leaves this `false`.
+    /// Auto-confirm arms only on this; a release with no sidecar downloads
+    /// fine but leaves this `false`.
     pub sha256_verified: bool,
 }
 

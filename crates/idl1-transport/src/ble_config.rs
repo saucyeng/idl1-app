@@ -1,7 +1,7 @@
 //! SPEC §7.2 config push/read-back byte framing. This module treats
 //! `idl0_config.json` as an opaque byte string throughout — SPEC schema
-//! validation is `idl-rs` core's `parse_config`/`ConfigErrorKind` (C3 §3.8),
-//! never this crate's job (CLAUDE.md §2 layer rule: transport is I/O only).
+//! validation is `idl-rs` core's `parse_config`/`ConfigErrorKind` (C3 §3.8);
+//! this crate is I/O only.
 
 use crate::{TransportError, TransportErrorKind};
 
@@ -11,12 +11,10 @@ pub const CONFIG_BUFFER_MAX_BYTES: usize = 8 * 1024;
 /// SPEC §7.2: Config TX (FF06) "each read returns the next ≤200-byte chunk."
 pub const CONFIG_READ_CHUNK_MAX_BYTES: usize = 200;
 
-/// Client-side pre-check before starting a BEGIN/chunk/COMMIT sequence — SPEC
-/// §7.2 says the device itself rejects an over-size buffer at COMMIT
-/// (`0x80`/`0x81`), so this is a chosen-not-spec'd optimisation: refuse
-/// locally rather than spend a full BLE round trip on a doomed push. See
-/// Open question 5 — drop this check if a reviewer prefers matching the
-/// device's own rejection point exactly.
+/// Client-side pre-check before starting a BEGIN/chunk/COMMIT sequence. The
+/// device itself rejects an over-size buffer only at COMMIT (`0x80`/`0x81`,
+/// SPEC §7.2), so refusing locally saves a full BLE round trip on a doomed
+/// push.
 pub fn validate_config_size(json: &[u8]) -> Result<(), TransportError> {
     if json.len() > CONFIG_BUFFER_MAX_BYTES {
         return Err(TransportError::new(
@@ -33,8 +31,7 @@ pub fn validate_config_size(json: &[u8]) -> Result<(), TransportError> {
 
 /// Splits `json` into `chunk_size_bytes`-byte pieces (the last shorter) for
 /// sequential Write-with-Response calls to Config RX (FF05). `chunk_size_bytes`
-/// comes from the connection's negotiated MTU minus ATT overhead (Task 5 —
-/// see Open question 6 on why the exact value isn't fixed here).
+/// comes from the connection's negotiated MTU minus ATT overhead.
 pub fn chunk_config(json: &[u8], chunk_size_bytes: usize) -> Vec<&[u8]> {
     if chunk_size_bytes == 0 || json.is_empty() {
         return Vec::new();

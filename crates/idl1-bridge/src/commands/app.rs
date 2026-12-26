@@ -1,7 +1,6 @@
 //! App group (C3 §3.10): `get_settings`, `set_settings`, `get_data_dir`,
-//! `set_data_dir` — thin wrappers over the already-landed
-//! `idl_library::settings` module and `crate::paths::resolve_data_dir`.
-//! Satisfies wave-2 needs L7-6/L7-7 (ruling R53 Settings Q1/Q4).
+//! `set_data_dir` — thin wrappers over `idl_library::settings` and
+//! `crate::paths::resolve_data_dir`.
 //!
 //! Same `_via`-suffixed idiom as `commands/catalog.rs`: each
 //! `#[tauri::command]` resolves `app.path()...` (via `tauri::Manager`) and
@@ -155,18 +154,12 @@ fn get_data_dir_via(
 /// `set_data_dir`'s transport-agnostic core: read-modify-write of only the
 /// `data_dir` key, preserving `rider_name`/`unit_system`. Does not move
 /// existing files. `path` must be an absolute path the app can create a `data`
-/// subdir under; a relative path or an uncreatable path is `invalid_argument`.
-/// That `data` subdir is created *before* `settings.json` is written — a
-/// failed create leaves nothing written. The **full** C4 §2 tree
-/// (`blobs/sha256/`, `sessions/`, `workbooks/`, `tracks/`, `tmp/quarantine/`)
-/// is completed immediately afterward, in this same call, as a side effect of
-/// the trailing `crate::paths::resolve_data_dir` call below re-reading the
-/// just-written override — the identical code path `get_data_dir`/app startup
-/// use, so there is no second, duplicated subdirectory list to keep in sync.
-/// This does *not* wait for the caller's restart; `restart_required` on the
-/// returned [`DataDirInfo`] reflects only that the *running* managed
-/// `state::DataDir` value still points at the old root until relaunch, not
-/// that the new root's tree is incomplete.
+/// subdir under; otherwise `invalid_argument`. The subdir is created *before*
+/// `settings.json` is written, so a failed create leaves nothing written. The
+/// rest of the C4 §2 tree is created by the trailing
+/// `crate::paths::resolve_data_dir` call. `restart_required` on the returned
+/// [`DataDirInfo`] means the running `state::DataDir` still points at the old
+/// root until relaunch.
 fn set_data_dir_via(
     settings_path: &Path,
     app_data_dir: &Path,
@@ -194,10 +187,10 @@ fn set_data_dir_via(
 
 /// The top-level `<data>` entries the library itself writes, every one of
 /// which `move_data_dir` moves (C4 §1 "Moving the root"). The move does not
-/// walk this list — it moves *every* top-level entry that [`travels`] — but
-/// a resumed move recognises its own partial output by these names (see
-/// [`is_usable_move_target`]), since a top-level file that already arrived
-/// is no longer in the old root to be recognised by.
+/// walk this list — it moves *every* top-level entry that [`travels`] — but a
+/// resumed move recognises its own partial output by these names (see
+/// [`is_usable_move_target`]), since a top-level file that already arrived is
+/// gone from the old root to be recognised by.
 const LIBRARY_ENTRIES: [&str; 9] =
     ["blobs", "sessions", "workbooks", "tracks", "profiles", "bikes", "inbox", "AGENTS.md", "agent-gaps.md"];
 
@@ -376,13 +369,12 @@ fn blob_digest_from_relative_path(rel: &Path) -> Option<String> {
 /// name or one of `moving` (the old root's entries that travel, so a folder
 /// of the user's own beside the library is recognised too).
 ///
-/// C3 §3.10 refuses a non-empty target and C4 §1 requires an interrupted
-/// move to be resumable by running it again; those two only fit together if
+/// C3 §3.10 refuses a non-empty target and C4 §1 requires an interrupted move
+/// to be resumable by running it again; those two only fit together if
 /// "non-empty" means "holds something that is not this move's own partial
 /// output". Recognising exactly that shape — and nothing looser — is how a
-/// resume stays possible without ever writing a library into a folder the
-/// user keeps something else in. **Lane decision, 2026-09-10**, recorded
-/// because it resolves a contract ambiguity rather than following one.
+/// resume stays possible without ever writing a library into a folder the user
+/// keeps something else in.
 fn is_usable_move_target(target: &Path, moving: &[std::ffi::OsString]) -> Result<bool, IpcError> {
     let io = |e: std::io::Error| IpcError::new(IpcErrorKind::Io, format!("reading {}: {e}", target.display()));
     if !target.exists() {
@@ -550,7 +542,7 @@ fn collect_dirs_deepest_first(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// `move_data_dir`'s transport-agnostic core (C3 §3.10, C4 §1 "Moving the
-/// root", ruling R196).
+/// root").
 ///
 /// **Moves** every top-level entry of the *running* `<data>` root that
 /// [`travels`] — `blobs/`, `sessions/`, `workbooks/`, `tracks/`,
@@ -665,8 +657,8 @@ pub fn get_settings<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<AppSe
     Ok(get_settings_via(&settings_path(&app_config_dir)))
 }
 
-/// C3 §3.10 `set_settings(settings)`. Ignores `settings.data_dir` (ruling
-/// R59 Q5 — `set_data_dir` is the sole writer of that key) and persists
+/// C3 §3.10 `set_settings(settings)`. Ignores `settings.data_dir`
+/// (`set_data_dir` is the sole writer of that key) and persists
 /// `rider_name`/`unit_system`.
 #[tauri::command(async)]
 pub fn set_settings<R: tauri::Runtime>(
@@ -1243,7 +1235,7 @@ mod tests {
     #[test]
     fn move_data_dir_via_rerun_after_agents_md_already_arrived_accepts_the_target_and_finishes() {
         // Arrange — an interrupted run that had moved AGENTS.md: it is at the
-        // destination and no longer in the old root to be recognised by.
+        // destination and gone from the old root to be recognised by.
         let app_data = temp_root();
         let app_config = temp_root();
         let settings = settings_path(&app_config);
@@ -1399,8 +1391,8 @@ mod tests {
 
     #[test]
     fn copy_verify_delete_a_non_blob_file_is_verified_by_length_and_the_source_is_gone() {
-        // Arrange — session.json is not content-addressed, so C4 §1's
-        // amended rule checks its size rather than a digest.
+        // Arrange — session.json is not content-addressed, so C4 §1 checks its
+        // size rather than a digest.
         let old_data = temp_root();
         seed_library(&old_data);
         let rel = PathBuf::from("sessions").join("s1").join("session.json");

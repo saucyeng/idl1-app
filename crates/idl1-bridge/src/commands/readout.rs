@@ -1,7 +1,7 @@
-//! Prepared readout commands (C3 §3.7.1, video overlay spec §7b):
-//! `open_readout` resolves names once, `read_readout` reads them per frame,
-//! `close_readout` releases them. The store and the read rule live in
-//! [`crate::readout`]; this module resolves names to resident arrays.
+//! Prepared readout commands (C3 §3.7.1): `open_readout` resolves names once,
+//! `read_readout` reads them per frame, `close_readout` releases them. The
+//! store and the read rule live in [`crate::readout`]; this module resolves
+//! names to resident arrays.
 //!
 //! Same idiom as `commands/cursor.rs`: each `#[tauri::command]` is a thin
 //! wrapper over a `_via` function the tests call.

@@ -1,5 +1,5 @@
 //! Maintenance group: quarantine review (C3 §3.2) and whole-`<data>`
-//! verify/repair (C3 §3.10) — thin wrappers over the landed
+//! verify/repair (C3 §3.10) — thin wrappers over
 //! `idl_library::quarantine`/`idl_library::verify` modules (C4 §7).
 
 use std::path::Path;
@@ -96,8 +96,7 @@ fn resolve_quarantine_via(data_dir: &Path, entry_id: &str, action: &str) -> Resu
 }
 
 /// `verify_data_dir`'s transport-agnostic core. `ids`/`now_ms` are injected
-/// (Task 6's `verify_and_repair` requires them — core mints neither uuids
-/// nor clock reads on its own). `repair: false` never calls
+/// (core mints no uuids and reads no clock). `repair: false` never calls
 /// `verify_and_repair`'s repair path — only the read-only `verify` — so no
 /// write happens.
 fn verify_data_dir_via(
@@ -125,9 +124,8 @@ pub fn list_quarantine(data_dir: tauri::State<'_, DataDir>) -> Result<Vec<Quaran
     list_quarantine_via(&data_dir.0)
 }
 
-/// C3 §3.2 `resolve_quarantine(entry_id, action)`. `action` is
-/// `"restore" | "discard"` — anything else, including the retired
-/// `"retry"`, is `invalid_argument`.
+/// C3 §3.2 `resolve_quarantine(entry_id, action)`. `action` is `"restore" |
+/// "discard"` — anything else is `invalid_argument`.
 #[tauri::command(async)]
 pub fn resolve_quarantine(
     entry_id: String,
@@ -239,8 +237,8 @@ mod tests {
 
     #[test]
     fn resolve_quarantine_via_retry_invalid_argument() {
-        // Arrange — locks Q2 in: "retry" is the retired stub action, never
-        // silently aliased to "restore".
+        // Arrange — "retry" is not an action, and is never silently aliased to
+        // "restore".
         let root = temp_root();
         let source = root.join("blobs").join("sha256").join("ab").join("e".repeat(62));
         std::fs::create_dir_all(source.parent().unwrap()).unwrap();

@@ -1,4 +1,4 @@
-//! Channel-vs-channel scatter command (C3 §3.5): `fetch_scatter` over L3's
+//! Channel-vs-channel scatter command (C3 §3.5): `fetch_scatter` over
 //! [`crate::scatter::scatter_points`] pairing and decimation, encoded by
 //! [`crate::scatter_wire::encode_scatter_idls`].
 //!
@@ -6,7 +6,7 @@
 //! points — thousands, each two `f64`s — so this belongs with `fetch_tile` and
 //! `fetch_fft_v2` on C3 §1's binary side, not with the histogram's few hundred
 //! JSON numbers. The engine owns the pairing, the finite filtering, the extent
-//! and the decimation; the sandbox draws and nothing else (design §4).
+//! and the decimation; the sandbox draws and nothing else.
 //!
 //! Same `_via`-suffixed idiom as `commands/tiles.rs`/`commands/rasters.rs`:
 //! this module's tests exercise `fetch_scatter_via` directly, because
@@ -32,11 +32,10 @@ pub const MAX_SCATTER_POINTS: u32 = 65_536;
 /// Transport-agnostic core of `fetch_scatter` (C3 §3.5).
 ///
 /// Resolution order matches `fetch_histogram`/`fetch_fft_v2`: the window
-/// resolves first — an unknown `lap`, or a `range` failing R119/R120, is
-/// `invalid_argument` before any sample is read — then both channels are
+/// resolves first — an unknown `lap`, or a `range` [`resolve_window`] rejects,
+/// is `invalid_argument` before any sample is read — then both channels are
 /// sliced to it and paired. A scatter consumes the time axis (it plots one
-/// channel against another, not against `t`), so the window is correctly this
-/// function's slicing domain.
+/// channel against another, not against `t`), so it slices to the window.
 ///
 /// Both channels are read through the byte-budgeted [`SessionCache`], one
 /// column at a time, via the lazy session handle `scatter_points` pairs from.

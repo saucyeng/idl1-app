@@ -1,7 +1,6 @@
-//! Video commands (C3 §3.12, video spec `2026-10-16-idl1-video-DRAFT.md` step
-//! 1): thin glue over `idl_library::video`. Every command is `async`: linking
-//! streams gigabytes, and even the small ones read every session's
-//! `session.json` to decide what a blob is still linked by.
+//! Video commands (C3 §3.12): thin glue over `idl_library::video`. Every
+//! command is `async`: linking streams gigabytes, and even the small ones read
+//! every session's `session.json` to decide what a blob is still linked by.
 //!
 //! Playback bytes are not a command: see [`crate::video::video_protocol`].
 

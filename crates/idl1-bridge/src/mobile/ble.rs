@@ -1,6 +1,6 @@
-//! `AndroidBle`: SPEC §14a's `BleTransport` over the Kotlin plugin's GATT
-//! commands. Unlike `btleplug` on Windows, the plugin hands back the device's
-//! raw write status, so §7.2's ACK byte is read directly.
+//! `AndroidBle`: `BleTransport` over the Kotlin plugin's GATT commands. Unlike
+//! `btleplug` on Windows, the plugin hands back the device's raw write status,
+//! so §7.2's ACK byte is read directly.
 
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;

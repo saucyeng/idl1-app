@@ -1,7 +1,7 @@
-//! The track editor's commands (track editor spec §3): the session's GPS line
-//! in degrees for the satellite map, what a set of gates catches on the
-//! session before the track is saved, and the map's tiles. Saving is the
-//! existing `save_track` (`commands::catalog`).
+//! The track editor's commands: the session's GPS line in degrees for the
+//! satellite map, what a set of gates catches on the session before the track
+//! is saved, and the map's tiles. Saving is the existing `save_track`
+//! (`commands::catalog`).
 //!
 //! The `_via` idiom of `commands/gps.rs`: the tests call the `_via`
 //! functions, because `tauri::State` and `tauri::ipc::Response` cannot be
@@ -21,7 +21,7 @@ use crate::session_cache::SessionCache;
 use crate::session_source::{load_lazy_session_handle, resolve_window, WindowDto};
 use crate::state::DataDir;
 
-/// One run the gates catch (track editor spec §3).
+/// One run the gates catch.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct RunDto {
     /// Session-relative seconds, the clock every chart uses.
@@ -34,7 +34,7 @@ pub struct RunDto {
     pub kind: idl_rs::laps::LapKind,
 }
 
-/// `preview_track_runs`' return (track editor spec §3).
+/// `preview_track_runs`' return.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct TrackRunsPreview {
     pub runs: Vec<RunDto>,
@@ -136,8 +136,8 @@ pub fn preview_track_runs_via(
     })
 }
 
-/// Checks a tile request (track editor spec §3): a known source and a tile
-/// that exists at its zoom, else `invalid_argument`.
+/// Checks a tile request: a known source and a tile that exists at its zoom,
+/// else `invalid_argument`.
 pub fn parse_tile_request(source: &str, z: u32, x: u32, y: u32) -> Result<(TileSource, TileId), IpcError> {
     let src = TileSource::parse(source)
         .ok_or_else(|| IpcError::new(IpcErrorKind::InvalidArgument, MapTileError::UnknownSource(source.to_string()).to_string()))?;
@@ -146,7 +146,7 @@ pub fn parse_tile_request(source: &str, z: u32, x: u32, y: u32) -> Result<(TileS
 }
 
 /// The session's GPS fixes for the track editor's satellite map, `IDLL` v1
-/// bytes (track editor spec §3). Settle-bound, never on a pan or zoom.
+/// bytes. Settle-bound, never on a pan or zoom.
 #[tauri::command(async)]
 pub fn fetch_session_fixes(
     window: WindowDto,
@@ -159,8 +159,8 @@ pub fn fetch_session_fixes(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// The runs a set of gates catches on one session, and the line a track
-/// made from it would take (track editor spec §3).
+/// The runs a set of gates catches on one session, and the line a track made
+/// from it would take.
 #[tauri::command(async)]
 pub fn preview_track_runs(
     session_id: String,
@@ -172,11 +172,10 @@ pub fn preview_track_runs(
     preview_track_runs_via(&cache, &data_dir.0, &session_id, lap_timing.as_ref(), &sector_gates)
 }
 
-/// One satellite map tile (track editor spec §3–4): from the OS cache
-/// directory when it is there, else fetched and cached. `not_found` when it
-/// is neither (offline, or the server has no such tile): the map draws it
-/// blank. `invalid_argument`: an unknown source or a tile that does not
-/// exist.
+/// One satellite map tile: from the OS cache directory when it is there, else
+/// fetched and cached. `not_found` when it is neither (offline, or the server
+/// has no such tile): the map draws it blank. `invalid_argument`: an unknown
+/// source or a tile that does not exist.
 #[tauri::command]
 pub async fn fetch_map_tile<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,

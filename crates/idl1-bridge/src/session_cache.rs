@@ -27,14 +27,12 @@
 //! function of (blob, importer version) and a changed file makes every
 //! decode of it stale at once.
 //!
-//! A session's **timestamp axes are cached apart from its channels**.
+//! A session's **timestamp axes are cached apart from its channels**:
 //! `data.parquet`'s union `t` column and each source's
-//! `<source>_t_recorded_us` companion used to be decompressed inside every
-//! channel decode, so six `imu0` channels of a 516 MB session paid for the
-//! same two i64 columns six times — the cost the R221 measurement found behind
-//! the two silent minutes. They are now their own entries, decoded once per
+//! `<source>_t_recorded_us` companion are their own entries, decoded once per
 //! session (`t`) and once per source (the companion) and borrowed by every
-//! channel that reads through them. An axis is counted in residency exactly
+//! channel that reads through them, or six `imu0` channels would decompress
+//! the same two i64 columns six times. An axis is counted in residency exactly
 //! once, and is never evicted while a channel that borrows it is resident.
 //!
 //! The lock is held to look a channel up and to insert it, but **not** across
@@ -72,8 +70,7 @@ use crate::memory::{budget_bytes, resource_exhausted, with_estimate_margin, Mach
 /// short enough that a genuinely stuck app tells the user instead of hanging.
 pub const RESERVE_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// How long a decode runs before it starts reporting progress (ruling R221
-/// item 1's "more than ~200 ms").
+/// How long a decode runs before it starts reporting progress.
 ///
 /// A decode is not timed in advance — its duration is only known by living
 /// through it — so the rule is applied as a delay: nothing is reported until
@@ -220,9 +217,9 @@ struct Shared {
     /// carries it: no extra managed state. Its kept evaluations are part of
     /// this cache's ledger.
     evals: Arc<EvalRegistry>,
-    /// The machine-aware budget (spec §4.2.G): `None` for a cache built with
-    /// a fixed budget ([`SessionCache::with_budget`]), whose budget is then
-    /// that number however the machine stands.
+    /// The machine-aware budget: `None` for a cache built with a fixed budget
+    /// ([`SessionCache::with_budget`]), whose budget is then that number
+    /// however the machine stands.
     machine: Option<MachineBudget>,
 }
 
@@ -231,8 +228,7 @@ struct Shared {
 #[derive(Clone)]
 struct Progress {
     /// `None` when nobody is listening: the CLI, every test that has not
-    /// installed one, and the app before its setup hook runs. A decode then
-    /// behaves exactly as it did before ruling R221.
+    /// installed one, and the app before its setup hook runs.
     sink: Option<ProgressSink>,
     /// [`PROGRESS_AFTER`], unless a test shortened it.
     after: Duration,
@@ -348,9 +344,8 @@ impl SessionCache {
         inner.resident_bytes + self.shared.evals.resident_bytes() + inner.in_flight_bytes + inner.eval_reserved_bytes
     }
 
-    /// The budget `B` right now (spec §4.2.G): the machine's
-    /// [`MachineBudget::budget_now`] for what this ledger holds, or the fixed
-    /// budget.
+    /// The budget `B` right now: the machine's [`MachineBudget::budget_now`]
+    /// for what this ledger holds, or the fixed budget.
     fn budget_now(&self, inner: &Inner) -> u64 {
         match &self.shared.machine {
             Some(machine) => machine.budget_now(self.accounted(inner)),
@@ -516,9 +511,7 @@ impl SessionCache {
     /// previous one.
     ///
     /// Called once, from the app's setup hook, with a closure that emits the
-    /// C3 §3.2 `decode_progress` event. A cache with no sink decodes exactly
-    /// as it did before this ruling: the callback threaded into
-    /// `read_channel_with_progress` is never even built.
+    /// C3 §3.2 `decode_progress` event.
     pub fn set_progress_sink(&self, sink: ProgressSink) {
         self.set_progress_sink_with_timings(sink, PROGRESS_AFTER, PROGRESS_INTERVAL);
     }
@@ -559,11 +552,10 @@ impl SessionCache {
 
     /// The lock, recovered from a poisoned mutex rather than propagated.
     ///
-    /// A panic while the cache lock was held would otherwise turn every
-    /// later sample request into a panic of its own. The cache is a
-    /// rebuildable index over `data.parquet` (design §5's rule for the
-    /// catalog applies here too), so the worst a poisoned-and-recovered
-    /// state can be is stale-free and slow, never wrong.
+    /// A panic while the cache lock was held would otherwise turn every later
+    /// sample request into a panic of its own. The cache is a rebuildable
+    /// index over `data.parquet`, so the worst a poisoned-and-recovered state
+    /// can be is stale-free and slow, never wrong.
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.shared.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -576,19 +568,16 @@ impl SessionCache {
     /// Claims `needed_bytes` of the budget for one decode, **waiting** for
     /// other decodes to finish rather than failing when it does not fit.
     ///
-    /// This is the fix for what killed the app: every request used to be
-    /// sized on its own against the whole budget, so N concurrent requests
-    /// each passed a check that N of them together could not honour, and
-    /// their sum was what the allocator could not find. Here the budget is
-    /// one counter for the whole process's worth of caches: a request that
-    /// does not fit *right now* sleeps until one does, which turns a burst
-    /// of notebook cells binding at once into a queue instead of an abort.
+    /// The budget is one counter for the whole process: a request that does
+    /// not fit *right now* sleeps until one does, which turns a burst of
+    /// notebook cells binding at once into a queue. Sized one by one, N
+    /// concurrent requests would each pass a check that together they could
+    /// not honour, and the allocator would abort the app.
     ///
-    /// The estimate is inflated by
-    /// [`crate::memory::with_estimate_margin`] first, exactly as the old
-    /// per-request check inflated it, and the reservation is that inflated
-    /// figure — the margin is what covers a decode's transient peak, so it
-    /// must be held for the decode's duration, not merely compared once.
+    /// The estimate is inflated by [`crate::memory::with_estimate_margin`]
+    /// first, and the reservation is that inflated figure — the margin is what
+    /// covers a decode's transient peak, so it must be held for the decode's
+    /// duration, not merely compared once.
     ///
     /// What is counted is **decodes in flight**, not residency: the LRU keeps
     /// resident bytes under the same budget separately, so the app's ceiling
@@ -714,11 +703,11 @@ impl SessionCache {
     ///
     /// This is what a cell bind, a report or a raster asks for: a set of
     /// channels, most of them cold, all wanted before anything can be drawn.
-    /// Served one at a time they cost the sum of their decodes — the 44
-    /// seconds the R221 measurement recorded for one 516 MB session. Here
-    /// the misses fan out over [`decode_pool`]'s workers, each reserving
-    /// through the same byte semaphore [`Self::reserve`] hands out, so they
-    /// queue on memory rather than exhaust it.
+    /// Served one at a time they cost the sum of their decodes (44 s measured
+    /// on a 516 MB session), so the misses fan out over [`decode_pool`]'s
+    /// workers, each reserving through the same byte semaphore
+    /// [`Self::reserve`] hands out, so they queue on memory rather than
+    /// exhaust it.
     ///
     /// Returns one result per requested channel, **in the order asked** —
     /// a per-channel failure is that channel's own `Err`, never the
@@ -747,8 +736,7 @@ impl SessionCache {
     }
 
     /// Decodes `channels` into residency for their own sake, discarding both
-    /// the samples and any failure (ruling R232.2's "requests wait, never
-    /// fail").
+    /// the samples and any failure.
     ///
     /// The call a command makes when it knows up front which channels an
     /// evaluation will ask for one at a time: they arrive together, in
@@ -873,8 +861,7 @@ impl SessionCache {
         (fresh, claims)
     }
 
-    /// How many axis columns this cache has decoded since it was built
-    /// (ruling R232.1's "count reads").
+    /// How many axis columns this cache has decoded since it was built.
     pub fn axis_decodes(&self) -> u64 {
         self.lock().axis_decodes
     }
@@ -996,11 +983,11 @@ pub fn install_progress_sink<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 /// exhausted machine — in which case [`SessionCache::channels`] decodes
 /// serially instead, the same degradation the indexing job takes.
 ///
-/// Its own pool, not rayon's global one, and the same width the indexing
-/// job uses (`physical cores − 1`, [`worker_count`]): decodes must not
-/// inherit another caller's width, and must not widen past what R208.1
-/// decided this machine can carry. Width is not what bounds memory — the
-/// byte semaphore is, and every worker here reserves through it.
+/// Its own pool, not rayon's global one, and the same width the indexing job
+/// uses (`physical cores − 1`, [`worker_count`]): decodes must not inherit
+/// another caller's width, and must not widen past what this machine can
+/// carry. Width is not what bounds memory — the byte semaphore is, and every
+/// worker here reserves through it.
 fn decode_pool() -> Option<&'static rayon::ThreadPool> {
     static POOL: OnceLock<Option<rayon::ThreadPool>> = OnceLock::new();
     POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().num_threads(worker_count().max(1)).build().ok())
@@ -1202,8 +1189,8 @@ const INDEX_RESERVATION_CAP: (u64, u64) = (4, 5);
 /// so N indexing workers plus whatever the notebook is doing can never exceed
 /// one ceiling.
 ///
-/// **Waits, never fails** (ruling R211's rule for the indexing path, where
-/// there is no user to show a toast to). Two things make that safe:
+/// **Waits, never fails** (the indexing path has no user to show an error to).
+/// Two things make that safe:
 ///
 /// - the request is clamped to [`INDEX_RESERVATION_CAP`] of the budget
 ///   before [`SessionCache::reserve`] applies its margin, so the
@@ -1318,10 +1305,9 @@ impl Inner {
     /// does, so `strong_count > 1` *is* "a decode is reading through this",
     /// with no bookkeeping to keep in step.
     ///
-    /// This is R232.1's pin: evicting an axis out from under a resident
-    /// channel would free nothing (the channel's `Arc` on it keeps the
-    /// memory) and would make the next channel of that source decode it
-    /// again, which is the exact cost the ruling exists to remove.
+    /// Evicting an axis out from under a resident channel would free nothing
+    /// (the channel's `Arc` on it keeps the memory) and would make the next
+    /// channel of that source decode it again.
     fn axis_is_borrowed(&self, key: &AxisKey) -> bool {
         let (session_id, axis) = key;
         let Some(resident) = self.axes.get(key) else {
@@ -1404,8 +1390,8 @@ impl Inner {
         self.order.retain(|k| keep(k));
         self.resident_bytes = self.resident_bytes.saturating_sub(freed);
         // A session whose channels are gone has no axis worth keeping —
-        // `data.parquet` is invalidated as a unit, so its axes are as stale
-        // as its channels (ruling R232.1 follows R203.2's rule here).
+        // `data.parquet` is invalidated as a unit, so its axes are as stale as
+        // its channels.
         self.evict_unborrowed_axes();
     }
 }
@@ -1553,7 +1539,7 @@ mod tests {
         // Act
         let err = cache.channel(&dir, "s1", "A").unwrap_err();
 
-        // Assert — R211.2's one non-waiting refusal: waiting for other work
+        // Assert — the one refusal that does not wait: waiting for other work
         // to finish could never make room, so the caller is told now.
         assert_eq!(err.kind, IpcErrorKind::ResourceExhausted);
         assert!(cache.is_empty());
@@ -1693,9 +1679,8 @@ mod tests {
 
     #[test]
     fn reserve_four_concurrent_requests_summing_past_the_budget_all_succeed_by_serialising() {
-        // Arrange — four requests of 400 kB (500 kB with the margin) against
-        // a 1 MB budget: any two fit, all four together do not. Before
-        // R211.2 each passed its own check and all four allocated at once.
+        // Arrange — four requests of 400 kB (500 kB with the margin) against a
+        // 1 MB budget: any two fit, all four together do not.
         let cache = SessionCache::with_budget(1_000_000);
         let peak = Arc::new(Mutex::new(0u64));
 
@@ -1833,9 +1818,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// Seeds `session_id` with six `imu0` channels that record hardware
-    /// stamps and two `gps` channels that do not — the shape ruling R232.1
-    /// is about: many channels, few sources, one union axis.
+    /// Seeds `session_id` with six `imu0` channels that record hardware stamps
+    /// and two `gps` channels that do not — many channels, few sources, one
+    /// union axis.
     fn seed_two_sources(root: &Path, session_id: &str, n: usize) {
         let channel = |id: &str, source: &str, recorded: bool| Channel {
             channel_id: id.to_string(),
@@ -1987,9 +1972,9 @@ mod tests {
             cache.channel(&dir, "s1", &format!("IMU0_C{i}")).unwrap();
         }
 
-        // Assert — channels were evicted, but every resident channel still
-        // has the axis it reads through (ruling R232.1's pin), so no later
-        // channel of this source re-decodes it.
+        // Assert — channels were evicted, but every resident channel still has
+        // the axis it reads through, so no later channel of this source
+        // re-decodes it.
         assert!(cache.len() < 6);
         assert!(cache.len() > 0);
         assert_eq!(cache.axes_len(), 2);
@@ -2000,12 +1985,10 @@ mod tests {
 
     #[test]
     fn channels_a_cold_fan_out_under_a_budget_that_forces_eviction_still_decodes_each_axis_once() {
-        // Arrange — six channels of one source against a budget holding
-        // barely two of them, decoded in parallel. This is the shape that
-        // used to lose a freshly decoded axis: it was admitted before the
-        // channel that borrows it existed, so the eviction its own insertion
-        // triggered saw it as unborrowed and could drop it, and the next
-        // channel of the source paid for it again (ruling R232.1's pin).
+        // Arrange — six channels of one source against a budget holding barely
+        // two of them, decoded in parallel. The axis is admitted before the
+        // channel that borrows it exists, so the eviction its own insertion
+        // triggers must not see it as unborrowed and drop it.
         let root = temp_root();
         seed_two_sources(&root, "s1", 512);
         let dir = session_dir(&root, "s1");

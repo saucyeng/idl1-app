@@ -1,5 +1,5 @@
 //! The app's memory budget and the pre-allocation failsafe, sized from the
-//! machine (Phase 3).
+//! machine.
 //!
 //! Every allocation that scales with a session — an import, a channel
 //! decode, a raster — is sized before it is attempted and refused, as the
@@ -14,10 +14,10 @@ use std::time::{Duration, Instant};
 use crate::error::{IpcError, IpcErrorKind};
 
 /// Fraction of physical RAM the budget may claim, as `(numerator,
-/// denominator)` — 50 % (replacing ruling R203.2's 25 % capped at 2 GiB).
-/// There is no absolute cap: a larger machine gets a larger budget. Free
-/// physical memory is deliberately not the limit — the OS pages other programs
-/// out to make room — the commit guard ([`MachineBudget::budget_now`]) is.
+/// denominator)` — 50 %. There is no absolute cap: a larger machine gets a
+/// larger budget. Free physical memory is deliberately not the limit — the OS
+/// pages other programs out to make room — the commit guard
+/// ([`MachineBudget::budget_now`]) is.
 pub const BUDGET_FRACTION: (u64, u64) = (1, 2);
 
 /// Floor on the budget: 256 MiB. Reached only when physical memory reads
@@ -26,16 +26,16 @@ pub const BUDGET_FRACTION: (u64, u64) = (1, 2);
 /// session on such a machine rather than merely the large ones.
 pub const MIN_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
 
-/// Floor on the commit headroom an admission must leave: 512 MiB
-/// (spec §4.2.G: `headroom = max(512 MB, 5 % of RAM)`).
+/// Floor on the commit headroom an admission must leave: 512 MiB ( `headroom =
+/// max(512 MB, 5 % of RAM)`).
 pub const MIN_HEADROOM_BYTES: u64 = 512 * 1024 * 1024;
 
 /// The headroom as a fraction of physical RAM, `(numerator, denominator)`:
 /// 5 %.
 pub const HEADROOM_FRACTION: (u64, u64) = (1, 20);
 
-/// How long a commit reading is reused before the machine is asked again:
-/// 250 ms (spec §4.2.G). Admission decisions run far more often than that.
+/// How long a commit reading is reused before the machine is asked again: 250
+/// ms. Admission decisions run far more often than that.
 pub const PROBE_REFRESH: Duration = Duration::from_millis(250);
 
 /// Safety margin applied to every estimate before it is compared with the
@@ -89,9 +89,9 @@ pub struct CommitSample {
     /// heap, from the counting allocator when the app installed it); `0`
     /// when unknown, which only makes admission stricter.
     pub own_commit_bytes: u64,
-    /// Commit the machine can still grant: the commit limit less the commit
-    /// in use, **plus** what the page file may still grow by when its size
-    /// may grow (Isaac's Q3 answer: count page-file growth).
+    /// Commit the machine can still grant: the commit limit less the commit in
+    /// use, **plus** what the page file may still grow by when its size may
+    /// grow.
     pub available_commit_bytes: u64,
 }
 

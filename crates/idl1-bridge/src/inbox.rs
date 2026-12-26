@@ -2,11 +2,10 @@
 //!
 //! A file dropped into `<data>/inbox` is imported through the same path
 //! `import_file` uses, then **deleted**: its bytes are already in `blobs/`,
-//! content-addressed, so the copy in the inbox is redundant (R191 — the one
-//! irreversible choice here, safe precisely because the import succeeded).
-//! A file that fails to import moves to `inbox/failed/<name>` beside a
-//! `<name>.error.txt` holding the C3 §2 `IpcError` as JSON, and is never
-//! retried automatically.
+//! content-addressed, so the copy in the inbox is redundant (deleting is
+//! irreversible, and safe only because the import succeeded). A file that
+//! fails to import moves to `inbox/failed/<name>` beside a `<name>.error.txt`
+//! holding the C3 §2 `IpcError` as JSON, and is never retried automatically.
 //!
 //! A file counts as ready only after two seconds of unchanged size — a large
 //! `.idl0` copied in over a slow link must not be imported half-written. This
@@ -118,8 +117,8 @@ impl InboxState {
             }
         })
         .map_err(|e| std::io::Error::other(format!("watching {}: {e}", path.display())))?;
-        // Non-recursive: `failed/` is this module's own output and must
-        // never be re-imported (R191 — failures are never auto-retried).
+        // Non-recursive: `failed/` is this module's own output and must never
+        // be re-imported (failures are never auto-retried).
         watcher
             .watch(&path, RecursiveMode::NonRecursive)
             .map_err(|e| std::io::Error::other(format!("watching {}: {e}", path.display())))?;

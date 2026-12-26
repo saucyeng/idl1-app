@@ -1,15 +1,11 @@
-//! Value-distribution histogram command (C3 §3.6): `fetch_histogram` over L3's
+//! Value-distribution histogram command (C3 §3.6): `fetch_histogram` over
 //! [`idl_rs::histogram`] binner.
 //!
-//! **Why this is a command and not sandbox code.** The histogram chart is one
-//! channel's value distribution over a selected window (C1 §6.1). Binning it
-//! means an O(n) pass over every sample in that window — the whole point of
-//! keeping samples in the engine (CLAUDE.md §2: physics of the bike → `core`;
-//! design §4's "heavy arrays never cross IPC"). The result is small (one
-//! `f64` edge per bin plus one count per bin, a few hundred numbers), so
-//! unlike `fetch_tile`/`fetch_fft_v2` this one returns **JSON**, not
-//! `tauri::ipc::Response` bytes: there is no array here big enough for a
-//! binary encoder to earn its own decoder on the app side.
+//! The histogram chart is one channel's value distribution over a window (C1
+//! §6.1). Binning is an O(n) pass over every sample, so it happens in the
+//! engine. The result is a few hundred numbers, so unlike
+//! `fetch_tile`/`fetch_fft_v2` it returns **JSON**, not `tauri::ipc::Response`
+//! bytes.
 //!
 //! Same idiom as `commands/tiles.rs`/`commands/rasters.rs`: the
 //! `#[tauri::command]` is a one-line wrapper over a `_via`-suffixed plain
@@ -137,23 +133,21 @@ fn bin_count_from_value(bin_value: f64) -> Result<usize, IpcError> {
 
 /// Transport-agnostic core of `fetch_histogram` (C3 §3.6).
 ///
-/// Resolution order mirrors [`crate::commands::rasters::fetch_fft_v2_via`]
-/// exactly, and for the same reason: resolve the window first — surfacing an
-/// unknown `lap` or a degenerate `range` before any sample is read — then
-/// slice the channel to it, then bin the *sliced* window, never the whole
-/// channel. A histogram consumes the time axis, so it is an aggregation over
-/// the window (ruling R123's reasoning for the FFT applies unchanged here).
+/// Resolution order mirrors [`crate::commands::rasters::fetch_fft_v2_via`]:
+/// resolve the window first — surfacing an unknown `lap` or a degenerate
+/// `range` before any sample is read — then slice the channel to it, then bin
+/// the *sliced* window, never the whole channel.
 ///
 /// The channel comes through the app's byte-budgeted [`SessionCache`] — one
 /// column, not the whole `data.parquet` — and is decoded at most once while
 /// the cache holds it.
 ///
 /// `not_found`: unknown `session_id` or `channel`. `invalid_argument`: an
-/// unknown `lap` number, a `range` failing R119/R120, or a `bin_value` that
-/// fails [`bin_count_from_value`] under `bin_mode: "count"`. A `bin_mode:
-/// "width"` value that resolves to no bins is **not** an error — it is the
-/// degenerate result ([`HistogramResponse::empty`]), the same answer a
-/// constant channel gets, because the width itself is legal and it is the
+/// unknown `lap` number, a `range` [`resolve_window`] rejects, or a
+/// `bin_value` that fails [`bin_count_from_value`] under `bin_mode: "count"`.
+/// A `bin_mode: "width"` value that resolves to no bins is **not** an error —
+/// it is the degenerate result ([`HistogramResponse::empty`]), the same answer
+/// a constant channel gets, because the width itself is legal and it is the
 /// data that has nothing to bin.
 pub fn fetch_histogram_via(
     cache: &SessionCache,

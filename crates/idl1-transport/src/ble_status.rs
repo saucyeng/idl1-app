@@ -1,7 +1,7 @@
 //! SPEC §7.3 status-characteristic parsing. UTF-8, newline-delimited,
 //! case-insensitive keys, unknown lines ignored so the set may grow without
 //! breaking older parsers. Never fails — a block with no recognised lines
-//! yields `DeviceStatus::default()` (CLAUDE.md §5: never a crash on bad data).
+//! yields `DeviceStatus::default()`.
 
 /// One snapshot of device status, decoded from either the FF04 notify
 /// payload (idle/recording modes) or `/ping`'s JSON body flattened to the
@@ -46,8 +46,8 @@ pub struct DeviceStatus {
     /// line is otherwise always present.
     pub battery_raw: Option<u32>,
     /// Battery cell voltage, millivolts (`BatteryMv: N` line): the firmware's
-    /// calibrated reading after the divider (idl1-firmware F9). Preferred
-    /// over `battery_raw` when present. `None` when unreported.
+    /// calibrated reading after the divider. Preferred over `battery_raw` when
+    /// present. `None` when unreported.
     pub battery_mv: Option<u32>,
     /// Free space on the mounted SD card, MiB (`SDFreeMiB: N` line).
     /// Present when `sd` is `Ok` or `Full`; `None` for `Error`/`Absent` or

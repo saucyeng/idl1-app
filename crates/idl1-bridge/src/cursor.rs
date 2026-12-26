@@ -1,28 +1,25 @@
 //! Cursor readout (C3 §3.7): the value of a set of channels at one instant,
-//! for the hover/scrub crosshair. JSON, not a heavy-array binary path (design
-//! §3's listing is superseded by the signed C3 §3.7 — one line stating this so
-//! it is not re-opened at review, G12.6).
+//! for the hover/scrub crosshair. JSON, not a heavy-array binary path.
 
 use idl_rs::session::handle::nearest_at_t_us;
 
 /// Reads `t_us` (µs) against each `(channel_id, t_us, samples)` triple and
 /// returns one nearest-sample value per channel, **in request order** — a
-/// duplicate channel id in the input yields two entries in the output; that
-/// is the caller's problem, not this function's. Folding the result to C3
-/// §3.7's `Record<string, number | null>`, supplying the `t_us` echo, and
+/// duplicate channel id in the input yields two entries in the output; that is
+/// the caller's problem, not this function's. Folding the result to C3 §3.7's
+/// `Record<string, number | null>`, supplying the `t_us` echo, and
 /// existence-checking an unknown channel id (C3's `invalid_argument` +
-/// `detail.channel`) are all L5's job — this function never sees an unknown
-/// channel and returns no error of its own.
+/// `detail.channel`) are the command's job — this function never sees an
+/// unknown channel and returns no error of its own.
 ///
 /// Per channel: `None` when the channel has no samples or no time axis
 /// (`t_us.len().min(samples.len()) == 0` — an axis-less result, e.g. a scalar
 /// definition, has `t_us` empty and `samples` non-empty) or when `t_us` falls
 /// outside the channel's own recorded span, i.e. `t_us < first || t_us > last`
-/// (R31 — a channel that ends early must read `null` past its last sample, not
+/// (a channel that ends early must read `null` past its last sample, not
 /// freeze at that value). Inside the span, the nearest recorded sample is
-/// returned exactly, ties resolving to the earlier sample (delegated to
-/// [`nearest_at_t_us`] — one nearest-sample rule in the crate, not re-derived
-/// here).
+/// returned exactly, ties resolving to the earlier sample
+/// ([`nearest_at_t_us`]).
 pub fn cursor_readout(
     channels: &[(&str, &[i64], &[f64])],
     t_us: i64,

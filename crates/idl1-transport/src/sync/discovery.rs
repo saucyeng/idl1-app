@@ -86,12 +86,11 @@ fn scoped_addr_to_socket_addr(addr: &ScopedIp, port: u16) -> SocketAddr {
     }
 }
 
-/// Picks which of a peer's advertised addresses to reach it on: IPv4 first
-/// (any home or pit-lane LAN has it, and it always forms a valid URL), then
-/// routable IPv6, then loopback (a peer on this same host), and an IPv6
-/// link-local address last — its zone id (`fe80::1%4`) cannot be written
-/// into an `http://` URL, so a connect to it fails before it is sent. `None` for an empty list. Pure — no
-/// network, so it is directly testable.
+/// Picks which of a peer's advertised addresses to reach it on: IPv4 first (any LAN has it, and it
+/// always forms a valid URL), then routable IPv6, then loopback (a peer on this same host), and an
+/// IPv6 link-local address last — its zone id (`fe80::1%4`) cannot be written into an `http://`
+/// URL, so a connect to it fails before it is sent. `None` for an empty list. Pure — no network, so
+/// it is directly testable.
 pub fn preferred_addr(addrs: &[SocketAddr]) -> Option<SocketAddr> {
     fn rank(addr: &SocketAddr) -> u8 {
         match addr.ip() {

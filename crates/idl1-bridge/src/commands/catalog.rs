@@ -1,7 +1,6 @@
 //! Catalog commands (C3 §3.2): `list_sessions`, `get_session`, `list_laps`,
 //! `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track` — thin
-//! wrappers over the new core read layer `idl_library::catalog_read` (L1
-//! landed the catalog writer/rebuilder only).
+//! wrappers over `idl_library::catalog_read`.
 //!
 //! Same idiom as `device.rs`: each `#[tauri::command]` is a one-line
 //! wrapper over a `_via`-suffixed plain function taking `data_dir: &Path`
@@ -92,11 +91,9 @@ impl From<catalog_read::ChannelSummary> for ChannelSummary {
     }
 }
 
-/// C3 §3.2 `LapDetail.sectors` element (C1 §6 `laps[].sectors`, C3 §6 item
-/// 11, closed 2026-09-06). Mirrors core's `session_json::SectorJson`
-/// field for field rather than deriving `Serialize` on the core type
-/// directly, matching this module's own idiom (core types never cross the
-/// IPC boundary directly).
+/// C3 §3.2 `LapDetail.sectors` element (C1 §6 `laps[].sectors`). Mirrors
+/// core's `session_json::SectorJson` field for field: core types never cross
+/// the IPC boundary directly.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct LapSector {
     pub name: String,
@@ -121,7 +118,7 @@ impl From<idl_rs::store::session_json::SectorJson> for LapSector {
 }
 
 /// C3 §3.2 `LapDetail.neutral_zone_visits` element (C1 §6
-/// `laps[].neutral_zone_visits`, C3 §6 item 11, closed 2026-09-06).
+/// `laps[].neutral_zone_visits`).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct LapNeutralZoneVisit {
     pub name: String,
@@ -362,12 +359,9 @@ impl From<catalog_read::TrackSummary> for TrackSummary {
     }
 }
 
-/// C3 §3.2 `Gate` — decimal degrees. The `.idl0t` file stores degrees x1e7;
-/// that scaling is a wire detail of the file, never of the IPC surface —
-/// core's `laps::model::Gate` is already decimal degrees. `Deserialize` (added
-/// Task 4) lets this double as `TrackDraft`'s wire mirror — `save_track`'s
-/// input needs the same shape `get_track` returns, just read instead of
-/// written.
+/// C3 §3.2 `Gate` — decimal degrees, as in core's `laps::model::Gate`; the
+/// `.idl0t` file's degrees x1e7 never reach the IPC surface. `Deserialize`
+/// lets this double as `TrackDraft`'s wire mirror for `save_track`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct GateWire {
     pub lat1: f64,
@@ -495,9 +489,7 @@ impl From<&LapTimingWire> for idl_rs::laps::model::LapTiming {
     }
 }
 
-/// C3 §3.2 `TrackDetail` — `get_track`'s return. **REVISED (L8x)** — the four
-/// fields C3 §6 open question 10 left `unknown` are now typed, decimal degrees
-/// on the wire.
+/// C3 §3.2 `TrackDetail` — `get_track`'s return, in decimal degrees.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct TrackDetail {
     pub track_id: String,
@@ -694,9 +686,7 @@ pub struct SaveTrackResult {
 /// `Io` (a filesystem failure, including exhausting C4 §4's atomic-write
 /// retry) maps straight through; `Encode` (the track failed to serialise to
 /// JSON — a programmer-error condition, never a caller mistake) folds into the
-/// cross-cutting `Internal`, matching `CatalogErrorKind::Sql`'s own precedent
-/// for "a genuine failure, not the caller's fault". No new `IpcErrorKind`
-/// (this task's `Do not`).
+/// cross-cutting `Internal`.
 fn map_track_write_error(e: idl_rs::track_artifact::write::TrackWriteError) -> IpcError {
     use idl_rs::track_artifact::write::TrackWriteErrorKind;
     match e.kind {
@@ -757,20 +747,16 @@ fn stale_session_ids(data_dir: &Path, current_hash: &str, warnings: &mut Vec<Str
 }
 
 /// Transport-agnostic core of `save_track` (C3 §3.2). One command for create
-/// and edit (PLAN Q4): `draft.track_id: None` mints `id` from `new_id` (a UUID
-/// v4 in canonical form, minted by the `#[tauri::command]` wrapper) and stamps
-/// both timestamps from `now_ms`; `Some(id)` requires the artifact to already
-/// exist (`not_found` otherwise), keeps its `created_at_ms` verbatim, and
-/// bumps only `updated_at_ms`. Never lets the caller set either timestamp
-/// directly. Validates before any filesystem write (`invalid_argument`,
-/// carrying the failed field in `detail`), then writes through the
-/// already-landed `write_track` (C4 §4 atomic write, last-write-wins — no
-/// `conflict` kind, consistent with ruling R59 Q1(a)). When `catalog.sqlite`
-/// already exists, upserts the one `tracks` row afterward
-/// (`store::catalog::upsert_track`); a catalog failure is folded into
-/// `warnings`, never fails the call. Does not call `rescan_tracks` — instead
-/// recomputes `track_library_hash` over the post-write library and returns
-/// every stale session id for the UI to offer a rescan.
+/// and edit: `draft.track_id: None` mints `id` from `new_id` (a canonical UUID
+/// v4) and stamps both timestamps from `now_ms`; `Some(id)` requires the
+/// artifact to exist (`not_found` otherwise), keeps its `created_at_ms`, and
+/// bumps only `updated_at_ms`. Validates before any write (`invalid_argument`,
+/// with the failed field in `detail`), then writes through `write_track` (C4
+/// §4 atomic write, last-write-wins, so no `conflict`). When `catalog.sqlite`
+/// exists, upserts the one `tracks` row; a catalog failure is folded into
+/// `warnings`. Does not call `rescan_tracks` — it recomputes
+/// `track_library_hash` over the written library and returns every stale
+/// session id for the UI to offer a rescan.
 fn save_track_via(data_dir: &Path, draft: TrackDraft, now_ms: i64, new_id: &str) -> Result<SaveTrackResult, IpcError> {
     let (id, created_at_ms) = match &draft.track_id {
         None => (new_id.to_string(), now_ms),
@@ -835,12 +821,10 @@ pub struct DeleteTrackReport {
 }
 
 /// Transport-agnostic core of `delete_track` (C3 §3.2). Deliberately does
-/// **not** rewrite any `session.json`: idl0 left stale `TrackVisit` references
-/// behind a delete too (`track_provider.dart`'s `deleteTrack` note), the
-/// hierarchy view already skips visits whose `track_id` no longer resolves,
-/// and "Rescan tracks" is the user-driven repair. Rewriting every session
-/// inside a delete would be unbounded work behind one button; this command
-/// instead returns `stale_session_ids` for the UI to offer that rescan.
+/// **not** rewrite any `session.json`: the hierarchy view skips visits whose
+/// `track_id` doesn't resolve, and rewriting every session would be unbounded
+/// work behind one button. Returns `stale_session_ids` for the UI to offer a
+/// rescan instead.
 ///
 /// An absent `tracks/<id>.idl0t` is `not_found`, checked **first** — before
 /// any catalog work — matching `delete_session_via`. `store::track_artifact::
@@ -887,9 +871,9 @@ pub struct RescanReport {
     pub session_id: String,
     pub visits_indexed: u32,
     pub laps_indexed: u32,
-    /// Lap-flag fields cleared because their lap number no longer exists
-    /// after renumbering (PLAN Q3) — the UI warns the rider that a starred
-    /// or ignored lap was dropped.
+    /// Lap-flag fields cleared because their lap number no longer exists after
+    /// renumbering — the UI warns the rider that a starred or ignored lap was
+    /// dropped.
     pub flags_cleared: Vec<String>,
     pub warnings: Vec<String>,
     pub elapsed_ms: u32,
@@ -976,23 +960,13 @@ pub struct SessionMetadataPatch {
     pub tag: String,
 }
 
-/// Maps a `session.json` read/write failure to `IpcError` for both of this
-/// task's commands. `Io` (a filesystem failure, including
-/// `write_session_json`'s `RenameConflict` — folded to `Io` upstream by
-/// `SessionJsonError`'s own `From<AtomicWriteError>` impl — R59 Q1(a) is
-/// explicit that this pair of commands never raises `Conflict`) maps
-/// straight through. `Parse`/`UnsupportedVersion` fold to `Internal`
-/// (deliberate — lead ruling 2026-09-05: C3 §3.2 lists only `not_found`/
-/// `io`/`internal` for these two commands, and a malformed `session.json`
-/// on an existing session directory is a data-integrity condition, not a
-/// caller argument problem; `path` is appended to the message here because
-/// neither `parse_config`'s nor `SessionJsonError`'s own message carries it
-/// for the `Parse`/`UnsupportedVersion` cases, and the lead ruling requires
-/// the parse reason and the path both be diagnosable from `IpcError.message`).
-/// `InvalidArgument` (added by R194's `set_session_start`, whose IPC glue is
-/// not this task's — that command is C3 §3.3's own `invalid_argument`) maps
-/// straight through for exhaustiveness; neither of this fn's two callers can
-/// produce it today.
+/// Maps a `session.json` read/write failure to `IpcError` for
+/// `save_session_metadata` and `delete_session`. `Io` (including
+/// `write_session_json`'s `RenameConflict`, folded to `Io` upstream) and
+/// `InvalidArgument` map straight through. `Parse`/`UnsupportedVersion` fold
+/// to `Internal`: a malformed `session.json` in an existing session directory
+/// is a data-integrity condition, not a caller mistake. `path` is appended
+/// because the underlying message does not carry it.
 fn map_session_json_error(e: idl_rs::store::session_json::SessionJsonError, path: &Path) -> IpcError {
     use idl_rs::store::session_json::SessionJsonErrorKind;
     match e.kind {
@@ -1008,16 +982,12 @@ fn map_session_json_error(e: idl_rs::store::session_json::SessionJsonError, path
 /// `session.json`, replaces exactly the nine editable fields named in
 /// `SessionMetadataPatch`, and writes it back through
 /// `store::session_json::write_session_json` (C4 §4 atomic write) with a
-/// `based_on_hash` this function computes itself by hashing the bytes it
-/// just read — the read-hash-write optimistic-concurrency check lives
-/// entirely inside this command, last-write-wins, never raising `Conflict`
-/// (ruling R59 Q1(a)). Every other `session.json` key (`laps`,
-/// `track_visits`, the lap-flag fields, `bike_profile_snapshot`,
-/// `schema_version`) is left untouched. Re-reads and returns
-/// `catalog_read::get_session`'s canonical `SessionDetail` afterward, so
-/// the caller redraws from what was actually written rather than an echo
-/// of the argument. The session's catalog rows are re-indexed from the
-/// written file ([`reindex_session_row`]), so lists read the saved values.
+/// `based_on_hash` of the bytes it just read — last-write-wins, never raising
+/// `Conflict`. Every other `session.json` key is left untouched. Re-reads and
+/// returns `catalog_read::get_session`'s `SessionDetail`, so the caller
+/// redraws from what was actually written. The session's catalog rows are
+/// re-indexed from the written file ([`reindex_session_row`]), so lists read
+/// the saved values.
 ///
 /// The not-found check (`session_dir.is_dir()`) duplicates
 /// `catalog_read::get_session`'s own identical check by design: this
@@ -1088,18 +1058,13 @@ fn other_session_dirs(data_dir: &Path, exclude_session_id: &str) -> impl Iterato
 /// `rebuild_catalog` (needlessly expensive per delete; an accepted, bounded
 /// divergence risk `rebuild_catalog` remains available to reconcile).
 ///
-/// `delete_blob: true` additionally removes the blob at
-/// `blobs/sha256/<2>/<62>` named by the session's `blob_sha256`, but only
-/// when no *other* session's `data.parquet` still names the same digest —
-/// blobs are content-addressed and shared by construction (C4 §3), so a
-/// shared blob is never removed even when `delete_blob: true`.
-/// `delete_blob: false` keeps the blob unconditionally (idl0's "Forget
-/// session"). The blob's presence is checked by reading every other
-/// session's `data.parquet` metadata (`read_session_metadata`, cheap — no
-/// full parquet row load) rather than querying the catalog's own
-/// `sessions.blob_sha256` column, because this session's catalog row is
-/// about to be deleted in the same call and querying it mid-delete is an
-/// ordering hazard the file-based check avoids entirely.
+/// `delete_blob: true` also removes the blob at `blobs/sha256/<2>/<62>` named
+/// by the session's `blob_sha256`, but only when no *other* session's
+/// `data.parquet` names the same digest (blobs are content-addressed and
+/// shared, C4 §3). `delete_blob: false` keeps the blob. Sharing is checked by
+/// reading every other session's `data.parquet` metadata rather than the
+/// catalog, whose row for this session is about to be deleted in the same
+/// call.
 fn delete_session_via(data_dir: &Path, session_id: &str, delete_blob: bool) -> Result<(), IpcError> {
     let session_dir = data_dir.join("sessions").join(session_id);
     if !session_dir.is_dir() {
@@ -1156,8 +1121,8 @@ pub fn ride_summary(
     Ok(summary)
 }
 
-/// What [`export_sessions_fit`] wrote (C3 §3.2; one session 2026-11-05,
-/// several merged into one activity 2026-12-01).
+/// What [`export_sessions_fit`] wrote (C3 §3.2; several sessions merge into
+/// one activity).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct FitExportReport {
     /// The file written, exactly as the caller named it.
@@ -1171,9 +1136,9 @@ pub struct FitExportReport {
 }
 
 /// The session's laps (C1 §6 `laps[]`) as FIT laps, in start order; `None`
-/// when there are none, so the encoder writes one whole-ride lap. The split
-/// is the effective lap time (`lap_time_ms`, neutral zones removed), what
-/// idl0's export used and what Strava shows.
+/// when there are none, so the encoder writes one whole-ride lap. The split is
+/// the effective lap time (`lap_time_ms`, neutral zones removed), which is
+/// what Strava shows.
 fn fit_laps(doc: &idl_rs::store::session_json::SessionJson) -> Option<Vec<idl_rs::export::FitLap>> {
     if doc.laps.is_empty() {
         return None;
@@ -1246,12 +1211,12 @@ fn export_sessions_fit_via(
     })
 }
 
-/// C3 §3.2 `export_sessions_fit(session_ids, path)` (one session 2026-11-05,
-/// several 2026-12-01): writes the sessions as ONE Garmin FIT activity (sport
-/// cycling, each session's laps as splits, records in time order) to `path`,
-/// which the app takes from a save dialog. Sessions without GPS are left out
-/// and named in the report. A ride's FIT is a few hundred kB and a few rides
-/// take seconds at most, so no progress channel.
+/// C3 §3.2 `export_sessions_fit(session_ids, path)`: writes the sessions as
+/// ONE Garmin FIT activity (sport cycling, each session's laps as splits,
+/// records in time order) to `path`, which the app takes from a save dialog.
+/// Sessions without GPS are left out and named in the report. A ride's FIT is
+/// a few hundred kB and a few rides take seconds at most, so no progress
+/// channel.
 #[tauri::command(async)]
 pub fn export_sessions_fit(
     session_ids: Vec<String>,
@@ -1271,10 +1236,9 @@ pub fn delete_session(
     cache: tauri::State<'_, crate::session_cache::SessionCache>,
 ) -> Result<(), IpcError> {
     delete_session_via(&data_dir.0, &session_id, delete_blob)?;
-    // The decoded channels came from a `data.parquet` that no longer
-    // exists (ruling R203.2's invalidation rule). Invalidated after the
-    // delete succeeds: a refused delete leaves the file, and its decodes,
-    // valid.
+    // The decoded channels came from a `data.parquet` that is now deleted.
+    // Invalidated after the delete succeeds: a refused delete leaves the file,
+    // and its decodes, valid.
     cache.invalidate_session(&session_id);
     Ok(())
 }
@@ -1324,14 +1288,14 @@ mod tests {
         write_session_parquet(root, &session, "0.1.0").unwrap();
     }
 
-    /// Like `write_full_session`, but the caller supplies both the raw
-    /// blob bytes (so two sessions can be made to share one blob by
-    /// passing identical bytes — `write_blob` is a verified no-op on a
-    /// repeat digest) and the `session.json` document (so a test can seed
-    /// non-default `laps`/`bike_profile_snapshot` before calling
-    /// `save_session_metadata_via`). Also runs `core_rebuild_catalog` so
-    /// this session's `sessions`/`laps`/`lap_summary` rows exist for
-    /// Task 5's delete tests to remove. Returns the blob's sha256 hex.
+    /// Like `write_full_session`, but the caller supplies both the raw blob
+    /// bytes (so two sessions can be made to share one blob by passing
+    /// identical bytes — `write_blob` is a verified no-op on a repeat digest)
+    /// and the `session.json` document (so a test can seed non-default
+    /// `laps`/`bike_profile_snapshot` before calling
+    /// `save_session_metadata_via`). Also runs `core_rebuild_catalog` so this
+    /// session's `sessions`/`laps`/`lap_summary` rows exist for the delete
+    /// tests to remove. Returns the blob's sha256 hex.
     fn write_full_session_seeded(root: &Path, session_id: &str, raw_bytes: &[u8], doc: &idl_rs::store::session_json::SessionJson) -> String {
         let blob_sha256 = write_blob(root, raw_bytes).unwrap();
         write_session_json(root, session_id, doc, None).unwrap();
@@ -2214,7 +2178,7 @@ mod tests {
         assert_eq!(back["in_lap_gate"], serde_json::Value::Null);
     }
 
-    // ---- save_track (L8x) -----------------------------------------
+    // ---- save_track ------------------------------------------------
 
     mod save_track {
         use super::*;
@@ -2451,7 +2415,7 @@ mod tests {
         }
     }
 
-    // ---- delete_track (L8x) ---------------------------------------
+    // ---- delete_track ----------------------------------------------
 
     mod delete_track {
         use super::*;
@@ -2711,8 +2675,8 @@ mod tests {
             write_session_parquet(root, &session, "test-importer").unwrap();
         }
 
-        /// [`write_gps_parquet`] plus a fresh, empty `session.json` — the
-        /// no-track-library-yet, first-ever-rescan scenario Q8 exists for.
+        /// [`write_gps_parquet`] plus a fresh, empty `session.json` — a
+        /// first-ever rescan with no track library yet.
         fn write_gps_session(root: &Path, session_id: &str, fixes: &[GpsFix]) {
             write_gps_parquet(root, session_id, fixes);
             write_session_json(root, session_id, &empty_session_json(session_id), None).unwrap();

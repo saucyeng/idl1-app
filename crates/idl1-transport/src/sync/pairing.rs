@@ -1,5 +1,5 @@
 //! Pairing: the 6-digit code, its lifetime, and the per-peer token store (C3
-//! §3.9, §8 Q2/Q3/Q7).
+//! §3.9).
 //!
 //! The peer file lives outside `<data>`, so this module takes its path as a
 //! parameter rather than resolving one itself — this crate never depends on
@@ -79,8 +79,8 @@ impl PairingState {
     }
 }
 
-/// Refuses a `PairRequest` whose `protocol_version` this build does not
-/// speak, naming both versions (PLAN §3: never a partial pair).
+/// Refuses a `PairRequest` whose `protocol_version` this build does not speak,
+/// naming both versions.
 pub fn check_protocol_version(request: &PairRequest) -> Result<(), TransportError> {
     if request.protocol_version != PROTOCOL_VERSION {
         return Err(TransportError::new(
@@ -94,9 +94,9 @@ pub fn check_protocol_version(request: &PairRequest) -> Result<(), TransportErro
     Ok(())
 }
 
-/// Six decimal digits derived from a `uuid::Uuid::new_v4()` (PLAN §8 Q2: no
-/// `rand` dependency). Leading zeros are preserved by formatting into a
-/// fixed-width string, never by round-tripping through an integer.
+/// Six decimal digits derived from a `uuid::Uuid::new_v4()` (no `rand`
+/// dependency). Leading zeros are preserved by formatting into a fixed-width
+/// string, never by round-tripping through an integer.
 fn six_digit_code() -> String {
     let bytes = Uuid::new_v4().into_bytes();
     let n = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);

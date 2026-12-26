@@ -68,8 +68,8 @@ static EXITING: AtomicBool = AtomicBool::new(false);
 /// after this is shutdown noise, not a crash the person should be shown: on
 /// Windows the updater tears the windows down and calls `std::process::exit`
 /// while tao's event loop still runs, and tao panics ("cannot move state from
-/// Destroyed", build 154 to 155). Its report is still written, into
-/// `crash/seen/` ([`report_dir`]).
+/// Destroyed"). Its report is still written, into `crash/seen/`
+/// ([`report_dir`]).
 pub fn note_exiting() {
     EXITING.store(true, Ordering::Relaxed);
 }
@@ -162,7 +162,7 @@ static LIVE_HEAP_BYTES: AtomicI64 = AtomicI64::new(0);
 /// thread's counter; the shared one is touched once per MiB. A shared atomic
 /// on every allocation cost +49 % on a four-thread small-allocation
 /// microbenchmark (release build); this costs +0.2 %, and the evaluator-shaped
-/// benchmark moves within run-to-run noise (see spec §6.1).
+/// benchmark moves within run-to-run noise.
 const FLUSH_BYTES: i64 = 1 << 20;
 
 thread_local! {

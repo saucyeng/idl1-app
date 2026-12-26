@@ -1,7 +1,7 @@
-//! The map's satellite tiles (track editor spec §4): which tiles exist, where
-//! a cached one lives, reading and writing it on disk, and fetching one over
-//! HTTPS. The cache and the tile arithmetic are plain `std::fs`; the fetch is
-//! [`fetch_tile`], the bytes on the wire.
+//! The map's satellite tiles: which tiles exist, where a cached one lives,
+//! reading and writing it on disk, and fetching one over HTTPS. The cache and
+//! the tile arithmetic are plain `std::fs`; the fetch is [`fetch_tile`], the
+//! bytes on the wire.
 //!
 //! The cache lives under the OS cache directory the caller passes in, never
 //! in the library: tiles are not the rider's data, are never synced, and can

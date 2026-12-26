@@ -37,10 +37,8 @@ fn temp_data_root(tag: &str) -> PathBuf {
     dir
 }
 
-/// One end of a loopback pair: its own `<data>` root, a live `SyncServer`,
-/// its own `PairingState`, and its own peer list — everything a real
-/// desktop/phone instance holds (this task's brief: "two complete
-/// instances").
+/// One end of a loopback pair: its own `<data>` root, a live `SyncServer`, its
+/// own `PairingState`, and its own peer list.
 struct Instance {
     data_root: PathBuf,
     peer_id: String,
@@ -80,13 +78,13 @@ async fn start_instance(tag: &str) -> Instance {
 
 /// Runs the real `POST /pair` handshake: `offerer` mints a code on its own
 /// live `PairingState`; `requester` redeems it over a genuine HTTP request
-/// against `offerer`'s bound address. PLAN §7: "pair once, both keep a
-/// token" — `handle_pair` already pushed a `Peer` for `requester` onto
-/// `offerer.peers` (so `offerer`'s own [`auth_layer`]-guarded routes accept
-/// calls bearing that token); this mirrors it by pushing the same token
-/// onto `requester.peers` too, so `requester`'s routes accept calls from
-/// `offerer` as well and each side's list holds the exact [`Peer`] record
-/// it needs to make outgoing calls with.
+/// against `offerer`'s bound address. Pair once, both keep a token:
+/// `handle_pair` already pushed a `Peer` for `requester` onto `offerer.peers`
+/// (so `offerer`'s own [`auth_layer`]-guarded routes accept calls bearing that
+/// token); this mirrors it by pushing the same token onto `requester.peers`
+/// too, so `requester`'s routes accept calls from `offerer` as well and each
+/// side's list holds the exact [`Peer`] record it needs to make outgoing calls
+/// with.
 async fn pair(offerer: &Instance, requester: &Instance) {
     let offer = offerer.pairing.lock().unwrap().offer(wall_clock_ms());
     let client = reqwest::Client::new();
@@ -141,9 +139,8 @@ fn write_session_json_file(data_root: &Path, session_id: &str, doc: &SessionJson
 }
 
 /// A minimal but real one-channel session, written through core's own
-/// `write_blob` + `write_session_parquet` + `write_session_json` — the
-/// same three writers a real import uses (this task's brief: "never by
-/// hand-writing bytes into the tree").
+/// `write_blob` + `write_session_parquet` + `write_session_json` — the same
+/// three writers a real import uses.
 fn seed_session(data_root: &Path, session_id: &str) -> String {
     let content = format!("raw capture bytes for {session_id}").into_bytes();
     let blob_sha = write_blob(data_root, &content).unwrap();
@@ -264,10 +261,9 @@ async fn two_peers_a_600_mb_data_parquet_is_pushed_whole() {
     b.shutdown().await;
 }
 
-/// The ride of 2026-12-13: its raw log and notes arrived, its `data.parquet`
-/// did not, and nothing said so. Here a directory sits where B's
-/// `data.parquet` belongs, so installing it fails, and the run names the
-/// session.
+/// A session whose raw log and notes arrive but whose `data.parquet` does not:
+/// a directory sits where B's `data.parquet` belongs, so installing it fails,
+/// and the run must name the session.
 #[tokio::test]
 async fn two_peers_a_session_whose_data_parquet_fails_the_rest_arrives_and_the_session_is_named() {
     // Arrange
@@ -313,12 +309,9 @@ async fn two_peers_a_workbook_edited_on_a_only_b_has_as_version() {
     // Act — A pushes to B (B has no local copy of this workbook).
     let result = run_sync(&a, &b, 1000).await;
 
-    // Assert. `handle_workbook_put`'s own doc comment: a brand-new
-    // workbook (no existing local copy on the receiving side) has nowhere
-    // to source `peer_workbook_file_name` from the URL alone, so it falls
-    // back to the URL's own id as the file name — B's copy lands at
-    // `<WB_ID>.idl1wb`, not at A's `fork-tuning.idl1wb`. Content, not the
-    // name, is what design §7 promises.
+    // Assert — a brand-new workbook on the receiving side takes its id as the
+    // file name, so B's copy lands at `<WB_ID>.idl1wb`, not at A's
+    // `fork-tuning.idl1wb`. Only the content is promised.
     assert_eq!(result.workbooks_merged, 0); // a Push, not a Pull — A's own count never covers a Push's peer-side outcome
     let written = std::fs::read_to_string(b.data_root.join("workbooks").join(format!("{WB_ID}.idl1wb"))).unwrap();
     assert_eq!(written, src);

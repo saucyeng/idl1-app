@@ -1,9 +1,9 @@
-//! `<data>/workbooks` file watching (C4 §4, design §7). Distinguishes the
-//! app's own writes (temp-file + rename, hash pre-registered before the
-//! rename — C4 §4 step 3) from external edits, debounces ~100 ms, and calls
-//! back with the changed path. Cell-level diffing and re-evaluation are the
-//! caller's job (`watch_workbook`, gated on L3) — this module only answers
-//! "did this path just change, and was it us."
+//! `<data>/workbooks` file watching (C4 §4). Distinguishes the app's own
+//! writes (temp-file + rename, hash pre-registered before the rename, C4 §4)
+//! from external edits, debounces ~100 ms, and calls back with the changed
+//! path. Cell-level diffing and re-evaluation are the caller's job
+//! (`watch_workbook`) — this module only answers "did this path just change,
+//! and was it us."
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -174,11 +174,10 @@ mod tests {
             WorkbookWatcher::new(&workbooks_dir, Arc::clone(&hashes), move |p| { let _ = tx.send(p.to_path_buf()); }).unwrap();
 
         // Act — our own write first, via the production temp-file + rename
-        // pattern with the hash pre-registered before the rename. A negative
-        // "no callback within N ms" assertion can never be deterministic
-        // (brief R rulings), so instead: if suppression failed, the
-        // self-write's callback would be the FIRST one received below, ahead
-        // of the external edit's.
+        // pattern with the hash pre-registered before the rename. A "no
+        // callback within N ms" assertion can never be deterministic, so
+        // instead: if suppression failed, the self-write's callback would be
+        // the FIRST one received below, ahead of the external edit's.
         write_self(root.path(), &target, self_content, &hashes, None);
         std::fs::write(&target, external_content).unwrap();
 
@@ -205,15 +204,15 @@ mod tests {
         let _watcher =
             WorkbookWatcher::new(&workbooks_dir, Arc::clone(&hashes), move |p| { let _ = tx.send(p.to_path_buf()); }).unwrap();
 
-        // Act — our own write first (suppressed), via the production
-        // temp-file + rename pattern, then a genuinely different write to the
-        // same path shortly after, while the expected-hash entry is still
-        // live (well within EXPECTED_HASH_TTL). The matched entry lingering
-        // until TTL must not suppress this: check_and_consume gates on exact
-        // hash equality, and external_content's hash differs from the
-        // registered one, so this is a real edit, not a duplicate delivery of
-        // our own write. The external write is a plain `std::fs::write`,
-        // matching what an editor does (brief item 4).
+        // Act — our own write first (suppressed), via the production temp-file
+        // + rename pattern, then a genuinely different write to the same path
+        // shortly after, while the expected-hash entry is still live (well
+        // within EXPECTED_HASH_TTL). The matched entry lingering until TTL
+        // must not suppress this: check_and_consume gates on exact hash
+        // equality, and external_content's hash differs from the registered
+        // one, so this is a real edit, not a duplicate delivery of our own
+        // write. The external write is a plain `std::fs::write`, matching what
+        // an editor does.
         write_self(root.path(), &target, self_content, &hashes, None);
         std::fs::write(&target, external_content).unwrap();
 

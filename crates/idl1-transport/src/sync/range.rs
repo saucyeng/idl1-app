@@ -1,6 +1,6 @@
-//! Hand-parsed `Range: bytes=...` header (ruling R88: no `tower-http`). Only a
-//! single range is supported; a header naming more than one range is refused
-//! rather than silently answering the first.
+//! Hand-parsed `Range: bytes=...` header. Only a single range is supported; a
+//! header naming more than one range is refused rather than silently answering
+//! the first.
 
 use std::fmt;
 
@@ -95,11 +95,11 @@ pub fn parse_range(header: Option<&str>, len: u64) -> Result<Option<(u64, u64)>,
 
 /// Parses one `Range` numeric field (`start`, `end`, or a suffix length) as
 /// `u64`. A value that fails to parse *because it overflows `u64`* is
-/// [`RangeErrorKind::Unsatisfiable`], not [`RangeErrorKind::Malformed`]
-/// (review-task8 Minor): every number this large is, by construction, at or
-/// past any real resource's length, so it is the same class of error as "start
-/// past the end" — `416`, not `400`. Any other parse failure (non-numeric,
-/// empty) stays `Malformed` — `400`.
+/// [`RangeErrorKind::Unsatisfiable`], not [`RangeErrorKind::Malformed`]: every
+/// number this large is, by construction, at or past any real resource's
+/// length, so it is the same class of error as "start past the end" — `416`,
+/// not `400`. Any other parse failure (non-numeric, empty) stays `Malformed` —
+/// `400`.
 fn parse_range_number(s: &str, what: &str) -> Result<u64, RangeError> {
     s.parse::<u64>().map_err(|e| match e.kind() {
         std::num::IntErrorKind::PosOverflow => {
@@ -199,7 +199,6 @@ mod tests {
 
     #[test]
     fn parse_range_a_start_that_overflows_u64_is_unsatisfiable_not_malformed() {
-        // Arrange: R100 / review-task8 Minor — this exact example.
         let header = Some("bytes=0-99999999999999999999");
 
         // Act

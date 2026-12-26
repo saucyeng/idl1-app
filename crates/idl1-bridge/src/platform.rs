@@ -12,7 +12,7 @@ use crate::error::{IpcError, IpcErrorKind};
 /// WiFi control-protocol major version this app speaks (SPEC §6.1 `proto`).
 const SUPPORTED_PROTO: u32 = 1;
 
-/// SPEC §14b.3 `verifying`: the route is not usable the instant the network
+/// Link state `verifying`: the route is not usable the instant the network
 /// comes up, so `/ping` is retried this often ...
 const PING_RETRY_INTERVAL: Duration = Duration::from_millis(500);
 /// ... for at most this long, ms.
@@ -63,7 +63,7 @@ pub(crate) async fn open_device_wifi(expected_name: String) -> Result<ReqwestWif
     Ok(wifi)
 }
 
-/// SPEC §14b.3 `verifying`: `/ping` until it answers (bounded), then the
+/// Link state `verifying`: `/ping` until it answers (bounded), then the
 /// identity and protocol checks.
 pub(crate) async fn verify_link(wifi: &impl WifiTransport, expected_name: &str) -> Result<(), IpcError> {
     let deadline = tokio::time::Instant::now() + PING_BUDGET;

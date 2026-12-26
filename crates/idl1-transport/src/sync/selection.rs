@@ -1,8 +1,8 @@
-//! Selective sync (library tiers Phase 1, spec 4a): which of [`plan_sync`]'s
-//! actions a run may perform. [`filter_plan`] is a pure function over
-//! `(plan, selection, local manifest, remote manifest)` — no I/O — applied by
-//! [`super::sync_with_peer`] right after planning. It narrows a plan; it never
-//! adds an action, so every conflict rule stays core's.
+//! Selective sync: which of [`plan_sync`]'s actions a run may perform.
+//! [`filter_plan`] is a pure function over `(plan, selection, local manifest,
+//! remote manifest)` — no I/O — applied by [`super::sync_with_peer`] right
+//! after planning. It narrows a plan; it never adds an action, so every
+//! conflict rule stays core's.
 //!
 //! [`plan_sync`]: idl_library::sync::diff::plan_sync
 

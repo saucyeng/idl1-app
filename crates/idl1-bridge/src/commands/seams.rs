@@ -3,15 +3,11 @@
 //! [`idl_rs::session::GapSpan`] gap — a second tone, since a seam is corrected
 //! data, not missing data.
 //!
-//! **A small JSON sibling command, not a `fetch_tile` field (ruling R237's
-//! "choose the cheaper one" — chosen here).** A channel's seam spans are the
-//! same set regardless of tier or tile index — they are a property of the
-//! whole channel's burst structure, C1 §3.3, not of any one tile's window —
-//! so folding them into every `fetch_tile` response would resend the same
-//! handful of `(i64, i64)` pairs on every tier/tile/pan/zoom request instead
-//! of once per channel. `fetch_raster_meta_v2`/`fetch_gps_trace_meta` already
-//! establish this split (a binary per-window/per-tile payload beside a small
-//! JSON one the app fetches once and caches) — this is that same idiom.
+//! **A small JSON command, not a `fetch_tile` field.** A channel's seam spans
+//! are a property of the whole channel's burst structure (C1 §3.3), the same
+//! at every tier and tile, so folding them into `fetch_tile` would resend them
+//! on every pan and zoom. The app fetches them once per channel and caches
+//! them.
 //!
 //! Same `_via`-suffixed idiom as `commands/tiles.rs`: this module's tests
 //! exercise `fetch_seams_via` directly.

@@ -1,4 +1,4 @@
-//! Shared, single-flight workbook evaluations (Phase 1).
+//! Shared, single-flight workbook evaluations.
 //!
 //! Before this, every `fetch_host_channel_v2` re-parsed the workbook and re-ran
 //! `eval_cells` over every definition to return one of them, so a notebook with
@@ -14,13 +14,13 @@
 //! attempt. The callers already waiting on the failed flight do receive that
 //! same error, once.
 //!
-//! Every caller attached to a flight is a **subscriber** (spec §4.2.A,
-//! Phase 3). A flight started with [`EvalRegistry::subscribe`] runs on its own
-//! thread, and when its last subscriber drops its [`Subscription`] the
-//! evaluation is cancelled at the next definition boundary (its observer's
-//! [`EvalObserver::cancelled`] turns true). A flight started with
-//! [`EvalRegistry::get_or_evaluate`] runs on its caller's thread, which stays
-//! subscribed until it returns, so it always runs to the end.
+//! Every caller attached to a flight is a **subscriber**. A flight started
+//! with [`EvalRegistry::subscribe`] runs on its own thread, and when its last
+//! subscriber drops its [`Subscription`] the evaluation is cancelled at the
+//! next definition boundary (its observer's [`EvalObserver::cancelled`] turns
+//! true). A flight started with [`EvalRegistry::get_or_evaluate`] runs on its
+//! caller's thread, which stays subscribed until it returns, so it always runs
+//! to the end.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -1,8 +1,8 @@
-//! Prepared readouts (C3 §3.7.1, video overlay spec §7b): the arrays a
-//! notebook's readouts read, resolved once by `open_readout` and read per
-//! frame by `read_readout`. No file read, parse or evaluation happens on a
-//! read: each source is an `Arc` pair already resident (a session column or a
-//! kept evaluation's buffers), and holding it here keeps it alive.
+//! Prepared readouts (C3 §3.7.1): the arrays a notebook's readouts read,
+//! resolved once by `open_readout` and read per frame by `read_readout`. No
+//! file read, parse or evaluation happens on a read: each source is an `Arc`
+//! pair already resident (a session column or a kept evaluation's buffers),
+//! and holding it here keeps it alive.
 //!
 //! The per-sample rule is C3 §3.7's, from [`crate::cursor::cursor_readout`]:
 //! nearest recorded sample, a tie to the earlier, `None` outside the span.

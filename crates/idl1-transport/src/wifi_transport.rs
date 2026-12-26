@@ -11,12 +11,10 @@ use tokio::io::AsyncWriteExt;
 use crate::device::DeviceFile;
 use crate::{TransportError, TransportErrorKind};
 
-/// How many bytes of the firmware image are handed to the HTTP body stream
-/// at a time (`push_ota`). 16 KiB: large enough that a 1.6 MB image (SPEC
-/// §4.6's `ota_0` partition size) is ~100 chunks rather than thousands, small
-/// enough that the progress callback fires often enough for a smooth bar.
-/// A judgment call — SPEC §6.1 fixes no chunk size, only that the body is
-/// the raw image.
+/// How many bytes of the firmware image are handed to the HTTP body stream at
+/// a time (`push_ota`). 16 KiB: large enough that a 1.6 MB image (SPEC §4.6's
+/// `ota_0` partition size) is ~100 chunks rather than thousands, small enough
+/// that the progress callback fires often enough for a smooth bar.
 const OTA_CHUNK_BYTES: usize = 16 * 1024;
 
 /// Builds a `TransportErrorKind::Wifi` error with `message`.
@@ -61,18 +59,12 @@ pub struct PingResponse {
     /// Running image's `esp_app_desc_t.version`, same value as the §7.3
     /// `Firmware:` line.
     pub fw: String,
-    /// WiFi control-protocol version (currently `1`), not a byte/time
-    /// quantity — an ordinal, so no `_bytes`/`_ms`/`_pct` suffix applies;
-    /// renamed from the wire's bare `proto` for clarity at call sites (judgment
-    /// call, Task 6 — SPEC §6.1 names the JSON key `proto`, the shape is
-    /// otherwise unspecified). A major-version mismatch means the app must
-    /// refuse operations and surface a firmware-update prompt (SPEC §6.1).
+    /// WiFi control-protocol version (currently `1`), an ordinal (SPEC §6.1's
+    /// JSON key `proto`). A major-version mismatch means the app must refuse
+    /// operations and prompt for a firmware update (SPEC §6.1).
     #[serde(rename = "proto")]
     pub proto_version: u32,
-    /// Battery charge, percent — SPEC §6.1's wire key is the bare `battery`;
-    /// renamed here to match `ble_status::DeviceStatus::battery_pct`'s
-    /// unit-suffixed convention (judgment call, matching this crate's naming
-    /// pattern flagged in prior reviews).
+    /// Battery charge, percent (SPEC §6.1's wire key is the bare `battery`).
     #[serde(rename = "battery")]
     pub battery_pct: u8,
     /// SD card state, mirroring the §7.3 `SD:` line's raw string.
@@ -541,12 +533,10 @@ mod tests {
 }
 
 /// Integration-shaped tests: `ReqwestWifi` against a hand-rolled HTTP/1.1 mock
-/// device server, rather than a real IDL0 device — that half of the proof is
-/// Task 9's manual step.
+/// device server, rather than a real IDL0 device.
 ///
-/// `pub(crate)` (not private): Task 8's composed sequencing test
-/// (`ble_transport.rs`, `mod sequencing`) reuses `spawn_mock_server` for its
-/// WiFi half, rather than re-deriving a second hand-rolled HTTP server.
+/// `pub(crate)`: `ble_transport.rs`'s `mod sequencing` reuses
+/// `spawn_mock_server` for its WiFi half.
 #[cfg(test)]
 pub(crate) mod integration {
     use std::net::SocketAddr;
@@ -563,19 +553,14 @@ pub(crate) mod integration {
     /// sets itself), and body bytes.
     pub(crate) type MockResponse = (u16, &'static str, Vec<(String, String)>, Vec<u8>);
 
-    /// Spins up a `TcpListener` on an OS-assigned free port and answers
-    /// every request with whatever `route(path, headers, body)` returns. No
-    /// HTTP framework: SPEC §6 needs only a handful of fixed GET/POST
-    /// endpoints with no persistent connections, and a hand-rolled response
-    /// is a handful of lines (Task 7 Step 2's own guidance) — this keeps the
-    /// crate's dependency list to what SPEC actually requires. One request
+    /// Spins up a `TcpListener` on an OS-assigned free port and answers every
+    /// request with whatever `route(path, headers, body)` returns. One request
     /// per accepted connection; `route` runs once per request.
     ///
     /// `body` is the request body, read to completion before `route` runs
-    /// whenever the request carries a `Content-Length` (the OTA lane: a
-    /// `POST /ota` whose body the server never read would have the client
-    /// see a reset socket rather than the response). Empty for the
-    /// body-less GETs the earlier tasks' tests send.
+    /// whenever the request carries a `Content-Length` (if the server never
+    /// read a `POST /ota` body, the client would see a reset socket rather
+    /// than the response). Empty for the body-less GETs the other tests send.
     pub(crate) async fn spawn_mock_server<F>(route: F) -> (SocketAddr, JoinHandle<()>)
     where
         F: Fn(&str, &[(String, String)], &[u8]) -> MockResponse + Send + Sync + 'static,

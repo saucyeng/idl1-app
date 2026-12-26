@@ -2,12 +2,8 @@
 //!
 //! This crate owns every byte that leaves or enters the machine: BLE to the
 //! logger, WiFi transfer against the device's HTTP protocol (SPEC §6), config
-//! push (SPEC §8), and peer sync on the pit-lane LAN. It never processes
-//! signals — that is `idl-rs` — and `idl-rs` never depends on this crate.
-//!
-//! M0 shipped only the typed error. L4 adds the desktop BLE/WiFi device
-//! client. L11 adds LAN peer sync (`sync/`) beside it, starting with wire
-//! DTOs and pairing.
+//! push (SPEC §8), and peer sync on the LAN. It never processes signals — that
+//! is `idl-rs` — and `idl-rs` never depends on this crate.
 
 pub mod app_release;
 pub mod ble_config;

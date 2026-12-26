@@ -92,14 +92,11 @@ pub struct ReimportReport {
 
 /// Transport-agnostic core of `set_session_start` (C3 §3.3). Writes the
 /// user-supplied start into `session.json` with `timestamp_source: "user"` (C1
-/// §3.1/§6) via core, then updates this session's catalog `timestamp_utc_ms`
-/// so listing and sorting agree with the file (R194 item 3 — the catalog's own
-/// populate path already prefers `session.json` when the source is `"user"`,
-/// so a later `rebuild_catalog` reaches the same value), and returns the
-/// re-read `SessionDetail`, the shape `save_session_metadata` returns for the
-/// same reason. A targeted `UPDATE`, not a full `index_session` re-index:
-/// nothing but the start changed, and re-indexing re-reads `data.parquet` for
-/// every column.
+/// §3.1/§6) via core, updates this session's catalog `timestamp_utc_ms` so
+/// listing and sorting agree with the file (`rebuild_catalog` reaches the same
+/// value), and returns the re-read `SessionDetail`. A targeted `UPDATE`, not a
+/// full `index_session`: nothing but the start changed, and re-indexing
+/// re-reads `data.parquet` for every column.
 ///
 /// The catalog update is skipped in exactly one case: a `<data>` with
 /// no `catalog.sqlite` yet is left alone rather than having one created
@@ -124,13 +121,11 @@ fn set_session_start_via(data_dir: &Path, session_id: &str, timestamp_utc_ms: i6
     Ok(idl_library::catalog_read::get_session(data_dir, session_id)?.into())
 }
 
-/// `SessionJsonError` → C3 §2, matching `commands::catalog`'s own mapping:
-/// `InvalidArgument` (R194's `timestamp_utc_ms <= 0`) and `Io` pass through,
-/// a malformed/unsupported document is `Internal` (the file is ours, so a
-/// parse failure is a bug or corruption, not a caller mistake), and
-/// `write_session_json`'s optimistic-concurrency failure surfaces as
-/// `Conflict` — unlike `save_session_metadata` (last-write-wins, R59 Q1(a)),
-/// this command's own error list in C3 §3.3 includes `conflict`.
+/// `SessionJsonError` → C3 §2: `InvalidArgument` (`timestamp_utc_ms <= 0`) and
+/// `Io` pass through, a malformed/unsupported document is `Internal` (the file
+/// is ours, so a parse failure is a bug or corruption, not a caller mistake),
+/// and `write_session_json`'s optimistic-concurrency failure is `Conflict` —
+/// unlike `save_session_metadata`, which is last-write-wins.
 fn map_session_json_error(e: idl_rs::store::session_json::SessionJsonError) -> IpcError {
     use idl_rs::store::session_json::SessionJsonErrorKind;
     match e.kind {

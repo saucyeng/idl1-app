@@ -1,6 +1,6 @@
 //! Workbook commands (C3 §3.4): `open_workbook`, `eval_workbook_v2`,
-//! `save_workbook`, `watch_workbook` — thin wrappers over L3's v3 parser/
-//! evaluator (`idl_rs::workbook::v3`) and Task 3's file watcher
+//! `save_workbook`, `watch_workbook` — thin wrappers over the v3
+//! parser/evaluator (`idl_rs::workbook::v3`) and the file watcher
 //! (`crate::watcher`).
 //!
 //! Same idiom as `commands/device.rs`/`commands/catalog.rs`: each
@@ -57,10 +57,9 @@ pub struct OpensOnDto {
 /// The light wire marker for a `HostChannel` (C3 §3.4): the full `{length, t,
 /// v}` shape (`idl_rs::workbook::v3::HostChannel`) stays in-process — this is
 /// all that ever crosses IPC as JSON.
-// TODO: design and ship the `HostChannel` binary byte path C3 §3.4 assigns to
-// L5/L6, deferred to wave 2. Until that command exists, a `math`-cell
-// definition's full sample array never crosses IPC — only this `{length,
-// has_t}` marker does.
+// A `math`-cell definition's full sample array never crosses IPC here — only
+// this `{length, has_t}` marker does; `fetch_host_channel_v2` fetches the
+// samples.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct HostChannelRef {
     /// Number of values (`HostChannel::length`, always `v.len()`).
@@ -91,9 +90,8 @@ impl From<&idl_rs::workbook::v3::HostChannelView> for HostChannelRef {
 
 /// The unit as it crosses IPC (C2 §3.3's unit model), mirroring
 /// [`idl_rs::math::units::UnitLabel`]. `#[serde(tag = "state", …)]` so the
-/// TypeScript side is a discriminated union — `unit: string | null` must never
-/// ship in its place (R154: `None` cannot mean both "not applicable" and "we
-/// could not work it out").
+/// TypeScript side is a discriminated union: `string | null` could not tell
+/// "not applicable" from "we could not work it out".
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum UnitLabel {
@@ -117,9 +115,8 @@ impl From<&idl_rs::math::units::UnitLabel> for UnitLabel {
     }
 }
 
-/// One non-fatal unit diagnostic (R154 §2.1) — most often a `+`/`-`
-/// mismatch. Never an evaluation failure; mirrors
-/// [`idl_rs::math::units::UnitNote`].
+/// One non-fatal unit diagnostic — most often a `+`/`-` mismatch. Never an
+/// evaluation failure; mirrors [`idl_rs::math::units::UnitNote`].
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct UnitNote {
     /// Display-ready English, e.g. "`+`: units differ (`bpm` and `km/h`)".
@@ -138,17 +135,16 @@ pub struct CellDefResult {
     pub name: String,
     pub label: Option<String>,
     pub value: Option<HostChannelRef>,
-    /// This definition's sample rate, Hz, on success — ruling R144, verbatim
-    /// from [`idl_rs::workbook::v3::CellDefResult::sample_rate_hz`]. `null`
-    /// means genuinely not applicable (a scalar reduction has no rate), never
+    /// This definition's sample rate, Hz, on success — copied from
+    /// [`idl_rs::workbook::v3::CellDefResult::sample_rate_hz`]. `null` means
+    /// genuinely not applicable (a scalar reduction has no rate), never
     /// "unknown"; also `null` on failure.
     pub sample_rate_hz: Option<f64>,
     /// This definition's inferred unit — independent of `value`/`error`: a
     /// definition can carry a determined unit even when its own evaluation
     /// failed.
     pub unit: UnitLabel,
-    /// Non-fatal unit diagnostics for this definition (R154 §2.1). `[]` in
-    /// the overwhelming majority of cases.
+    /// Non-fatal unit diagnostics for this definition. Usually `[]`.
     pub unit_notes: Vec<UnitNote>,
     /// `math_*` kind only — a structural problem on this definition keeps it
     /// out of `defs` entirely (routed to the cell's own `errors` instead).
@@ -156,11 +152,9 @@ pub struct CellDefResult {
 }
 
 /// One `${…}` inline span (C2 §5.2) inside a cell's rendered prose HTML
-/// (`CellOutput.prose_before_html`/`prose_after_html`) — added post-sign
-/// alongside those two fields so the sandbox consumer can fill each `<span
-/// data-span-id="…"></span>` placeholder without its own `${…}` scan of the
-/// raw prose text (that scan exists today, client-side, as `ProseSpan.tsx`'s
-/// less-correct regex — this field lets Task 13b retire it).
+/// (`CellOutput.prose_before_html`/`prose_after_html`), so the sandbox can
+/// fill each `<span data-span-id="…"></span>` placeholder without scanning the
+/// raw prose itself.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ProseSpan {
     /// Matches the `data-span-id` attribute of this span's placeholder
@@ -193,12 +187,12 @@ pub struct CellOutput {
     /// Plural, always present, `[]` on success — every structural
     /// (`workbook_*`) or evaluation (`math_*`) problem this cell carries.
     pub errors: Vec<IpcError>,
-    /// Rendered HTML of this cell's `CellDoc::prose_before` (C2 §2.4) — added
-    /// post-sign. `None` when this cell has no `prose_before`. `${…}` spans
-    /// (C2 §5.2) appear as `<span data-span-id="{cell_id}-before:{i}"></span>`
-    /// placeholders, `i` 0-indexed in document order (see [`ProseSpan`] for
-    /// the matching expression text); raw HTML the author typed is escaped,
-    /// never passed through (R69's sandbox security boundary — see
+    /// Rendered HTML of this cell's `CellDoc::prose_before` (C2 §2.4). `None`
+    /// when this cell has no `prose_before`. `${…}` spans (C2 §5.2) appear as
+    /// `<span data-span-id="{cell_id}-before:{i}"></span>` placeholders, `i`
+    /// 0-indexed in document order (see [`ProseSpan`] for the matching
+    /// expression text); raw HTML the author typed is escaped, never passed
+    /// through (a security boundary of the sandbox — see
     /// `idl_rs::workbook::v3::render_prose_html`'s doc comment).
     pub prose_before_html: Option<String>,
     /// Same as `prose_before_html`, for `CellDoc::prose_after` — non-`None`
@@ -206,7 +200,7 @@ pub struct CellOutput {
     pub prose_after_html: Option<String>,
     /// Every `${…}` span across both `prose_before_html` and
     /// `prose_after_html`, in document order (`prose_before` first, then
-    /// `prose_after`) — added post-sign.
+    /// `prose_after`).
     pub prose_spans: Vec<ProseSpan>,
 }
 
@@ -223,17 +217,16 @@ pub enum WindowEval {
     /// as a single-window evaluation result.
     Ok { ok: Vec<CellOutput> },
     /// This window failed to resolve (unresolvable `session_id`, unknown lap
-    /// number, or either R119/R120 range failure) — siblings are unaffected
-    /// and still evaluate. `error.detail` carries `"window": i` via
-    /// [`with_window_index`].
+    /// number, or a bad range) — siblings are unaffected and still evaluate.
+    /// `error.detail` carries `"window": i` via [`with_window_index`].
     Error { error: IpcError },
 }
 
 /// One retired function name rewritten by [`save_workbook_via`] (applied) or
 /// [`read_workbook_via`] (pending — not yet written) — wire shape for
-/// [`idl_rs::math::DocumentRename`] (C2 §3.8, plan §3.2). `line` is 1-based,
-/// scoped to the cell named by `cell_id` (see `DocumentRename`'s own doc
-/// comment for what it is 1-based *within*).
+/// [`idl_rs::math::DocumentRename`] (C2 §3.8). `line` is 1-based, scoped to
+/// the cell named by `cell_id` (see `DocumentRename`'s own doc comment for
+/// what it is 1-based *within*).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct RenamedFunction {
     /// The fence's `id=hex8` (C2 §2.2) the rename was found in.
@@ -266,16 +259,14 @@ pub struct SaveResult {
     pub migrations: Vec<RenamedFunction>,
 }
 
-/// One file-watcher event for a subscribed workbook (C3 §3.4, design §7).
+/// One file-watcher event for a subscribed workbook (C3 §3.4).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct WorkbookEvent {
-    /// "changed" | "conflict" — wave 1 only ever sends "changed" (no
-    /// conflict detection lives in the watcher itself; a save conflict is
-    /// `save_workbook`'s own `conflict` `IpcError`, not a watcher event).
+    /// "changed" | "conflict" — only "changed" is ever sent: a save conflict
+    /// is `save_workbook`'s own `conflict` `IpcError`, not a watcher event.
     pub kind: String,
-    /// Cells affected by this event (ledger, this task — L3 ships no diff
-    /// function; see [`diff_cell_ids`]). May be empty when only prose
-    /// changed.
+    /// Cells affected by this event (see [`diff_cell_ids`]). May be empty when
+    /// only prose changed.
     pub cell_ids: Vec<String>,
     /// sha256 of the file's bytes after this change, hex — equals
     /// `SaveResult.hash` when this event reflects the app's own successful
@@ -298,8 +289,8 @@ fn cell_kind_str(k: CellKindToken) -> &'static str {
     }
 }
 
-/// Maps `parse_workbook`'s `Err` arm (the two document-fatal kinds, fact 3
-/// of this task's brief) to the matching `workbook_*` `IpcErrorKind`.
+/// Maps `parse_workbook`'s `Err` arm (the two document-fatal kinds) to the
+/// matching `workbook_*` `IpcErrorKind`.
 pub(crate) fn fatal_parse_error(errs: Vec<WorkbookError>) -> IpcError {
     match errs.first() {
         Some(e) => IpcError::from(e),
@@ -343,9 +334,7 @@ pub(crate) fn resolve_workbook_path(data_dir: &Path, id_or_path: &str) -> Result
 /// leading/trailing dots and whitespace (both illegal at a Windows
 /// path-segment edge) are trimmed. Falls back to `"workbook"` when that leaves
 /// nothing (e.g. a name made entirely of punctuation/emoji) — a workbook
-/// always needs *some* file name. No core sanitiser exists yet to reuse (only
-/// `session::filename::unique_file_base`'s collision-suffix half is landed);
-/// this is scoped to workbooks, not a general-purpose implementation.
+/// always needs *some* file name.
 fn sanitize_file_name_stem(name: &str) -> String {
     let cleaned: String = name
         .chars()
@@ -359,15 +348,10 @@ fn sanitize_file_name_stem(name: &str) -> String {
     }
 }
 
-/// True iff `stem` case-insensitively matches one of Windows's reserved
-/// device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`9`, `LPT1`-`9`) —
-/// ledger R49's Minor: none of these fail to create on every filesystem
-/// (verified empirically, not live on this machine), but the failure mode
-/// where it *is* live is an opaque `io` error out of `write_atomic` rather
-/// than a clear message, and a sanitised stem becomes a real path. Exact
-/// match only (case-insensitive) — `stem` is already the whole file-name
-/// stem by the time this runs, not a substring search, so `"CONTAINER"` is
-/// not reserved.
+/// True iff `stem` case-insensitively matches one of Windows's reserved device
+/// names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`9`, `LPT1`-`9`). A sanitised
+/// stem becomes a real path, and such a name fails as an opaque `io` error out
+/// of `write_atomic`. Whole-stem match, so `"CONTAINER"` is not reserved.
 fn is_windows_reserved_name(stem: &str) -> bool {
     const RESERVED: [&str; 22] = [
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
@@ -401,10 +385,8 @@ fn opens_on_here(data_dir: &Path, unknown: &std::collections::BTreeMap<String, s
     Some(OpensOnDto { session_id: o.session_id, lap_number: o.lap })
 }
 
-/// C3 §3.4 `WorkbookSource` — `read_workbook`'s return. Added post-sign to
-/// close the gap that made `save_workbook` unusable as specified: nothing
-/// previously let the editor read the file it is about to save `based_on_hash`
-/// against.
+/// C3 §3.4 `WorkbookSource` — `read_workbook`'s return: what the editor needs
+/// to give `save_workbook` a `based_on_hash`.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct WorkbookSource {
     /// The file's UTF-8 text, verbatim — never parsed by this command.
@@ -414,14 +396,11 @@ pub struct WorkbookSource {
     pub hash: String,
     /// Absolute path, under `<data>/workbooks/`.
     pub path: String,
-    /// Retired function names this file would be rewritten to on the next
-    /// save (R151 item 9's passive on-open notice, plan §3.2) — `[]` when
+    /// Retired function names the next save would rewrite — `[]` when
     /// `markdown` carries none, including every `version: 4` document.
-    /// Read-only: nothing here has been written, and this list plays no
-    /// part in `hash` (`markdown` above is unmigrated). Computed with
-    /// [`idl_rs::math::migrate_document`], which never fails a malformed
-    /// front matter (it just reports no migrations) — so it cannot regress
-    /// this command's "read anyway" contract described below.
+    /// Read-only: `markdown` above is unmigrated and `hash` is of those bytes.
+    /// Computed with [`idl_rs::math::migrate_document`], which reports no
+    /// migrations for a malformed front matter rather than failing.
     pub pending_migrations: Vec<RenamedFunction>,
 }
 
@@ -622,8 +601,7 @@ fn with_window_index(mut err: IpcError, i: usize) -> IpcError {
 /// Transport-agnostic core of `eval_workbook_v2` (C3 §3.4). Evaluates workbook
 /// `id` once per entry of `windows`, in order, returning one [`WindowEval`]
 /// per window — per-window evaluation: a single evaluation sees exactly one
-/// window, so multi-window *maths* (a ghost-delta chart reading two windows at
-/// once) is out of scope here, per that ruling.
+/// window.
 ///
 /// `windows: []` evaluates once against no session — [`empty_session_handle`]
 /// and [`MathLapContext::empty`] — and returns a one-element outer `Vec` so a
@@ -631,22 +609,21 @@ fn with_window_index(mut err: IpcError, i: usize) -> IpcError {
 /// evaluation against that empty context.
 ///
 /// A repeated `session_id` across `windows` is legal and never deduplicated
-/// (R117.2 — two windows over one session with different laps is the common
-/// case, lap-to-lap comparison); each window resolves its own
+/// (two windows over one session with different laps is the common case,
+/// lap-to-lap comparison); each window resolves its own
 /// [`SessionHandle`]/[`MathLapContext`] independently via
 /// [`load_lazy_session_handle`]/[`load_window_context_from`].
 ///
 /// # Errors
 /// Split by attribution (C3 §3.4). **Per-window** — an unresolvable
-/// `session_id` ([`IpcErrorKind::NotFound`]), an unknown lap number, or either
-/// R119/R120 range failure (all [`IpcErrorKind::InvalidArgument`]) — fails
-/// only that entry (the `WindowEval::Error` variant, `detail` annotated with
-/// the window's index via [`with_window_index`], `{ …, "window": i }`); every
-/// other window still evaluates and returns its own outputs. **Call-level** —
-/// an unknown or unparseable workbook `id` — rejects the whole call (`Err`),
-/// since no window has a meaningful answer without a document to evaluate.
-/// Per-cell evaluation errors keep their existing home in `CellOutput.errors`,
-/// unaffected by either path.
+/// `session_id` ([`IpcErrorKind::NotFound`]), an unknown lap number, or a bad
+/// range (all [`IpcErrorKind::InvalidArgument`]) — fails only that entry (the
+/// `WindowEval::Error` variant, `detail` annotated with the window's index via
+/// [`with_window_index`], `{ …, "window": i }`); every other window still
+/// evaluates and returns its own outputs. **Call-level** — an unknown or
+/// unparseable workbook `id` — rejects the whole call (`Err`), since no window
+/// has a meaningful answer without a document to evaluate. Per-cell evaluation
+/// errors keep their existing home in `CellOutput.errors`.
 fn eval_workbook_v2_via(
     cache: &SessionCache,
     data_dir: &Path,
@@ -763,12 +740,10 @@ fn fetch_host_channel_v2_via(
     })?;
     let hc = &view_value;
 
-    // The axis kind rides on the value (C2 §3.6): a `[lap]` definition reaches
-    // here carrying `AxisKind::Lap` and serialises its lap numbers as its `t`.
-    // This call site no longer chooses — choosing is what made every
-    // definition claim seconds regardless of its shape. Encoded from the kept
-    // value in place: only the emitted points are converted. `view` slices
-    // what is sent, never what was evaluated (C3 §3.4).
+    // The axis kind rides on the value (C2 §3.6): a `[lap]` definition carries
+    // `AxisKind::Lap` and serialises its lap numbers as its `t`. Encoded from
+    // the kept value in place: only the emitted points are converted. `view`
+    // slices what is sent, never what was evaluated (C3 §3.4).
     Ok(crate::host_channel_wire::encode_host_channel_view_idlh_in(hc, budget, view.map(|r| (r.t0_us, r.t1_us))))
 }
 
@@ -858,8 +833,8 @@ pub struct HostChannelViewRange {
     pub t1_us: i64,
 }
 
-/// One planned, admitted evaluation (§4.2.G): plans `doc` for `demand` from
-/// the session's footer counts, refuses at once — before any decode — when its
+/// One planned, admitted evaluation: plans `doc` for `demand` from the
+/// session's footer counts, refuses at once — before any decode — when its
 /// estimate (every input plus its peak) could never fit the budget, pins and
 /// decodes exactly the plan's inputs, then waits for room in the ledger for
 /// its own peak and runs. The pins and the admission are held while it runs
@@ -981,12 +956,10 @@ fn evaluation_key(
 /// whose structural error already lives in `CellOutput.errors`). `null` for
 /// `math`/`js` cells unconditionally (their results live in `defs`).
 ///
-/// **The window is `lap_ctx`**, which closes wave 1's `row_windows =
-/// vec![None; rows.len()]` and the TODO that stood here: C2 §4's per-row
-/// `context { sessionId, lapNumber }` binding needed no new C3 argument in the
-/// end, because the laps of the caller's selection already reach this function
-/// on the lap context. An authored row bound to lap 3 now evaluates over lap
-/// 3's samples instead of the whole session.
+/// **The window is `lap_ctx`** (C2 §4's per-row `context { sessionId,
+/// lapNumber }`): the laps of the caller's selection reach this function on
+/// the lap context, so an authored row bound to lap 3 evaluates over lap 3's
+/// samples, not the whole session.
 ///
 /// `model` is the **planned** model, not the cell's literal one: under C2 §4's
 /// `rowSource: "windowLaps"` the rows are derived from the selection, and the
@@ -1040,8 +1013,8 @@ const EVALUATED_WITH_KEY: &str = "evaluated_with";
 /// Transport-agnostic core of `save_workbook`. Order of operations (C4 §4):
 /// resolve the target, parse (an `Err` writes nothing), migrate any retired
 /// function name to its current spelling, stamp `evaluated_with`, hash,
-/// register the expected hash **before** the write (step 3's load-bearing
-/// ordering), then `write_atomic`. `hash` and the written bytes are always the
+/// register the expected hash **before** the write (so the watcher recognises
+/// it), then `write_atomic`. `hash` and the written bytes are always the
 /// *migrated, stamped* markdown — a caller-supplied `based_on_hash` still
 /// refers to the file's previous on-disk bytes, never to this call's own
 /// input.
@@ -1052,34 +1025,26 @@ fn save_workbook_via(
     markdown: &str,
     based_on_hash: Option<&str>,
 ) -> Result<SaveResult, IpcError> {
-    // Step 1 (reordered ahead of target resolution): parse; an `Err` writes
-    // nothing. Parsing first (rather than after resolving the target, the
-    // brief's original order) is required so a brand-new workbook's file name
-    // can be derived from the parsed front matter's `name` below — C2 §1
-    // requires `name`, so a successful parse always has one.
+    // Step 1: parse; an `Err` writes nothing. Parsing comes before resolving
+    // the target because a new workbook's file name is derived from the front
+    // matter's `name` (required by C2 §1).
     let Ok((doc, _)) = parse_workbook(markdown) else {
         return Err(IpcError::new(IpcErrorKind::InvalidArgument, "workbook markdown front matter failed to parse"));
     };
 
-    // Step 1b (plan §3.2): rewrite any retired function name to its current
-    // spelling — save is the only door this happens through (opening a
-    // workbook is not consent to modify it, decision 75). A no-op (same bytes
-    // back, empty `migrations`) on a document that carries none, including
-    // every `version: 4` document (`migrate_document` only acts on `version:
-    // 3`). `doc.id`/`doc.name` above are unaffected by a rename, so the
-    // target-resolution step below still uses the original parse.
+    // Step 1b: rewrite any retired function name to its current spelling. Save
+    // is the only door this happens through: opening a workbook is not consent
+    // to modify it. A no-op on a document that carries none, including every
+    // `version: 4` document (`migrate_document` only acts on `version: 3`). A
+    // rename never touches `doc.id`/`doc.name`.
     let (markdown, migrations) = idl_rs::math::migrate_document(markdown);
 
     // Step 1c (C2 §1): stamp `evaluated_with` with the engine build writing
-    // this file — an advisory front-matter key (exactly like `graph`) nothing
-    // in the parser/evaluator ever reads. Every explicit save is "an explicit
-    // save" in decision 62's sense, so this is unconditional, not gated on
-    // whether an evaluation actually ran this session — the value is always
-    // the *current* engine, so a save right after opening an already-current
-    // workbook is a no-op write. Reparsed on the post-migration text so the
-    // stamped document reflects the exact bytes about to hit disk; migration
-    // never touches front matter, so this reparse cannot disagree with Step
-    // 1's own `doc`.
+    // this file — an advisory front-matter key nothing in the parser or
+    // evaluator reads. Unconditional on every save. Reparsed on the
+    // post-migration text so the stamped document reflects the exact bytes
+    // about to hit disk; migration never touches front matter, so this reparse
+    // cannot disagree with Step 1's `doc`.
     let markdown = {
         let (mut post_doc, _) = parse_workbook(&markdown).map_err(|_| {
             IpcError::new(IpcErrorKind::InvalidArgument, "workbook markdown front matter failed to parse")
@@ -1096,7 +1061,7 @@ fn save_workbook_via(
     // `based_on_hash` is `None`, this is a genuinely new workbook — C4 §2
     // fixes its path as `workbooks/<file_name>.idl1wb`, `file_name` a
     // filesystem-sanitised form of the *display* name (never `id`, which never
-    // names the file), with SPEC §15.1's `-2`/`-3`… collision suffix.
+    // names the file), with a `-2`/`-3`… collision suffix.
     let target = match resolve_workbook_path(data_dir, id) {
         Ok(path) => path,
         Err(e) if based_on_hash.is_some() => return Err(e),
@@ -1113,7 +1078,8 @@ fn save_workbook_via(
     // Step 3: hash.
     let hash = sha256_hex(markdown.as_bytes());
 
-    // Step 4: register before the write — C4 §4 step 3's load-bearing order.
+    // Step 4: register before the write (C4 §4), or the watcher would report
+    // our own save as an external edit.
     hashes.expect(target.clone(), hash.clone());
 
     // Step 5: write.
@@ -1185,14 +1151,11 @@ fn index_workbook_after_write(data_dir: &Path, target: &Path, workbook_id: &str,
     }
 }
 
-/// Transport-agnostic core of `create_workbook` (C3 §3.4). Mints a UUIDv4
-/// id, writes a minimal valid v3 document (front matter only, `id`/`name`/
-/// `version: 3`, no cells/constants), and returns the new
-/// [`WorkbookHandle`]. `file_name` is derived from `name`, filesystem-
-/// sanitised, never from the minted id — identical rule to
-/// [`save_workbook_via`]'s Step 2, and reuses the same
-/// [`sanitize_file_name_stem`]/[`idl_rs::session::filename::unique_file_base`]
-/// pair rather than a second sanitiser.
+/// Transport-agnostic core of `create_workbook` (C3 §3.4). Mints a UUIDv4 id,
+/// writes a minimal valid v3 document (front matter only, `id`/`name`/
+/// `version: 3`, no cells/constants), and returns the new [`WorkbookHandle`].
+/// `file_name` is derived from `name`, filesystem- sanitised, never from the
+/// minted id, by the same rule as [`save_workbook_via`].
 fn create_workbook_via(data_dir: &Path, name: &str) -> Result<WorkbookHandle, IpcError> {
     if name.trim().is_empty() {
         return Err(IpcError::new(IpcErrorKind::InvalidArgument, "workbook name must not be empty"));
@@ -1244,12 +1207,10 @@ fn create_workbook_via(data_dir: &Path, name: &str) -> Result<WorkbookHandle, Ip
     Ok(WorkbookHandle { id, name: name.to_string(), path: target.display().to_string(), cell_count: 0, opens_on: None })
 }
 
-/// Cell ids affected by an edit between two parses (decided here — L3 ships
-/// no diff function, `grep core/src/workbook/v3 diff`: no hits): every id
-/// whose `raw_fence_body` changed, plus every id present in exactly one of
-/// the two parses (added or removed). Ids are stable across an edit (C2
-/// §2.2 puts them in the fence string), so this is a plain id-keyed compare,
-/// not a content-similarity heuristic.
+/// Cell ids affected by an edit between two parses: every id whose
+/// `raw_fence_body` changed, plus every id present in exactly one of the two
+/// parses. Ids are stable across an edit (C2 §2.2 puts them in the fence
+/// string), so this is a plain id-keyed compare.
 fn diff_cell_ids(before: &[CellDoc], after: &[CellDoc]) -> Vec<String> {
     let before_by_id: HashMap<&str, &CellDoc> = before.iter().map(|c| (c.id.as_str(), c)).collect();
     let after_by_id: HashMap<&str, &CellDoc> = after.iter().map(|c| (c.id.as_str(), c)).collect();
@@ -1292,7 +1253,7 @@ fn watch_workbook_via(
     let watch_path = path.clone();
     WorkbookWatcher::new(&workbooks_dir, hashes, move |changed_path: &Path| {
         if changed_path != watch_path {
-            return; // not this workbook (design §7, watcher scope note)
+            return; // not this workbook
         }
         let Ok(markdown) = std::fs::read_to_string(&watch_path) else { return };
         let Ok((doc, _)) = parse_workbook(&markdown) else { return };
@@ -1361,19 +1322,14 @@ pub struct MathBuiltinDto {
     /// The set of valid argument counts for `name` (more than one entry
     /// when the function has more than one call form).
     pub arity: Vec<u32>,
-    /// `"implemented"` or `"not_implemented"` (R64.2's wire enum; no
-    /// vocabulary defined since by C2 §3.3.1, carried in `unit_rule`
-    /// below as of ruling R222 item 1).
+    /// `"implemented"` or `"not_implemented"`.
     pub status: String,
-    /// Retired names that now migrate to this one (C2 §3.8), drawn from
-    /// [`idl_rs::math::math_name_migrations`] — added so the notebook's
-    /// function reference and completion catalog can show "was `X`"
-    /// (plan `runs/2026-09-08/scipy-alignment-plan.md` §4 Task 3). `[]` for
-    /// every function nothing was ever renamed from.
+    /// Retired names that migrate to this one (C2 §3.8), from
+    /// [`idl_rs::math::math_name_migrations`], so the notebook's function
+    /// reference and completion can show "was `X`". `[]` when there are none.
     pub renamed_from: Vec<String>,
     /// C2 §3.3's Category column — how the generated reference groups the
-    /// entry, and the heading the editor's hover card prints above it
-    /// (ruling R222 items 1-2).
+    /// entry, and the heading the editor's hover card prints above it.
     pub category: String,
     /// The call form(s) as a human reads them.
     pub signature: String,
@@ -1419,11 +1375,10 @@ impl From<&idl_rs::math::MathBuiltin> for MathBuiltinDto {
     }
 }
 
-/// C3 §3.4 `list_math_builtins()` (lead-added L8w Task 12b, spec-during) — a
-/// thin pass-through over [`idl_rs::math::math_builtin_catalog`] for the
-/// notebook editor's function reference to verify itself against once at
-/// startup. Never fails — no device/session/file dependency, matching
-/// `engine_version`'s "no `Result`" precedent (C3 §3.1).
+/// C3 §3.4 `list_math_builtins()` — a thin pass-through over
+/// [`idl_rs::math::math_builtin_catalog`], which the notebook editor's
+/// function reference checks itself against at startup. Never fails: no
+/// device, session or file dependency.
 #[tauri::command]
 pub fn list_math_builtins() -> Vec<MathBuiltinDto> {
     idl_rs::math::math_builtin_catalog().iter().map(MathBuiltinDto::from).collect()
@@ -1573,7 +1528,7 @@ mod tests {
         write_session_parquet(root, &session, "0.1.0").unwrap();
     }
 
-    // ---- Step 2: open_workbook ----
+    // ---- open_workbook ----
 
     #[test]
     fn open_workbook_a_file_with_front_matter_and_two_cells_handle_carries_id_name_and_cell_count_2() {
@@ -1662,7 +1617,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 3: read_workbook ----
+    // ---- read_workbook ----
 
     #[test]
     fn read_workbook_via_lookup_by_id_returns_verbatim_markdown_and_matching_hash() {
@@ -1735,8 +1690,8 @@ mod tests {
 
     #[test]
     fn read_workbook_via_a_retired_function_name_is_reported_pending_but_not_written() {
-        // Arrange — R151 item 9's passive on-open notice: `read_workbook`
-        // reports what a save *would* rewrite, without touching the file.
+        // Arrange — `read_workbook` reports what a save *would* rewrite,
+        // without touching the file.
         let root = temp_root();
         let markdown = format!(
             "---\nid: {WB_ID}\nname: Fork tuning\nversion: 3\n---\n\n```math id=aaaaaaaa\nv = variance_time([X])\n```\n"
@@ -1775,7 +1730,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 2: save_workbook ----
+    // ---- save_workbook ----
 
     #[test]
     fn save_workbook_new_workbook_file_written_and_hash_matches_the_bytes() {
@@ -1789,9 +1744,8 @@ mod tests {
 
         // Assert — the file name comes from front matter `name` ("Fork
         // tuning", `two_cell_markdown`'s fixture), sanitised, never from `id`.
-        // `SaveResult.hash` is the hash of the bytes on disk, which since
-        // ruling R237 carry the `evaluated_with` stamp and so differ from the
-        // input markdown.
+        // `SaveResult.hash` is the hash of the bytes on disk, which carry the
+        // `evaluated_with` stamp and so differ from the input markdown.
         let target = root.join("workbooks").join("Fork tuning.idl1wb");
         let on_disk = std::fs::read_to_string(&target).unwrap();
         assert_eq!(result.hash, sha256_hex(on_disk.as_bytes()));
@@ -1802,7 +1756,7 @@ mod tests {
     }
 
     /// The `evaluated_with` front-matter value of a rendered workbook, if
-    /// present — what the R237 stamp leaves on disk.
+    /// present.
     fn evaluated_with_of(markdown: &str) -> Option<String> {
         let (doc, _) = parse_workbook(markdown).unwrap();
         match doc.front_matter_unknown.get(EVALUATED_WITH_KEY) {
@@ -1813,8 +1767,8 @@ mod tests {
 
     #[test]
     fn save_workbook_creating_two_new_workbooks_with_the_same_front_matter_name_the_second_gets_a_collision_suffix() {
-        // Arrange — ledger R48's SPEC §15.1 collision rule: same display
-        // name, different workbook ids, second file becomes `-2`.
+        // Arrange — the collision rule: same display name, different workbook
+        // ids, second file becomes `-2`.
         let root = temp_root();
         let hashes = ExpectedHashSet::new();
         let other_id = "1a2b3c4d-4b6a-4f1c-9c3d-2a7e8f9b0c1d";
@@ -1834,7 +1788,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 10: create_workbook ----
+    // ---- create_workbook ----
 
     #[test]
     fn create_workbook_via_a_fresh_name_writes_a_minimal_document_that_parses_back_with_matching_front_matter() {
@@ -1893,17 +1847,11 @@ mod tests {
 
     #[test]
     fn create_workbook_via_an_all_symbols_name_falls_back_to_the_shared_sanitisers_workbook_default_not_an_error() {
-        // Arrange — `sanitize_file_name_stem` trims only dots/whitespace at
-        // the edges after replacing disallowed characters, and `.` is one
-        // of its *allowed* characters, so an all-dots name ("...") is the
-        // input that actually reduces to an empty-after-trim stem (`"???"`
-        // instead sanitises to `"___"`, non-empty — verified empirically,
-        // matching this task's Step 1 instruction to confirm rather than
-        // assume). `sanitize_file_name_stem`'s own tested fallback then
-        // yields `"workbook"`, never an empty stem, so this input does not
-        // hit C3 §3.4's "name sanitises to an empty filename" error at all
-        // with the current shared sanitiser; documenting the actual
-        // behaviour rather than a scenario that cannot occur.
+        // Arrange — `sanitize_file_name_stem` trims only dots and whitespace
+        // at the edges and keeps `.`, so an all-dots name is the input that
+        // reduces to an empty stem (`"???"` sanitises to `"___"`). The
+        // fallback then yields `"workbook"`, so this input does not hit C3
+        // §3.4's "name sanitises to an empty filename" error.
         let root = temp_root();
 
         // Act
@@ -1937,10 +1885,9 @@ mod tests {
 
     #[test]
     fn create_workbook_via_an_adversarial_name_still_reads_back_with_the_same_name() {
-        // Arrange — review-task10 Critical / ledger R75: a hand-built
-        // `format!`-YAML front matter either fails to parse (an unquoted
-        // colon-space) or silently truncates (an unquoted space-then-hash)
-        // for exactly these two names; `render_front_matter` must not.
+        // Arrange — in hand-built YAML front matter these two names either
+        // fail to parse (an unquoted colon-space) or silently truncate (an
+        // unquoted space-then-hash); `render_front_matter` must do neither.
         let root = temp_root();
 
         // Act
@@ -2097,8 +2044,8 @@ mod tests {
 
     #[test]
     fn parse_workbook_an_old_file_with_no_evaluated_with_key_still_parses() {
-        // Arrange — a file predating ruling R237, no `evaluated_with` key at
-        // all (an absent unrecognised key is simply absent, never an error).
+        // Arrange — a file with no `evaluated_with` key at all: absent is
+        // never an error.
         let markdown = two_cell_markdown();
 
         // Act
@@ -2111,11 +2058,10 @@ mod tests {
 
     #[test]
     fn sanitize_file_name_stem_a_windows_reserved_device_name_case_insensitively_falls_back_to_workbook() {
-        // Arrange / Act / Assert — ledger R49's Minor: a stem that would
-        // otherwise sanitise to a reserved device name falls back the same
-        // way the empty-after-trim case already does, not through to a raw
-        // path a later `write_atomic` would fail on with an opaque `io`
-        // error.
+        // Arrange / Act / Assert — a stem that would otherwise sanitise to a
+        // reserved device name falls back the same way the empty-after-trim
+        // case already does, not through to a raw path a later `write_atomic`
+        // would fail on with an opaque `io` error.
         assert_eq!(sanitize_file_name_stem("CON"), "workbook");
         assert_eq!(sanitize_file_name_stem("con"), "workbook");
         assert_eq!(sanitize_file_name_stem("Lpt3"), "workbook");
@@ -2140,9 +2086,9 @@ mod tests {
         let result = save_workbook_via(&root, &hashes, WB_ID, &v2, Some(&h1)).unwrap();
 
         // Assert — the expected-hash set already held the new on-disk hash
-        // before the write happened (C4 §4 step 3): a self-write callback
-        // checking right now would see it. The on-disk bytes are the input
-        // plus the R237 `evaluated_with` stamp, so hash the file, not `v2`.
+        // before the write happened (C4 §4): a self-write callback checking
+        // right now would see it. The on-disk bytes are the input plus the
+        // `evaluated_with` stamp, so hash the file, not `v2`.
         let on_disk = std::fs::read_to_string(&target).unwrap();
         let h2 = sha256_hex(on_disk.as_bytes());
         assert!(hashes.check_and_consume(&target, &h2));
@@ -2155,8 +2101,7 @@ mod tests {
 
     #[test]
     fn save_workbook_based_on_hash_stale_conflict_file_on_disk_unchanged() {
-        // Arrange — R44 supersedes the pre-ruling `invalid_argument` guess:
-        // a `RenameConflict` maps to the `conflict` kind.
+        // Arrange — a `RenameConflict` maps to the `conflict` kind.
         let root = temp_root();
         let hashes = ExpectedHashSet::new();
         let v1 = two_cell_markdown();
@@ -2165,9 +2110,8 @@ mod tests {
         let external = format!("{v1}\n<!-- external edit -->\n");
         std::fs::write(&target, &external).unwrap(); // changed underneath the caller
 
-        // Act — caller still thinks the hash is h1; `my_write` parses fine
-        // (Step 2 must succeed) so the conflict comes from Step 5's rename
-        // check, not an early parse rejection.
+        // Act — caller still thinks the hash is h1; `my_write` parses fine, so
+        // the conflict comes from the rename check, not a parse rejection.
         let my_write = format!("{v1}\n<!-- my write -->\n");
         let err = save_workbook_via(&root, &hashes, WB_ID, &my_write, Some(&h1)).unwrap_err();
 
@@ -2197,9 +2141,9 @@ mod tests {
 
     #[test]
     fn save_workbook_a_retired_function_name_is_migrated_and_reported() {
-        // Arrange — R151 item 9, plan §3.2: a `version: 3` document using a
-        // retired name is rewritten to its current spelling on save, and
-        // the rewrite is reported through `SaveResult.migrations`.
+        // Arrange — a `version: 3` document using a retired name is rewritten
+        // to its current spelling on save, and the rewrite is reported through
+        // `SaveResult.migrations`.
         let root = temp_root();
         let hashes = ExpectedHashSet::new();
         let markdown = format!(
@@ -2346,7 +2290,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 3: eval_workbook_v2 ----
+    // ---- eval_workbook_v2 ----
 
     #[test]
     fn eval_workbook_a_math_cell_over_a_bound_session_def_value_is_a_host_channel_ref_with_the_channels_length() {
@@ -2450,13 +2394,11 @@ mod tests {
         // the lap numbering to one span; lap functions now see the session's real laps whatever the
         // window, so that is 0.0 for both.)
         //
-        // R121/S1-review: the wire `CellOutput.defs[i].value` is a
-        // `HostChannelRef { length, has_t }` with no scalar, so both windows
-        // report `length: 1` either way — comparing that alone cannot tell
-        // a correct per-window loop from one that always evaluates
-        // `windows[0]`. This test reaches `eval_cells` directly, alongside
-        // `eval_workbook_v2_via`, to inspect the actual resolved
-        // `HostChannel.v[0]` scalar, which *can* disagree.
+        // The wire `CellOutput.defs[i].value` is a `HostChannelRef { length,
+        // has_t }` with no scalar, so both windows report `length: 1` even if
+        // the loop always evaluated `windows[0]`. This test therefore also
+        // calls `eval_cells` directly and compares the resolved
+        // `HostChannel.v[0]` scalar.
         let root = temp_root();
         seed_session(&root, "s1", "ChanA", (0..40).map(|i| (i / 10 + 1) as f64).collect(), (0..40).map(|i| i * 100_000).collect());
         write_session_json(&root, "s1", &four_lap_doc("s1"), None).unwrap();
@@ -2672,11 +2614,9 @@ version: 3
 
     #[test]
     fn eval_workbook_v2_via_three_windows_middle_one_degenerate_first_and_third_still_return_their_outputs() {
-        // Arrange — today's bug piped every per-window error through `?`
-        // inside `.collect::<Result<_, _>>()`, so a single dragged-together
-        // range (R120's `invalid_range_order`) blanked all three windows. This
-        // is the test R121 requires: three windows, the middle one degenerate,
-        // the first and third must still return their own outputs.
+        // Arrange — three windows, the middle one degenerate
+        // (`invalid_range_order`): the first and third must still return their
+        // own outputs.
         let root = temp_root();
         seed_session(&root, "s1", "ChanA", vec![1.0], vec![0]);
         let markdown = format!(
@@ -2691,7 +2631,7 @@ version: 3
             },
             WindowDto {
                 session_id: "s1".to_string(),
-                // t0_us == t1_us, in-span — R120's degenerate range.
+                // t0_us == t1_us, in-span: a degenerate range.
                 span: crate::session_source::SpanDto::Range { t0_us: 0, t1_us: 0 },
                 colour: "--chart-2".to_string(),
             },
@@ -2751,11 +2691,8 @@ version: 3
     #[test]
     fn eval_workbook_duplicate_definitions_both_cells_returned_the_offending_cell_carries_workbook_duplicate_definition_in_errors(
     ) {
-        // Arrange — ledger R47 fixed the root cause (`resolve_workbook_defs`/
-        // `math_cell_defs` now key by `(cell_id, name)`), so this asserts
-        // the brief's original, C3-correct shape: both cells returned, the
-        // offending cell carries the structural error, neither cell's
-        // command rejects.
+        // Arrange — both cells are returned, the offending cell carries the
+        // structural error, and neither cell rejects the command.
         let root = temp_root();
         let markdown = format!(
             "---\nid: {WB_ID}\nname: Test\nversion: 3\n---\n\n```math id=aaaaaaaa\nx = 1\n```\n\n```math id=bbbbbbbb\nx = 2\n```\n"
@@ -2883,7 +2820,7 @@ version: 3
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 4: watch_workbook ----
+    // ---- watch_workbook ----
 
     #[test]
     fn watch_workbook_external_edit_to_a_watched_workbook_event_names_only_the_changed_cell() {
@@ -2914,11 +2851,10 @@ version: 3
 
     #[test]
     fn watch_workbook_via_event_hash_computation_matches_save_workbook_vias_hash_for_the_same_bytes() {
-        // Arrange — two independent `ExpectedHashSet`s (the watcher's own
-        // is never told about this write), so the external-edit path fires
-        // rather than the self-write-suppression path (ledger, lead ruling
-        // 2026-09-05: this is a unit test of hash-computation agreement,
-        // not a claim that a genuine self-write reaches this closure).
+        // Arrange — two independent `ExpectedHashSet`s (the watcher's own is
+        // never told about this write), so the external-edit path fires rather
+        // than the self-write-suppression path (this tests that the hashes
+        // agree, not that a self-write reaches this closure).
         let root = temp_root();
         let markdown = two_cell_markdown();
         let path = write_workbook(&root, "test.idl1wb", &markdown);
@@ -2942,8 +2878,8 @@ version: 3
         // function `save_workbook_via` used for `SaveResult.hash`.
         let event = rx.recv_timeout(std::time::Duration::from_millis(1000)).expect("callback fired");
         assert_eq!(event.hash, save_result.hash);
-        // The bytes on disk are `edited` plus the R237 `evaluated_with`
-        // stamp; both hashes are of those bytes, not of `edited`.
+        // The bytes on disk are `edited` plus the `evaluated_with` stamp; both
+        // hashes are of those bytes, not of `edited`.
         let on_disk = std::fs::read_to_string(&path).unwrap();
         assert_eq!(event.hash, sha256_hex(on_disk.as_bytes()));
         assert!(on_disk.contains("x = 2"));
@@ -3082,7 +3018,7 @@ version: 3
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 4: fetch_host_channel_v2 ----
+    // ---- fetch_host_channel_v2 ----
 
     #[test]
     fn fetch_host_channel_v2_via_budget_over_65536_invalid_argument() {
@@ -3168,10 +3104,8 @@ version: 3
         let flags = u16::from_le_bytes(bytes[6..8].try_into().unwrap());
         let length = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
         let t_length = u32::from_le_bytes(bytes[12..16].try_into().unwrap());
-        // IDLH is v2 since 2026-09-11: `axis_kind` took the first two of v1's
-        // eight reserved bytes, so the header is still 24 bytes and every
-        // payload offset below is unchanged -- which is why only this one
-        // number moved.
+        // IDLH v2: `axis_kind` takes the first two of v1's eight reserved
+        // bytes, so the header is still 24 bytes.
         assert_eq!(version, 2);
         assert_eq!(flags & 1, 1, "ChanA has a recorded time axis");
         assert_eq!(length, 3);
@@ -3187,16 +3121,13 @@ version: 3
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    // ---- Step 5: fetch_host_channel_v2 ----
+    // ---- fetch_host_channel_v2 ----
 
     #[test]
     fn fetch_host_channel_v2_via_a_lap_window_agrees_with_eval_workbook_v2_via_on_the_same_window() {
-        // Arrange — a 4-lap session (`four_lap_doc`: lap 3 = [2.0, 3.0) s).
-        // `mean([ChanA])` over a 10 Hz staircase 1,2,3,4 (one step per second) differs from the
-        // session-wide answer (2.5) only if the lap window was actually
-        // threaded through — the R117 item 7 gap this task closes. (It was
-        // `lap_start_time(1)` while a window collapsed the lap numbering to one
-        // span; lap functions now see the session's real laps, so that is 0.0.)
+        // Arrange — a 4-lap session (`four_lap_doc`: lap 3 = [2.0, 3.0) s). `mean([ChanA])`
+        // over a 10 Hz staircase 1,2,3,4 (one step per second) differs from the session-wide
+        // answer (2.5) only if the lap window was actually threaded through.
         let root = temp_root();
         seed_session(&root, "s1", "ChanA", (0..40).map(|i| (i / 10 + 1) as f64).collect(), (0..40).map(|i| i * 100_000).collect());
         write_session_json(&root, "s1", &four_lap_doc("s1"), None).unwrap();

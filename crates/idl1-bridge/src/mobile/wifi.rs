@@ -1,11 +1,10 @@
 //! SPEC §6.2 on Android: the logger's AP requested through the Kotlin
 //! plugin, reached through its loopback proxy.
 //!
-//! Step 1 of SPEC §14b.6: one request is held for as long as the logger
-//! stays in WiFi mode (idl0 learned that request/unregister cycles per
-//! operation race on Android 10+: the second request never got a
-//! callback), reused by every command, and released on `wifi_off`. Step 2's
-//! link reconciler takes this over.
+//! One request is held for as long as the logger stays in WiFi mode
+//! (request/unregister cycles per operation race on Android 10+: the second
+//! request never gets a callback), reused by every command, and released on
+//! `wifi_off`.
 
 use std::sync::Mutex as StdMutex;
 use std::time::Duration;
@@ -18,8 +17,8 @@ use tokio::sync::watch;
 use super::call;
 use crate::error::{IpcError, IpcErrorKind};
 
-/// SPEC §14b.3 `requesting` budget: how long to wait for `available`
-/// (the first request shows Android's approval dialog).
+/// Link state `requesting`: how long to wait for `available` (the first
+/// request shows Android's approval dialog).
 const REQUEST_BUDGET: Duration = Duration::from_secs(45);
 
 /// What the plugin last said about the request.

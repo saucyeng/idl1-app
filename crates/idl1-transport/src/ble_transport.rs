@@ -1,5 +1,5 @@
-//! `BleTransport`: the trait L9's mobile plugins implement against, and
-//! `BtleplugBle`, the `btleplug`-backed desktop implementation (SPEC §7).
+//! `BleTransport`: the trait each platform implements, and `BtleplugBle`, the
+//! `btleplug`-backed desktop implementation (SPEC §7).
 
 use std::future::Future;
 use std::time::Duration;
@@ -187,17 +187,10 @@ impl BtleplugBle {
 
 impl BleTransport for BtleplugBle {
     /// SPEC §7.4 step 1. `btleplug`'s scan surface is event-based
-    /// (`Central::events`/`start_scan`, `CentralEvent::DeviceDiscovered`),
-    /// which is exactly why the trait above returns a live channel instead of
-    /// a batch `Vec` (Open question 6). This crate deliberately carries no
-    /// owned tokio runtime — the way this method still feeds a channel *while*
-    /// the scan is running, without blocking this call until `timeout`
-    /// elapses, is a task spawned onto whichever runtime is already driving
-    /// this call (the Tauri app's, at L5), never a runtime this crate creates
-    /// itself. That's why Task 7 added tokio's `rt` feature to Cargo.toml —
-    /// not present in Task 1's original list, and a genuine judgment call
-    /// rather than something the plan fixed in advance (see the Cargo.toml
-    /// comment and this task's report).
+    /// (`Central::events`/`start_scan`, `CentralEvent::DeviceDiscovered`), so
+    /// this returns a live channel. The task that feeds it *while* the scan
+    /// runs is spawned onto whichever tokio runtime is driving this call (the
+    /// Tauri app's); this crate never creates one.
     async fn scan(
         &self,
         timeout: Duration,
@@ -246,14 +239,10 @@ impl BleTransport for BtleplugBle {
                     // spelling it can look up on every platform.
                     device_id: props.address.to_string(),
                     name: props.local_name.unwrap_or_default(),
-                    // `props.rssi` is `None` on some backends until the
-                    // first advertisement report lands; -127 dBm (the
-                    // conventional BLE "RSSI not available" sentinel, e.g.
-                    // HCI's own out-of-range value) rather than 0, since a
-                    // real reading is always negative and 0 would read as
-                    // an implausibly strong signal (judgment call — SPEC
-                    // doesn't define a sentinel because DiscoveredDevice's
-                    // rssi_dbm has no Option wrapper to express "unknown").
+                    // `props.rssi` is `None` on some backends until the first
+                    // advertisement report lands; -127 dBm is the conventional
+                    // BLE "RSSI not available" sentinel. 0 would read as an
+                    // implausibly strong signal.
                     rssi_dbm: props.rssi.map(i32::from).unwrap_or(-127),
                     service_uuids: props.services.iter().map(Uuid::to_string).collect(),
                 };
@@ -373,24 +362,15 @@ impl BleTransport for BtleplugBle {
 
     /// Writes one command byte to Control (FF03) with Write-with-Response.
     ///
-    /// **Open question 8's real answer, found reading the pinned source:**
     /// `btleplug` 0.13.0's `Peripheral::write` returns `Result<()>`, not the
-    /// ATT response byte — on Windows (`winrtble`), `write_value` calls
-    /// `WriteValueWithOptionAsync` and only inspects the resulting
-    /// `GattCommunicationStatus` (`Success`/`Unreachable`/`ProtocolError`/
-    /// `AccessDenied`); the actual application error code SPEC §7.2 defines
-    /// (`0x03`/`0x80`/`0x81`/`0x82`) is never read off the WinRT
-    /// `GattWriteResult` and so never reaches this crate (see
-    /// `winrtble/ble/characteristic.rs` in the pinned source, `write_value`).
-    /// So `ble_control::AckCode::from_byte` (pure and unit-tested) cannot be
-    /// driven by a real byte here: `Ok(())` is the only signal we get for
-    /// `AckCode::Success`, and every GATT-level failure — including SPEC's
-    /// mutex refusals — surfaces as a `TransportErrorKind::Ble` whose message
-    /// is `btleplug`'s own (coarser) error text, not a specific ACK code. This
-    /// is a genuine platform-API limitation, not a design choice this crate
-    /// could route around; flagged here for whoever reads SPEC §14a next and
-    /// for L9's mobile plugins, who may find a richer readback on their own
-    /// platform's BLE stack.
+    /// ATT response byte: on Windows (`winrtble`), `write_value` only inspects
+    /// the `GattCommunicationStatus`
+    /// (`Success`/`Unreachable`/`ProtocolError`/`AccessDenied`), and never
+    /// reads the application error code SPEC §7.2 defines
+    /// (`0x03`/`0x80`/`0x81`/`0x82`) off the `GattWriteResult`. So `Ok(())` is
+    /// the only signal for `AckCode::Success`, and every GATT-level failure,
+    /// mutex refusals included, surfaces as a `TransportErrorKind::Ble`
+    /// carrying `btleplug`'s coarser error text.
     async fn send_command(&self, cmd: ControlCommand) -> Result<(), TransportError> {
         let peripheral = self.connected_peripheral().await?;
         let characteristic = characteristic_by_uuid(&peripheral, uuids::CONTROL)?;
@@ -406,17 +386,13 @@ impl BleTransport for BtleplugBle {
 
         let peripheral = self.connected_peripheral().await?;
         let characteristic = characteristic_by_uuid(&peripheral, uuids::CONFIG_RX)?;
-        // SPEC §7.2: "MTU-sized chunks". ATT write-request overhead is 3
-        // bytes (1 opcode + 2 attribute handle). `Peripheral::mtu()` is a
-        // *synchronous* readback (`btleplug::api::Peripheral::mtu`) of the
-        // platform-negotiated MTU, defaulting to `DEFAULT_MTU_SIZE` (23)
-        // until an exchange completes. On Windows the `winrtble` backend
-        // updates this automatically on connect via a max-PDU-size callback
-        // (see `winrtble/peripheral.rs::connect`) — no manual MTU-request
-        // call exists or is needed on this platform, which resolves Open
-        // question 7 for desktop: 23-3=20 is what actually ships whenever
-        // this read races the callback, matching SPEC §14a's stated
-        // fallback exactly (not a theoretical fallback path).
+        // SPEC §7.2: "MTU-sized chunks". ATT write-request overhead is 3 bytes
+        // (1 opcode + 2 attribute handle). `Peripheral::mtu()` is a
+        // synchronous readback of the platform-negotiated MTU, defaulting to
+        // `DEFAULT_MTU_SIZE` (23) until an exchange completes. On Windows
+        // `winrtble` updates it on connect via a max-PDU-size callback; no
+        // manual MTU request is needed. When this read races the callback,
+        // 23-3=20 is what ships.
         let chunk_size_bytes = peripheral.mtu().saturating_sub(3).max(1) as usize;
         for chunk in ble_config::chunk_config(config_json, chunk_size_bytes) {
             peripheral
@@ -434,15 +410,10 @@ impl BleTransport for BtleplugBle {
         let peripheral = self.connected_peripheral().await?;
         let characteristic = characteristic_by_uuid(&peripheral, uuids::CONFIG_TX)?;
 
-        // `ble_config::reassemble_config_reads` (pure/tested) takes a
-        // *synchronous* `FnMut` — real Config TX reads are async GATT calls,
-        // so a sync closure can't drive them directly. Rather than re-deriving
-        // the "concatenate chunks until an empty read" rule here (Task 7's "no
-        // protocol decision gets made twice"), this pre-fetches every chunk
-        // (including the terminating empty one) through the real async read
-        // loop, then replays them through the same pure concatenation logic —
-        // same GATT reads either way, just decoupled from the concatenation
-        // step.
+        // `ble_config::reassemble_config_reads` takes a *synchronous* `FnMut`,
+        // but real Config TX reads are async GATT calls. So this pre-fetches
+        // every chunk (including the terminating empty one), then replays them
+        // through that one concatenation rule.
         let mut chunks = Vec::new();
         loop {
             let chunk = peripheral
@@ -460,14 +431,11 @@ impl BleTransport for BtleplugBle {
     }
 }
 
-/// Task 8: the composed download+config *sequencing* — BLE `send_command`
-/// entering WiFi mode, polled via `read_status`, followed by the WiFi calls
-/// L5's `download_files`/`list_device_files` Tauri commands (C3 §3.8)
-/// actually run in that order. Proved once here with a canned-response
-/// `BleTransport` stub (not real `btleplug` — Open question 9: this crate
-/// has no in-process fake GATT peripheral) plus Task 7's mock HTTP device
-/// server, so L5's own tests can focus on the IPC glue rather than
-/// re-deriving this ordering.
+/// The composed download and config *sequencing* — BLE `send_command` entering
+/// WiFi mode, polled via `read_status`, followed by the WiFi calls the
+/// `download_files`/`list_device_files` commands (C3 §3.8) run in that order —
+/// with a canned-response `BleTransport` stub (`btleplug` has no in-process
+/// fake GATT peripheral) and the mock HTTP device server.
 #[cfg(test)]
 mod sequencing {
     use std::sync::Mutex as StdMutex;
@@ -569,8 +537,8 @@ mod sequencing {
         .await;
         let wifi = ReqwestWifi::new(format!("http://{addr}"));
 
-        // Act — the exact sequence L5's download-file command runs: BLE
-        // WifiOn, poll status until wifi_on flips true, then the WiFi calls.
+        // Act — the sequence the download command runs: BLE WifiOn, poll
+        // status until wifi_on flips true, then the WiFi calls.
         ble.send_command(ControlCommand::WifiOn).await.unwrap();
 
         let mut wifi_on = false;

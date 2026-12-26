@@ -2,7 +2,7 @@
 //!
 //! Every function here is a `#[tauri::command]` wrapper over `idl-rs` (numbers)
 //! or `idl1-transport` (bytes on the wire). Heavy arrays return
-//! `tauri::ipc::Response` raw bytes, never JSON (design §4). Register with:
+//! `tauri::ipc::Response` raw bytes, never JSON. Register with:
 //!
 //! ```ignore
 //! tauri::Builder::default().invoke_handler(idl1_bridge::handler())

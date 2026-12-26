@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The protocol version this build speaks. Bumped only by a contract change
-/// (PLAN §3: a peer advertising a different `v` is listed incompatible).
+/// The protocol version this build speaks. A peer advertising a different `v`
+/// is listed incompatible.
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// What this device does with a paired peer on its own, without the user

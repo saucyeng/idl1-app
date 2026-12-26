@@ -1,10 +1,10 @@
-//! C3 §3.17 overlay export (video step 3): the webview draws each frame's
-//! readout layer as a transparent PNG and streams it here; the person's own
-//! ffmpeg (never bundled: Isaac) composites it over the linked clip.
-//! `ffmpeg_info` finds ffmpeg and checks its version; `start_overlay_export`
-//! starts the job, `push_overlay_frame` feeds one frame (raw bytes, never
-//! JSON), `finish_overlay_export` waits for the file, `cancel_overlay_export`
-//! stops it.
+//! C3 §3.17 overlay export: the webview draws each frame's readout layer as a
+//! transparent PNG and streams it here; the person's own ffmpeg (never
+//! bundled) composites it over the linked clip. `ffmpeg_info` finds ffmpeg and
+//! checks its version; `start_overlay_export` starts the job,
+//! `push_overlay_frame` feeds one frame (raw bytes, never JSON),
+//! `finish_overlay_export` waits for the file, `cancel_overlay_export` stops
+//! it.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};

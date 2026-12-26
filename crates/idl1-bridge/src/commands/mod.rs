@@ -6,8 +6,7 @@ pub mod bikelog;
 pub mod catalog;
 pub mod cursor;
 pub mod device;
-/// The bundled workbook reference and "Ask an agent" (C3 §3.10,
-/// ruling R222 items 1-3).
+/// The bundled workbook reference and "Ask an agent" (C3 §3.10).
 pub mod docs;
 pub mod export;
 pub mod firmware;

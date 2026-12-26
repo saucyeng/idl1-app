@@ -10,12 +10,9 @@ pub const TIER_BASE: u32 = 8;
 pub const TILE_SIZE_BUCKETS: u32 = 1024;
 
 /// Largest tier `k` for which `TIER_BASE.pow(k)` fits `u32` — the engine's
-/// configured tier range (C3 §3.5). `fetch_tile`'s L5 wrapper rejects `tier >
-/// MAX_TIER` with `invalid_argument` before any bytes are produced;
-/// [`decimate_channel`] and `SessionHandle::decimate_tile` still return an
-/// explicit all-NaN tile for `tier > MAX_TIER`, checked before any bucket
-/// folds data (at every `tile_index`, including `0`), as defense in depth
-/// rather than relying on the caller.
+/// configured tier range (C3 §3.5). `fetch_tile` rejects a larger `tier` with
+/// `invalid_argument`; [`decimate_channel`] and `SessionHandle::decimate_tile`
+/// also return an all-NaN tile for one, before any bucket folds data.
 pub const MAX_TIER: u32 = 10;
 
 /// Decimates `samples[start..start+span]` into `2 * TILE_SIZE_BUCKETS` floats,
@@ -115,11 +112,11 @@ fn column_sample_range(tier: u32, tile_index: u32, column_count: u32, j: u32) ->
 
 /// Computes `(min, max, mean)` per pixel column across a tile's raw-sample
 /// span — the coarser per-pixel-column stats shipped alongside the bucket
-/// region so hover reads never need IPC (design §6). NaN handling matches
-/// [`decimate_tile_pure`]: an all-NaN or past-end column emits
-/// `(NaN, NaN, NaN)`; a mixed column computes stats over finite samples
-/// only, `mean = sum / count` (never `(min + max) / 2`). `column_count == 0`
-/// is legal and returns an empty `Vec`.
+/// region so hover reads never need IPC. NaN handling matches
+/// [`decimate_tile_pure`]: an all-NaN or past-end column emits `(NaN, NaN,
+/// NaN)`; a mixed column computes stats over finite samples only, `mean = sum
+/// / count` (never `(min + max) / 2`). `column_count == 0` is legal and
+/// returns an empty `Vec`.
 pub fn column_stats(
     samples: &[f64],
     tier: u32,
@@ -341,10 +338,9 @@ mod tests {
 
     #[test]
     fn decimate_channel_tier_above_max_tier_at_tile_index_zero_returns_all_nan_tile_no_panic() {
-        // Arrange — the case that used to leak real data: at tile_index 0
-        // the saturating start offset was 0, so bucket 0 folded the entire
-        // sample array as genuine (non-NaN) min/max before this fix. The
-        // early `tier > MAX_TIER` return makes the guarantee true here too.
+        // Arrange — above MAX_TIER at tile_index 0 the saturating start offset
+        // is 0, so without the early return bucket 0 would fold the whole
+        // sample array as genuine min/max.
         let samples: Vec<f64> = (0..16).map(|i| i as f64).collect();
 
         // Act
@@ -515,9 +511,9 @@ mod tests {
     #[test]
     fn column_sample_range_large_tile_index_and_column_count_saturates_no_panic() {
         // Arrange — tier above MAX_TIER (bucket_size saturates to u32::MAX)
-        // combined with a tile_index/column_count near and past the ~4.19M
-        // boundary where plain u64 multiplication in column_sample_range
-        // would overflow (panic in debug, wrap in release) before this fix.
+        // with a tile_index/column_count near and past ~4.19M, where plain u64
+        // multiplication in column_sample_range would overflow (panic in
+        // debug, wrap in release).
         let samples = vec![1.0, 2.0, 3.0];
         let t_us = vec![0i64, 1000, 2000];
         let tier = MAX_TIER + 1;

@@ -125,10 +125,9 @@ impl SyncServer {
 
 impl Drop for SyncServer {
     fn drop(&mut self) {
-        // Best-effort: a caller that drops without awaiting `shutdown`
-        // still stops serving — the signal is sent, the task is not
-        // awaited (a `Drop` impl cannot `.await`), matching "dropping it
-        // stops serving" (this task's brief interface doc comment).
+        // Best-effort: dropping without awaiting `shutdown` still stops
+        // serving — the signal is sent, the task is not awaited (a `Drop` impl
+        // cannot `.await`).
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
         }
@@ -199,8 +198,8 @@ async fn auth_layer(State(state): State<ServerState>, request: Request, next: Ne
 }
 
 /// Compares `a` and `b` without short-circuiting on length or the first
-/// differing byte's position among the compared bytes (this task's brief:
-/// "token comparison is constant-time").
+/// differing byte's position among the compared bytes, so the token check is
+/// constant-time.
 fn constant_time_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let len_diff = (a.len() != b.len()) as u8;
@@ -288,11 +287,11 @@ async fn handle_library(State(state): State<ServerState>) -> Response {
     }
 }
 
-/// Serves `path`'s bytes, honouring a single `Range` header (this task's
-/// brief: `Accept-Ranges: bytes`; `206`/`Content-Range` for a valid range;
-/// `416` for an unsatisfiable one). `404` if `path` is not a file — never
-/// leaks whether a directory exists at that path vs. nothing at all. Streamed
-/// from disk: a video blob can be gigabytes, so the file is never read whole.
+/// Serves `path`'s bytes, honouring a single `Range` header (`Accept-Ranges:
+/// bytes`; `206`/`Content-Range` for a valid range; `416` for an unsatisfiable
+/// one). `404` if `path` is not a file — never leaks whether a directory
+/// exists at that path vs. nothing at all. Streamed from disk: a video blob
+/// can be gigabytes, so the file is never read whole.
 async fn serve_file(path: &Path, headers: &HeaderMap) -> Response {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let Ok(mut file) = tokio::fs::File::open(path).await else {
@@ -829,11 +828,8 @@ mod tests {
     async fn pair_with_the_current_code_returns_a_token_wrong_code_is_refused() {
         // Arrange
         let data_root = temp_data_root();
-        // `handle_pair` redeems against real wall-clock time (`now_ms()`,
-        // this task's brief: "the server does not own a clock beyond
-        // [the manifest] call" — redemption is the one other place it
-        // reads one), so the offer must be minted against it too, not a
-        // fixed `0` that would already read as expired.
+        // `handle_pair` redeems against wall-clock time, so the offer must be
+        // minted against it too: a fixed `0` would already read as expired.
         let pairing = Arc::new(Mutex::new(PairingState::default()));
         let offer = pairing.lock().unwrap().offer(now_ms());
         let peers = Arc::new(Mutex::new(Vec::new()));
@@ -870,11 +866,8 @@ mod tests {
     async fn pair_with_the_current_code_returns_a_token() {
         // Arrange
         let data_root = temp_data_root();
-        // `handle_pair` redeems against real wall-clock time (`now_ms()`,
-        // this task's brief: "the server does not own a clock beyond
-        // [the manifest] call" — redemption is the one other place it
-        // reads one), so the offer must be minted against it too, not a
-        // fixed `0` that would already read as expired.
+        // `handle_pair` redeems against wall-clock time, so the offer must be
+        // minted against it too: a fixed `0` would already read as expired.
         let pairing = Arc::new(Mutex::new(PairingState::default()));
         let offer = pairing.lock().unwrap().offer(now_ms());
         let peers = Arc::new(Mutex::new(Vec::new()));

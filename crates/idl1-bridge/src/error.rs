@@ -1,10 +1,5 @@
 //! The single typed error every `idl1-bridge` command returns (C3 §2).
-//! `IpcErrorKind` grows additively as each lane's core error enum lands (C3
-//! §5, "IpcError.kind values are additive-only") — this file seeds the four
-//! cross-cutting kinds and the four kinds sourced from
-//! `idl1_transport::TransportErrorKind` (already shipped); L1–L4 each add
-//! their own prefixed variants (`parse_*`, `math_*`, `config_*`, `export_*`)
-//! in their own Group B task here, never editing another lane's variant.
+//! `IpcErrorKind` values are additive-only (C3 §5).
 
 /// Machine-readable failure class. Frontend code routes on the serialized
 /// string, never on `IpcError::message`. Variants are additive-only once
@@ -30,10 +25,9 @@ pub enum IpcErrorKind {
     Internal,
     /// Cross-cutting: an optimistic-concurrency check failed
     /// (`store::atomic::RenameConflict`) — the file on disk is no longer the
-    /// version the caller based its edit on. Not the caller's fault and not a
-    /// bug (so not folded into `InvalidArgument`) — a recoverable condition
-    /// the UI must present differently ("this file changed elsewhere —
-    /// reload?"). Raised by Workbook: `save_workbook`.
+    /// version the caller based its edit on. A recoverable condition the UI
+    /// must present differently ("this file changed elsewhere — reload?").
+    /// Raised by Workbook: `save_workbook`.
     Conflict,
     /// `WorkbookErrorKind::DuplicateCellId` — workbook: `eval_workbook_v2` (per cell only, C2 §3.5.A).
     WorkbookDuplicateCellId,
@@ -112,9 +106,8 @@ pub enum IpcErrorKind {
     ImportNotUtf8,
     /// `ImportErrorKind::Collision` — Import: `import_file`, a re-import of a
     /// different blob under an existing `session_id` (C4 §3). Kept distinct
-    /// from the cross-cutting `Conflict` kind — same precedent R44 set for
-    /// `Conflict` itself — because this is not an optimistic-concurrency
-    /// failure (C3 §2 `import_collision`).
+    /// from the cross-cutting `Conflict` kind because this is not an
+    /// optimistic-concurrency failure (C3 §2 `import_collision`).
     ImportCollision,
     /// C3 §2: a device refused a control transition by returning a non-success
     /// `AckCode` over the Control characteristic (SPEC §7.2) — distinct from a
@@ -136,14 +129,12 @@ pub enum IpcErrorKind {
     /// C3 §2: the command exists in the contract but this build has no
     /// implementation of it on the platform it is running on — neither a
     /// failure (`Internal`) nor a caller mistake (`InvalidArgument`); the UI
-    /// greys the feature out. First use here: `inbox_status` on mobile (C3
-    /// §3.3, ruling R191 — the inbox is desktop only). `detail` carries `{
-    /// platform }`.
+    /// greys the feature out(e.g. `inbox_status` on mobile, C3 §3.3). `detail`
+    /// carries `{ platform }`.
     UnsupportedPlatform,
-    /// SPEC §14b.5: the OS refused a runtime permission the command needs
-    /// (Android Bluetooth/location). The UI explains and offers the system
-    /// settings page, never a failure toast. `detail` carries `{ permission:
-    /// "ble" }`.
+    /// The OS refused a runtime permission the command needs (Android
+    /// Bluetooth/location). The UI explains and offers the system settings
+    /// page, never a failure toast. `detail` carries `{ permission: "ble" }`.
     PermissionDenied,
     /// C3 §1: the command was refused **before** allocating, because the work
     /// would not fit the app's memory budget — a session too large to decode,
@@ -176,9 +167,9 @@ pub enum IpcErrorKind {
 
 /// One JSON error crossing every fallible command (C3 §2). `detail`'s shape
 /// depends on `kind`; absent when there is nothing structured to add.
-/// `Deserialize` (M4c) is not for the wire — commands only ever serialize this
-/// — but for `inbox/failed/<name>.error.txt`, the one place an `IpcError` is
-/// written to disk and read back (C3 §3.3 `inbox_status`).
+/// `Deserialize` is not for the wire but for `inbox/failed/<name>.error.txt`,
+/// the one place an `IpcError` is written to disk and read back (C3 §3.3
+/// `inbox_status`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IpcError {
     pub kind: IpcErrorKind,
@@ -306,14 +297,10 @@ impl From<idl_rs::math::MathEvalError> for IpcError {
     }
 }
 
-/// C3 §3.4 (Workbook). `idl_rs::workbook::v3::error::WorkbookErrorKind`
-/// (parse-time/structural failures, C2 §3.5.A) — only the eight variants
-/// the landed enum actually has (C3 §2's `workbook_invalid_front_matter`/
-/// `workbook_invalid_cell_id` rows have no source variant here; see this
-/// lane's report). Takes `&WorkbookError` (rather than by value) so a
-/// caller holding a `&WorkbookError` borrowed from a `Vec` (e.g.
-/// `eval_workbook_v2`'s per-cell `errors` routing) does not need to clone
-/// first.
+/// C3 §3.4 (Workbook). `idl_rs::workbook::v3::error::WorkbookErrorKind`:
+/// parse-time and structural failures (C2 §3.5). Takes `&WorkbookError` so a
+/// caller holding one borrowed from a `Vec` (`eval_workbook_v2`'s per-cell
+/// `errors`) does not need to clone.
 impl From<&idl_rs::workbook::v3::WorkbookError> for IpcError {
     fn from(e: &idl_rs::workbook::v3::WorkbookError) -> Self {
         use idl_rs::workbook::v3::WorkbookErrorKind;
@@ -334,13 +321,10 @@ impl From<&idl_rs::workbook::v3::WorkbookError> for IpcError {
 }
 
 /// C3 §3.3 (Import). `idl_library::import::ImportError` — the boundary type
-/// both `import_idl0` and `import_file` return; it already wraps
-/// `ParseError`/`ImporterError` internally, so this is the one `From` impl
-/// this task adds (**not** `From<idl_rs::session::ParseError>`, which this
-/// file's own type never sees directly). `UnknownExtension` folds into the
-/// cross-cutting `InvalidArgument` (no dedicated C3 §2 row — L2's own
-/// brief-task6 anticipated this mapping); every other variant gets its own
-/// `IpcErrorKind`, matching C3 §2's `import_*`/`parse_*` rows one for one.
+/// both `import_idl0` and `import_file` return; it wraps
+/// `ParseError`/`ImporterError`. `UnknownExtension` folds into the
+/// cross-cutting `InvalidArgument`; every other variant gets its own
+/// `IpcErrorKind`, matching C3 §2's `import_*`/`parse_*` rows.
 impl From<idl_library::import::ImportError> for IpcError {
     fn from(e: idl_library::import::ImportError) -> Self {
         use idl_library::import::ImportErrorKind;
@@ -686,10 +670,10 @@ mod tests {
         assert_eq!(ie.message, "timeout");
     }
 
-    /// `From<idl_library::import::ImportError> for IpcError` conversion
-    /// tests — nested under `import` (rather than flat in `tests`) so the
-    /// crate's own `import::` test filter (Task 9's compute rule) picks
-    /// these up alongside `commands::import`'s tests.
+    /// `From<idl_library::import::ImportError> for IpcError` conversion tests
+    /// — nested under `import` (rather than flat in `tests`) so the crate's
+    /// own `import::` test filter picks these up alongside
+    /// `commands::import`'s tests.
     mod import {
         use super::*;
 
@@ -752,8 +736,7 @@ mod tests {
 
         #[test]
         fn import_error_collision_converts_to_import_collision_not_conflict() {
-            // Arrange — kept distinct from the cross-cutting `Conflict` kind
-            // (same precedent R44 set for `Conflict` itself).
+            // Arrange — kept distinct from the cross-cutting `Conflict` kind.
             let e = import_error(idl_library::import::ImportErrorKind::Collision, "blob mismatch");
 
             // Act

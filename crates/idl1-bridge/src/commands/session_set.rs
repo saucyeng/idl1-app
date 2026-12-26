@@ -1,10 +1,10 @@
-//! C3 §3.4 `eval_session_set` (session-sets spec §5.2, phase 1): evaluates a
-//! workbook's session set and returns its session-row tables.
+//! C3 §3.4 `eval_session_set` (session-sets spec §5.2): evaluates a workbook's
+//! session set and returns its session-row tables.
 //!
-//! Glue only: the runner is `idl_library::set_job`, the same core function
-//! the CLI's `workbook eval --data-dir` runs. It decodes each member through
-//! its own source, never the app's `SessionCache`, so evaluating a set never
-//! evicts the session the user is looking at (spec §6.2).
+//! Glue only: the runner is `idl_library::set_job`, the same core function the
+//! CLI's `workbook eval --data-dir` runs. It decodes each member through its
+//! own source, never the app's `SessionCache`, so evaluating a set never
+//! evicts the session the user is looking at.
 //!
 //! **Supersession.** A newer call for the same workbook sets the running
 //! call's cancel flag; the running call stops while its member waits for
@@ -136,7 +136,7 @@ pub struct SessionSetResult {
     pub members: Vec<SetMemberDto>,
     /// Every session-row table, in document order.
     pub tables: Vec<SetTableDto>,
-    /// Q3 warnings.
+    /// Warnings about members and values.
     pub warnings: Vec<SetWarningDto>,
     /// True when a newer call superseded this one; nothing else is complete.
     pub cancelled: bool,

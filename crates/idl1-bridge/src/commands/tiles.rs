@@ -1,4 +1,4 @@
-//! Chart tile command (C3 §3.5): `fetch_tile` over L3's
+//! Chart tile command (C3 §3.5): `fetch_tile` over
 //! `crate::tile::build_tile_bytes` v2 encoder.
 //!
 //! Same idiom as `commands/rasters.rs`: the `#[tauri::command]` is a
@@ -20,16 +20,14 @@ use crate::state::DataDir;
 /// Largest `column_count` a caller may request (C3 §3.5).
 const MAX_COLUMN_COUNT: u32 = 4096;
 
-/// Transport-agnostic core of `fetch_tile`. Every validation happens
-/// before any bytes are built (C3 §1's binary-transport rule), in the
-/// order C3 §3.5/ruling R43 specify: `tier > MAX_TIER` → `invalid_argument`
-/// (ledger's L3 Task 10 tracked note — this check is load-bearing, not
-/// defensive: without it a bad tier reaches the encoder and yields a
-/// plausible-looking all-NaN tile rather than an error); `column_count`
-/// outside `1..=4096` → `invalid_argument`; unknown `session_id`/`channel`
-/// → `not_found`. Only then does it call
-/// [`crate::tile::build_tile_bytes`], which owns decimation, column
-/// stats and the header — this function re-implements none of it.
+/// Transport-agnostic core of `fetch_tile`. Every validation happens before
+/// any bytes are built (C3 §1's binary-transport rule), in the order C3 §3.5
+/// specifies: `tier > MAX_TIER` → `invalid_argument` (without this a bad tier
+/// would yield a plausible-looking all-NaN tile rather than an error);
+/// `column_count` outside `1..=4096` → `invalid_argument`; unknown
+/// `session_id`/`channel` → `not_found`. Only then does it call
+/// [`crate::tile::build_tile_bytes`], which owns decimation, column stats and
+/// the header.
 pub fn fetch_tile_via(
     cache: &SessionCache,
     data_dir: &Path,

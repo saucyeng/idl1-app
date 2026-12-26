@@ -1,8 +1,6 @@
 //! Channel-vs-channel scatter for the Analyze tab's G-G diagram and any XY
 //! cloud. Pure: pairs two channels over a time window, decimates the cloud, and
-//! bins the 2D density — data in, reduced result out. No DSP libraries needed;
-//! this is finite-pairing, uniform-stride decimation, and a 2D histogram. The
-//! engine owns every bound it returns so no axis math happens Dart-side.
+//! bins the 2D density — data in, reduced result out.
 
 use idl_rs::histogram2d::pair_finite;
 use idl_rs::session::handle::SessionHandle;

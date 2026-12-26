@@ -1650,15 +1650,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&remote_root);
     }
 
-    /// R102 finding 2's first adversarial-resume case: the `.part`'s
-    /// existing prefix does not actually match the peer's bytes at that
-    /// offset (a second attempt whose content differs, or simply a stale
-    /// leftover). The resumed append still satisfies `download_item`'s own
-    /// `Content-Range` start check (the peer answers `206` starting exactly
-    /// where asked), so the corruption is only caught once `install`
-    /// hashes the assembled whole file — proving the `.part` is discarded
-    /// on that failure, not just on a network-level one, and that the next
-    /// run recovers cleanly.
+    /// The `.part`'s existing prefix does not match the peer's bytes. The
+    /// resumed append still satisfies `download_item`'s `Content-Range` start
+    /// check, so the corruption is only caught once `install` hashes the
+    /// assembled file: the `.part` must be discarded on that failure too, and
+    /// the next run must recover.
     #[tokio::test]
     async fn sync_with_peer_a_part_file_whose_prefix_bytes_are_wrong_hash_mismatch_discards_it_and_the_next_run_succeeds() {
         // Arrange
@@ -1701,12 +1697,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&remote_root);
     }
 
-    /// R102 finding 2's second adversarial-resume case: the peer's content
-    /// is now *shorter* than the local `.part` (it shrank or was
-    /// replaced), so the resumed `Range: bytes=<len>-` request starts past
-    /// the peer's own length and the server answers `416` — proving that
-    /// case discards the stale `.part` too (not just an `install`
-    /// failure), and that the next run recovers.
+    /// The peer's content is now *shorter* than the local `.part`, so the
+    /// resumed `Range: bytes=<len>-` starts past its length and the server
+    /// answers `416`: the stale `.part` must be discarded, and the next run
+    /// must recover.
     #[tokio::test]
     async fn sync_with_peer_a_part_file_longer_than_the_peers_content_416_discards_it_and_the_next_run_succeeds() {
         // Arrange
@@ -1747,15 +1741,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&remote_root);
     }
 
-    /// R102 finding 1, document tier: `Track` is a small-document class
-    /// (`server.rs`'s `MAX_DOCUMENT_BYTES`). Calls `download_item`
-    /// directly (no `plan_sync` involved) so the oversized response is
-    /// requested deliberately rather than relying on a manifest walk to
-    /// surface it. R178: `bounded_bytes`/`download_item` refuse on an
-    /// advertised `Content-Length` alone, before a single byte is read — so
-    /// the peer here is a raw one-shot server that *claims*
-    /// `MAX_DOCUMENT_BYTES + 1` and sends a handful of bytes, never a
-    /// real 16 MiB+ allocation.
+    /// Document tier: `Track` is a small-document class (`server.rs`'s
+    /// `MAX_DOCUMENT_BYTES`). `bounded_bytes`/`download_item` refuse on an
+    /// advertised `Content-Length` alone, before a byte is read, so the peer
+    /// here is a raw one-shot server that *claims* `MAX_DOCUMENT_BYTES + 1`
+    /// and sends a handful of bytes.
     #[tokio::test]
     async fn download_to_part_a_document_tier_response_over_the_cap_is_refused_and_nothing_is_written() {
         // Arrange
@@ -1778,10 +1768,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&local_root);
     }
 
-    /// R102 finding 1, session-file tier: `Blob` and `DataParquet` are held
-    /// to [`items::MAX_RIDE_FILE_BYTES`]. R178: see the document-tier test above for
-    /// why this is a raw claimed-`Content-Length` response rather than a
-    /// real 2 GiB+ file.
+    /// Session-file tier: `Blob` and `DataParquet` are held to
+    /// [`items::MAX_RIDE_FILE_BYTES`]. Again a claimed `Content-Length`, not a real
+    /// 2 GiB+ file.
     #[tokio::test]
     async fn download_to_part_a_session_file_response_over_the_cap_is_refused_and_nothing_is_written() {
         // Arrange
@@ -1804,13 +1793,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&local_root);
     }
 
-    /// R178, the second requirement `bounded_bytes`'s header check does not
-    /// cover: a peer that omits `Content-Length` (here, chunked transfer
-    /// encoding) and streams past the cap is caught by the running-total
-    /// check inside `download_item`'s read loop, which deletes the `.part`
-    /// it had started writing. Uses `download_item_with_cap` with a 4 KiB
-    /// cap (R178's suggested seam) rather than a real document/raw-file
-    /// cap, so the over-cap body here is a few KiB, not hundreds of MiB.
+    /// A peer that omits `Content-Length` (here, chunked transfer encoding)
+    /// and streams past the cap is caught by the running total inside
+    /// `download_item`'s read loop, which deletes the `.part` it had started.
+    /// A 4 KiB cap through `download_item_with_cap` keeps the body small.
     #[tokio::test]
     async fn download_to_part_a_chunked_response_with_no_content_length_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
         // Arrange
@@ -1840,10 +1826,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&local_root);
     }
 
-    /// R178, raw-file-tier mirror of the mid-stream test above — same
-    /// small-cap seam, `Blob` class instead of `Track`, confirming the
-    /// mid-stream check is exercised regardless of which cap tier the item
-    /// nominally belongs to (the cap value itself is what's under test).
+    /// The same mid-stream check for the raw-file class: `Blob` instead of
+    /// `Track`.
     #[tokio::test]
     async fn download_to_part_a_blob_class_chunked_response_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
         // Arrange

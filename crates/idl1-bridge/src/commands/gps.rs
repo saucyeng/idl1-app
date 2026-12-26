@@ -1,5 +1,5 @@
 //! GPS trace commands for the map cell (C3 §3.5): `fetch_gps_trace_v2` over
-//! L3's projection and path decimation, encoded by
+//! the engine's projection and path decimation, encoded by
 //! [`crate::gps_wire::encode_gps_trace_idlg`], and its JSON sibling
 //! `fetch_gps_trace_meta` carrying the track underlay and axis domains.
 //!
@@ -115,18 +115,16 @@ pub(crate) fn window_fixes(handle: &idl_rs::session::handle::SessionHandle, t0: 
 ///
 /// Resolution order matches `fetch_scatter`/`fetch_fft_v2`: `budget` is
 /// validated, then the window resolves — an unknown lap, or a range failing
-/// R119/R120, is `invalid_argument` before any sample is read — then the fixes
-/// are sliced to it, projected, and decimated.
+/// [`resolve_window`]'s checks, is `invalid_argument` before any sample is
+/// read — then the fixes are sliced to it, projected, and decimated.
 ///
 /// **A session with no GPS fixes returns an empty trace, not an error.** A
 /// bike ridden indoors has no trace; that is a true answer.
 ///
-/// `colour_by` resolves against the session's own channels. *Lane-local
-/// decision, 2026-09-11:* a name that is a workbook **definition** rather than
-/// a session channel is `not_found` in this revision — resolving one would
-/// mean evaluating the whole workbook here, duplicating
-/// `fetch_host_channel_v2`. `workbook_id` is carried (and validated as
-/// present) so the signature does not have to move when that lands.
+/// `colour_by` resolves against the session's own channels. A name that is a
+/// workbook **definition** is `not_found`: resolving one would mean evaluating
+/// the whole workbook here, duplicating `fetch_host_channel_v2`. `workbook_id`
+/// is validated as present but otherwise unused.
 ///
 /// `not_found`: unknown `session_id`, or a `colour_by` naming no channel.
 /// `invalid_argument`: an unresolvable window span, or a `budget` outside

@@ -1,5 +1,5 @@
-//! Cursor command (C3 §3.7): the atomic cross-channel readout at one
-//! instant, over L3's `crate::cursor::cursor_readout`.
+//! Cursor command (C3 §3.7): the atomic cross-channel readout at one instant,
+//! over `crate::cursor::cursor_readout`.
 //!
 //! Same idiom as `commands/workbook.rs`/`commands/device.rs`: the
 //! `#[tauri::command]` is a one-line wrapper over a `_via`-suffixed plain
@@ -52,12 +52,9 @@ pub fn cursor_readout_via(
         return Err(IpcError::new(IpcErrorKind::NotFound, format!("session '{session_id}' not found")));
     }
 
-    // Resolved once per requested id — the existence check and the lookup
-    // used to materialize below are the same lookup, so there is no second
-    // `.find()` later that could fail on an id this loop already accepted
-    // (previously two separate lookups, the second pair asserted via
-    // `.unwrap()` on the "it was already checked above" invariant; a typed
-    // error here needs no such invariant to hold).
+    // Resolved once per requested id: the existence check and the lookup used
+    // below are the same, so no second `.find()` can fail on an id this loop
+    // already accepted.
     //
     // Each id is read as its own column and cached rather than every id
     // sharing one whole-file decode: a cursor readout names a handful of
@@ -97,7 +94,7 @@ pub fn cursor_readout_via(
 }
 
 /// C3 §3.7 `cursor_readout(session_id, channels, t_us)`. Settle-bound only,
-/// never a hot path (C3 §4) — nothing in wave 1 calls it from a hover path.
+/// never a hot path (C3 §4).
 #[tauri::command(async)]
 pub fn cursor_readout(
     session_id: String,
@@ -124,9 +121,9 @@ mod tests {
         dir
     }
 
-    /// Seeds a session with three channels whose spans differ: `long` runs
-    /// the full session, `short` stops early (the R31 "stops" case), `late`
-    /// starts after the session start (the R31 "hasn't started yet" case).
+    /// Seeds a session with three channels whose spans differ: `long` runs the
+    /// full session, `short` stops early, `late` starts after the session
+    /// start.
     fn seed_two_channel_session(root: &Path, session_id: &str) {
         let session = Session {
             session_id: session_id.to_string(),
@@ -206,8 +203,8 @@ mod tests {
 
     #[test]
     fn cursor_readout_t_us_past_a_channels_last_sample_that_channel_is_null_others_still_read() {
-        // Arrange — R31, the HR-strap-drops-at-minute-40 case: `short` ends
-        // at 1_000_000 while `long` keeps going.
+        // Arrange — a heart-rate strap that drops out: `short` ends at
+        // 1_000_000 while `long` keeps going.
         let root = temp_root();
         seed_two_channel_session(&root, "s1");
 

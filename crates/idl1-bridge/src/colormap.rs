@@ -83,8 +83,8 @@ pub fn turbo_stops(n: usize) -> Vec<[u8; 4]> {
     (0..n).map(|i| turbo_rgba8(i as f64 / (n - 1) as f64)).collect()
 }
 
-// TODO: linear min-max only — log/percentile scaling for heavily-skewed density
-// counts (G11.8) is a deferred L6 display decision, not implemented here.
+// TODO: linear min-max only — no log/percentile scaling for heavily skewed
+// density counts.
 /// Linearly normalises `values` to Turbo RGBA8 colours against
 /// caller-supplied `(lo, hi)` bounds (usually [`finite_bounds`] of the
 /// source data).

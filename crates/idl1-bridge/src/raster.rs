@@ -3,12 +3,8 @@
 //! the `*_raster_meta` sibling functions (C3's `fetch_raster_meta_v2`) that
 //! expose the axis domains and colour scale without decoding pixel bytes.
 //!
-//! `RasterMeta` carries only what this crate can compute — no channel names,
-//! units, or axis-scale kind reach `idl-rs-core` (no session/catalog context
-//! at this layer). L5's Tauri command fills `x_label`/`y_label`/`scale.kind`
-//! (channel names/units it already has, and the constant `"linear"`) when it
-//! assembles C3's JSON `RasterMeta` from this struct — do not add those
-//! fields here.
+//! `RasterMeta` carries only what this module can compute; the command fills
+//! `x_label`/`y_label`/`scale.kind` when it assembles C3's JSON `RasterMeta`.
 
 use crate::colormap::{colorize_with_bounds, finite_bounds};
 use idl_rs::fft::{Detrend, FftWindow, Scaling};
@@ -19,13 +15,10 @@ const HEADER_LEN: usize = 16;
 const FORMAT_RGBA8: u16 = 0;
 const RASTER_VERSION: u16 = 1;
 
-/// Axis domains and colour-scale bounds for a raster, without its pixel
-/// bytes — mirrors `fetch_raster_v2`'s own `width`/`height`/`params`, so L5 can
-/// call the meta function with exactly the arguments it already has for the
-/// byte fetch.
+/// Axis domains and colour-scale bounds for a raster, without its pixel bytes —
+/// mirrors `fetch_raster_v2`'s own `width`/`height`/`params`.
 ///
-/// `x_label`/`y_label`/`scale.kind` are **not** here (see module doc) — L5
-/// fills those.
+/// `x_label`/`y_label`/`scale.kind` are **not** here (see module doc).
 pub struct RasterMeta {
     /// Data-space extent of the X axis, in the channel's native unit.
     pub x_domain: (f64, f64),
@@ -56,14 +49,10 @@ fn write_header(out: &mut Vec<u8>, width: u16, height: u16) {
 /// RGBA8 pixels via the Turbo colour ramp.
 ///
 /// Computes `spectrogram(samples.to_vec(), sample_rate_hz, window, nperseg,
-/// noverlap, detrend, scaling)` (the engine's real **seven**-argument
-/// signature — no defaults invented here; the CLI's own defaults, `Hann`,
-/// `nperseg = 0`, `noverlap = 0`, `Mean`, `Density` (`cli/src/main.rs:172-185`),
-/// are what a caller passes), then nearest-cell rebins its `n_times ×
-/// n_freqs` power matrix onto the requested `(width, height)` pixel grid — no
-/// smoother resampling. `noverlap` keeps the engine's own name here; `hop =
-/// nperseg − noverlap` converts to C3's `hop_size` at L5's boundary, not
-/// this one.
+/// noverlap, detrend, scaling)` (no defaults here), then nearest-cell rebins its
+/// `n_times × n_freqs` power matrix onto the requested `(width, height)` pixel
+/// grid — no smoother resampling. `noverlap` keeps the engine's own name here;
+/// `hop = nperseg − noverlap` converts to C3's `hop_size` in the command.
 ///
 /// **Orientation (loud, tested):** pixel `(x, y)` reads `power[frame_of(x) *
 /// n_freqs + (n_freqs - 1 - bin_of(y))]` — **x = time, row 0 = highest
@@ -133,13 +122,13 @@ pub fn build_spectrogram_raster_bytes(
 /// Encodes a 2-D histogram as a C3 §3.6 raster: header + `width * height`
 /// RGBA8 pixels via the Turbo colour ramp.
 ///
-/// Sizes `histogram2d` directly to `(width, height)` — the bin count *is*
-/// the pixel count, no separate rebin step (unlike the spectrogram builder,
-/// whose time/frequency resolution is independent of pixel size). Applies
-/// the `count == 0 → NaN` substitution (cast counts to `f64`, then
-/// substitute, then normalise) so an empty bin renders fully transparent —
-/// the chart's own gridlines show through underneath the raster (design §4)
-/// — and the colour-scale normalisation spans the non-zero counts only.
+/// Sizes `histogram2d` directly to `(width, height)` — the bin count *is* the
+/// pixel count, no separate rebin step (unlike the spectrogram builder, whose
+/// time/frequency resolution is independent of pixel size). Applies the `count
+/// == 0 → NaN` substitution (cast counts to `f64`, then substitute, then
+/// normalise) so an empty bin renders fully transparent — the chart's own
+/// gridlines show through underneath the raster — and the colour-scale
+/// normalisation spans the non-zero counts only.
 pub fn build_histogram2d_raster_bytes(
     xs: &[f64],
     ys: &[f64],
@@ -208,11 +197,11 @@ pub fn spectrogram_raster_meta(
 /// [`build_histogram2d_raster_bytes`] minus `width`/`height` (`nx`/`ny` here
 /// play that role directly — see [`histogram2d`]).
 ///
-/// `x_domain`/`y_domain` come from `bin_edges_x`/`bin_edges_y`'s own
-/// min/max (first/last, since edges are ascending). `vmin`/`vmax` apply the
-/// same `count == 0 → NaN` substitution as the byte builder before taking
-/// finite bounds, so the colour scale matches the rendered raster exactly.
-/// `transparent_zero` is always `true` (L3-R34's zero-count rule).
+/// `x_domain`/`y_domain` come from `bin_edges_x`/`bin_edges_y`'s own min/max
+/// (first/last, since edges are ascending). `vmin`/`vmax` apply the same
+/// `count == 0 → NaN` substitution as the byte builder before taking finite
+/// bounds, so the colour scale matches the rendered raster exactly.
+/// `transparent_zero` is always `true`.
 pub fn histogram2d_raster_meta(
     xs: &[f64],
     ys: &[f64],
@@ -341,8 +330,8 @@ mod tests {
         // Arrange/Act — no points at all; every bin count is 0.
         let bytes = build_histogram2d_raster_bytes(&[], &[], 6, 5, None, None);
 
-        // Assert — well-formed size, every pixel transparent per L3-R34's
-        // count==0 -> NaN substitution (this is what makes this pass).
+        // Assert — well-formed size, every pixel transparent (count==0 becomes
+        // NaN).
         assert_eq!(bytes.len(), HEADER_LEN + 6 * 5 * 4);
         let pixels = &bytes[HEADER_LEN..];
         for chunk in pixels.chunks(4) {
@@ -371,15 +360,12 @@ mod tests {
     #[test]
     fn spectrogram_raster_meta_bounds_match_the_builder_even_when_rebin_drops_the_extreme_cell() {
         // Arrange — a huge DC bias so the global-max power provably lands at
-        // freq_idx=0 (DC). For n_freqs=33 (nperseg=64), height=32, the
-        // rebin's `bin = (y*33/32).min(32)` only ever produces 0..31 for y in
-        // 0..31 (never 32), so `freq_idx = n_freqs-1-bin` never reaches 0 —
-        // DC, not the Nyquist row, is the one nearest-cell rebin structurally
-        // drops (corrects the prior version of this test, which misidentified
-        // the dropped row and picked a signal whose true extremes happened to
-        // land in *selected* cells, so it passed against the pre-R38-fix
-        // builder too). `Detrend::None` keeps DC power in `s.power` instead
-        // of subtracting it.
+        // freq_idx=0 (DC). For n_freqs=33 (nperseg=64), height=32, the rebin's
+        // `bin = (y*33/32).min(32)` only ever produces 0..31 for y in 0..31
+        // (never 32), so `freq_idx = n_freqs-1-bin` never reaches 0 — DC, not
+        // the Nyquist row, is the one nearest-cell rebin structurally drops.
+        // `Detrend::None` keeps DC power in `s.power` instead of subtracting
+        // it.
         let fs = 256.0;
         let n = 512usize;
         let data: Vec<f64> = (0..n)

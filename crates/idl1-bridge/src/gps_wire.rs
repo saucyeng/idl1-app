@@ -18,8 +18,8 @@
 //! is absent.
 
 const MAGIC: &[u8; 4] = b"IDLG";
-/// `IDLL`: the `IDLG` layout in degrees — `x` longitude, `y` latitude —
-/// for the track editor's satellite map (track editor spec §3).
+/// `IDLL`: the `IDLG` layout in degrees — `x` longitude, `y` latitude — for
+/// the track editor's satellite map.
 const MAGIC_LATLON: &[u8; 4] = b"IDLL";
 const VERSION: u16 = 1;
 
@@ -49,10 +49,9 @@ pub fn encode_gps_trace_idlg(xs: &[f64], ys: &[f64], ts: &[f64], c: Option<&[f64
     encode(MAGIC, xs, ys, ts, c)
 }
 
-/// `IDLL` v1 byte encoder (track editor spec §3): byte for byte the
-/// [`encode_gps_trace_idlg`] layout under magic `"IDLL"`, with `x` the
-/// longitude and `y` the latitude, decimal degrees. `f64` keeps a
-/// millimetre at any latitude.
+/// `IDLL` v1 byte encoder: byte for byte the [`encode_gps_trace_idlg`] layout
+/// under magic `"IDLL"`, with `x` the longitude and `y` the latitude, decimal
+/// degrees. `f64` keeps a millimetre at any latitude.
 pub fn encode_gps_trace_idll(lons: &[f64], lats: &[f64], ts: &[f64], c: Option<&[f64]>) -> Vec<u8> {
     encode(MAGIC_LATLON, lons, lats, ts, c)
 }

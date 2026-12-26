@@ -87,7 +87,7 @@ pub fn bike_for_name(name: String, data_dir: tauri::State<'_, DataDir>) -> Resul
 }
 
 /// `create_bike`'s and `copy_bike`'s naming: the parts of a bike's id and
-/// name (whole-bike sim spec §12).
+/// name.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub struct BikeNaming {
     /// The owner's initials ("IA").

@@ -4,17 +4,14 @@
 //! calls outside `#[cfg(test)]`/`#[test]` code and assert the resulting set of
 //! `(file, function)` pairs is exactly an allowlist.
 //!
-//! The delete guard's allowlist is [`tests::ALLOWLIST`], audited in
-//! `runs/2026-09-10/DELETE-AUDIT.md`; the whole-session-decode guard's is
-//! [`tests::WHOLE_SESSION_ALLOWLIST`], which ruling R211.1 fixes at the
-//! three purposes that genuinely need every channel.
+//! The delete guard's allowlist is [`tests::ALLOWLIST`]; the
+//! whole-session-decode guard's is [`tests::WHOLE_SESSION_ALLOWLIST`], only
+//! for the purposes that genuinely need every channel.
 //!
-//! The point is not that deleting is forbidden. It is that a *new* delete
-//! site cannot appear without someone editing this list, which forces the
-//! audit question ("what does this delete, and when could it be wrong?") to
-//! be answered before the code lands rather than after a user's library is
-//! gone. Renaming an allowlisted function fails the test too, deliberately:
-//! the audit names functions, so the audit entry has to move with it.
+//! Deleting is not forbidden; a *new* delete site just cannot appear without
+//! someone editing this list and answering "what does this delete, and when
+//! could it be wrong?" before the code lands. Renaming an allowlisted function
+//! fails the test too, deliberately.
 //!
 //! Text, not AST: a `syn` dependency for a guard whose whole job is to be
 //! trivially auditable would be worse. The cost is that the `#[cfg(test)]`
@@ -32,12 +29,6 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     /// The audited delete sites, as
-    ///
-    /// **Where the audit lives:** `runs/2026-09-10/DELETE-AUDIT.md` is in the
-    /// *superproject* (`idl1-app`), not in this repository — `idl-rs` is a
-    /// submodule of it. A reader with only `idl-rs` checked out cannot open
-    /// the cited source, and nothing mechanically ties the two, so an entry
-    /// added here must be added there in the same change by hand.
     ///
     /// The entries are
     /// `(path relative to the idl-rs workspace root, enclosing function)`.
@@ -101,10 +92,8 @@ mod tests {
         ("rust/library/src/profile.rs", "delete"),
         // `remove_if_present`: one track file, `tracks/<id>.idl1t` or the
         // legacy `.idl0t`, path-validated first. Called by `delete_track` (the
-        // explicit "delete track" action; added to the audit on 2026-09-10,
-        // this scan is what found it missing) and by `write_track`, which
-        // removes a same-id `.idl0t` only after the `.idl1t` replacing it is
-        // written.
+        // explicit "delete track" action) and by `write_track`, which removes
+        // a same-id `.idl0t` only after the `.idl1t` replacing it is written.
         ("rust/core/src/track_artifact/write.rs", "remove_if_present"),
         // (h) `move_data_dir` (C3 §3.10: move, not copy). `copy_verify_delete`
         // removes a source file only after its copy has verified at the
@@ -395,21 +384,17 @@ mod tests {
     /// The only non-test places a whole session may be decoded at once, as
     /// `(path relative to the idl-rs workspace root, enclosing function)`.
     ///
-    /// R211.1 names three purposes, and only three: **import verification**,
-    /// **export**, and **rebuild** — the jobs that genuinely need every
-    /// channel of a session in memory at the same time. Everything that
-    /// serves samples to a chart, a cursor, a spectrum or the workbook
+    /// Only three purposes may decode a whole session: **import
+    /// verification**, **export**, and **rebuild** — the jobs that genuinely
+    /// need every channel of a session in memory at the same time. Everything
+    /// that serves samples to a chart, a cursor, a spectrum or the workbook
     /// sandbox reads one channel at a time instead, through
     /// `store::parquet::read_channel` (the CLI and importers) or the app's
     /// byte-budgeted `SessionCache`.
     ///
-    /// The list is **empty**, and that is the finding this lane recorded
-    /// rather than a mistake: none of the three purposes reaches
-    /// `read_session_parquet` in today's tree. Export and verification build
-    /// their handle from the source blob, not from `data.parquet`; the
-    /// catalog rebuild reads the file footer. `read_session_parquet` stays
-    /// `pub` for those three to use when one of them needs it — this guard
-    /// is what will make the addition a deliberate, reviewed edit.
+    /// The list is **empty**: none of the three reaches `read_session_parquet`
+    /// today. Export and verification build their handle from the source blob;
+    /// the catalog rebuild reads the file footer.
     const WHOLE_SESSION_ALLOWLIST: &[(&str, &str)] = &[];
 
     #[test]
