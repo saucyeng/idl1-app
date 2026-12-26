@@ -2,20 +2,9 @@ import type { Selection } from "../state/AppState";
 import { describeWindow, windowKey, type SelectionWindow } from "../state/selection";
 
 /**
- * Past this many selected windows, {@link TopBar} collapses to one "n
- * windows" chip instead of n individually dismissable chips (S1 Task 13).
- *
- * **Chosen as 4.** The top bar is a fixed-height, 11-row strip shared with
- * the wordmark, the nav tabs, the playback transport slot and the palette
- * trigger (`TopBar.tsx`) — it has no room to grow. Four chips at this
- * bar's own label width comfortably fit the medium/wide layouts this bar
- * renders in (`shell/layout.ts`'s `navPlacement`; narrow widths get the
- * bottom bar instead, which carries no chips at all). A 5th window is
- * already an overlay comparison dense enough that per-window dismiss
- * buttons stop being the useful control — decision 61's "uncheck one and
- * it all disappears" model means a user comparing five-plus laps is far
- * more likely to want "clear the selection" than to hunt one chip among
- * five to close.
+ * Past this many selected windows, the bar collapses to one "n windows" chip instead of n individually dismissable
+ * chips: four chips fit the medium/wide layouts, and with five or more laps a user is likelier to want "clear the
+ * selection" than one chip's close.
  */
 export const CHIP_COLLAPSE_THRESHOLD = 4;
 
@@ -64,11 +53,11 @@ export function collapsedChipLabel(count: number): string {
   return `${count} windows`;
 }
 
-/** Drops the window at `index` — a chip's dismiss button's whole job. Plain
- *  array removal (unlike `nextWindows`'s `"toggle"`, this always removes
- *  exactly the clicked chip's own window, never every window sharing its
- *  `windowKey` — R117 item 2's "the same lap twice, in two colours" case
- *  must let a user dismiss just one of the two). */
+/**
+ * Drops the window at `index` — a chip's dismiss button's whole job. Unlike `nextWindows`'s `"toggle"`, this always
+ * removes exactly the clicked chip's own window, never every window sharing its `windowKey` (the same lap can be
+ * selected twice, in two colours).
+ */
 export function removeWindowAt(windows: readonly SelectionWindow[], index: number): SelectionWindow[] {
   return windows.filter((_, i) => i !== index);
 }

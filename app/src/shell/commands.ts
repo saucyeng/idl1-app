@@ -48,9 +48,7 @@ export function tieredPaletteCommands(available: ReadonlySet<string>, run: (id: 
 
 /**
  * The Help commands `menuModel.ts`'s Help menu names but `commandTiers.ts` does not: none of them has a ribbon group to
- * hang a tier off, the reason `tieredPaletteCommands` above cannot reach them — exactly the extension point this
- * module's doc comment describes, "a later lane registers more commands by building its own `ShellCommand[]` and
- * concatenating it with this module's list at the call site."
+ * hang a tier off, so `tieredPaletteCommands` above cannot reach them.
  *
  * @param available The registered command ids.
  * @param run Invokes one command id; normally `commandRegistry.ts`'s `runCommand`.

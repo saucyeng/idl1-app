@@ -184,13 +184,11 @@ export interface PhoneScreen {
 }
 
 /**
- * The phone layout (phone-workflows spec §1–2): three tabs, with the bikes
- * under Data and Settings behind the title strip's own button, and each
- * screen's "⋯" holding only the commands that act on that screen.
+ * The phone layout (docs/specs/phone-workflows.md §1–2): three tabs, with the bikes under Data and Settings behind the
+ * title strip's own button, and each screen's "⋯" holding only the commands that act on that screen.
  *
- * A command in {@link MENUS} is here exactly once or in
- * {@link NOT_IN_PHONE_MENUS} with a reason; `menuModel.test.ts` fails otherwise, so a
- * new command cannot ship without someone deciding where a rider finds it.
+ * A command in {@link MENUS} is here exactly once or in {@link NOT_IN_PHONE_MENUS} with a reason; `menuModel.test.ts`
+ * fails otherwise, so a new command cannot ship without someone deciding where a rider finds it.
  */
 export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
   // the logger card carries its own menu, which changes with the connection
