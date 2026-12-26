@@ -34,8 +34,8 @@ struct ShareArgs<'a> {
 }
 
 /// Tells the plugin where crash reports go (its uncaught-exception handler
-/// writes there) and has it turn the last run's exit reasons into reports
-/// (crash reports spec, 2026-10-21). Idempotent; a failure only costs the
+/// writes there) and has it turn the last run's exit reasons into reports.
+/// Idempotent; a failure only costs the
 /// Android-side reports, so it is not returned.
 pub async fn crash_setup(dir: &std::path::Path) {
     let dir = dir.to_string_lossy();
@@ -60,7 +60,7 @@ pub(crate) async fn share_text(title: &str, text: &str) -> Result<(), crate::err
 /// the call still takes Kotlin's late answer. Dropping the pending call
 /// itself made tauri's response handler unwrap a closed channel
 /// (tauri 2.11.5 `plugin/mobile.rs:307`) inside a JNI callback, which
-/// aborts the app: the crash ~10 s into a search (2026-10-21).
+/// aborts the app.
 pub(crate) async fn call<T: DeserializeOwned>(
     command: &str,
     payload: impl Serialize,

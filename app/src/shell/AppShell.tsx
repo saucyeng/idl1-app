@@ -13,7 +13,7 @@ import { ASPECT_CLASS_DEBOUNCE_MS, resolveAspectClass, type AspectClass } from "
 import { cycleLayoutPreset, restoreStoredLayout, setAspectClass, useActiveLayoutPreset } from "./layoutPreset";
 import { shellPrefs, updateShellPrefs } from "./shellPrefs";
 import { activityBadges } from "./activityBadges";
-import { useDeviceLink } from "./deviceLink";
+import { deviceLink as deviceLinkOf, links } from "./links";
 import ActivityBar from "./ActivityBar";
 import AboutDialog from "./AboutDialog";
 import WelcomeDialog from "./WelcomeDialog";
@@ -130,7 +130,7 @@ export default function AppShell() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const commandGlyph = typeof navigator !== "undefined" && usesCommandGlyph(navigator.userAgent);
   const activePreset = useActiveLayoutPreset();
-  const deviceLink = useDeviceLink();
+  const deviceLink = links.use(deviceLinkOf);
   // `library.revealFolder` (ruling R244/R249) needs a resolved root before
   // it can register at all — see the owned-commands effect below.
   const dataRootPath = libraryRoot.use();

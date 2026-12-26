@@ -103,7 +103,7 @@ pub fn verify_device_identity(
 /// classes). Kept as its own enum rather than folded into
 /// [`TransportErrorKind`]: `Wifi` there means "the HTTP call itself did not
 /// complete", while these three are *the device answering* — the app draws a
-/// different card for each (R198 "distinct typed errors").
+/// different card for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OtaPushErrorKind {
@@ -124,7 +124,7 @@ pub enum OtaPushErrorKind {
 
 /// A `POST /ota` failure (SPEC §6.1). Carries the device's own response body
 /// verbatim in [`OtaPushError::detail`] so the UI can show what the firmware
-/// said rather than a guess (R198).
+/// said rather than a guess.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OtaPushError {
     /// Which of SPEC §6.1's response classes this was.
@@ -201,8 +201,7 @@ pub trait WifiTransport: Send + Sync {
     /// The body is streamed in [`OTA_CHUNK_BYTES`] chunks and
     /// `on_progress(sent_bytes, total_bytes)` is called as each chunk is
     /// pulled out of the body stream by the HTTP client — i.e. as bytes go
-    /// *to the socket*, not merely as they are queued into a sink (R198;
-    /// the Flutter app reported the latter, `wifi_transfer.dart:329-332`).
+    /// *to the socket*, not merely as they are queued into a sink.
     /// `total_bytes` is `firmware_image.len()` and never changes across a
     /// call. Progress is monotonic and its final value equals `total_bytes`
     /// on a successful push.

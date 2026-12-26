@@ -94,7 +94,7 @@ pub struct LoadedImage {
     /// known — a catalog release's version. `None` for a `.bin` off disk.
     pub version: Option<String>,
     /// Whether the bytes matched a published sha256 sidecar. Only a `true`
-    /// here can arm auto-confirm (R198).
+    /// here can arm auto-confirm.
     pub sha256_verified: bool,
 }
 
@@ -258,7 +258,7 @@ async fn load_image(
 }
 
 /// Lists the firmware releases `firmware_repo` publishes on `channel`,
-/// newest first (C3 §3.8, R198).
+/// newest first (C3 §3.8).
 #[tauri::command]
 pub async fn firmware_catalog(
     firmware_repo: String,

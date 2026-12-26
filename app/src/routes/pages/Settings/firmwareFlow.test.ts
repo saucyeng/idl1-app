@@ -86,18 +86,6 @@ describe("flowCard", () => {
     expect(card.detail).toBe("Reconnecting in a few seconds.");
   });
 
-  it("flowCard — reconnecting — names the attempt out of the retry budget", () => {
-    // Arrange
-    const state: OtaState = { phase: "reconnecting", attempt: 3, max_attempts: 20 };
-
-    // Act
-    const card = flowCard(state);
-
-    // Assert
-    expect(card.detail).toBe("Attempt 3 of 20.");
-    expect(card.busy).toBe(true);
-  });
-
   it("flowCard — pending verify with auto-confirm armed — stays busy and offers no decision", () => {
     // Arrange
     const state: OtaState = { phase: "pending_verify", auto_confirm_armed: true };

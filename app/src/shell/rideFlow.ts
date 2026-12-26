@@ -1,32 +1,36 @@
-import { useSyncExternalStore } from "react";
+import { createStore } from "../state/createStore";
+import { formatBytes } from "../state/format";
+import { asRecord, savedValue } from "../state/savedValue";
 
-/**
- * The core ride routine's shared state (ride-form mockup, 2026-10-16): the
- * downloads the Logger screen runs, shown in the Data tab, and the ride
- * form sheet that slides up over any tab. Pure reducer plus a tiny store;
- * the IPC lives in the components that dispatch.
- */
+/** Where one file from the logger is. */
+export type TransferStatus = "queued" | "downloading" | "importing" | "imported" | "failed";
 
-/** Where one downloaded file is. */
-export type RowStatus = "queued" | "downloading" | "importing" | "imported" | "failed";
-
-/** One file of the current download batch. */
-export interface DownloadRow {
+/** One ride on its way from the logger into the library. */
+export interface Transfer {
   /** The logger's file name; also the ride's draft key until it imports. */
   name: string;
   /** Bytes. */
   sizeBytes: number;
-  status: RowStatus;
+  status: TransferStatus;
   /** Bytes received so far. */
   doneBytes: number;
+  /** When its download began, ms since the Unix epoch. */
+  startedAtMs: number | null;
   /** Set once imported. */
   sessionId: string | null;
-  /** Set when it failed. */
+  /** Set when it failed, with the step that did. */
   error: string | null;
-  /** Which step failed, set with `error`: the download from the logger, or
-   *  the import of a file that downloaded (2026-11-02: an import failure
-   *  read "Download failed"). */
   failedStep: "download" | "import" | null;
+}
+
+/** The rides being downloaded together, or the last ones that were. */
+export interface TransferBatch {
+  deviceId: string;
+  state: "running" | "stopped" | "finished";
+  /** Files neither downloaded nor failed when it ended: still on the logger. */
+  left: number;
+  /** What needs saying about rides that did import. */
+  warnings: string[];
 }
 
 /** What the rider has typed for one ride. */
@@ -37,9 +41,13 @@ export interface RideDraft {
   saved: boolean;
 }
 
-/** The whole flow. */
+/** The rides coming in from the logger, and the ride form that slides up over
+ *  any screen to take notes on them. */
 export interface RideFlowState {
-  rows: DownloadRow[];
+  /** The latest batch's files; they stay listed after it ends. */
+  rows: Transfer[];
+  /** Null once the rider has seen how it ended. */
+  batch: TransferBatch | null;
   /** By key: a download's file name, or `session:<id>` for a ride opened
    *  from the library. */
   drafts: Record<string, RideDraft>;
@@ -51,18 +59,21 @@ export interface RideFlowState {
    *  screen puts it in its settings draft and clears it. */
   pendingLoggerBike: string | null;
   /** The ride the form will slide up for once its first bytes arrive: a
-   *  download that fails before then opens nothing (2026-10-16). */
+   *  download that fails before then opens nothing. */
   autoOpen: string | null;
 }
 
-export const initialRideFlow: RideFlowState = { rows: [], drafts: {}, open: null, expanded: false, pendingLoggerBike: null, autoOpen: null };
+export const initialRideFlow: RideFlowState = { rows: [], batch: null, drafts: {}, open: null, expanded: false, pendingLoggerBike: null, autoOpen: null };
 
 /** Actions. */
 export type RideFlowAction =
-  | { type: "BATCH_START"; files: { name: string; sizeBytes: number }[] }
+  | { type: "BATCH_START"; deviceId: string; files: { name: string; sizeBytes: number }[] }
+  | { type: "BATCH_END"; stopped: boolean }
+  | { type: "BATCH_DISMISS" }
+  | { type: "STARTED"; name: string; atMs: number }
   | { type: "PROGRESS"; name: string; doneBytes: number }
   | { type: "IMPORTING"; name: string }
-  | { type: "IMPORTED"; name: string; sessionId: string }
+  | { type: "IMPORTED"; name: string; sessionId: string; warnings: string[] }
   | { type: "FAILED"; name: string; error: string; step: "download" | "import" }
   | { type: "OPEN"; key: string; expanded: boolean }
   | { type: "CLOSE" }
@@ -99,8 +110,7 @@ function localDay(ms: number): string {
 }
 
 /** The form slides up by itself for a single ride, or for rides all from
- *  the same local day; anything else waits in the Data tab (Isaac,
- *  2026-10-16). */
+ *  the same local day; anything else waits in the Data tab. */
 export function autoOpens(files: { name: string }[]): boolean {
   if (files.length === 1) return true;
   const starts = files.map((f) => fileStartMs(f.name));
@@ -125,7 +135,7 @@ export function draftsToSave(state: RideFlowState): { key: string; sessionId: st
     });
 }
 
-function setRow(state: RideFlowState, name: string, patch: Partial<DownloadRow>): RideFlowState {
+function setRow(state: RideFlowState, name: string, patch: Partial<Transfer>): RideFlowState {
   return { ...state, rows: state.rows.map((r) => (r.name === name ? { ...r, ...patch } : r)) };
 }
 
@@ -133,15 +143,23 @@ function setRow(state: RideFlowState, name: string, patch: Partial<DownloadRow>)
 export function rideFlowReducer(state: RideFlowState, action: RideFlowAction): RideFlowState {
   switch (action.type) {
     case "BATCH_START": {
-      // Earlier imported rows leave the "new" list: they are in the library.
-      const kept = state.rows.filter((r) => r.status !== "imported" && r.status !== "failed" && !action.files.some((f) => f.name === r.name));
-      const rows = [
-        ...kept,
-        ...action.files.map((f): DownloadRow => ({ name: f.name, sizeBytes: f.sizeBytes, status: "queued", doneBytes: 0, sessionId: null, error: null, failedStep: null })),
-      ];
+      const rows = action.files.map(({ name, sizeBytes }): Transfer => ({
+        name, sizeBytes, status: "queued", doneBytes: 0, startedAtMs: null, sessionId: null, error: null, failedStep: null,
+      }));
+      const batch: TransferBatch = { deviceId: action.deviceId, state: "running", left: 0, warnings: [] };
       const autoOpen = autoOpens(action.files) && state.open === null ? autoOpenTarget(action.files) : null;
-      return { ...state, rows, autoOpen };
+      return { ...state, rows, batch, autoOpen };
     }
+    case "BATCH_END": {
+      if (state.batch === null) return state;
+      const rows = state.rows.filter((r) => r.status !== "queued" && r.status !== "downloading");
+      const left = state.rows.length - rows.length;
+      return { ...state, rows, batch: { ...state.batch, state: action.stopped ? "stopped" : "finished", left }, autoOpen: null };
+    }
+    case "BATCH_DISMISS":
+      return state.batch?.state === "running" ? state : { ...state, batch: null };
+    case "STARTED":
+      return setRow(state, action.name, { status: "downloading", startedAtMs: action.atMs });
     case "PROGRESS": {
       const next = setRow(state, action.name, { status: "downloading", doneBytes: action.doneBytes });
       if (action.name !== state.autoOpen || action.doneBytes <= 0 || state.open !== null) return next;
@@ -153,10 +171,11 @@ export function rideFlowReducer(state: RideFlowState, action: RideFlowAction): R
       // From here the ride is a session: its draft and the open form follow
       // the session key, so a draft kept across a restart still finds it.
       const next = setRow(state, action.name, { status: "imported", sessionId: action.sessionId });
+      const batch = next.batch && { ...next.batch, warnings: [...next.batch.warnings, ...action.warnings] };
       const key = sessionKey(action.sessionId);
       const { [action.name]: draft, ...rest } = next.drafts;
       const drafts = draft === undefined ? next.drafts : { ...rest, [key]: draft };
-      return { ...next, drafts, open: next.open === action.name ? key : next.open };
+      return { ...next, batch, drafts, open: next.open === action.name ? key : next.open };
     }
     case "FAILED": {
       const next = setRow(state, action.name, { status: "failed", error: action.error, failedStep: action.step });
@@ -181,12 +200,8 @@ export function rideFlowReducer(state: RideFlowState, action: RideFlowAction): R
     }
     case "LOGGER_BIKE":
       return { ...state, pendingLoggerBike: action.name };
-    default:
-      return state;
   }
 }
-
-const DRAFTS_KEY = "idl1.rideDrafts";
 
 /** Unsaved drafts only: once a draft is in its session's `session.json`
  *  the disk copy is the truth, and the phone keeps nothing. */
@@ -194,47 +209,40 @@ export function draftsToKeep(state: RideFlowState): Record<string, RideDraft> {
   return Object.fromEntries(Object.entries(state.drafts).filter(([, d]) => !d.saved));
 }
 
-/** Unsaved drafts kept on this device from a previous run, so notes typed
- *  before a ride finished importing survive the app closing. */
-function loadKeptDrafts(): Record<string, RideDraft> {
-  try {
-    const raw = globalThis.localStorage?.getItem(DRAFTS_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, RideDraft>) : {};
-  } catch {
-    return {};
-  }
-}
+/** Notes typed before their ride finished importing survive the app closing. */
+const keptDrafts = savedValue<Record<string, RideDraft>>("idl1.rideDrafts", {}, (raw) => asRecord(raw) as Record<string, RideDraft> | undefined);
 
-function keepDrafts(state: RideFlowState): void {
-  try {
-    globalThis.localStorage?.setItem(DRAFTS_KEY, JSON.stringify(draftsToKeep(state)));
-  } catch {
-    // Storage unavailable: the drafts still live in memory this run.
-  }
-}
+/** The transfers and the ride form, shared by every screen. */
+export const rideFlow = createStore<RideFlowState>({ ...initialRideFlow, drafts: keptDrafts.read() });
 
-let current: RideFlowState = { ...initialRideFlow, drafts: loadKeptDrafts() };
-const listeners = new Set<() => void>();
-
-/** Applies `action` to the shared state. */
+/** Applies `action` to {@link rideFlow}. */
 export function dispatchRideFlow(action: RideFlowAction): void {
-  const before = current;
-  current = rideFlowReducer(current, action);
-  if (current.drafts !== before.drafts) keepDrafts(current);
-  listeners.forEach((l) => l());
+  const before = rideFlow.get();
+  const next = rideFlowReducer(before, action);
+  if (next.drafts !== before.drafts) keptDrafts.write(draftsToKeep(next));
+  rideFlow.set(next);
 }
 
-/** The shared state now. */
-export function getRideFlow(): RideFlowState {
-  return current;
+/** Speed over `elapsedMs`, or "—" when no time has passed. */
+export function formatTransferRate(doneBytes: number, elapsedMs: number): string {
+  if (elapsedMs <= 0) return "—";
+  return `${(doneBytes / 1024 / (elapsedMs / 1000)).toFixed(1)} KB/s`;
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** The shared state, re-rendering on change. */
-export function useRideFlow(): RideFlowState {
-  return useSyncExternalStore(subscribe, getRideFlow, getRideFlow);
+/** Where `row` is, in words. */
+export function transferText(row: Transfer, nowMs: number): string {
+  switch (row.status) {
+    case "queued":
+      return `Waiting · ${formatBytes(row.sizeBytes)}`;
+    case "downloading": {
+      const percent = row.sizeBytes > 0 ? Math.min(99, Math.floor((row.doneBytes / row.sizeBytes) * 100)) : 0;
+      return `Downloading ${percent}%${row.startedAtMs === null ? "" : ` · ${formatTransferRate(row.doneBytes, nowMs - row.startedAtMs)}`}`;
+    }
+    case "importing":
+      return "Importing";
+    case "imported":
+      return "Downloaded";
+    case "failed":
+      return `${row.failedStep === "import" ? "Import" : "Download"} failed: ${row.error ?? "unknown error"}`;
+  }
 }

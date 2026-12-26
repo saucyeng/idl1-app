@@ -1,124 +1,100 @@
-import { useSyncExternalStore } from "react";
-
+import { disconnectDevice } from "../ipc/device";
 import { linkKick, linkPair, linkWatch } from "../ipc/link";
 import type { LinkView } from "../ipc/link";
+import { createStore } from "../state/createStore";
+import { asText, savedValue } from "../state/savedValue";
+import type { DeviceLink } from "./activityBadges";
 
-/**
- * The app's view of its loggers' links (logger link design §4): the Rust
- * link actors own the links; this store only mirrors their `LinkView`
- * stream for the screens and keeps the list of paired loggers (the ones
- * the app wants connected), which survives restarts.
- */
+/** One logger's link as Rust reports it, plus when this app first saw the
+ *  recording that is running. */
+export interface LoggerLink extends LinkView {
+  /** ms since the Unix epoch; null while it isn't recording. */
+  recordingSinceMs: number | null;
+}
 
-/** The `localStorage` key for the paired list. */
-const PAIRED_KEY = "idl1.pairedLoggers";
+/** A logger that has connected since it was paired. */
+export type KnownLogger = LoggerLink & { info: NonNullable<LinkView["info"]> };
 
-/** Paired logger ids from storage; empty when unreadable. */
-export function readPaired(): string[] {
-  try {
-    const raw = window.localStorage.getItem(PAIRED_KEY);
-    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
+/** Every logger the app wants connected, and the one the rider picked. Rust
+ *  owns the links; this only mirrors what it reports. */
+export interface Links {
+  views: ReadonlyMap<string, LoggerLink>;
+  picked: string | null;
+}
+
+const paired = savedValue<string[]>("idl1.pairedLoggers", [], (raw) =>
+  Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : undefined,
+);
+const lastPicked = savedValue<string | null>("idl1.device.lastDeviceId.v1", null, asText);
+
+/** Reads and re-renders on every link change. */
+export const links = createStore<Links>({ views: new Map(), picked: lastPicked.read() });
+
+/** `views` after Rust reported `view` at `nowMs`; an `idle` logger leaves. */
+export function applyView(views: Links["views"], view: LinkView, nowMs: number): Links["views"] {
+  const next = new Map(views);
+  if (view.phase === "idle") {
+    next.delete(view.device_id);
+  } else {
+    const since = next.get(view.device_id)?.recordingSinceMs ?? nowMs;
+    next.set(view.device_id, { ...view, recordingSinceMs: view.status?.logging === true ? since : null });
   }
-}
-
-function writePaired(ids: string[]): void {
-  try {
-    window.localStorage.setItem(PAIRED_KEY, JSON.stringify(ids));
-  } catch {
-    // Storage blocked: pairing still holds until the app restarts.
-  }
-}
-
-/** `ids` with `id` added once, at the end. */
-export function withPaired(ids: readonly string[], id: string): string[] {
-  return ids.includes(id) ? [...ids] : [...ids, id];
-}
-
-/** `ids` without `id`. */
-export function withoutPaired(ids: readonly string[], id: string): string[] {
-  return ids.filter((x) => x !== id);
-}
-
-/** The store: views by device id, keyed in arrival order. */
-let views: ReadonlyMap<string, LinkView> = new Map();
-const listeners = new Set<() => void>();
-let started = false;
-
-/** Folds one view into `current`: replaces it, or removes a forgotten one. */
-export function applyView(current: ReadonlyMap<string, LinkView>, view: LinkView): ReadonlyMap<string, LinkView> {
-  const next = new Map(current);
-  if (view.phase === "forgotten") next.delete(view.device_id);
-  else next.set(view.device_id, view);
   return next;
 }
 
-function start(): void {
+/** The loggers that can be shown, in the order they connected. */
+export function knownLoggers({ views }: Links): KnownLogger[] {
+  return [...views.values()].filter((view): view is KnownLogger => view.info !== null);
+}
+
+/** The logger the screens show: the picked one, else the first there is. */
+export function activeLogger(state: Links): KnownLogger | null {
+  const known = knownLoggers(state);
+  return known.find((logger) => logger.device_id === state.picked) ?? known[0] ?? null;
+}
+
+/** Whether a wanted link is down and being looked for. */
+export function isLinkLost({ phase }: LinkView): boolean {
+  return phase === "seeking" || phase === "connecting";
+}
+
+/** The active logger's link in one word, for the shell's badge and status bar. */
+export function deviceLink(state: Links): DeviceLink {
+  const active = activeLogger(state);
+  return active === null ? "disconnected" : isLinkLost(active) ? "lost" : "connected";
+}
+
+let started = false;
+
+/** Starts mirroring Rust's links and connects every paired logger. Once per launch. */
+export function startLinks(): void {
   if (started) return;
   started = true;
   void linkWatch((view) => {
-    views = applyView(views, view);
-    for (const l of listeners) l();
-  }).catch(() => {
-    started = false;
+    links.set({ ...links.get(), views: applyView(links.get().views, view, Date.now()) });
   });
-  // Every paired logger is wanted from launch (Isaac, 2026-10-19).
-  for (const id of readPaired()) void linkPair(id).catch(() => {});
-  // Back in front: anything not connected tries now.
+  const { picked } = links.get();
+  for (const id of new Set([...paired.read(), ...(picked === null ? [] : [picked])])) void linkPair(id);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") void linkKick().catch(() => {});
+    if (document.visibilityState === "visible") void linkKick();
   });
 }
 
-function subscribe(listener: () => void): () => void {
-  start();
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+/** Shows `deviceId`, now and at the next launch. */
+export function pickLogger(deviceId: string): void {
+  lastPicked.write(deviceId);
+  links.set({ ...links.get(), picked: deviceId });
 }
 
-/** Every logger's link, by device id. */
-export function useLinks(): ReadonlyMap<string, LinkView> {
-  return useSyncExternalStore(subscribe, () => views);
-}
-
-/** Pairs `deviceId`: remembered, and its actor started. */
+/** Connects to `deviceId`, shows it, and keeps it connected from now on. */
 export function pairLogger(deviceId: string): void {
-  writePaired(withPaired(readPaired(), deviceId));
-  void linkPair(deviceId).catch(() => {});
+  paired.write([...new Set([...paired.read(), deviceId])]);
+  pickLogger(deviceId);
+  void linkPair(deviceId);
 }
 
-/** Forgets `deviceId` from the paired list (the caller stops its actor). */
+/** Disconnects `deviceId` and stops wanting it. */
 export function unpairLogger(deviceId: string): void {
-  writePaired(withoutPaired(readPaired(), deviceId));
-}
-
-/** Resolves with `deviceId`'s view once it is `ready`, or null after
- *  `timeoutMs`. */
-export function waitForReady(deviceId: string, timeoutMs: number): Promise<LinkView | null> {
-  start();
-  return new Promise((resolve) => {
-    const now = views.get(deviceId);
-    if (now?.phase === "ready") {
-      resolve(now);
-      return;
-    }
-    const check = () => {
-      const v = views.get(deviceId);
-      if (v?.phase === "ready") {
-        cleanup();
-        resolve(v);
-      }
-    };
-    const timer = window.setTimeout(() => {
-      cleanup();
-      resolve(null);
-    }, timeoutMs);
-    function cleanup() {
-      window.clearTimeout(timer);
-      listeners.delete(check);
-    }
-    listeners.add(check);
-  });
+  paired.write(paired.read().filter((id) => id !== deviceId));
+  void disconnectDevice(deviceId);
 }

@@ -446,7 +446,7 @@ async fn download_with<W: WifiTransport>(
     let bytes = std::fs::read(&tmp_path)
         .map_err(|e| IpcError::new(IpcErrorKind::Io, format!("reading back {}: {e}", tmp_path.display())))?;
     let size_bytes = bytes.len() as u64;
-    // A stream that ended early (the logger's SD read failed, 2026-10-16)
+    // A stream that ended early (the logger's SD read failed)
     // is not a ride: keep the `.part` for the next attempt.
     if file.size_bytes > 0 && size_bytes < file.size_bytes {
         return Err(IpcError::new(
@@ -633,12 +633,6 @@ impl From<idl_rs::parse::registry_preview::RegistryPreviewRow> for RegistryRow {
     }
 }
 
-/// Maps `idl_rs::config::parse_config::<DeviceConfig>`'s error to
-/// `IpcError` for `preview_channel_registry` (C3 §2 `config_parse`/
-/// `config_unsupported_version` rows, R63 (2)). `Io` is mapped for
-/// completeness against the full `ConfigErrorKind` enum (matching this
-/// lane's `map_session_json_error`-style convention, Task 5) even though
-/// `parse_config` never touches disk and so never raises it here.
 fn map_device_config_error(e: idl_rs::config::ConfigError) -> IpcError {
     use idl_rs::config::ConfigErrorKind;
     match e.kind {
@@ -649,7 +643,7 @@ fn map_device_config_error(e: idl_rs::config::ConfigError) -> IpcError {
 }
 
 /// Predicts the SPEC §5.2 fixed-ID subset of `config_json`'s channel
-/// registry with no device I/O (C3 §3.8, ruling R63 (2)) — parses
+/// registry with no device I/O (C3 §3.8) — parses
 /// `config_json` as `idl0_config.json` (SPEC §8), then derives rows via
 /// `idl_rs::parse::registry_preview::preview_channel_registry`. See that
 /// function's own doc comment for the exact scope limit (IMU/wheel/HR rows

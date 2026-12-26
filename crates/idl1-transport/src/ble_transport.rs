@@ -128,7 +128,7 @@ pub struct BtleplugBle {
 /// the `Manager` and every `Adapter` from it are dropped. A `Manager` per
 /// transport leaked one connection per link retry (two a second), and at
 /// dbus-daemon's 256-per-user cap Bluetooth stopped working for the whole
-/// desktop session (2026-11-02). One shared `Manager` holds one connection
+/// desktop session. One shared `Manager` holds one connection
 /// for the life of the process. A failed build is not cached, so the next
 /// call tries again.
 static MANAGER: tokio::sync::OnceCell<Manager> = tokio::sync::OnceCell::const_new();
@@ -243,7 +243,7 @@ impl BleTransport for BtleplugBle {
                     // The Bluetooth address, not `PeripheralId`'s `Display`:
                     // the latter is a MAC on Windows, a bluez object path on
                     // Linux and a UUID on macOS, and `connect` needs one
-                    // spelling it can look up on every platform (R193).
+                    // spelling it can look up on every platform.
                     device_id: props.address.to_string(),
                     name: props.local_name.unwrap_or_default(),
                     // `props.rssi` is `None` on some backends until the
@@ -274,7 +274,7 @@ impl BleTransport for BtleplugBle {
     /// firmware_version`. `device_id` is whatever `scan` handed back: the
     /// device's Bluetooth address, colon-delimited — parsed back via
     /// `BDAddr`'s `FromStr` and looked up among the adapter's known
-    /// peripherals by address (R193: `PeripheralId: From<BDAddr>` exists
+    /// peripherals by address (`PeripheralId: From<BDAddr>` exists
     /// only on Windows), so the device must already be known to this
     /// adapter (from a prior `scan` call) or this errors.
     async fn connect(&self, device_id: &str) -> Result<ConnectionInfo, TransportError> {
