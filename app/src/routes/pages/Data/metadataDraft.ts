@@ -17,10 +17,10 @@ export interface MetadataDraft {
   long_comment: string;
 }
 
-/** The nine-field save payload `save_session_metadata` (IPC need 1) takes,
- *  plus the `session_id` it is scoped to. This is a whole-block replace —
- *  every field is required so a concurrent editor cannot half-apply a
- *  save (IPC-NEEDS.md need 1). */
+/**
+ * The nine-field save payload `save_session_metadata` takes, plus the `session_id` it is scoped to. This is a
+ * whole-block replace — every field is required so a concurrent editor cannot half-apply a save.
+ */
 export interface SessionMetadataSavePayload extends MetadataDraft {
   session_id: string;
 }
@@ -115,10 +115,10 @@ export function isDirty(draft: MetadataDraft, detail: SessionDetail): boolean {
   return (Object.keys(normalized) as (keyof MetadataDraft)[]).some((key) => normalized[key] !== baseline[key]);
 }
 
-/** Builds `save_session_metadata`'s (IPC need 1) argument from a
- *  normalised draft — exactly the nine C1 §6 fields plus `session_id`,
- *  nothing else. Callers normalise the draft first ([[normalizeDraft]]);
- *  this function does not re-trim. */
+/**
+ * Builds `save_session_metadata`'s argument from a normalised draft — exactly the nine C1 §6 fields plus `session_id`,
+ * nothing else. Callers normalise the draft first ([[normalizeDraft]]); this function does not re-trim.
+ */
 export function toSavePayload(sessionId: string, draft: MetadataDraft): SessionMetadataSavePayload {
   return {
     session_id: sessionId,

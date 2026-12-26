@@ -69,7 +69,7 @@ export function imuValueSets(hardware: Hardware, lowPowerMode: boolean): ImuValu
 /** Minimum valid `gps.sample_rate_hz` ("u-blox MAX-M10S: sample rate (1–10 Hz)"). Hz. */
 export const GPS_RATE_HZ_MIN = 1;
 
-/** Maximum valid `gps.sample_rate_hz` on IDL0 (same line). Hz. */
+/** Maximum valid `gps.sample_rate_hz` on IDL0. Hz. */
 export const GPS_RATE_HZ_MAX = 10;
 
 /**
