@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/number-field";
 import { SelectField, TextField } from "@/components/ui/select-field";
 import { getBikeParameters, setBikeParameters, type BikeParametersView, type ParamFamily, type ParamSpec } from "@/ipc/bikelog";
+import { toIpcError } from "@/ipc/ipcError";
 import { readGeometryTable, type GeometryTable } from "@/ipc/simulate";
 
 const FAMILY_TITLES: Record<ParamFamily, string> = {
@@ -35,7 +36,8 @@ export interface ParamFamiliesProps {
   bikeId: string;
   /** Bumped when something else changed the bike's parameters: fetch again. */
   version?: number;
-  /** The effective parameters whenever they load or change. */
+  /** The effective parameters whenever they load or change. Keep the function
+   *  the same between renders: a new one fetches again. */
   onEffective?: (effective: Record<string, unknown>) => void;
   /** Sets the drawing's wheelbase (m) from an imported table. */
   onWheelbase?: (m: number) => void;
@@ -59,13 +61,11 @@ export function ParamFamilies({ bikeId, version = 0, onEffective, onWheelbase, o
         setView(v);
         onEffective?.(v.effective);
       })
-      .catch((e: unknown) => live && setError(String((e as { message?: unknown })?.message ?? e)));
+      .catch((e: unknown) => live && setError(toIpcError(e).message));
     return () => {
       live = false;
     };
-    // refetch on a new bike or a new version only, not a new callback
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bikeId, version]);
+  }, [bikeId, version, onEffective]);
 
   if (view === null) return error !== null ? <p className="text-xs text-[var(--accent)]">{error}</p> : null;
   const value = (k: string) => (k in pending ? pending[k] : view.effective[k]);
@@ -82,7 +82,7 @@ export function ParamFamilies({ bikeId, version = 0, onEffective, onWheelbase, o
       setPending({});
       setNote("");
     } catch (e) {
-      setError(String((e as { message?: unknown })?.message ?? e));
+      setError(toIpcError(e).message);
     }
   }
 
@@ -172,7 +172,7 @@ function GeometryImport({ onDropTarget, onApply, onWheelbase }: { onDropTarget?:
       setTable(t);
       setSize((s) => Math.min(s, t.sizes.length - 1));
     } catch (e) {
-      setError(String((e as { message?: unknown })?.message ?? e));
+      setError(toIpcError(e).message);
     } finally {
       setBusy(false);
     }

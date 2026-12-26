@@ -10,15 +10,18 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Toaster as Sonner } from "sonner"
+import { sheetSideFor } from "@/components/overlays/sheetSide"
+import { windowWidth } from "@/state/windowWidth"
 
-/** idl1 is dark-only (`tokens.css`'s `color-scheme: dark`, no light-mode
- *  block yet) — no `next-themes` dependency to track a theme that does not
- *  exist; the `theme` prop is fixed. */
-const Toaster = ({ ...props }: ToasterProps) => {
+/** The app's toasts: bottom centre where sheets dock at the bottom, bottom
+ *  right elsewhere. The theme is fixed because the app has no light one. */
+export function Toaster() {
+  const side = windowWidth.use(sheetSideFor)
   return (
     <Sonner
       theme="dark"
+      position={side === "bottom" ? "bottom-center" : "bottom-right"}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -35,9 +38,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--border-radius": "var(--radius-card)",
         } as React.CSSProperties
       }
-      {...props}
     />
   )
 }
-
-export { Toaster }

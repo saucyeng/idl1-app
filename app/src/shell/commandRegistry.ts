@@ -1,72 +1,36 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 
-/**
- * The shell-wide command registry the title bar's menus and the keyboard
- * shortcuts both resolve against (ruling R220 item 1: "the real commands
- * that exist today ... nothing invents a command that does not exist").
- *
- * Same publish/subscribe shape as `shell/toolbarSlot.ts` and its siblings,
- * and a sibling module for the same reason: a slot publishes a DOM node, a
- * registry publishes callables, and two concepts sharing a convention stay
- * two modules.
- *
- * A route registers the handlers it owns while it is mounted — `File ▸
- * Save workbook` is the Notebook page's own save, `File ▸ Import files` is
- * the Data page's own import — because those handlers close over state that
- * only lives in those pages (R109's rule). Nothing is registered on the
- * shell's behalf: a command with no registration renders disabled in its
- * menu, which is how "the command does not exist right now" is said out
- * loud rather than by an item that silently does nothing.
- *
- * Mount-and-hide (R93) means every route is mounted whether or not its tab
- * is active, so a registration is *not* a statement about visibility: the
- * Notebook page registers Save from the moment the app starts. Commands
- * that only make sense against an open document unregister themselves when
- * that document closes — {@link useCommand}'s `available` argument.
- */
+import { createStore } from "../state/createStore";
 
-/** `arg` is `workbook.openPath`'s one use (ruling R244/R249: a Recent-
- *  workbook row runs it with the catalog id to open) — every other handler
- *  in the registry takes none and ignores it. The smallest argument support
- *  that works: one optional string, not a typed-per-command payload. */
+/** What a command does. Only `workbook.openPath` reads `arg`, the catalog id
+ *  of the workbook to open. */
 type Handler = (arg?: string) => void;
 
 const handlers = new Map<string, Handler>();
 
-/** Recomputed on every mutation so `useSyncExternalStore` can return it by
- *  reference — a fresh `Set` per `getSnapshot` call would re-render for
- *  ever. */
-let snapshot: ReadonlySet<string> = new Set();
+/** The ids that have a handler. A command without one shows disabled in the
+ *  menus. */
+const registeredIds = createStore<ReadonlySet<string>>(new Set());
 
-const listeners = new Set<() => void>();
+const publish = () => registeredIds.set(new Set(handlers.keys()));
 
-function notify(): void {
-  snapshot = new Set(handlers.keys());
-  for (const listener of listeners) listener();
-}
-
-/** Registers `handler` under `id`, replacing any previous handler for it.
- *  Prefer {@link useCommand} from a component — this is the non-React entry
- *  point, and the one the hook is built on. */
+/** Registers `handler` under `id`, replacing any previous one. From a
+ *  component, use {@link useCommand}. */
 export function registerCommand(id: string, handler: Handler): void {
   handlers.set(id, handler);
-  notify();
+  publish();
 }
 
-/** Removes `id`'s handler, if `handler` is still the registered one. The
- *  identity test matters under React's `StrictMode` double-invoke, where a
- *  remount registers the new handler before the old effect's cleanup runs;
- *  an unconditional `delete` would drop the live registration. */
+/** Removes `id`'s handler if `handler` is still the registered one: under
+ *  `StrictMode` a remount registers before the old effect cleans up. */
 export function unregisterCommand(id: string, handler: Handler): void {
   if (handlers.get(id) !== handler) return;
   handlers.delete(id);
-  notify();
+  publish();
 }
 
-/** Runs `id`'s handler, passing `arg` through (ignored by every handler but
- *  `workbook.openPath`'s). Returns whether one was registered — a caller
- *  that fired from a keyboard shortcut uses this to decide whether to
- *  consume the key press or let it through to the focused control. */
+/** Runs `id`'s handler. Returns whether there was one, so a keyboard shortcut
+ *  knows whether to swallow the key press. */
 export function runCommand(id: string, arg?: string): boolean {
   const handler = handlers.get(id);
   if (handler === undefined) return false;
@@ -74,46 +38,14 @@ export function runCommand(id: string, arg?: string): boolean {
   return true;
 }
 
-/** The currently registered ids. Stable by reference between mutations. */
-export function getRegisteredCommands(): ReadonlySet<string> {
-  return snapshot;
-}
+/** React hook: the ids that have a handler. */
+export const useRegisteredCommands = () => registeredIds.use();
 
-/** Subscribes `handler` to registration changes. Returns an unsubscribe. */
-export function subscribeCommands(handler: () => void): () => void {
-  listeners.add(handler);
-  return () => {
-    listeners.delete(handler);
-  };
-}
-
-/** React hook: the registered command ids, re-rendering whenever one is
- *  added or removed. The menu bar's only subscription. */
-export function useRegisteredCommands(): ReadonlySet<string> {
-  return useSyncExternalStore(subscribeCommands, getRegisteredCommands, getRegisteredCommands);
-}
-
-/**
- * Registers `handler` under `id` for as long as the calling component is
- * mounted and `available` is true.
- *
- * `handler` is read through a ref, so a caller may pass a fresh closure
- * every render (the usual case — it closes over that render's state)
- * without churning the registry and re-rendering every menu.
- *
- * @param id The command id, from `menuModel.ts`'s `MENU_COMMAND_IDS`.
- * @param available False while the command cannot run — no document open,
- *  a save already in flight. The entry then leaves the registry and its
- *  menu item greys out.
- * @param handler What the command does.
- */
+/** Registers `handler` under `id` while the caller is mounted and `available`
+ *  holds. Every route stays mounted, so this says nothing about which screen
+ *  is showing. A fresh `handler` each render is fine: the registry keeps one
+ *  callable that forwards to the newest. */
 export function useCommand(id: string, available: boolean, handler: Handler): void {
-  // The "latest ref" pattern: the registry holds one stable callable for
-  // the whole mount, which forwards to whatever closure the most recent
-  // render produced. Without it, a handler closing over this render's
-  // state would have to sit in the effect's dependency array — a function
-  // prop, which the operating brief §4 rules out — and every keystroke in
-  // the page would re-register the command and re-render the menu bar.
   const latest = useRef(handler);
   latest.current = handler;
 

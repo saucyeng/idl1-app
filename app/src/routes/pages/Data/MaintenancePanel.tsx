@@ -4,7 +4,8 @@ import { SectionHead } from "../../../components/brand/SectionHead";
 import { Button } from "../../../components/ui/button";
 import { inboxStatus, listStaleSessions, reimportSessions, type InboxStatus, type StaleSession } from "../../../ipc/library";
 import { listQuarantine, resolveQuarantine, verifyDataDir, type QuarantineEntry, type VerifyReport } from "../../../ipc/maintenance";
-import { describeIpcError } from "./errors";
+import { toIpcError } from "../../../ipc/ipcError";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { describeInboxStatus, staleRebuildLabel, summarizeReimportReport, summarizeStaleSessions } from "./libraryPanel";
 import { formatQuarantineEntry, summarizeVerifyReport } from "./quarantinePanel";
 
@@ -97,8 +98,7 @@ export function MaintenancePanel() {
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        const described = describeIpcError(e);
-        setInbox(described.kind === "unsupported_platform" ? { status: "unsupported" } : { status: "error", text: described.text });
+        setInbox(toIpcError(e).kind === "unsupported_platform" ? { status: "unsupported" } : { status: "error", text: describeLibraryError(e) });
       });
     return () => {
       cancelled = true;
@@ -118,7 +118,7 @@ export function MaintenancePanel() {
         loadStale(() => false);
       })
       .catch((e: unknown) => {
-        setRebuildState({ status: "error", text: describeIpcError(e).text });
+        setRebuildState({ status: "error", text: describeLibraryError(e) });
       });
   };
 
@@ -130,7 +130,7 @@ export function MaintenancePanel() {
       })
       .catch((e: unknown) => {
         if (isCancelled()) return;
-        quarantineDispatch({ type: "failed", text: describeIpcError(e).text });
+        quarantineDispatch({ type: "failed", text: describeLibraryError(e) });
       });
   }, []);
 
@@ -156,7 +156,7 @@ export function MaintenancePanel() {
       })
       .catch((e: unknown) => {
         setResolvingId(null);
-        setResolveErrorText(describeIpcError(e).text);
+        setResolveErrorText(describeLibraryError(e));
       });
   };
 
@@ -168,7 +168,7 @@ export function MaintenancePanel() {
         if (repair) loadQuarantine(() => false);
       })
       .catch((e: unknown) => {
-        setVerifyState({ status: "error", text: describeIpcError(e).text });
+        setVerifyState({ status: "error", text: describeLibraryError(e) });
       });
   };
 

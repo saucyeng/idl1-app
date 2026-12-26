@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
 /** idl0's `DenseRow`/`TableHeader` pair: a 6 px vertical rhythm
@@ -12,7 +12,7 @@ export function DenseRow({
   className,
   children,
   ...props
-}: React.ComponentProps<"div"> & { selected?: boolean }) {
+}: ComponentProps<"div"> & { selected?: boolean }) {
   return (
     <div
       data-selected={selected}
@@ -29,7 +29,7 @@ export function DenseRow({
 
 /** The header row above a `DenseRow` list: same reserved bar gutter (kept
  *  transparent, never selectable) so its cells align with the rows below. */
-export function TableHeader({ className, children, ...props }: React.ComponentProps<"div">) {
+export function TableHeader({ className, children, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(

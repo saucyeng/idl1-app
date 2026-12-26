@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { SpecRow } from "@/components/brand/SpecRow";
 import { Button } from "@/components/ui/button";
@@ -7,32 +7,14 @@ import type { AppChannel } from "../../../ipc/appUpdate";
 import { BUILD, checkForUpdatesNow, effectiveChannel } from "../../../shell/channelUpdate";
 import { sendFeedback } from "../../../shell/feedback";
 import { openUpdateLink } from "../../../shell/openUpdateLink";
-import { openUpdatePanel, restartToUpdate, useUpdateState, versionLabel } from "../../../shell/updateState";
+import { openUpdatePanel, restartToUpdate, updateState, versionLabel } from "../../../shell/updateState";
 import { installUpdate, relaunchApp } from "../../../ipc/updater";
-import { aboutRows } from "./about";
-import type { PrefsStore } from "./prefsStore";
+import { aboutRows } from "../../../shell/about";
+import { prefsStore } from "../../../state/prefs";
 
-/** Props for {@link AboutSection}. */
-export interface AboutSectionProps {
-  /** The `idl-rs` engine version, as already fetched once by the app shell
-   *  (`AppState.engineVersion`, C3 §3.1 `engine_version`). `null` while
-   *  that fetch is still in flight. This section never calls
-   *  `engine_version` itself. */
-  engineVersion: string | null;
-  /** The prefs store the app channel pick lives in (`ui` half). */
-  store: PrefsStore;
-}
-
-/** The About section: app/engine/schema/build metadata rows
- *  ({@link aboutRows}), Send feedback (`shell/feedback.ts`), then App
- *  updates.
- *
- * idl0's Licenses button (generated from Flutter's package graph) is not
- * carried across — idl1 has no equivalent license-page generator wired into its
- * build, and Licenses appears only if bundled license text is available,
- * which it is not in wave 2, so the control is omitted rather than shown
- * disabled or linking out. */
-export default function AboutSection({ engineVersion, store }: AboutSectionProps) {
+/** What is running, Send feedback, and app updates. `engineVersion` is `null`
+ *  while the shell is still asking for it. */
+export default function AboutSection({ engineVersion }: { engineVersion: string | null }) {
   const rows = aboutRows(engineVersion, BUILD);
 
   return (
@@ -45,35 +27,18 @@ export default function AboutSection({ engineVersion, store }: AboutSectionProps
       <Button className="h-12 text-base" onClick={() => sendFeedback(null, rows)}>
         Send feedback
       </Button>
-      <AppUpdates store={store} />
+      <AppUpdates />
     </div>
   );
 }
 
-/**
- * App updates (2026-10-15): the release channel the app's own update check
- * uses (C3 §3.10) and "Check for updates". The channel defaults to the one
- * the build was made for. Picking another is a switch: the check then
- * offers that channel's latest release whatever its version, so going back
- * from nightly to beta or stable works at any time (Isaac, 2026-10-15;
- * every APK carries the same `versionCode`, so Android accepts any channel
- * over any other). The outcome lands in the same store the banner and the status-bar chip
- * read.
- */
-function AppUpdates({ store }: { store: PrefsStore }) {
-  const update = useUpdateState();
-  const [picked, setPicked] = useState<AppChannel | null>(null);
+/** Which channel to update from, and "Check for updates". Another channel's
+ *  latest release is offered whatever its version, so a nightly user can go
+ *  back to stable. */
+function AppUpdates() {
+  const update = updateState.use();
+  const { ui } = prefsStore.use();
   const [checked, setChecked] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    void store.get().then((prefs) => {
-      if (live) setPicked(prefs.ui.app_channel);
-    });
-    return () => {
-      live = false;
-    };
-  }, [store]);
 
   if (BUILD === null) {
     return (
@@ -84,15 +49,13 @@ function AppUpdates({ store }: { store: PrefsStore }) {
     );
   }
   const build = BUILD;
-  const channel = effectiveChannel(picked, build);
+  const channel = effectiveChannel(ui.app_channel, build);
 
   function choose(value: AppChannel): void {
     // The build's own channel is stored as "follow the build" (null), so a
     // later build made for another channel is not pinned by an old pick.
-    const next = value === build.build_channel ? null : value;
-    setPicked(next);
+    prefsStore.setUi({ app_channel: value === build.build_channel ? null : value });
     setChecked(false);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, app_channel: next } }));
   }
 
   function check(): void {
@@ -100,9 +63,7 @@ function AppUpdates({ store }: { store: PrefsStore }) {
     void checkForUpdatesNow();
   }
 
-  // Every state says something (2026-10-27): an in-place update goes
-  // checking → downloading → ready in the background, and with only
-  // checking/error/idle covered the button looked dead once it found one.
+  // Every state says something, or the button looks dead.
   let result: string | null = null;
   if (update.kind === "checking") result = "Checking…";
   else if (update.kind === "downloading") result = `Downloading the update… ${update.pct}%`;

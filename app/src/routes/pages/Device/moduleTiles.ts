@@ -100,7 +100,7 @@ export function firmwareTile(status: DeviceStatus | null, verdict: CatalogVerdic
   }
 }
 
-/** IMU index → board position (IDL0_SPEC §3.2): IMU0 frame, IMU1 fork, IMU2 swingarm. */
+/** IMU index → board position (LOGGER_SPEC §3.2): IMU0 frame, IMU1 fork, IMU2 swingarm. */
 const IMU_LABEL = ["Frame", "Fork", "Swingarm"] as const;
 
 const IMU_TONE: Record<ImuState, ModuleTone> = { ok: "good", partial: "warn", error: "bad", absent: "off", off: "off" };

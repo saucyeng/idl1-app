@@ -1,16 +1,5 @@
+import { asRecord } from "../state/savedValue";
 import { ASPECT_CLASSES, type AspectClass } from "./aspectClass";
-
-/**
- * The sidebar's remembered width and collapsed state, per viewport shape
- * (ruling R220 item 2: "the sidebar's width and collapsed state are per
- * aspect class like presets").
- *
- * Pure: sanitisation and defaults only. The document itself lives inside
- * `columnPrefs.ts`'s single `idl1.shell.columns.v1` key, because R93 ruled
- * that one key holds all per-machine shell state, not two — this is a
- * separate *module* for a separate concept, not a separate store, the same
- * split `toolbarSlot.ts` made against `editorSlot.ts`.
- */
 
 /** One viewport shape's sidebar state. */
 export interface SidebarState {
@@ -21,17 +10,13 @@ export interface SidebarState {
   collapsed: boolean;
 }
 
-/** Narrowest the sidebar may be dragged, in CSS px (R220 item 1: "resizable,
- *  200-480"). Below this the session names and workbook titles it exists to
- *  show are all ellipsis. */
+/** Narrowest the sidebar may be dragged, in CSS px. */
 export const SIDEBAR_MIN_WIDTH_PX = 200;
 
-/** Widest the sidebar may be dragged, in CSS px (R220 item 1). */
+/** Widest the sidebar may be dragged, in CSS px. */
 export const SIDEBAR_MAX_WIDTH_PX = 480;
 
-/** The width a machine that has never dragged the sidebar gets, in CSS px.
- *  The same 280 `columnPrefs.ts` gives the library column, whose content
- *  this sidebar now holds. */
+/** Its width until it is dragged, in CSS px. */
 export const SIDEBAR_DEFAULT_WIDTH_PX = 280;
 
 /** Every shape's sidebar state before anything has been stored: open, at
@@ -65,11 +50,10 @@ export function clampSidebarWidth(widthPx: unknown): number {
  * window.
  */
 export function sanitizeSidebarPrefs(raw: unknown): SidebarPrefs {
-  const record = raw === null || typeof raw !== "object" || Array.isArray(raw) ? undefined : (raw as Record<string, unknown>);
+  const record = asRecord(raw);
   const prefs = {} as Record<AspectClass, SidebarState>;
   for (const cls of ASPECT_CLASSES) {
-    const entry = record?.[cls];
-    const stored = entry === null || typeof entry !== "object" || Array.isArray(entry) ? undefined : (entry as Record<string, unknown>);
+    const stored = asRecord(record?.[cls]);
     prefs[cls] = {
       widthPx: clampSidebarWidth(stored?.widthPx),
       collapsed: stored?.collapsed === true,

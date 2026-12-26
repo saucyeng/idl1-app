@@ -1,22 +1,41 @@
 # idl1
 
-The IDL App is a cross-platform, open-source trackside race-engineering analysis app for the IDL1 data logger. 
-I includes a Rust data processing engine (`idl-rs`), Tauri v2 shell, Observable Plot/D3 notebook cells, Parquet canonical store, and LAN sync.
+Trackside suspension and ride analysis for the IDL0 and IDL1 bike data loggers. Record a ride, download it over WiFi,
+and compare laps, setups and riders on a phone or a computer. No cloud and no account.
 
+- **`idl-rs`** (`rust/`, a submodule and a product of its own): the Rust engine that parses logs, stores rides, runs
+  workbooks and simulates bikes. It also works from the command line.
+- **The app** (`app/`, `crates/`): Tauri v2 with a React interface, for Windows, Linux and Android.
+- **Workbooks** are Markdown files with maths, tables and charts in them. The app is a live viewer of the file.
 
-- Design: `docs/superpowers/specs/2026-09-02-idl1-rewrite-design.md`
-- Standing orders for contributors and agents: `CLAUDE.md`
-- Device, wire and firmware contract: `docs/IDL0_SPEC.md` Parts 1–2 and §3–10
-  (app-side parts of that document describe idl0 and are being rewritten lane by lane)
-- Work queue: `TASKS.md`
+Prebuilt versions are on the [releases page](https://github.com/saucyeng/idl1-app/releases).
 
 ## Build
 
-Requires a Rust toolchain, Node.js, and the Tauri v2 prerequisites for your
-platform (see the Tauri docs). Then:
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and the
+[Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
-    git submodule update --init
-    cd app && npm install && npm run tauri dev
+```
+git clone --recurse-submodules https://github.com/saucyeng/idl1-app
+cd idl1-app/app
+npm install
+npm run tauri dev
+```
+
+A development build keeps its library apart from an installed app's. You don't need a logger: from `rust/`,
+`cargo run -p idl-rs-cli -- session synth --out ride.idl0` writes a made-up ride to import.
+
+## Where things are
+
+| | |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | which part of the code owns which job; read this first |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | tests, generated files, pull requests |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | what was chosen and why |
+| [docs/LOGGER_SPEC.md](docs/LOGGER_SPEC.md) | the logger: hardware, file format, WiFi, Bluetooth, configuration |
+| [docs/specs/](docs/specs/) | contracts C1–C6 and the designs behind open work |
+| [TASKS.md](TASKS.md) | what to work on next |
+| `rust/docs/WORKBOOK-REFERENCE.md`, `CLI-REFERENCE.md` | the workbook language and the `idl-rs` command |
 
 ## Licence
 

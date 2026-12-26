@@ -1,4 +1,4 @@
-# Contributing to IDL0
+# Contributing
 
 ## Licensing of contributions
 
@@ -7,75 +7,63 @@ here and for `idl-rs`; GPL-3.0-or-later for firmware) **and** the [CLA](CLA.md),
 which lets the project offer commercial/dual licenses. A bot (CLA Assistant)
 records your agreement on your first pull request.
 
-## Before You Start
+## Before you start
 
-Read `docs/IDL0_SPEC.md`. It is the source of truth for all architecture decisions. If your contribution conflicts with the spec, open an issue to discuss the spec change first — don't silently deviate in code.
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): one job has one owner. Extend the owner rather than adding a second
+way, and delete what you replace. Pick something from [TASKS.md](TASKS.md), or open an issue.
 
-## Code Standards
+These need an agreed issue first, because other devices and old files depend on them: the log formats, the logger
+protocol ([docs/LOGGER_SPEC.md](docs/LOGGER_SPEC.md)), the contracts C1–C6 ([docs/specs/](docs/specs/)) and the sync
+model. Not sure about something? Ask in the issue.
 
-### Test-Driven Development
-Write the test file before the implementation. Tests must pass before a PR is mergeable.
-Run `cargo test --workspace` in `rust/` for Rust changes and `npm test` in `app/` for
-TypeScript changes. Coverage targets: Rust > 90% (`cargo tarpaulin`); pure TS modules
-> 80%; UI rendering is not unit-tested.
+The engine in `rust/` is its own repository, [idl-rs](https://github.com/saucyeng/idl-rs). An engine change is a pull
+request there, then one here that moves the submodule.
 
-### Documentation
-Every public class, method, and field requires a `///` doc comment. Comments must state units explicitly — never leave a numeric value's units ambiguous between raw LSB, g, m/s², etc.
+## Test
 
-### Layer Separation
-```
-rust/core/       idl-rs        PURE. Signal processing, parsing, importers, store
-                                (Parquet/CAS/catalog), workbook evaluation. No Tauri,
-                                no async runtime, no network. std::fs only.
-crates/idl1-transport/  idl1-transport I/O: BLE, WiFi transfer, config push, LAN sync.
-                                Never depends on Tauri. Never does DSP.
-crates/idl1-bridge/      idl1-bridge  #[tauri::command] glue over core + transport. The only
-                                crate the frontend sees. Thin.
-rust/cli/        idl-rs-cli    The idl-rs binary. Depends on core (and transport when needed).
-app/src-tauri/                 Tauri app crate: builder, plugin registration, mobile plugins.
-app/src/                       TypeScript UI. Talks only to idl1-bridge commands.
-```
+| Where | Command |
+|---|---|
+| `rust/` | `cargo test -p idl-rs -p idl-library -p idl-rs-cli` |
+| root | `cargo test -p idl1-bridge -p idl1-transport` |
+| `app/src-tauri/` | `cargo check -p app` (CI does not; only release builds compile this crate) |
+| `app/` | `npx tsc --noEmit`, `npm run lint`, `npx vitest run`, `npm run build` |
 
-**Rust = numbers, JS = pictures.** No number the sync model depends on is
-computed in JavaScript; no chart is drawn in Rust. `core` functions must be
-testable without Tauri or a device.
+Don't use `cargo test --workspace`. On Linux the app-side crates also need the Tauri prerequisites and `libdbus-1-dev`.
+CI (`.github/workflows/ci.yml`) runs all of these except the `app` check on every push to `main`, plus a scan for import
+cycles. Coverage and a debug APK are workflows you start by hand.
 
-### State Management
-The UI is React (design D12); the frontend state approach is decided in
-lanes L5/L6 and recorded in the SPEC when chosen. Riverpod, Provider and
-Bloc belong to idl0 and do not apply.
+Test what this project owns: wiring, physics, round trips, merge rules. Name tests `thing — condition — result`, with
+arrange, act and assert separated by blank lines. Rust tests sit in the module, TypeScript tests beside it. UI rendering
+is not unit-tested.
 
-### Naming
-```
-snake_case        files
-PascalCase        classes
-camelCase         functions and variables
-SCREAMING_SNAKE   constants
-```
+## Generated files
 
-### TODOs
-```dart
-// TODO(idl0): description
-```
-Never use bare `// TODO`.
+CI fails when these are out of date. Run from the root and commit the result with your change.
 
-## Pull Request Checklist
+| You changed | Run |
+|---|---|
+| a maths function, or `rust/docs/reference-src/` | `cargo run --manifest-path rust/Cargo.toml -p idl-rs-cli -- docs workbook --out rust/docs/WORKBOOK-REFERENCE.md --src rust/docs/reference-src` |
+| a maths function | `cargo run --manifest-path rust/Cargo.toml -p idl-rs-cli -- docs workbook --json --out app/src/routes/pages/Notebook/model/functionCatalog.json` |
+| an `idl-rs` command | `cargo run --manifest-path rust/Cargo.toml -p idl-rs-cli -- docs cli --out rust/docs/CLI-REFERENCE.md` and the same with `--json --out app/src/shell/cliTable.json` |
+| a binary format sent to the UI | `cargo run -p idl1-bridge --bin wire-golden -- --out app/src/ipc/golden` |
 
-- [ ] `cargo test --workspace` (in `rust/`) and `npm test` (in `app/`) pass with zero failures
-- [ ] Coverage targets met for affected layers
-- [ ] All public symbols have `///` doc comments with units
-- [ ] Complex algorithms have mathematical basis comments
-- [ ] No bare TODOs
-- [ ] Implementation matches spec — no silent deviations
-- [ ] `CHANGELOG.md` updated if meaningful change
+## Style
 
-## Firmware Contributions
+- Rust is **not** formatted with rustfmt. Never run `cargo fmt`; match the code around you.
+- Comments say what the code can't: a reason, a unit, a hardware fact, a source for the maths.
+- Every number has a unit, in its name or its comment.
+- Failures are typed errors. Bad data never crashes the app.
+- A new window property goes in both `tauri.dev.conf.json` and `tauri.windows.conf.json`: overlays replace arrays whole.
 
-- Zero processing in firmware — the firmware reads raw binary from sensors and writes to SD card. No filtering, integration, or signal conditioning belongs in firmware.
-- All structs use `__attribute__((packed))`
-- ISR handlers marked `IRAM_ATTR`
-- Document every register read sequence with datasheet section reference
+## Pull requests
 
-## Questions
+One change per pull request, with its tests, and a line in `CHANGELOG.md` when a user would notice. When behaviour in a
+contract or spec changes, that file changes too.
 
-Open an issue. Don't guess at architectural decisions — if something isn't covered by the spec, ask.
+## Firmware
+
+The firmware is in its own repository.
+
+- Zero processing while recording: read raw binary from the sensors and write it to the SD card.
+- All structs use `__attribute__((packed))`; interrupt handlers are marked `IRAM_ATTR`.
+- Give the datasheet section for every register read sequence.

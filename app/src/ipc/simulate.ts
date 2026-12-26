@@ -1,6 +1,5 @@
 /**
- * The drivetrain simulator's commands (C3 §3.15, drivetrain sim spec
- * `2026-11-19-idl1-drivetrain-sim-DRAFT.md`).
+ * The drivetrain simulator's commands (C3 §3.15, `docs/specs/drivetrain-sim.md`).
  *
  * **Pixels in, metres out.** The Simulate tab edits points on the bike's
  * photo in pixels; Rust turns them into metres (from the two axles and the

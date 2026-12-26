@@ -1,6 +1,5 @@
 # Manual only: cargo-tarpaulin instruments every test binary and is much
-# slower than a plain `cargo test` run. Kept off the push trigger to protect
-# the repo's 2000 min/month Actions budget (see docs/CI.md).
+# slower than a plain `cargo test` run.
 
 name: Coverage
 

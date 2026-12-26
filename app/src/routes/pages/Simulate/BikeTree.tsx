@@ -6,26 +6,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TextField } from "@/components/ui/select-field";
 import type { Bike, BikeNaming } from "@/ipc/bikelog";
+import { toIpcError } from "@/ipc/ipcError";
+import { asText, savedValue } from "@/state/savedValue";
 
 import { bikeTree } from "./model";
 
-const INITIALS_KEY = "idl1.simulate.initials";
-
-function readInitials(): string {
-  try {
-    return localStorage.getItem(INITIALS_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeInitials(v: string): void {
-  try {
-    localStorage.setItem(INITIALS_KEY, v);
-  } catch {
-    // a per-viewer convenience only
-  }
-}
+/** The initials last typed, offered for the next new bike. */
+const savedInitials = savedValue("idl1.simulate.initials", "", asText);
 
 /** Props for {@link BikeTree}. */
 export interface BikeTreeProps {
@@ -170,7 +157,7 @@ function NamingForm({ making, onCancel, onDone }: { making: Exclude<Making, null
   const from = making.kind === "new" ? null : making.from;
   const m = from?.model;
   // a variant keeps its bike's name; a bike made before models were recorded lends its name as the model
-  const [initials, setInitials] = useState(making.kind === "copy" ? "" : making.kind === "variant" ? (m !== undefined ? (from?.name.split(" ")[0] ?? "") : "") : readInitials());
+  const [initials, setInitials] = useState(making.kind === "copy" ? "" : making.kind === "variant" ? (m !== undefined ? (from?.name.split(" ")[0] ?? "") : "") : savedInitials.read());
   const [year, setYear] = useState(m?.year !== undefined ? String(m.year) : "");
   const [make, setMake] = useState(m?.make ?? "");
   const [model, setModel] = useState(m?.model ?? (from?.name ?? ""));
@@ -197,10 +184,10 @@ function NamingForm({ making, onCancel, onDone }: { making: Exclude<Making, null
         setBusy(true);
         setError(null);
         try {
-          if (making.kind !== "copy") writeInitials(initials.trim());
+          if (making.kind !== "copy") savedInitials.write(initials.trim());
           await onDone({ initials: initials.trim(), year: yearN, make: make.trim(), model: model.trim(), size: size.trim() || null, variant: making.kind === "variant" ? variant.trim() : null });
         } catch (err) {
-          setError(err !== null && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : String(err));
+          setError(toIpcError(err).message);
         } finally {
           setBusy(false);
         }

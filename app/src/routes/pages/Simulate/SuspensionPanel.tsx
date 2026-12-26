@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/ui/number-field";
 import { setBikeParameters } from "@/ipc/bikelog";
+import { toIpcError } from "@/ipc/ipcError";
 import { simSuspension, type SetupPx, type SpringFitView, type SuspensionView } from "@/ipc/simulate";
 
 import { PLOT_STYLE, PlotBox } from "./PlotBox";
@@ -17,10 +18,6 @@ export interface SuspensionPanelProps {
   variant: boolean;
   /** Called after this panel changes the bike's parameters. */
   onParamsChanged?: () => void;
-}
-
-function message(e: unknown): string {
-  return e !== null && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
 }
 
 /**
@@ -44,7 +41,7 @@ export function SuspensionPanel({ bikeId, setup, variant, onParamsChanged }: Sus
           setView(v);
           setError(null);
         })
-        .catch((e: unknown) => mine === seq.current && setError(message(e)));
+        .catch((e: unknown) => mine === seq.current && setError(toIpcError(e).message));
     }, 250);
     return () => window.clearTimeout(t);
   }, [bikeId, setup, refresh]);
@@ -213,7 +210,7 @@ function Fit({ label, fit, bikeId, onApplied }: { label: string; fit: SpringFitV
           onClick={() =>
             setBikeParameters(bikeId, fit.values, "")
               .then(onApplied)
-              .catch((e: unknown) => setError(message(e)))
+              .catch((e: unknown) => setError(toIpcError(e).message))
           }
         >
           Use the fit
@@ -259,7 +256,7 @@ function SagTestForm({ bikeId, onLogged }: { bikeId: string; onLogged: () => voi
               setV((o) => ({ ...o, "shock.sag_mm": null, "fork.sag_mm": null }));
               onLogged();
             } catch (e) {
-              setError(message(e));
+              setError(toIpcError(e).message);
             } finally {
               setBusy(false);
             }

@@ -1,16 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import {
-  closeDocs,
-  getDocsPanelState,
-  openDocs,
-  resetDocsPanel,
-  subscribeDocsPanel,
-  toggleDocs,
-} from "./docsPanelStore";
+import { closeDocs, docsPanel, openDocs, toggleDocs } from "./docsPanelStore";
 
 beforeEach(() => {
-  resetDocsPanel();
+  docsPanel.set({ open: false, doc: "workbook", anchor: null, nonce: 0 });
 });
 
 describe("openDocs", () => {
@@ -19,7 +12,7 @@ describe("openDocs", () => {
     openDocs("welch");
 
     // Assert
-    expect(getDocsPanelState()).toMatchObject({ open: true, anchor: "welch", doc: "workbook" });
+    expect(docsPanel.get()).toMatchObject({ open: true, anchor: "welch", doc: "workbook" });
   });
 
   it("openDocs — with no doc argument — defaults to the workbook reference", () => {
@@ -27,7 +20,7 @@ describe("openDocs", () => {
     openDocs();
 
     // Assert
-    expect(getDocsPanelState().doc).toBe("workbook");
+    expect(docsPanel.get().doc).toBe("workbook");
   });
 
   it("openDocs — with doc \"cli\" — opens the CLI reference", () => {
@@ -35,19 +28,19 @@ describe("openDocs", () => {
     openDocs(null, "cli");
 
     // Assert
-    expect(getDocsPanelState()).toMatchObject({ open: true, doc: "cli" });
+    expect(docsPanel.get()).toMatchObject({ open: true, doc: "cli" });
   });
 
   it("openDocs — the same anchor twice — the nonce advances so the second request still scrolls", () => {
     // Arrange
     openDocs("welch");
-    const first = getDocsPanelState().nonce;
+    const first = docsPanel.get().nonce;
 
     // Act
     openDocs("welch");
 
     // Assert
-    expect(getDocsPanelState().nonce).toBeGreaterThan(first);
+    expect(docsPanel.get().nonce).toBeGreaterThan(first);
   });
 });
 
@@ -60,7 +53,7 @@ describe("closeDocs", () => {
     closeDocs();
 
     // Assert
-    expect(getDocsPanelState()).toMatchObject({ open: false, anchor: "welch" });
+    expect(docsPanel.get()).toMatchObject({ open: false, anchor: "welch" });
   });
 });
 
@@ -70,7 +63,7 @@ describe("toggleDocs", () => {
     toggleDocs();
 
     // Assert
-    expect(getDocsPanelState().open).toBe(true);
+    expect(docsPanel.get().open).toBe(true);
   });
 
   it("toggleDocs — with no anchor while open — closes", () => {
@@ -81,7 +74,7 @@ describe("toggleDocs", () => {
     toggleDocs();
 
     // Assert
-    expect(getDocsPanelState().open).toBe(false);
+    expect(docsPanel.get().open).toBe(false);
   });
 
   it("toggleDocs — with an anchor while open — stays open and moves to the anchor", () => {
@@ -93,7 +86,7 @@ describe("toggleDocs", () => {
 
     // Assert — F1 on a second function must not close the panel the reader
     // is using.
-    expect(getDocsPanelState()).toMatchObject({ open: true, anchor: "beta" });
+    expect(docsPanel.get()).toMatchObject({ open: true, anchor: "beta" });
   });
 
   it("toggleDocs — open on \"workbook\", asked for \"cli\" with no anchor — switches rather than closing", () => {
@@ -105,7 +98,7 @@ describe("toggleDocs", () => {
 
     // Assert — `help.cliReference` while the panel is already open on the
     // workbook reference must open the CLI reference, not close the panel.
-    expect(getDocsPanelState()).toMatchObject({ open: true, doc: "cli" });
+    expect(docsPanel.get()).toMatchObject({ open: true, doc: "cli" });
   });
 
   it("toggleDocs — open on \"cli\" with no anchor, asked for \"cli\" again — closes", () => {
@@ -116,22 +109,6 @@ describe("toggleDocs", () => {
     toggleDocs(null, "cli");
 
     // Assert
-    expect(getDocsPanelState().open).toBe(false);
-  });
-});
-
-describe("subscribeDocsPanel", () => {
-  it("subscribeDocsPanel — a change after unsubscribing — the handler is not called again", () => {
-    // Arrange
-    const handler = vi.fn();
-    const unsubscribe = subscribeDocsPanel(handler);
-
-    // Act
-    openDocs();
-    unsubscribe();
-    closeDocs();
-
-    // Assert
-    expect(handler).toHaveBeenCalledTimes(1);
+    expect(docsPanel.get().open).toBe(false);
   });
 });

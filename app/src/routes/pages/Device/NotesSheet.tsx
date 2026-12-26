@@ -7,8 +7,8 @@ import { bikeForName, getBikeLog, listBikes, saveBikeLogEntry } from "../../../i
 import type { Bike, BikeLogView } from "../../../ipc/bikelog";
 import { describeIpcError } from "./errors";
 import type { DeviceIpcError } from "./errors";
-import { deleteNote, deviceName, editNote, formatWhen, newNote, noteRows } from "./notesModel";
-import { newSheet, SHEET_SECTIONS, sectionsFor, sheetValues, toInput } from "./sheetFields";
+import { deleteNote, deviceName, editNote, formatWhen, newNote, noteRows } from "../../../state/notesModel";
+import { newSheet, SHEET_SECTIONS, sectionsFor, sheetValues, toInput } from "../../../state/sheetFields";
 
 /** Field key → "Fork LSC (clicks)" for the sheet display. */
 const FIELD_LABELS: Record<string, string> = Object.fromEntries(
