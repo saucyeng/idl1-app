@@ -44,29 +44,6 @@ export function pairButtonLabel(pairing: boolean): string {
   return pairing ? "Pairing…" : "Pair";
 }
 
-/** The "Sync now" button's label for one peer row. `runningPeerId` is
- *  `SyncState.running`'s single slot (this section tracks one manual run at
- *  a time, matching the landed reducer shape) — the row whose peer matches
- *  it reads "Syncing…"; every other row reads "Sync now" regardless of
- *  whether a different peer's run is in flight.
- *
- * @param peerId - The peer this row's button belongs to.
- * @param runningPeerId - The peer id of the in-flight run, or `null`. */
-export function syncNowButtonLabel(peerId: string, runningPeerId: string | null): string {
-  return runningPeerId === peerId ? "Syncing…" : "Sync now";
-}
-
-/** Whether the "Sync now" button for `peerId` should be disabled: while any
- *  run is in flight at all. `SyncState.running` is a single slot (one
- *  manual run tracked at a time), so a run against one peer disables every
- *  row's button, not only its own — starting a second `sync_now` before the
- *  first settles would have no `running` slot left to track it.
- *
- * @param runningPeerId - The peer id of the in-flight run, or `null`. */
-export function isSyncNowDisabled(runningPeerId: string | null): boolean {
-  return runningPeerId !== null;
-}
-
 /** This device's own pairing code, judged against a point in time. `code`'s
  *  120 s lifetime (`transport/src/sync/pairing.rs`) is enforced server-side
  *  by `pair_peer`; this is purely a display judgement so the person relaying

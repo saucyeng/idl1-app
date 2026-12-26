@@ -32,6 +32,7 @@ pub mod eval_registry;
 /// `unsupported_platform`.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod inbox;
+pub mod job;
 pub mod link;
 pub mod memory;
 #[cfg(target_os = "android")]
@@ -46,6 +47,7 @@ pub mod session_cache;
 pub mod session_source;
 pub mod sim_result_wire;
 pub mod state;
+pub mod sync;
 pub mod tile;
 /// The `idl1-video` URI scheme's request logic (C3 §3.12): playback bytes
 /// for linked videos, registered on the builder in `app/src-tauri`.
@@ -175,9 +177,9 @@ pub fn handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + 
         commands::maintenance::list_quarantine,
         commands::maintenance::resolve_quarantine,
         commands::maintenance::verify_data_dir,
-        commands::sync::sync_status,
+        commands::sync::sync_watch,
         commands::sync::sync_now,
-        commands::sync::sync_selection,
+        commands::sync::cancel_sync,
         commands::sync::peer_library,
         commands::sync::set_peer_auto_sync,
         commands::sync::pair_peer,

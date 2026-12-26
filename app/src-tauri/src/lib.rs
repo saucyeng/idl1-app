@@ -96,12 +96,10 @@ pub fn run() {
             // and updating firmware is exactly the kind of thing a user may
             // want to do while the library is unavailable.
             app.manage(idl1_bridge::state::Ota::default());
-            // The library-wide lap/track index job's live state (rulings
-            // R207/R208.1). The job itself is started by the frontend
-            // (`start_index_job`) on launch and by `rebuild_catalog`; this
-            // only holds its progress so a chip mounting mid-run can read it.
-            app.manage(idl1_bridge::state::IndexJob::default());
-            app.manage(idl1_bridge::state::RebuildJob::default());
+            // The background jobs over the whole library (C3 §3.2). The UI
+            // starts them.
+            app.manage(idl1_bridge::commands::index::IndexJob::default());
+            app.manage(idl1_bridge::commands::rebuild::RebuildJob::default());
             // The running `eval_session_set` call per workbook, so a newer
             // call supersedes it at a member boundary (session-sets spec §5.2).
             app.manage(idl1_bridge::commands::session_set::SetRuns::default());
@@ -135,8 +133,7 @@ pub fn run() {
             if !missing_root {
                 let peers_path = app_config_dir.join("peers.json");
                 let identity_path = app_config_dir.join("identity.json");
-                let sync_state = tauri::async_runtime::block_on(idl1_bridge::state::SyncState::start(
-                    app.handle().clone(),
+                let sync_state = tauri::async_runtime::block_on(idl1_bridge::sync::SyncState::start(
                     data_dir,
                     peers_path,
                     identity_path,

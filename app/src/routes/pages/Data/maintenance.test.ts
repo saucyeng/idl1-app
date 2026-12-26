@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RescanReport } from "../../../ipc/catalog";
-import type { RebuildRunSummary } from "../../../ipc/rebuild_job";
+import type { RebuildRunSummary } from "../../../ipc/library_jobs";
 import {
   initialMaintenanceState,
   maintenanceReducer,

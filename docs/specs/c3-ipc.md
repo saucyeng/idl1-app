@@ -186,7 +186,7 @@ is applied uniformly, not case-by-case:
 | `ble` | `TransportErrorKind::Ble` | Device: `ble_scan`, `ble_connect`, `list_device_files`, `download_file`, `push_config` |
 | `wifi` | `TransportErrorKind::Wifi` | Device: `list_device_files`, `download_file`, `push_config` |
 | `config` | `TransportErrorKind::Config` | Device: `push_config` (device rejected or malformed the pushed config over the wire) |
-| `sync` | `TransportErrorKind::Sync` | Sync: `sync_status`, `sync_now`, `pair_peer`, `start_pairing`, `unpair_peer`, `set_sync_device_name` |
+| `sync` | `TransportErrorKind::Sync` | Sync: `sync_now`, `peer_library`, `pair_peer`, `start_pairing`, `unpair_peer`, `set_sync_device_name` |
 | `parse_invalid_magic_bytes` | `ParseError::InvalidMagicBytes` | Import: `import_file` (`.idl0` source) |
 | `parse_unsupported_schema_version` | `ParseError::UnsupportedSchemaVersion` | Import: `import_file` (`.idl0` source) |
 | `parse_truncated_record` | `ParseError::TruncatedRecord` | Import: `import_file` (`.idl0` source, corrupt/incomplete file — recover what's readable per CLAUDE.md §5, surface as a warning in the returned `SessionSummary` rather than always rejecting) |
@@ -221,7 +221,7 @@ is applied uniformly, not case-by-case:
 | `export_no_gps_data` | `FitExportError::NoGpsData` | none in C3 v1 — no command raises it |
 | `not_found` | cross-cutting | Catalog: `get_session`, `list_laps`, `rescan_tracks`, `save_track` (a string `track_id` naming no existing track), `delete_track`, `resolve_quarantine` (unknown `entry_id`); Workbook: `open_workbook`, `eval_workbook`, `save_workbook`, `watch_workbook`; Tiles: `fetch_tile`; Rasters: `fetch_raster`; Cursor: `cursor_readout`; Device: `download_file`; Sync: `sync_now`, `pair_peer`, `unpair_peer` (unknown `peer_id`); Import: `import_file` (source path missing) |
 | `invalid_argument` | cross-cutting | Import: `import_file` (unknown `importer_id`); Workbook: `save_workbook` (malformed markdown/front matter); Tiles: `fetch_tile` (`tier` outside the engine's configured tier set); Rasters: `fetch_raster` (bad `width`/`height`/`kind`); Cursor: `cursor_readout` (unknown channel in the list); Sync: `pair_peer` (malformed code), `set_sync_device_name` (blank/whitespace-only name); Catalog: `save_track` (failed draft validation — empty name, non-finite/out-of-range gate coordinate, empty sector/neutral-zone name, or a zero-length gate), `resolve_quarantine` (`"restore"` whose `original_path` is occupied, or an `action` that is neither `"restore"` nor `"discard"`) |
-| `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_file`, Sync: `sync_status`, App: `verify_data_dir` |
+| `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_file`, App: `verify_data_dir` |
 | `internal` | cross-cutting (also folds `ExportError::Json`, `LapIndexErrorKind::Track` — currently unreached, see the variant's own doc comment) | any command — unexpected/programmer-error conditions that are not the caller's fault |
 | `device_rejected` | cross-cutting | Device: `device_control` (a refused control transition — see the R59 note above) |
 
@@ -716,78 +716,63 @@ Errors (`resolve_quarantine`): `not_found` (unknown `entry_id`),
 `invalid_argument` (`"restore"` whose `original_path` is occupied, or an
 `action` that is neither `"restore"` nor `"discard"`), `io`, `internal`.
 
-**`start_index_job() -> boolean`** /
-**`index_status() -> IndexStatus`** /
-**`cancel_index_job() -> boolean`** (removed 2026-11-13: nothing called it) and the **`index_progress`** event.
+**Background jobs.** Indexing and the catalog rebuild work over the whole
+library, so no command waits for them. Each runs at most once at a time and has
+the same three parts:
 
+| | Start | Read | Event |
+|---|---|---|---|
+| Indexing | `start_index_job() -> boolean` | `index_status()` | `index_progress` |
+| Catalog rebuild | `start_rebuild_job() -> boolean` | `rebuild_status()` | `rebuild_progress` |
+
+Start returns at once: `true` when it started a run, `false` when one was in
+flight. Read returns the status, and the event carries the same status after
+every step and once when the run has ended:
 
 ```ts
-type IndexPhase = "tracks" | "laps";
-
-interface IndexProgressEvent {   // the `index_progress` event payload
-  done: number;                  // sessions finished before this one
-  total: number;                 // sessions this run is working through
-  current_session_id: string;    // "" on the terminal observation
-  phase: IndexPhase;
+interface JobStatus<Run> {
+  running: boolean;                  // false in the event that ends a run
+  done: number;                      // items finished in this phase
+  total: number;                     // items this phase has to get through
+  phase: string | null;              // null when idle
+  current_session_id: string | null; // the session being worked on (indexing)
+  last_run: Run | null;              // the last run that finished, since launch
+  last_error: IpcError | null;       // why the last run failed
 }
-
-interface IndexRunSummary {
+interface IndexRunSummary {          // indexing's Run, in sessions
   indexed: number;
   skipped_up_to_date: number;
-  failed: number;
-  cancelled: boolean;
+  failed: number;                    // could not be indexed; the run went on
 }
-
-interface IndexStatus {
-  running: boolean;
-  done: number;
-  total: number;
-  current_session_id: string | null;   // null when idle
-  phase: IndexPhase | null;            // null when idle
-  last_run: IndexRunSummary | null;    // null before the first run
-  last_error: IpcError | null;         // null when the last run started
+interface RebuildRunSummary {        // the rebuild's Run
+  sessions_indexed: number;          // u32
+  workbooks_indexed: number;         // u32
+  tracks_indexed: number;            // u32
+  blobs_carried: number;             // u32, taken from the previous catalog unread
+  blobs_hashed: number;              // u32, read and hashed
+  duration_ms: number;               // u64
 }
 ```
+`done === total` ends a phase, not the run. None of these commands rejects: a
+run that fails says why in `last_error`: `io` (part of `<data>` unreadable) or
+`internal` (the catalog will not open, or a crash).
 
-Library-wide lap/track indexing — detecting every session's track visits
-and laps and refreshing its `laps`/`lap_summary` rows — is a **background
-job**, never something a command that opens a workbook or a session waits
-on. Opening one session needs only that session's
-index: `list_laps` indexes that one session first when its stamps are
-stale, which is a `session.json` read in the common case.
+*Indexing* detects every session's track visits and laps (phase `"tracks"`) and
+refreshes its `laps`/`lap_summary` rows (`"laps"`). The app starts it on launch,
+and a rebuild starts it when it ends. It runs on `physical cores − 1` workers
+that share one memory budget with every other decode; a worker waits for memory
+rather than failing. Each session is committed as it finishes and one whose
+stamps are current is skipped, so a run that is cut short is resumed by the
+next. Opening one session does not need the job: `list_laps` indexes that
+session first when its stamps are stale.
 
-`start_index_job` starts the job and returns immediately: `true` when it
-started, `false` when a run was already in flight (a second call is a no-op,
-not an error). It **never rejects** — the job outlives the call, so a
-failure it hits later has no promise left to reject. The app calls it on
-launch; `rebuild_catalog` calls it
-itself after a successful rebuild, since a freshly rebuilt catalog has no
-laps to copy until the job has run. The job runs on a pool of
-`physical cores − 1` workers, each reserving its decode's bytes against the
-same process-wide budget every other command's decode reserves against, so N workers can never exceed one ceiling; a worker
-**waits** for memory rather than failing.
-
-Progress arrives as `index_progress` as each session enters each phase —
-`"tracks"` (detect visits and laps, write `session.json`) then `"laps"`
-(write that session's catalog rows). `done` counts sessions *finished*, so
-`done + 1` is the one being worked on. A terminal observation with
-`done === total` and an empty `current_session_id` marks the run over.
-`index_status()` reports the same state on demand, so a UI mounting
-mid-run sees the run already in progress.
-
-Each session commits its own work as it finishes (C4 §5), so
-`cancel_index_job` — which sets a flag the job polls between sessions —
-loses nothing already done, and the next run resumes by skipping every
-session whose stamps are current.
-
-Errors: none of these three commands rejects. A run that could not start at
-all — `io` (`<data>/sessions/` or `<data>/tracks/` unreadable) or `internal`
-(`catalog.sqlite` will not open) — surfaces as `IndexStatus.last_error`,
-which is where the status chip reads it; a background job has no promise to
-reject, and silence on a broken data root is the one outcome this must not
-produce (CLAUDE.md §5). A *per-session* failure is not that: it is counted
-in `IndexRunSummary.failed` and the run continues.
-`index_status` and `cancel_index_job` read managed state only.
+*The rebuild* scans the files (C4 §5) in the phases `"blobs"`, `"tracks"`,
+`"sessions"`, `"laps"`, `"workbooks"`, then swaps the new `catalog.sqlite` in.
+Until then readers keep the old catalog, so the app shows what it has and lists
+again on `catalog_changed`. A blob whose path, size and modification time match
+its row in the previous catalog is not read again; reading every blob is
+`verify_data_dir`'s job (§3.10). `rebuild_catalog()` above is the form that
+waits, for the CLI and tests.
 
 **The `decode_progress` event.**
 
@@ -834,89 +819,6 @@ stream describes work, not requests.
 
 Errors: none. This is an event, and a failure to deliver it (a webview that
 has gone away) is not a decode failure.
-
-**`start_rebuild_job() -> boolean`** /
-**`rebuild_status() -> RebuildStatus`** and the **`rebuild_progress`** event.
-
-
-```ts
-type RebuildPhase = "blobs" | "tracks" | "sessions" | "laps" | "workbooks";
-
-interface RebuildProgressEvent {  // the `rebuild_progress` event payload
-  done: number;                   // entities finished in this phase
-  total: number;                  // entities this phase has to get through
-  phase: RebuildPhase;
-  finished: boolean;              // true on the post-swap observation, and on nothing else
-}
-
-interface RebuildRunSummary {
-  sessions_indexed: number;       // u32
-  workbooks_indexed: number;      // u32
-  tracks_indexed: number;         // u32
-  blobs_carried: number;          // u32 — carried from the previous catalog, not re-hashed
-  blobs_hashed: number;           // u32 — actually read and hashed this run
-  duration_ms: number;            // u64, wall-clock time the run took
-}
-
-interface RebuildStatus {
-  running: boolean;
-  done: number;
-  total: number;
-  phase: RebuildPhase | null;          // null when idle
-  last_run: RebuildRunSummary | null;  // null before the first run
-  last_error: IpcError | null;         // null when the last run finished
-}
-```
-
-Rebuilding `catalog.sqlite` is a **background job**, never something a route
-waits on. The rebuild's only commit is its final atomic
-swap (C4 §5), so every reader keeps seeing the old catalog until the new one
-lands — which is exactly why nothing has to wait: the notebook's
-empty-state trigger, the Data tab's maintenance panel and the rescan
-button all **start** a rebuild, render whatever the catalog already has, and
-re-list when the run's completion event arrives.
-
-`start_rebuild_job` starts it and returns immediately: `true` when it
-started, `false` when a run was already in flight (a second call is a no-op,
-not an error). It **never rejects** — the job outlives the call, so a failure
-it hits later has no promise left to reject. A successful run starts the
-library-wide index job itself afterwards, for the same reason
-`rebuild_catalog` does: a freshly rebuilt catalog has no laps to copy until
-that job has run.
-
-Progress arrives as `rebuild_progress` as each entity in each C4 §5 phase is
-finished, in scan order — `blobs`, `tracks`, `sessions`, then a single
-`laps` observation carrying the lap count (laps are inserted inside the
-per-session body and have no walk of their own), then `workbooks`. `done`
-counts entities *finished*, so `done + 1` is the one being worked on.
-
-Every phase ends at `done === total`, including the last workbook of the
-last phase — which is reached **before** the staged database swaps in — so
-that shape cannot mean "the run is over". The one terminal observation is
-the one carrying `finished: true`: emitted once, after the swap and after
-`rebuild_status()` has been updated, so a listener that acts on it reads
-this run's own `last_run` rather than the previous run's. Every other
-observation carries `finished: false`. `rebuild_status()` reports the same
-state on demand, so a UI mounting mid-run sees the run already in progress.
-
-`blobs_carried`/`blobs_hashed` are C4 §5 step 1's incremental split: a blob whose `(sha256, size_bytes, mtime_ms)` still match its
-row in the previous catalog is carried across without re-reading its bytes.
-A second rebuild with nothing changed therefore reports `blobs_hashed: 0`.
-Re-hashing every blob is `verify_data_dir`'s job (§3.10, C4 §7 #1), not the
-rebuild's.
-
-There is no cancel: the index job commits per session, so stopping it keeps
-what it has, whereas stopping a rebuild would throw away the whole run.
-
-Errors: neither command rejects. A run that failed outright — `io` (an
-unreadable `<data>`) or `internal` (a staging database that will not open) —
-surfaces as `RebuildStatus.last_error`, where the status chip reads it; a
-background job has no promise to reject, and silence on a broken data root
-is the one outcome this must not produce (CLAUDE.md §5).
-
-`rebuild_catalog()` above remains the synchronous form, unchanged in shape
-and now incremental in step 1 like every other caller. It is what the CLI
-and the tests use; no UI route calls it.
 
 **The `catalog_changed` event.**
 Payload: `null`.
@@ -2685,134 +2587,79 @@ Args: none. Return: `OtaState` — the same value the most recent
 `ota_state_changed` carried. Never fails.
 
 **Event `ota_state_changed`** — payload `OtaState`, emitted on every
-transition. Listened to with `listen()`, the same shape §3.9's
-`peer_appeared` uses.
+transition. Listened to with `listen()`.
 
 ### 3.9 Sync (L11)
 
-**`sync_status()`**
-Args: none.
-Return:
+One owner in the bridge (`crates/idl1-bridge/src/sync.rs`) holds what is known
+about every other device; `docs/diagrams/sync.md` shows what one device goes
+through. The screens draw what it publishes and keep no sync state of their own.
+
+**`sync_watch(on_status: Channel<SyncStatus>)`**
+Sends the status at once and then after every change, for as long as the app
+runs. The app calls it once.
 ```ts
 interface SyncStatus {
+  this_device: { peer_id: string; name: string };
   paired_peers: PeerStatus[];
-  last_sync_utc_ms: number | null;   // i64, null if never synced
-  discovered_peers: DiscoveredPeer[];
-  this_device: ThisDevice;
-}
-interface ThisDevice {
-  peer_id: string;   // this device's stable wire id. Reported here, never
-                     //   guessed by the app: a user pairing two of
-                     //   their own machines reads it off this screen
-  name: string;      // this device's display name, as sent in outgoing
-                     //   PairRequests and as last set by
-                     //   set_sync_device_name
+  discovered_peers: NearbyDevice[]; // visible and not paired, by name
 }
 interface PeerStatus {
   peer_id: string;
   name: string;
-  online: boolean;          // currently visible on the LAN via mDNS
-  protocol_version: number; // u32, the peer's `/idl1/v1`-style mDNS `v=` value
-                             // — a peer advertising a `v` this
-                             // build does not speak is listed incompatible
-                             // (PLAN §3) rather than omitted
-  paired_at_ms: number;     // i64, ms since epoch when pairing completed
-                             //
+  online: boolean;            // visible on the network (mDNS, or reached by a
+                              // pairing link); false once it says goodbye or
+                              // its announcement runs out
+  state: PeerState;
+  auto_sync: "off" | "send_new" | "mirror"; // "off" for a new pairing
+  last_result: SyncResult | null; // last sync that finished, since launch
 }
-interface DiscoveredPeer {
+type PeerState =
+  | { kind: "offline" }
+  | { kind: "idle" }
+  | { kind: "running"; progress: Progress }
+  | { kind: "failed"; reason: string };
+interface NearbyDevice {
   peer_id: string;
-  name: string;
-  protocol_version: number;  // u32, the peer's mDNS `v=` value
-  address: string;
-  port: number;
+  name: string;               // as advertised; may be empty
+  protocol_version: number;   // u32
 }
 ```
+Return: `void`. No errors.
 
-**`discovered_peers` (added 2026-09-09, L11 Task 14).** Peers currently
-visible on the LAN via mDNS that are **not** in `paired_peers`. The two
-lists are **disjoint by construction**: a paired peer appears in
-`paired_peers` and only there. A peer in both would force every consumer to
-decide which entry wins, and they would not all decide the same way.
-
-It exists because ruling R104 forbids the app from *guessing* a peer id:
-without this, pairing two of the user's own machines means reading a
-32-character id off one screen and typing it into the other. `address` and
-`port` are what the browse set already knows and what pairing needs; an
-unpaired peer's row carries nothing token-adjacent.
-Errors: `io`, `internal`, `sync` (a sync-layer failure while reading peer/pairing state — added post-sign 2026-09-05, to match the §2 kind table's row for `sync`).
-
-**`this_device`.** Both fields are
-non-optional: `identity::load_or_create` mints the identity on first
-launch, so there is no state in which it is absent, and an `Option` would
-model one that cannot occur.
-
-It rides on `sync_status` rather than a command of its own because what
-peers see you as **is** sync status, and the pane that shows it already
-polls this. The rename setter (`set_sync_device_name`, below) returns the
-updated name, so a caller can render the new value immediately and let the
-next poll reconcile.
-
-**A rename is not retroactive.** `set_sync_device_name` changes this field
-and future pairings; it does **not** change what an already-paired peer
-displays for us — that name was copied into their peer file at pairing
-time, and re-sending it would need a wire message this contract does not
-define. A UI offering the rename must say so.
-
-**`sync_now(peer_id: string, progress: Channel<Progress>)`**
-`Progress.done`/`.total` are blobs+cells transferred/expected (a mixed unit;
-`phase` disambiguates — stated explicitly, added post-sign 2026-09-06, widened from the three named above; `app/src/ipc/sync.ts`
-already documents `phase` as free-form, so this widening breaks no caller):
-`"manifest" | "blobs" | "sessions" | "workbooks" | "tracks" | "profiles"`.
-A run whose peer stops answering (3 items in a row fail and a TCP connect to
-it fails too; 2026-12-20) stops early and rejects with `sync`, "lost contact
-with <name> …", after indexing the sessions that did arrive; the last-sync time
-is not moved. A retry resolves the peer's address afresh.
-Return:
+**`sync_now(peer_id: string, selection?: SyncSelection)`** (async)
+Syncs with a paired device: the selection, or everything both ways. Progress is
+in the watched status. `Progress.phase` is `"manifest" | "blobs" | "sessions" |
+"workbooks" | "tracks" | "profiles" | "bike_log" | "videos" | "decoding"`;
+`done`/`total` count items, in `"videos"` bytes and in `"decoding"` sessions.
 ```ts
-interface SyncResult {
-  blobs_transferred: number;    // u32, successful `Blob` transfers this run,
-                                 // pull and push combined. Content-addressed
-                                 // session channels (`Derived`) and
-                                 // `data.parquet` are counted under
-                                 // `sessions_updated` instead — they are
-                                 // always session-scoped, unlike a raw blob
-                                 // (added post-sign 2026-09-07, lead ruling
-                                 // R102, L11 Task 10 review)
-  workbooks_merged: number;     // u32, workbooks installed locally by a
-                                 // pull this run. A push of a workbook is
-                                 // not counted: the merge it may cause
-                                 // happens on the peer, whose outcome this
-                                 // run never observes (the peer answers a
-                                 // bare 200) (added post-sign 2026-09-07,
-                                 // lead ruling R102, L11 Task 10 review)
-  conflicts: number;            // u32, conflict cells created across every
-                                 // workbook merge this run (
-                                 // per-cell merge)
-  sessions_updated: number;     // u32, distinct session ids that had at
-                                 // least one successful `data.parquet`,
-                                 // derived-channel, or `session.json`
-                                 // transfer this run (pull or push) (added
-                                 // post-sign 2026-09-07,
-                                 // L11 Task 10 review)
-  tracks_updated: number;       // u32, successful `Track` transfers this
-                                 // run, pull and push combined (added
-                                 // post-sign 2026-09-07,
-                                 // L11 Task 10 review)
-  profiles_updated: number;     // u32, successful `Profile` transfers this
-                                 // run, pull and push combined (added
-                                 // post-sign 2026-09-07,
-                                 // L11 Task 10 review)
-  bike_log_updated: number;     // u32, bikes and bike-log entries
-                                 // transferred, pull and push combined
-                                 // (added 2026-10-16; progress phase
-                                 // "bike_log" follows "profiles")
-  sessions_decoded: number;     // u32, sessions decoded on this device from
-                                 // their raw log because their `data.parquet`
-                                 // did not arrive
-  sessions_incomplete: IncompleteSession[]; // sessions this device should
-                                 // have received and does not hold in full,
-                                 // after decoding what it could (added
-                                 // 2026-12-21)
+interface SyncSelection {
+  direction: "both" | "pull" | "push";
+  sessions?: string[];        // omitted = all
+  workbooks?: string[];       // omitted = all
+  absent_only?: boolean;      // push only what the peer lacks entirely
+}
+interface SyncResult {        // counts are both directions together
+  blobs_transferred: number;  // u32, raw logs and videos
+  workbooks_merged: number;   // u32, merged here; one pushed merges on the peer
+  conflicts: number;          // u32, conflict cells those merges made
+  sessions_updated: number;   // u32, sessions with at least one file moved
+  tracks_updated: number;     // u32
+  profiles_updated: number;   // u32
+  bike_log_updated: number;   // u32, bikes and bike-log entries
+  blob_bytes: number;         // bytes moved, per class
+  session_bytes: number;
+  workbook_bytes: number;
+  track_bytes: number;
+  profile_bytes: number;
+  bike_log_bytes: number;
+  elapsed_ms: number;
+  cancelled: boolean;         // ended by cancel_sync; counts are what moved
+  failed_items: number;       // u32, files that did not move, other than those
+                              // in sessions_incomplete
+  last_failure: string | null; // why the last of those did not
+  sessions_decoded: number;   // u32, see below
+  sessions_incomplete: IncompleteSession[];
 }
 interface IncompleteSession {
   session_id: string;
@@ -2822,33 +2669,33 @@ interface IncompleteSession {
   reason: string;               // from the last step that failed
 }
 ```
-**Phase `"videos"` (added 2026-10-18, lead ruling on the video lane's E2).**
-A new last phase after `"bike_log"`. Video blobs (`kind: "video"`, C4 §6)
-move only there, after every `session.json` has merged, so the
-"not pulled when unlinked" and mobile rules can be decided against the
-merged files. `done`/`total` are bytes in this phase. Video blob transfers
-count in `blobs_transferred`. Blob transfers stream from and to disk (no
-whole-file buffering). Video blobs have no size cap; other files keep
-transport's 512 MiB cap (raised for some pulls 2026-12-21, below).
+Videos move last, after every `session.json` has merged, so whether one is
+still linked is decided on the merged files. Size limits are in C4 §6.
 
-**Large sessions.** A pulled raw log or `data.parquet`
-streams to disk and may be up to 2 GiB. Derived channels, and every file
-received by `PUT`, keep the 512 MiB cap. After the transfer, a session that
-has a logger blob here and no `data.parquet` is decoded from that blob under a
-last phase, `"decoding"` (`done`/`total` in sessions), as `import_file` would,
-with its `session.json` kept. What is still missing is listed in
-`sessions_incomplete`; it covers pulls only, since a device cannot see what a
-peer did with a pushed file.
-Errors: `sync`, `not_found` (unknown/unpaired `peer_id`).
+A session that has a logger blob here and no `data.parquet` after the transfer
+is decoded from that blob, as `import_file` would, with its `session.json` kept.
+`sessions_incomplete` covers pulls only: a device cannot see what a peer did
+with a pushed file.
 
-**`pair_peer(peer_id: string, code: string)`** *Signature amended post-sign — was `pair_peer(code: string)`
-alone.* `peer_id`: the specific discovered peer (`sync_status`/
-`peer_appeared`'s `PeerStatus.peer_id`) the user chose as the one currently
-showing `code` on its own screen. This command never guesses which online
-peer offered a code and never fans a pairing secret out to every unpaired
-peer visible on the LAN — the caller names one. The UI may prefill
-`peer_id` when exactly one unpaired peer is online, but always sends it
-explicitly.
+A peer that cannot be connected to within 5 s, sends and takes no bytes for
+60 s, or fails 3 items in a row and then a connect, ends the run with `sync`,
+"lost contact with <name> …", after indexing the sessions that did arrive.
+Errors: `not_found` (not paired, or not visible), `sync` (also "a sync with
+<name> is already running"), `invalid_argument` (a malformed id).
+
+**Automatic syncs.** A device whose rule is `"send_new"` (push what it lacks) or
+`"mirror"` (everything both ways) is synced when it appears and 10 s after the
+last change to the library here, at the earliest 60 s after the last sync with
+it ended. They run as `sync_now` does, so their progress, failure and result
+show in the same status.
+
+**`cancel_sync(peer_id: string)`**
+Ends the sync running with a device; `sync_now` then resolves with
+`cancelled: true`. Nothing happens when none runs. Return: `void`.
+
+**`pair_peer(peer_id: string, code: string)`** (async)
+`peer_id`: the visible device the user chose as the one showing `code`. The
+command never guesses which device offered a code.
 `code`: the 6-digit pairing code.
 Return: `PeerStatus` (§3.9 above).
 Errors: `sync`, `invalid_argument` (malformed code — wrong length/non-digit,
@@ -2887,75 +2734,18 @@ interface PairingCode {
 Errors: `sync`, `internal`.
 
 **`unpair_peer(peer_id: string)`** Forgets a paired peer: discards its stored token and
-drops it from `sync_status`'s `paired_peers` list.
+ends any sync with it.
 Return: `void`.
 Errors: `sync`, `not_found` (unknown `peer_id`).
 
 **`set_sync_device_name(name: string)`** Renames this device: persists `name` to
-`identity.json` (keeping `peer_id` unchanged) and updates the running
-`SyncState` so `pair_peer`'s outgoing request reflects it for the rest of
-the process's life. Does not retroactively change what an already-paired
+`identity.json` (keeping `peer_id` unchanged) and announces it on the network. Does not retroactively change what an already-paired
 peer displays for us — that name was copied into their own peer file at
 pairing time. `name` is trimmed; blank/whitespace-only is rejected before
 anything is written.
 Return: `string` — the name actually stored (trimmed).
 Errors: `invalid_argument` (blank/whitespace-only name), `sync` (the
 identity file could not be written).
-
-**`peer_appeared` event.** Not attached to any single command's `Channel` argument
-(§1) — mDNS discovery runs continuously in background state (PLAN §2's
-"discovery lifecycle in state"), independent of any one call's lifetime.
-Emitted as a Tauri app event (`app.emit("peer_appeared", payload)`,
-frontend `listen<PeerSighting>("peer_appeared", ...)`) for **any** sighting
-on the LAN — paired or not — listed here the way §3.4 lists
-`WorkbookEvent`'s payload shape:
-```ts
-type PeerSighting =              // widened 2026-09-09, L11 Task 14 / R175
-  | ({ status: "paired" } & PeerStatus)
-  | ({ status: "discovered" } & DiscoveredPeer);
-```
-
-**Tagged, not flagged.** A flat `paired: boolean` on one
-widened struct was rejected: `PeerStatus.paired_at_ms` is a fact an
-unpaired peer has not earned, so flattening would demote it to a nullable
-field whose `null` really means "wrong variant". The tag makes the illegal
-state unrepresentable and gives the frontend a discriminant to switch on.
-Two separate events were also rejected — a consumer wanting "everything
-that just changed" would have to subscribe to both and interleave them by
-timestamp.
-
-**Emission rule — part of the contract, not an implementation
-detail.** `peer_appeared` fires:
-
-- on a **genuine appearance** — `peer_id` not currently in the discovered
-  set; **or**
-- when `name`, `protocol_version`, `address` or `port` **differs** from
-  what is currently stored for that `peer_id`.
-
-It **never** fires on a byte-identical re-resolve. Before this rule the
-emission was level-triggered — once per underlying mDNS resolve — which was
-survivable while it covered only the handful of paired peers and would have
-become a per-tick firehose once widened to every device on a LAN. A plain
-first-sighting-only rule was also rejected: a peer's address or port can
-change while it stays continuously visible, and pairing needs the address,
-so id-only edge-triggering would leave a consumer holding a stale address
-with no event to tell it — trading a firehose for a silent staleness bug.
-
-**A peer going offline emits nothing.** There is no disappearance event;
-`sync_status()` polling is the only signal for a peer no longer being
-visible. A consumer must not treat the absence of events as presence.
-
-No error channel — a discovery-layer failure is not user-actionable per
-event; it surfaces the next time `sync_status()` is polled.
-
-**Library tiers Phase 1 (added 2026-10-27; spec
-`library-tiers.md` §4a).** `PeerStatus` gains
-`auto_sync: "off" | "send_new" | "mirror"` (every pairing starts `"off"`);
-`SyncResult` gains `blob_bytes`, `session_bytes`, `workbook_bytes`,
-`track_bytes`, `profile_bytes`, `bike_log_bytes` (bytes moved per class) and
-`elapsed_ms`. A second sync with a peer already syncing rejects `sync`
-("a sync with <name> is already running"), for `sync_now`, `sync_selection`
-and the automatic path alike.
 
 **`peer_library(peer_id)`** (async). Return `PeerLibrary { schema_version,
 sessions: PeerLibrarySession[], workbooks: PeerLibraryWorkbook[] }`; each
@@ -2964,16 +2754,9 @@ row carries the peer's summary fields (§4a) plus `here: "absent" | "same" |
 is `"differs"`). `not_found` if the peer isn't visible; `sync` with "the
 other device is still indexing its library" on the peer's 503.
 
-**`sync_selection(peer_id, selection, on_progress: Channel<Progress>)`**
-(async). `selection = { direction: "both" | "pull" | "push", sessions?:
-string[], workbooks?: string[], absent_only?: boolean }`; omitted lists
-mean all. Returns `SyncResult`. `invalid_argument` names a bad direction or
-a malformed id.
-
 **`set_peer_auto_sync(peer_id, rule)`** (async). `rule: "off" | "send_new"
-| "mirror"`; returns the updated `PeerStatus`, persisted atomically to
-`peers.json`. `invalid_argument` for an unknown rule, `not_found` for an
-unknown peer.
+| "mirror"`, saved in `peers.json`. Return: `void`. Errors: `invalid_argument`
+for an unknown rule, `not_found` for an unknown peer.
 
 ### 3.10 App
 
@@ -3593,8 +3376,7 @@ picking a file to import is never a chart gesture), `open_workbook`,
 `save_workbook` (explicit save action), `watch_workbook` (one-time
 subscribe), `ble_scan`/`ble_connect`/`list_device_files`/`download_file`/
 `push_config` (explicit user action on the Device tab, never triggered by
-chart interaction), `sync_status` (periodic poll on a timer, not
-per-frame), `sync_now`, `pair_peer`.
+chart interaction), `sync_watch` (one-time subscribe), `sync_now`, `pair_peer`.
 
 ---
 
