@@ -1,12 +1,10 @@
 import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
-/** idl0's `DenseRow`/`TableHeader` pair: a 6 px vertical rhythm
- *  (`--row-rhythm`) flex row of caller-sized cells, with the reserved 3 px
- *  inset selection bar (a permanent `border-left` so its width never shifts
- *  layout — transparent when unselected, `--good` when selected). Cells are
- *  the caller's own children; this only supplies the row rhythm, the
- *  hover/selected surface, and the bar. */
+/**
+ * A 6 px vertical rhythm (`--row-rhythm`) flex row of caller-sized cells, with a reserved 3 px inset selection bar (a
+ * permanent `border-left` so its width never shifts layout — transparent when unselected, `--good` when selected).
+ */
 export function DenseRow({
   selected = false,
   className,

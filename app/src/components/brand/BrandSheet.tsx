@@ -18,12 +18,11 @@ export interface BrandSheetProps {
   className?: string
 }
 
-/** idl0's `BrandSheet` (`FLUTTER-UI-SURVEY.md` §7): a title row with a
- *  close control, a hairline rule, a scrollable body, and an optional
- *  pinned footer CTA. Docks bottom on narrow viewports and right on wide
- *  ones (`sheetSideFor`) — the same breakpoint the toaster uses. A thin
- *  wrapper over the shadcn `sheet` primitive; the primitive itself is not
- *  edited to build this. */
+/**
+ * A sheet: a title row with a close control, a hairline rule, a scrollable body, and an optional pinned footer CTA.
+ * Docks bottom on narrow viewports and right on wide ones (`sheetSideFor`) — the same breakpoint the toaster uses. A
+ * thin wrapper over the shadcn `sheet` primitive.
+ */
 export function BrandSheet({
   open,
   onOpenChange,
@@ -36,9 +35,8 @@ export function BrandSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      {/* No focus jump into the first field on open: on a phone that pops
-          the keyboard over a sheet the user only opened to read (the
-          firmware sheet's repository field, 2026-10-15). */}
+      {/* No focus jump into the first field on open: on a phone that pops the keyboard over a sheet the user only
+          opened to read. */}
       <SheetContent
         side={side}
         className={cn("gap-0 p-0 sm:max-w-md", sheetHeightClassFor(side), className)}

@@ -2,8 +2,7 @@ import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 import type { LucideIcon } from "lucide-react"
 
-/** idl0's `IconBtn`: a single icon-only button at the interactive radius,
- *  meant for use inside a `ToolGroup`. */
+/** A single icon-only button at the interactive radius, meant for use inside a `ToolGroup`. */
 export function IconBtn({
   icon: Icon,
   label,
@@ -26,8 +25,9 @@ export function IconBtn({
   )
 }
 
-/** idl0's `ToolGroup`: a segmented icon cluster (New / Duplicate / Import /
- *  Export, …) — a hairline-bordered row of `IconBtn`s with dividers. */
+/**
+ * A segmented icon cluster (New / Duplicate / Import / Export, …): a hairline-bordered row of `IconBtn`s with dividers.
+ */
 export function ToolGroup({ className, children, ...props }: ComponentProps<"div">) {
   return (
     <div

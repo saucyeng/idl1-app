@@ -1,10 +1,7 @@
 import type { ComponentProps, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
-/** idl0's `SpecRow`: NATOPS-style `KEY .... VALUE`. The leader dots are a
- *  `repeating-radial-gradient` on the flexible middle element (brief Open
- *  question 2's recommendation) rather than idl0's `CustomPaint` — exact
- *  alignment parity with idl0 is not required. */
+/** `KEY .... VALUE`. The leader dots are a `repeating-radial-gradient` on the flexible middle element. */
 export function SpecRow({
   label,
   value,
