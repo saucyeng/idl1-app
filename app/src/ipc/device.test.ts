@@ -38,6 +38,24 @@ describe("disconnectDevice", () => {
   });
 });
 
+describe("downloadFiles", () => {
+  it("download_files resolves — passes the files and an events channel, and returns whether it was stopped", async () => {
+    // Arrange
+    const { invoke } = await import("@tauri-apps/api/core");
+    (invoke as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    const { downloadFiles } = await import("./device");
+    const files = [{ name: "a.idl1", size_bytes: 5 }];
+    const onEvent = () => {};
+
+    // Act
+    const stopped = await downloadFiles("d1", files, onEvent);
+
+    // Assert
+    expect(stopped).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("download_files", { deviceId: "d1", files, events: { onmessage: onEvent } });
+  });
+});
+
 describe("deviceControl", () => {
   it("device_control resolves — calls invoke with the device id and command", async () => {
     // Arrange
