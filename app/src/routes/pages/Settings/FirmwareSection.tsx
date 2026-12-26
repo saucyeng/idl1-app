@@ -21,7 +21,7 @@ import {
   pushBlockedReason,
   withPushEnabled,
 } from "./firmwareFlow";
-import type { PrefsStore } from "./prefsStore";
+import type { PrefsStore } from "../../../state/prefs";
 import {
   confirmFirmware,
   deviceStatus,
@@ -76,8 +76,7 @@ const lastDevice = localStorageLastDeviceBackend();
  * draws whatever arrives.
  */
 export default function FirmwareSection({ store, showRepository = true }: FirmwareSectionProps) {
-  const [repo, setRepo] = useState<string>("");
-  const [channel, setChannel] = useState<FirmwareChannel>("stable");
+  const { firmware_repo: repo, firmware_channel: channel } = store.use().ui;
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [deviceVersion, setDeviceVersion] = useState<string | null>(null);
   const [recording, setRecording] = useState<boolean>(false);
@@ -130,8 +129,6 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
     void (async () => {
       const prefs = await store.get();
       if (cancelled) return;
-      setRepo(prefs.ui.firmware_repo);
-      setChannel(prefs.ui.firmware_channel);
 
       const id = await lastDevice.read();
       if (cancelled) return;
@@ -177,16 +174,14 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
   }, [store, check]);
 
   function handleRepoChange(value: string): void {
-    setRepo(value);
     setReleases(null);
     setCheckError(null);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, firmware_repo: value } }));
+    store.setUi({ firmware_repo: value });
   }
 
   function handleChannelChange(value: FirmwareChannel): void {
-    setChannel(value);
     generation.current += 1;
-    void store.get().then((current) => store.set({ ui: { ...current.ui, firmware_channel: value } }));
+    store.setUi({ firmware_channel: value });
     void check(effectiveRepo(repo), value);
   }
 

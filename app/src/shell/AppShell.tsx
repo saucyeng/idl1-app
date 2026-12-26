@@ -31,7 +31,7 @@ import { helpPaletteCommands, tabSwitchCommands, tieredPaletteCommands } from ".
 import { Toaster } from "../components/ui/sonner";
 import { BUILD, updateWiring } from "./channelUpdate";
 import { sendFeedback } from "./feedback";
-import { aboutRows } from "../routes/pages/Settings/about";
+import { aboutRows } from "./about";
 import { openUpdatePanel, runUpdateCheck, startUpdateChecker } from "./updateState";
 import UpdatePanel from "./UpdatePanel";
 import CrashBanner from "./CrashBanner";

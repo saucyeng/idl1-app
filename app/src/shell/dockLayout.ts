@@ -42,6 +42,7 @@
 
 import type { SerializedDockview } from "dockview";
 
+import { asRecord } from "../state/savedValue";
 import type { AspectClass } from "./aspectClass";
 import { DEFAULT_PRESET_BY_CLASS, OUTPUT_COLUMN_MIN_WIDTH_PX, type LayoutPresetId } from "./layoutPresets";
 
@@ -257,13 +258,6 @@ export function defaultDockLayoutFor(cls: AspectClass): SerializedDockview {
 /** Whether `raw` names one of the three panels. */
 export function isDockPanelId(raw: unknown): raw is DockPanelId {
   return typeof raw === "string" && (DOCK_PANEL_IDS as readonly string[]).includes(raw);
-}
-
-/** Narrows `raw` to a plain JSON object, or `undefined` for anything else
- *  (including `null` and arrays) — `columnPrefs.ts`'s own guard. */
-function asRecord(raw: unknown): Record<string, unknown> | undefined {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  return raw as Record<string, unknown>;
 }
 
 /** A positive, finite number, or `undefined`. */

@@ -137,14 +137,11 @@
       "files": [
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
         "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
-        "src/shell/AppShell.tsx",
         "src/shell/DataRootGate.tsx",
         "src/shell/ImportStatusChip.tsx",
         "src/shell/RideFormSheet.tsx",
-        "src/shell/channelUpdate.ts",
         "src/shell/deepLinkPairing.test.ts",
         "src/shell/deviceLink.ts",
-        "src/shell/feedback.ts",
         "src/shell/links.ts",
         "src/shell/loggerLink.ts",
         "src/shell/rideFlow.ts",
@@ -162,8 +159,6 @@
         "src/routes/pages/Notebook/model/denseMode.ts",
         "src/routes/pages/Notebook/model/notebookColumns.ts",
         "src/routes/pages/Notebook/model/notebookPrefs.ts",
-        "src/routes/pages/Settings/index.tsx",
-        "src/routes/pages/Settings/prefsStore.ts",
         "src/shell/links.ts"
       ],
       "rules": {

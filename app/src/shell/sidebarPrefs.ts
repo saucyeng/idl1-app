@@ -1,3 +1,4 @@
+import { asRecord } from "../state/savedValue";
 import { ASPECT_CLASSES, type AspectClass } from "./aspectClass";
 
 /**
@@ -65,11 +66,10 @@ export function clampSidebarWidth(widthPx: unknown): number {
  * window.
  */
 export function sanitizeSidebarPrefs(raw: unknown): SidebarPrefs {
-  const record = raw === null || typeof raw !== "object" || Array.isArray(raw) ? undefined : (raw as Record<string, unknown>);
+  const record = asRecord(raw);
   const prefs = {} as Record<AspectClass, SidebarState>;
   for (const cls of ASPECT_CLASSES) {
-    const entry = record?.[cls];
-    const stored = entry === null || typeof entry !== "object" || Array.isArray(entry) ? undefined : (entry as Record<string, unknown>);
+    const stored = asRecord(record?.[cls]);
     prefs[cls] = {
       widthPx: clampSidebarWidth(stored?.widthPx),
       collapsed: stored?.collapsed === true,

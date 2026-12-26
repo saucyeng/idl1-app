@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,21 +14,8 @@ import {
   moveProgressFraction,
   pickLibraryFolder,
 } from "./moveLibrary";
-import type { PrefsStore } from "./prefsStore";
-import type { AutoSolve } from "./prefs";
-
-/** How long typing in the agent-command field pauses before the value is
- *  written to `store`, matching `ProfileSection`'s own field debounce so no
- *  keystroke triggers a settings write. */
-const AGENT_COMMAND_DEBOUNCE_MS = 500;
-
-/** Props for {@link DataSection}. Follows {@link ProfileSection}'s
- *  `{ store: PrefsStore }` shape for consistency across sections. */
-export interface DataSectionProps {
-  /** The prefs store the agent-command field reads from and writes to; the
-   *  rest of this section comes from `getDataDir`/`setDataDir`. */
-  store: PrefsStore;
-}
+import { prefsStore, type AutoSolve } from "../../../state/prefs";
+import { useSavedText } from "./useSavedText";
 
 function describeDataDirError(error: unknown): string {
   return isIpcError(error) ? describeIpcError(error) : "Something unexpected happened while reading the data directory.";
@@ -38,7 +25,7 @@ function describeDataDirError(error: unknown): string {
  *  field, and a confirmation step (C4 §1) before any change is committed —
  *  changing where a user's whole data store lives is not a field that saves
  *  on blur. */
-export default function DataSection({ store }: DataSectionProps) {
+export default function DataSection() {
   const [info, setInfo] = useState<DataDirInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [overrideInput, setOverrideInput] = useState<string>("");
@@ -53,52 +40,8 @@ export default function DataSection({ store }: DataSectionProps) {
   const [moving, setMoving] = useState<boolean>(false);
   const [moveResult, setMoveResult] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  /** The program "Ask an agent" spawns (ruling R222 item 3). It lives in
-   *  this section rather than Profile because the terminal it opens is
-   *  opened *in the library*, which is what this section is about. */
-  const [agentCommand, setAgentCommand] = useState<string>("");
-  const [agentWriteFailed, setAgentWriteFailed] = useState<boolean>(false);
-  const [autoDownload, setAutoDownload] = useState<boolean>(false);
-  const [autoSolve, setAutoSolve] = useState<AutoSolve>("never");
-  const agentTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    void store.get().then((prefs) => {
-      if (!cancelled) {
-        setAgentCommand(prefs.engine.agent_command);
-        setAutoDownload(prefs.ui.auto_download);
-        setAutoSolve(prefs.ui.auto_solve);
-      }
-    });
-    return () => {
-      cancelled = true;
-      if (agentTimerRef.current !== undefined) clearTimeout(agentTimerRef.current);
-    };
-  }, [store]);
-
-  function handleAutoSolveChange(next: AutoSolve): void {
-    setAutoSolve(next);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, auto_solve: next } }));
-  }
-
-  function handleAutoDownloadChange(next: boolean): void {
-    setAutoDownload(next);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, auto_download: next } }));
-  }
-
-  function handleAgentCommandChange(value: string): void {
-    setAgentCommand(value);
-    setAgentWriteFailed(false);
-    if (agentTimerRef.current !== undefined) clearTimeout(agentTimerRef.current);
-    agentTimerRef.current = setTimeout(() => {
-      void store.get().then((current) =>
-        store.set({ engine: { ...current.engine, agent_command: value } }).then((result) => {
-          if (!result.ok) setAgentWriteFailed(true);
-        })
-      );
-    }, AGENT_COMMAND_DEBOUNCE_MS);
-  }
+  const { engine, ui } = prefsStore.use();
+  const agentCommand = useSavedText(engine.agent_command, (agent_command) => prefsStore.setEngine({ agent_command }));
 
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +136,7 @@ export default function DataSection({ store }: DataSectionProps) {
         <label htmlFor="idl1-settings-auto-download" className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">
           Download new rides automatically
         </label>
-        <Switch id="idl1-settings-auto-download" checked={autoDownload} onCheckedChange={handleAutoDownloadChange} />
+        <Switch id="idl1-settings-auto-download" checked={ui.auto_download} onCheckedChange={(auto_download) => prefsStore.setUi({ auto_download })} />
         <p className="font-mono text-xs text-fg-faint">
           While the Logger screen is open and the logger isn&apos;t recording, new sessions download and import by themselves. Pressing
           record stops the download at once, and it picks up where it stopped next time.
@@ -205,8 +148,8 @@ export default function DataSection({ store }: DataSectionProps) {
         </label>
         <select
           id="idl1-settings-auto-solve"
-          value={autoSolve}
-          onChange={(e) => handleAutoSolveChange(e.target.value as AutoSolve)}
+          value={ui.auto_solve}
+          onChange={(e) => prefsStore.setUi({ auto_solve: e.target.value as AutoSolve })}
           className="w-64 rounded-[var(--radius-structural)] border border-rule bg-control px-2 py-1 font-mono text-sm"
         >
           <option value="never">Never (Solve button)</option>
@@ -309,15 +252,15 @@ export default function DataSection({ store }: DataSectionProps) {
           id="idl1-settings-agent-command"
           type="text"
           className="max-w-sm"
-          value={agentCommand}
-          onChange={(event) => handleAgentCommandChange(event.target.value)}
+          value={agentCommand.value}
+          onChange={(event) => agentCommand.onChange(event.target.value)}
           placeholder="claude"
         />
         <p className="font-mono text-xs text-fg-faint">
           The program “Ask an agent” starts in a terminal opened in this library. A program name found on your PATH, or
           a full path to one — not a command line, and not arguments.
         </p>
-        {agentWriteFailed ? (
+        {agentCommand.failed ? (
           <p role="status" className="font-mono text-xs text-brand-accent">
             The agent command could not be saved.
           </p>
