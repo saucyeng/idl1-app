@@ -1,26 +1,7 @@
-//! The `axum` sync server (PLAN §3, ruling R88): routes under `/idl1/v1`,
-//! bearer auth, hand-parsed `Range` support. Every handler here either
-//! answers straight from the filesystem (byte routes) or hands received
-//! bytes to `idl-rs`'s `store::sync::apply::install` — no merge logic
-//! lives in this file (PLAN §2, this task's brief).
-//!
-//! **Judgment calls flagged for review**, both because the wire protocol
-//! sketch (PLAN §3) names only paths, not the extra manifest-sourced
-//! detail `idl-rs::store::sync::apply::InstallContext` needs for two
-//! classes (that struct's own doc comment already flags this gap,
-//! expecting "a future caller (Task 10/12)" to close it from a manifest it
-//! already fetched — this server has no such manifest for an inbound
-//! `PUT`):
-//! - `PUT .../session/<id>/data.parquet` is installed with no claimed
-//!   `(importer_version, seam_correction_version)` pair; `install` itself
-//!   refuses this deterministically with a typed `Malformed` error (never a
-//!   panic, never a bad write) until Task 10/12 thread that detail through.
-//! - `PUT .../workbook/<id>` for a workbook with **no existing local
-//!   copy** has nowhere to source `peer_workbook_file_name` from the URL
-//!   alone; this handler falls back to the URL's own `<id>` as the file
-//!   name (a workbook that already exists locally is unaffected — its
-//!   real, current file name is looked up from the manifest and this
-//!   fallback never triggers).
+//! The `axum` sync server: routes under `/idl1/v1`, bearer auth, `Range`
+//! support. A `GET` answers straight from the filesystem; a `PUT` streams to a
+//! `.part` file and hands it to `idl_library::sync::apply::install`, which
+//! holds every merge rule.
 
 use idl_rs::time::now_ms;
 use std::collections::BTreeSet;
@@ -28,22 +9,21 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use axum::body::{to_bytes, Body};
-use axum::extract::{Path as AxumPath, Request, State};
+use axum::body::Body;
+use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
 
-use idl_library::blob::blob_path;
-use idl_library::sync::apply::{install, install_blob_file, InstallContext};
+use idl_library::sync::apply::{install, InstallContext};
 use idl_library::sync::diff::{SyncClass, SyncItem};
-use idl_library::sync::ids::{is_valid_id, safe_join, IdClass};
 use idl_library::sync::manifest::build_manifest;
 
 use crate::error::{TransportError, TransportErrorKind};
 
+use super::items::{self, chunks, IMPORTER_VERSION_HEADER, MAX_RIDE_FILE_BYTES, SEAM_VERSION_HEADER};
 use super::pairing::PairingState;
 use super::range::{parse_range, RangeErrorKind};
 use super::wire::{PairRequest, PairResponse, Peer, PROTOCOL_VERSION};
@@ -143,37 +123,24 @@ impl Drop for SyncServer {
 }
 
 fn build_router(state: ServerState) -> Router {
+    // One pair of handlers for every file: which one is asked for is read from
+    // the path (`items::from_url_path`).
+    let item = || get(handle_item_get).put(handle_item_put);
     Router::new()
         .route("/idl1/v1/pair", post(handle_pair))
         .route("/idl1/v1/manifest", get(handle_manifest))
         .route("/idl1/v1/library", get(handle_library))
-        .route("/idl1/v1/blob/{hash}", get(handle_blob_get).put(handle_blob_put))
-        .route("/idl1/v1/session/{id}/data.parquet", get(handle_data_parquet_get).put(handle_data_parquet_put))
-        .route("/idl1/v1/session/{id}/session.json", get(handle_session_json_get).put(handle_session_json_put))
-        // `matchit` (axum's router) allows only one `{param}` per path
-        // segment — `{hash}.parquet` in one segment is rejected outright
-        // (a router-construction panic, caught nowhere near a request), so
-        // the whole `<sha256>.parquet` segment is captured and the
-        // handlers strip the suffix themselves.
-        .route(
-            "/idl1/v1/session/{id}/derived/{file_name}",
-            get(handle_derived_get).put(handle_derived_put),
-        )
-        .route("/idl1/v1/workbook/{id}", get(handle_workbook_get).put(handle_workbook_put))
-        .route("/idl1/v1/track/{id}", get(handle_track_get).put(handle_track_put))
-        .route("/idl1/v1/profile/{id}", get(handle_profile_get).put(handle_profile_put))
-        .route("/idl1/v1/bike/{id}", get(handle_bike_get).put(handle_bike_put))
+        .route("/idl1/v1/blob/{id}", item())
+        .route("/idl1/v1/session/{id}/data.parquet", item())
+        .route("/idl1/v1/session/{id}/session.json", item())
+        .route("/idl1/v1/session/{id}/derived/{file_name}", item())
+        .route("/idl1/v1/workbook/{id}", item())
+        .route("/idl1/v1/track/{id}", item())
+        .route("/idl1/v1/profile/{id}", item())
+        .route("/idl1/v1/bike/{id}", item())
         .fallback(handle_not_found)
-        // `route_layer`, not `layer`: auth wraps only the named routes, so an
-        // unmatched path still falls through to the plain `404` fallback
-        // above rather than a `401` (this task's brief: "an unknown route —
-        // 404"). The extractor-tuple turbofish is required here: with a
-        // named top-level `async fn` (rather than a closure) passed to
-        // `from_fn_with_state`, rustc's obligation solver cannot pick the
-        // one matching `FromFn<..., T>: Service<Request>` impl among the
-        // macro-generated arities on its own (`T` never appears in any
-        // concrete type it can unify against) and reports the whole bound
-        // as unsatisfied; naming `T` explicitly resolves it deterministically.
+        // `route_layer`, not `layer`: an unknown path stays a plain 404 rather
+        // than a 401. rustc cannot infer the extractor tuple, so it is named.
         .route_layer(middleware::from_fn_with_state::<_, ServerState, (State<ServerState>, Request)>(
             state.clone(),
             auth_layer,
@@ -303,12 +270,6 @@ async fn handle_library(State(state): State<ServerState>) -> Response {
     }
 }
 
-/// `true` for a 64-hex-character sha256 digest, lowercase or uppercase
-/// (this task's brief: "64 hex for a hash").
-fn is_valid_hash(s: &str) -> bool {
-    s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
-}
-
 /// Serves `path`'s bytes, honouring a single `Range` header (this task's
 /// brief: `Accept-Ranges: bytes`; `206`/`Content-Range` for a valid range;
 /// `416` for an unsatisfiable one). `404` if `path` is not a file — never
@@ -331,7 +292,7 @@ async fn serve_file(path: &Path, headers: &HeaderMap) -> Response {
     let range_header = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
     match parse_range(range_header, len) {
         Ok(None) => {
-            let mut response = Response::new(Body::from_stream(reader_chunks(file)));
+            let mut response = Response::new(Body::from_stream(chunks(file)));
             response.headers_mut().insert(header::ACCEPT_RANGES, "bytes".parse().unwrap());
             response.headers_mut().insert(header::CONTENT_LENGTH, len.into());
             response
@@ -341,7 +302,7 @@ async fn serve_file(path: &Path, headers: &HeaderMap) -> Response {
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
             let window = file.take(end - start + 1);
-            let mut response = Response::new(Body::from_stream(reader_chunks(window)));
+            let mut response = Response::new(Body::from_stream(chunks(window)));
             response.headers_mut().insert(header::CONTENT_LENGTH, (end - start + 1).into());
             *response.status_mut() = StatusCode::PARTIAL_CONTENT;
             response.headers_mut().insert(header::ACCEPT_RANGES, "bytes".parse().unwrap());
@@ -360,165 +321,109 @@ async fn serve_file(path: &Path, headers: &HeaderMap) -> Response {
     }
 }
 
-/// An async reader (a file, or a ranged window of one) as a stream of
-/// chunks of at most 256 KiB, for a response body that must not hold the
-/// file in memory.
-fn reader_chunks<R: tokio::io::AsyncRead + Unpin + Send + 'static>(reader: R) -> impl futures::Stream<Item = std::io::Result<Vec<u8>>> + Send + 'static {
-    use tokio::io::AsyncReadExt;
-    futures::stream::unfold(Some(reader), |state| async move {
-        let mut reader = state?;
-        let mut buf = vec![0u8; 256 * 1024];
-        match reader.read(&mut buf).await {
-            Ok(0) => None,
-            Ok(n) => {
-                buf.truncate(n);
-                Some((Ok(buf), Some(reader)))
-            }
-            Err(e) => Some((Err(e), None)),
-        }
-    })
+/// The item an `/idl1/v1/…` request names.
+fn requested_item(uri: &axum::http::Uri) -> Option<SyncItem> {
+    items::from_url_path(uri.path().strip_prefix("/idl1/v1/")?)
 }
 
-/// Generous cap for a small syncable document body — `session.json`,
-/// `.idl1wb` workbook, `.idl0t` track, `.idl0p` profile — all plaintext
-/// JSON/markdown-ish, never more than a few hundred KB in real use.
-/// 16 MiB leaves orders-of-magnitude headroom (R100).
-const MAX_DOCUMENT_BODY_BYTES: usize = 16 * 1024 * 1024;
-
-/// Generous cap for a raw/large syncable body — a content-addressed blob
-/// (`store::blob`'s doc comment: "raw source files", i.e. a device's raw
-/// capture), a cached `derived` Parquet, or `data.parquet` itself. IDL0_SPEC
-/// notes a device's SD-card free-space threshold of ~200 MB at peak
-/// logging rate, so a single legitimate session's raw capture can
-/// plausibly be that large; 512 MiB leaves generous headroom above it
-/// while still bounding memory (R100).
-const MAX_RAW_FILE_BODY_BYTES: usize = 512 * 1024 * 1024;
-
-/// Reads the full request body, refusing anything over `max_bytes` with
-/// `413` — R100: `to_bytes(body, usize::MAX)` used to impose no real limit
-/// at all, despite this function's own old doc comment claiming otherwise.
-/// Any other body-read failure (a malformed chunked stream, a client
-/// disconnect mid-upload) is `400`.
-///
-/// Distinguishing "the limit was hit" from "the stream broke some other
-/// way": `to_bytes`'s own doc comment (`axum` 0.8.9, `body/mod.rs`) shows
-/// the canonical way to tell — `std::error::Error::source` on the returned
-/// `axum::Error` is a `http_body_util::LengthLimitError` when the limit was
-/// exceeded. Recognised here by its fixed `Display` text (`"length limit
-/// exceeded"`, `http-body-util` 0.1.5 — pinned by `axum`'s own dependency
-/// tree, already in this workspace's `Cargo.lock`) rather than by naming
-/// the type directly, so this file needs no new direct dependency (and no
-/// `Cargo.lock` line of its own) just to recognise an error it never
-/// constructs or matches structurally.
-async fn read_body(body: Body, max_bytes: usize) -> Result<Vec<u8>, Response> {
-    match to_bytes(body, max_bytes).await {
-        Ok(bytes) => Ok(bytes.to_vec()),
-        Err(err) => {
-            let hit_the_limit = std::error::Error::source(&err).is_some_and(|source| source.to_string() == "length limit exceeded");
-            if hit_the_limit {
-                Err(StatusCode::PAYLOAD_TOO_LARGE.into_response())
-            } else {
-                Err(StatusCode::BAD_REQUEST.into_response())
-            }
-        }
-    }
-}
-
-/// Runs `install` and turns its outcome/error into a response: `200` on
-/// any [`idl_library::sync::apply::InstallOutcome`], the typed error's
-/// message with `422` otherwise (never a panic on malformed input, this
-/// task's brief).
-fn install_response(
-    data_root: &Path,
-    item: &SyncItem,
-    bytes: &[u8],
-    peer_name: &str,
-    ctx: &InstallContext,
-) -> Response {
-    match install(data_root, item, bytes, peer_name, now_ms(), ctx) {
-        Ok(_outcome) => StatusCode::OK.into_response(),
-        Err(e) => (StatusCode::UNPROCESSABLE_ENTITY, e.message).into_response(),
-    }
-}
-
-async fn handle_blob_get(State(state): State<ServerState>, AxumPath(hash): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_hash(&hash) {
+async fn handle_item_get(State(state): State<ServerState>, uri: axum::http::Uri, headers: HeaderMap) -> Response {
+    let Some(item) = requested_item(&uri) else {
         return StatusCode::NOT_FOUND.into_response();
+    };
+    // Finding a workbook reads every workbook's header: off the async workers.
+    match tokio::task::spawn_blocking(move || items::local_path(&state.data_root, &item)).await {
+        Ok(Some(path)) => serve_file(&path, &headers).await,
+        _ => StatusCode::NOT_FOUND.into_response(),
     }
-    let path = blob_path(&state.data_root, &hash);
-    serve_file(&path, &headers).await
 }
 
 /// What this server does with a blob `PUT`, decided from its own merged
-/// `session.json` files before any byte is read (C4 §6, lead ruling E2):
+/// `session.json` files before any byte is read (C4 §6):
 /// `None` declines it (`409 {"skipped": "video"}`); `Some(cap)` accepts up
 /// to `cap` bytes. A linked video is declined on a device that does not
 /// hold video, and anywhere only tombstones reference it; otherwise it has
-/// no cap. Every other blob keeps [`MAX_RAW_FILE_BODY_BYTES`].
+/// no cap. Every other blob keeps [`MAX_RIDE_FILE_BYTES`].
 fn blob_put_cap(videos: &BTreeSet<String>, live: &BTreeSet<String>, hash: &str, holds_video: bool) -> Option<u64> {
     if !videos.contains(hash) {
-        return Some(MAX_RAW_FILE_BODY_BYTES as u64);
+        return Some(MAX_RIDE_FILE_BYTES);
     }
     (holds_video && live.contains(hash)).then_some(u64::MAX)
 }
 
-/// Streams a request body into `part`, refusing past `cap` bytes with `413`
-/// (and removing `part`), or `400` on a broken stream. Never holds the body
-/// in memory (lead ruling E1).
-async fn receive_body_to_part(body: Body, part: &Path, cap: u64) -> Result<(), Response> {
-    use futures::StreamExt;
-    use tokio::io::AsyncWriteExt;
-    if let Some(parent) = part.parent() {
-        if tokio::fs::create_dir_all(parent).await.is_err() {
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        }
-    }
-    let Ok(mut file) = tokio::fs::File::create(part).await else {
-        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    };
-    let mut stream = body.into_data_stream();
-    let mut total = 0u64;
-    let failure = loop {
-        let Some(chunk) = stream.next().await else { break None };
-        let Ok(chunk) = chunk else { break Some(StatusCode::BAD_REQUEST) };
-        total += chunk.len() as u64;
-        if total > cap {
-            break Some(StatusCode::PAYLOAD_TOO_LARGE);
-        }
-        if file.write_all(&chunk).await.is_err() {
-            break Some(StatusCode::INTERNAL_SERVER_ERROR);
-        }
-    };
-    let flushed = file.flush().await.is_ok();
-    drop(file);
-    match (failure, flushed) {
-        (None, true) => Ok(()),
-        (failure, _) => {
-            let _ = tokio::fs::remove_file(part).await;
-            Err(failure.unwrap_or(StatusCode::INTERNAL_SERVER_ERROR).into_response())
-        }
+/// A `.part` file, deleted when dropped: also when the sender goes away in the
+/// middle and the handler is dropped with it.
+struct PartFile(PathBuf);
+
+impl Drop for PartFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
-async fn handle_blob_put(State(state): State<ServerState>, AxumPath(hash): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_hash(&hash) {
+/// Streams a request body to a new file under `tmp/`, never holding it in
+/// memory: `413` past `cap` bytes, `400` when the stream breaks.
+async fn receive_part(data_root: &Path, body: Body, cap: u64) -> Result<PartFile, StatusCode> {
+    use futures::StreamExt;
+    use tokio::io::AsyncWriteExt;
+    let internal = |_| StatusCode::INTERNAL_SERVER_ERROR;
+    let tmp = data_root.join("tmp");
+    tokio::fs::create_dir_all(&tmp).await.map_err(internal)?;
+    let part = PartFile(tmp.join(format!("put-{}.part", uuid::Uuid::new_v4())));
+    let mut file = tokio::fs::File::create(&part.0).await.map_err(internal)?;
+    let mut stream = body.into_data_stream();
+    let mut total = 0u64;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| StatusCode::BAD_REQUEST)?;
+        total += chunk.len() as u64;
+        if total > cap {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        file.write_all(&chunk).await.map_err(internal)?;
+    }
+    file.flush().await.map_err(internal)?;
+    Ok(part)
+}
+
+async fn handle_item_put(State(state): State<ServerState>, uri: axum::http::Uri, headers: HeaderMap, body: Body) -> Response {
+    let Some(item) = requested_item(&uri) else {
         return StatusCode::NOT_FOUND.into_response();
-    }
-    let root = state.data_root.clone();
-    let linked = tokio::task::spawn_blocking(move || (idl_library::video::video_blobs(&root), idl_library::video::live_video_blobs(&root))).await;
-    let Ok((videos, live)) = linked else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let Some(cap) = blob_put_cap(&videos, &live, &hash, super::client::holds_video()) else {
-        return (StatusCode::CONFLICT, [(header::CONTENT_TYPE, "application/json")], SKIPPED_VIDEO_BODY).into_response();
+    let cap = if item.class == SyncClass::Blob {
+        let root = state.data_root.clone();
+        let linked = tokio::task::spawn_blocking(move || (idl_library::video::video_blobs(&root), idl_library::video::live_video_blobs(&root))).await;
+        let Ok((videos, live)) = linked else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        match blob_put_cap(&videos, &live, &item.key, super::client::holds_video()) {
+            Some(cap) => cap,
+            None => return (StatusCode::CONFLICT, [(header::CONTENT_TYPE, "application/json")], SKIPPED_VIDEO_BODY).into_response(),
+        }
+    } else {
+        items::max_bytes(item.class)
     };
-    let part = state.data_root.join("tmp").join(format!("put-{}.part", uuid::Uuid::new_v4()));
-    if let Err(response) = receive_body_to_part(request.into_body(), &part, cap).await {
-        return response;
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let length = header(header::CONTENT_LENGTH.as_str()).and_then(|v| v.parse::<u64>().ok());
+    if length.is_some_and(|n| n > cap) {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
-    let (root, key, file) = (state.data_root.clone(), hash.clone(), part.clone());
-    let installed = tokio::task::spawn_blocking(move || install_blob_file(&root, &key, &file)).await;
-    let _ = tokio::fs::remove_file(&part).await;
+    let mut ctx = InstallContext {
+        claimed_data_parquet_versions: header(IMPORTER_VERSION_HEADER).zip(header(SEAM_VERSION_HEADER)),
+        ..Default::default()
+    };
+    let part = match receive_part(&state.data_root, body, cap).await {
+        Ok(part) => part,
+        Err(status) => return status.into_response(),
+    };
+    let installed = tokio::task::spawn_blocking(move || {
+        if item.class == SyncClass::Workbook {
+            // The sender's name for it is not on the wire: keep ours, or for a
+            // workbook new here use its id.
+            let ours = items::local_path(&state.data_root, &item).and_then(|p| Some(p.file_stem()?.to_str()?.to_string()));
+            ctx.peer_workbook_file_name = Some(ours.unwrap_or_else(|| item.key.clone()));
+        }
+        install(&state.data_root, &item, &part.0, &state.name, &ctx)
+    })
+    .await;
     match installed {
         Ok(Ok(_)) => StatusCode::OK.into_response(),
         Ok(Err(e)) => (StatusCode::UNPROCESSABLE_ENTITY, e.message).into_response(),
@@ -529,207 +434,11 @@ async fn handle_blob_put(State(state): State<ServerState>, AxumPath(hash): AxumP
 /// C4 §6's answer to a declined video `PUT`.
 const SKIPPED_VIDEO_BODY: &str = "{\"skipped\":\"video\"}";
 
-/// Splits a `derived/<file_name>` route segment into its sha256 hash,
-/// requiring the literal `.parquet` suffix `matchit` cannot itself capture
-/// as a second parameter in the same segment (see `build_router`'s
-/// comment). `None` for anything not shaped `<64 hex>.parquet`.
-fn derived_hash_from_file_name(file_name: &str) -> Option<&str> {
-    let hash = file_name.strip_suffix(".parquet")?;
-    is_valid_hash(hash).then_some(hash)
-}
-
-async fn handle_derived_get(
-    State(state): State<ServerState>,
-    AxumPath((id, file_name)): AxumPath<(String, String)>,
-    headers: HeaderMap,
-) -> Response {
-    let Some(hash) = derived_hash_from_file_name(&file_name) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(path) = safe_join(&state.data_root, &["sessions", &id, "derived", &format!("{hash}.parquet")]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_derived_put(
-    State(state): State<ServerState>,
-    AxumPath((id, file_name)): AxumPath<(String, String)>,
-    request: Request,
-) -> Response {
-    let Some(hash) = derived_hash_from_file_name(&file_name) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let hash = hash.to_string();
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_RAW_FILE_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::Derived, key: hash, session_id: Some(id), size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
-async fn handle_data_parquet_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(path) = safe_join(&state.data_root, &["sessions", &id, "data.parquet"]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-/// See this module's doc comment: no claimed version pair reaches this
-/// route from the URL alone, so `install` refuses with its own typed
-/// error until a future task threads manifest-sourced detail through.
-async fn handle_data_parquet_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_RAW_FILE_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::DataParquet, key: id.clone(), session_id: Some(id), size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
-async fn handle_session_json_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(path) = safe_join(&state.data_root, &["sessions", &id, "session.json"]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_session_json_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_id(&id, IdClass::Session) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_DOCUMENT_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::SessionJson, key: id.clone(), session_id: Some(id), size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
-/// Resolves `workbook_id` to its on-disk `file_name` via a fresh
-/// `build_manifest` walk (the manifest is the only place this crate can
-/// learn a workbook's current file name from its id, C4 §6: "id wins").
-fn resolve_workbook_file_name(data_root: &Path, workbook_id: &str) -> Option<String> {
-    let (manifest, _skipped) = build_manifest(data_root, now_ms()).ok()?;
-    manifest.workbooks.into_iter().find(|w| w.workbook_id == workbook_id).map(|w| w.file_name)
-}
-
-async fn handle_workbook_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(file_name) = resolve_workbook_file_name(&state.data_root, &id) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Some(path) = safe_join(&state.data_root, &["workbooks", &format!("{file_name}.idl1wb")]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_workbook_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_DOCUMENT_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    // See this module's doc comment: an existing local workbook's real
-    // file name is looked up from the manifest; a brand-new workbook (no
-    // local copy yet) falls back to the URL's own id as its file name.
-    let file_name = resolve_workbook_file_name(&state.data_root, &id).unwrap_or_else(|| id.clone());
-    let ctx = InstallContext { peer_workbook_file_name: Some(file_name), ..Default::default() };
-    let item = SyncItem { class: SyncClass::Workbook, key: id, session_id: None, size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &ctx)
-}
-
-async fn handle_track_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    // `id` is a validated UUID, so it joins onto `tracks/` safely.
-    let Some(path) = idl_rs::track_artifact::path::existing_track_file(&state.data_root, &id) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_track_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_DOCUMENT_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::Track, key: id, session_id: None, size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
-async fn handle_profile_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(path) = safe_join(&state.data_root, &["profiles", &format!("{id}.idl0p")]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_profile_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !is_valid_id(&id, IdClass::Uuid) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_DOCUMENT_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::Profile, key: id, session_id: None, size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
-async fn handle_bike_get(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, headers: HeaderMap) -> Response {
-    if !idl_library::bikelog::is_valid_id(&id) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let Some(path) = safe_join(&state.data_root, &["bikes", &format!("{id}.json")]) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    serve_file(&path, &headers).await
-}
-
-async fn handle_bike_put(State(state): State<ServerState>, AxumPath(id): AxumPath<String>, request: Request) -> Response {
-    if !idl_library::bikelog::is_valid_id(&id) {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    let bytes = match read_body(request.into_body(), MAX_DOCUMENT_BODY_BYTES).await {
-        Ok(b) => b,
-        Err(r) => return r,
-    };
-    let item = SyncItem { class: SyncClass::Bike, key: id, session_id: None, size_bytes: bytes.len() as u64 };
-    install_response(&state.data_root, &item, &bytes, &state.name, &InstallContext::default())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::items::MAX_DOCUMENT_BYTES;
+    use idl_library::blob::blob_path;
     use idl_library::sync::manifest::Manifest;
     use std::net::Ipv4Addr;
 
@@ -901,8 +610,8 @@ mod tests {
         let live: BTreeSet<String> = ["v".repeat(64)].into_iter().collect();
 
         // Act + Assert
-        assert_eq!(blob_put_cap(&videos, &live, &"l".repeat(64), true), Some(MAX_RAW_FILE_BODY_BYTES as u64));
-        assert_eq!(blob_put_cap(&videos, &live, &"l".repeat(64), false), Some(MAX_RAW_FILE_BODY_BYTES as u64));
+        assert_eq!(blob_put_cap(&videos, &live, &"l".repeat(64), true), Some(MAX_RIDE_FILE_BYTES));
+        assert_eq!(blob_put_cap(&videos, &live, &"l".repeat(64), false), Some(MAX_RIDE_FILE_BYTES));
         assert_eq!(blob_put_cap(&videos, &live, &"v".repeat(64), true), Some(u64::MAX));
         assert_eq!(blob_put_cap(&videos, &live, &"v".repeat(64), false), None, "a phone declines video");
         assert_eq!(blob_put_cap(&videos, &live, &"t".repeat(64), true), None, "only tombstones reference it");
@@ -1208,12 +917,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_root);
     }
 
-    /// R100 regression: `review-task8`'s Critical. A colon-prefixed segment
-    /// (`C:evil`) is a legal, unencoded URL path segment that used to reach
-    /// `PathBuf::join` unmodified — on Windows, joining a component with a
-    /// drive prefix but no root **discards the whole base path**, landing
-    /// outside `data_root` entirely. `is_valid_id`'s `IdClass::Uuid` shape
-    /// now rejects it before any path is built.
+    /// `C:evil` is a legal path segment, and joining it on Windows discards the
+    /// base path.
     #[tokio::test]
     async fn track_get_windows_drive_relative_id_is_404_and_nothing_outside_data_root_is_read() {
         // Arrange
@@ -1236,13 +941,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_root);
     }
 
-    /// R100 regression, the brand-new-workbook write case
-    /// `review-task8` named explicitly: `handle_workbook_put`'s fallback
-    /// (`resolve_workbook_file_name(...).unwrap_or_else(|| id.clone())`)
-    /// used to thread an unvalidated `id` straight into a file name when no
-    /// local workbook existed yet — an authenticated peer could write a
-    /// file outside `data_root/workbooks/`. The id-shape check now runs
-    /// before `install` is ever called.
     #[tokio::test]
     async fn workbook_put_brand_new_windows_drive_relative_id_is_404_and_nothing_is_written() {
         // Arrange
@@ -1272,13 +970,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_root);
     }
 
-    /// R100 regression (amended: per-class caps, not one shared cap):
-    /// `review-task8`'s Important — `read_body` used to call
-    /// `to_bytes(body, usize::MAX)`, an explicit unlimited cap despite its
-    /// own doc comment's claim otherwise. One test per cap tier — this one
-    /// covers `MAX_DOCUMENT_BODY_BYTES` via `session.json` PUT; the raw-file
-    /// tier (`MAX_RAW_FILE_BODY_BYTES`) is covered by `blob_put_...` below.
-    /// Exactly one byte over the cap is `413`, and nothing is written.
     #[tokio::test]
     async fn session_json_put_over_the_document_body_cap_is_413_and_nothing_is_written() {
         // Arrange
@@ -1291,7 +982,7 @@ mod tests {
         .await;
         let client = reqwest::Client::new();
         let session_id = "0123456789abcdef";
-        let oversized = vec![b'a'; MAX_DOCUMENT_BODY_BYTES + 1];
+        let oversized = vec![b'a'; MAX_DOCUMENT_BYTES as usize + 1];
 
         // Act
         let response = client
@@ -1310,39 +1001,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&data_root);
     }
 
-    /// R100 amendment's second cap-tier test: `MAX_RAW_FILE_BODY_BYTES`,
-    /// exercised via `blob` PUT (this crate's largest legitimate body
-    /// class — a device's raw source file, `store::blob`'s own doc
-    /// comment). The digest in the URL never needs to match the (rejected)
-    /// body's real hash — `read_body`'s cap check runs before `install`
-    /// ever sees the bytes, so a shape-valid placeholder is enough to
-    /// reach the route.
+    /// Only the length is sent: the refusal comes before any body is read.
     #[tokio::test]
-    async fn blob_put_over_the_raw_file_body_cap_is_413_and_nothing_is_written() {
+    async fn blob_put_over_the_ride_file_cap_is_413_and_nothing_is_written() {
         // Arrange
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let data_root = temp_data_root();
-        let token = "tok".to_string();
-        let (server, _peers) = start_test_server(
-            data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
-        )
-        .await;
-        let client = reqwest::Client::new();
-        let placeholder_digest = "a".repeat(64);
-        let oversized = vec![b'a'; MAX_RAW_FILE_BODY_BYTES + 1];
+        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off };
+        let (server, _peers) = start_test_server(data_root.clone(), vec![peer]).await;
+        let digest = "a".repeat(64);
+        let mut socket = tokio::net::TcpStream::connect(server.local_addr()).await.unwrap();
 
         // Act
-        let response = client
-            .put(format!("{}/blob/{placeholder_digest}", base_url(&server)))
-            .bearer_auth(&token)
-            .body(oversized)
-            .send()
-            .await
-            .unwrap();
+        let head = format!("PUT /idl1/v1/blob/{digest} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer tok\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", MAX_RIDE_FILE_BYTES + 1);
+        socket.write_all(head.as_bytes()).await.unwrap();
+        let mut answer = [0u8; 12];
+        socket.read_exact(&mut answer).await.unwrap();
 
         // Assert
-        assert_eq!(response.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
-        assert!(!blob_path(&data_root, &placeholder_digest).is_file());
+        assert_eq!(&answer, b"HTTP/1.1 413");
+        assert!(!data_root.join("tmp").exists() && !blob_path(&data_root, &digest).exists());
+
+        drop(socket);
+        server.shutdown().await;
+        let _ = std::fs::remove_dir_all(&data_root);
+    }
+
+    #[tokio::test]
+    async fn data_parquet_put_with_no_version_headers_is_refused_with_a_reason() {
+        // Arrange — an older sender's push.
+        let data_root = temp_data_root();
+        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off };
+        let (server, _peers) = start_test_server(data_root.clone(), vec![peer]).await;
+        let url = format!("{}/session/0123456789abcdef/data.parquet", base_url(&server));
+
+        // Act
+        let response = reqwest::Client::new().put(url).bearer_auth("tok").body("PAR1").send().await.unwrap();
+
+        // Assert
+        assert_eq!(response.status(), reqwest::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(response.text().await.unwrap().contains("importer version"));
+        assert!(!data_root.join("sessions").exists());
 
         server.shutdown().await;
         let _ = std::fs::remove_dir_all(&data_root);

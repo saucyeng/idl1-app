@@ -754,6 +754,17 @@ answers `Accept-Ranges: bytes` and honours a single byte range, resumable
 **receiving** side from both full documents plus its own `.sync-base`
 cache below, never from the manifest alone.
 
+A `PUT` of `data.parquet` also carries the versions the sender's own manifest
+gives for it, in `X-Idl1-Importer-Version` and
+`X-Idl1-Seam-Correction-Version`. The receiver installs the file only if the
+file's own metadata holds that pair and that session id. A sender that omits
+either header, a pair that differs or a file for another session gets `422`
+with the reason, and nothing is written.
+
+Raw logs, `data.parquet` and derived channels may be up to 2 GiB, sent or
+received; a linked video has no limit; every other file is limited to 16 MiB.
+Files stream from and to disk on both sides.
+
 **`workbooks/.sync-base/`** (C2 §7's last-synced-base cache, one hidden
 file per workbook at `workbooks/.sync-base/<id>.idl1wb`) is **never
 synced** — added post-sign, 2026-09-06, L11 Task 1, per

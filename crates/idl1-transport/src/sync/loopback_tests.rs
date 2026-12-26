@@ -217,6 +217,64 @@ async fn two_peers_a_session_imported_on_a_only_its_blob_data_parquet_and_sessio
     b.shutdown().await;
 }
 
+/// A session recorded on A and pushed by A: the phone-to-desktop direction.
+#[tokio::test]
+async fn two_peers_a_session_pushed_by_a_arrives_on_b_with_its_ride_data() {
+    // Arrange
+    let a = start_instance("a").await;
+    let b = start_instance("b").await;
+    pair(&a, &b).await;
+    let session_id = "0123456789abcdef";
+    let blob_sha = seed_session(&a.data_root, session_id);
+
+    // Act
+    let result = run_sync(&a, &b, 1000).await;
+
+    // Assert
+    assert_eq!(result.failed_items, 0);
+    let dir = |i: &Instance| i.data_root.join("sessions").join(session_id);
+    assert_eq!(std::fs::read(dir(&a).join("data.parquet")).unwrap(), std::fs::read(dir(&b).join("data.parquet")).unwrap());
+    assert!(dir(&b).join("session.json").is_file());
+    assert!(blob_path(&b.data_root, &blob_sha).is_file());
+    assert_eq!(std::fs::read_dir(b.data_root.join("tmp")).unwrap().count(), 0, "nothing left in tmp/");
+
+    a.shutdown().await;
+    b.shutdown().await;
+}
+
+/// A 600 MB `data.parquet`: a long ride's, past the 512 MB a push was once
+/// held to. The file is sparse, with a real footer at its end, so it costs
+/// neither time to build nor memory.
+#[tokio::test]
+async fn two_peers_a_600_mb_data_parquet_is_pushed_whole() {
+    // Arrange
+    use std::io::{Seek, Write};
+    const LEN: u64 = 600 * 1024 * 1024;
+    let a = start_instance("a").await;
+    let b = start_instance("b").await;
+    pair(&a, &b).await;
+    let session_id = "0123456789abcdef";
+    seed_session(&a.data_root, session_id);
+    let path = a.data_root.join("sessions").join(session_id).join("data.parquet");
+    let real = std::fs::read(&path).unwrap();
+    let mut file = std::fs::File::create(&path).unwrap();
+    file.set_len(LEN).unwrap();
+    file.seek(std::io::SeekFrom::End(-(real.len() as i64))).unwrap();
+    file.write_all(&real).unwrap();
+    drop(file);
+
+    // Act
+    let result = run_sync(&a, &b, 1000).await;
+
+    // Assert
+    assert_eq!(result.failed_items, 0);
+    let arrived = b.data_root.join("sessions").join(session_id).join("data.parquet");
+    assert_eq!(std::fs::metadata(&arrived).unwrap().len(), LEN);
+
+    a.shutdown().await;
+    b.shutdown().await;
+}
+
 /// The ride of 2026-12-13: its raw log and notes arrived, its `data.parquet`
 /// did not, and nothing said so. Here a directory sits where B's
 /// `data.parquet` belongs, so installing it fails, and the run names the

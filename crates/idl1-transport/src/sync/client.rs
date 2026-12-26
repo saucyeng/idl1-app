@@ -1,12 +1,7 @@
-//! The LAN sync client (PLAN §3/§4, this task's brief): fetches the peer's
-//! manifest, asks core's pure [`plan_sync`] what moves, moves it —
-//! resumably, reporting progress. Every decision (what to request next, how
-//! to resume, when a response is stale) lives in [`plan_sync`]/core's
-//! `install`, both pure; this module is the thin socket work around them —
-//! it never parses a workbook, a `session.json` or a Parquet file itself
-//! (that is core's `install`'s job, PLAN §2).
+//! The LAN sync client: fetches the peer's manifest, asks `plan_sync` what
+//! moves, and moves it, resumably. What to move and how to merge it is decided
+//! in `idl_library::sync`; this module is the socket work around it.
 
-use idl_library::bikelog;
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -15,16 +10,16 @@ use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 
 use idl_rs::store::atomic::sha256_hex;
-use idl_library::blob::blob_path;
 use idl_library::library_summary::LibrarySummary;
-use idl_library::sync::apply::{install, install_blob_file, install_data_parquet_file, InstallContext, InstallOutcome};
+use idl_library::sync::apply::{install, InstallContext, InstallOutcome};
 use idl_library::sync::diff::{plan_sync, SyncAction, SyncClass, SyncItem};
-use idl_library::sync::ids::{is_valid_id, safe_join, IdClass};
+use idl_library::sync::ids::{is_valid_id, IdClass};
 use idl_library::sync::manifest::{build_manifest, Manifest, BLOB_KIND_VIDEO};
 
 use crate::error::{TransportError, TransportErrorKind};
 use crate::wifi_transport::{parse_content_range, range_header};
 
+use super::items::{self, chunks, IMPORTER_VERSION_HEADER, MAX_DOCUMENT_BYTES, SEAM_VERSION_HEADER};
 use super::selection::{filter_plan, SyncSelection};
 use super::wire::{PairRequest, PairResponse, Peer, PROTOCOL_VERSION};
 
@@ -293,23 +288,6 @@ fn sync_error(message: impl Into<String>) -> TransportError {
     TransportError::new(TransportErrorKind::Sync, message.into())
 }
 
-/// Client-side mirror of `server.rs`'s `MAX_DOCUMENT_BODY_BYTES` (R102): a
-/// paired peer is not more trusted than a client — the same generous cap
-/// bounds a `session.json`/`.idl1wb`/`.idl0t`/`.idl0p` body and the
-/// manifest itself, whichever side sends it.
-const MAX_DOCUMENT_BODY_BYTES: u64 = 16 * 1024 * 1024;
-
-/// Client-side mirror of `server.rs`'s `MAX_RAW_FILE_BODY_BYTES` (R102): the
-/// same cap that bounds an inbound blob/derived/`data.parquet` `PUT` on the
-/// server bounds what this client will accept from a `GET` against a peer.
-const MAX_RAW_FILE_BODY_BYTES: u64 = 512 * 1024 * 1024;
-
-/// Cap on a pulled raw log or `data.parquet`, bytes (2 GiB). Both stream to
-/// disk, so the cap bounds disk, not memory. It was 512 MiB until 2026-12-21,
-/// when a 3 h 14 min ride's 729 MB `data.parquet` was refused; at that ride's
-/// rate 2 GiB is about 9 h of `data.parquet`.
-const MAX_SESSION_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-
 /// Write buffer for a pulled item's `.part` file, bytes (1 MiB): fewer, larger
 /// writes than one per network chunk.
 const WRITE_BUFFER_BYTES: usize = 1024 * 1024;
@@ -317,43 +295,6 @@ const WRITE_BUFFER_BYTES: usize = 1024 * 1024;
 /// Minimum time between byte-progress callbacks while a pull streams (100 ms,
 /// so at most 10 a second); one final callback always follows the last byte.
 const PROGRESS_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
-
-/// The per-class response-body cap a pulled item is held to (R102):
-/// `Blob`/`DataParquet` stream to disk and get [`MAX_SESSION_FILE_BYTES`],
-/// `Derived` is assembled in memory and keeps the raw-file cap, and every
-/// other class is the small-document tier.
-fn body_cap(class: SyncClass) -> u64 {
-    match class {
-        SyncClass::Blob | SyncClass::DataParquet => MAX_SESSION_FILE_BYTES,
-        SyncClass::Derived => MAX_RAW_FILE_BODY_BYTES,
-        SyncClass::SessionJson | SyncClass::Workbook | SyncClass::Track | SyncClass::Profile | SyncClass::Bike => MAX_DOCUMENT_BODY_BYTES,
-    }
-}
-
-/// `true` if `item`'s `session_id`/`key` are shaped the way every other
-/// id-addressed path in this crate requires (R102 Minor, R100 discipline):
-/// `session_id` (present only for the session-scoped classes) as
-/// `IdClass::Session`; `key` as `IdClass::Session` for a hash- or
-/// session-keyed class (`Blob`/`Derived`/`DataParquet`/`SessionJson` — a
-/// sha256 hex digest and a session id are both "lowercase hex, even
-/// length, 16..=64 chars", the shape `IdClass::Session` checks), or
-/// `IdClass::Uuid` for `Workbook`/`Track`/`Profile`. Called before any
-/// peer-sourced identity is hashed into a local path (this task's own
-/// [`tmp_part_path`]) — belt-and-braces the same way `safe_join` already
-/// is; a peer manifest is untrusted input like any other.
-fn item_shape_is_valid(item: &SyncItem) -> bool {
-    if let Some(session_id) = &item.session_id {
-        if !is_valid_id(session_id, IdClass::Session) {
-            return false;
-        }
-    }
-    let key_class = match item.class {
-        SyncClass::Blob | SyncClass::Derived | SyncClass::DataParquet | SyncClass::SessionJson => IdClass::Session,
-        SyncClass::Workbook | SyncClass::Track | SyncClass::Profile => IdClass::Uuid,
-        SyncClass::Bike => return bikelog::is_valid_id(&item.key),
-    };
-    is_valid_id(&item.key, key_class)
-}
 
 /// Reads `response`'s full body, refusing (before any byte is handed back)
 /// a body whose `Content-Length` already exceeds `cap_bytes`, and aborting
@@ -393,6 +334,43 @@ fn phase_of(class: SyncClass) -> &'static str {
     }
 }
 
+/// Another device's sync server, and the token it knows this one by.
+struct Http {
+    client: reqwest::Client,
+    addr: SocketAddr,
+    token: String,
+}
+
+impl Http {
+    /// Refuses a peer that speaks another protocol version, before any request.
+    fn to(peer: &Peer, addr: SocketAddr) -> Result<Self, TransportError> {
+        if peer.protocol_version != PROTOCOL_VERSION {
+            return Err(sync_error(format!("peer {} speaks protocol {}, this build speaks {PROTOCOL_VERSION}", peer.peer_id, peer.protocol_version)));
+        }
+        Ok(Self { client: reqwest::Client::new(), addr, token: peer.token.clone() })
+    }
+
+    /// A request for `path` under `/idl1/v1/`.
+    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        self.client.request(method, format!("http://{}/idl1/v1/{path}", self.addr)).bearer_auth(&self.token)
+    }
+
+    /// `GET path` whose body is one JSON document.
+    async fn get_json<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
+        let what = format!("GET /{path}");
+        let response = self.request(reqwest::Method::GET, path).send().await.map_err(|e| sync_error(format!("{what} failed: {e}")))?;
+        let status = response.status();
+        if path == "library" && status == reqwest::StatusCode::SERVICE_UNAVAILABLE {
+            return Err(sync_error("the other device is still indexing its library"));
+        }
+        if !status.is_success() {
+            return Err(sync_error(format!("{what} returned status {status}")));
+        }
+        let bytes = bounded_bytes(response, MAX_DOCUMENT_BYTES, &what).await?;
+        serde_json::from_slice(&bytes).map_err(|e| sync_error(format!("{what} returned malformed JSON: {e}")))
+    }
+}
+
 /// Borrows the [`SyncItem`] out of any [`SyncAction`] variant (mirrors
 /// core's own private `diff::item_of` — not exported, so this module keeps
 /// its own copy).
@@ -429,23 +407,14 @@ pub async fn sync_with_peer(
     on_progress: &(dyn Fn(SyncProgress) + Send + Sync),
 ) -> Result<SyncRunResult, TransportError> {
     let started = std::time::Instant::now();
-    if peer.protocol_version != PROTOCOL_VERSION {
-        return Err(sync_error(format!(
-            "peer {} speaks protocol {}, this build speaks {PROTOCOL_VERSION}",
-            peer.peer_id, peer.protocol_version
-        )));
-    }
-
+    let http = Http::to(peer, addr)?;
     on_progress(SyncProgress { done: 0, total: None, phase: "manifest" });
-
-    let client = reqwest::Client::new();
-    let base_url = format!("http://{addr}/idl1/v1");
 
     // The local walk is file I/O: off the async workers, and overlapping the
     // peer's round trip instead of following it.
     let root = data_root.to_path_buf();
     let local_walk = tokio::task::spawn_blocking(move || build_manifest(&root, now_ms));
-    let remote_manifest = fetch_manifest(&client, &base_url, &peer.token).await?;
+    let remote_manifest: Manifest = http.get_json("manifest").await?;
     let (local_manifest, local_skipped) = local_walk
         .await
         .map_err(|e| sync_error(format!("building local manifest: {e}")))?
@@ -483,7 +452,7 @@ pub async fn sync_with_peer(
             for action in actions {
                 let base = done;
                 let on_bytes = |n: u64| on_progress(SyncProgress { done: (base + n).min(total), total: Some(total), phase });
-                let ok = run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &on_bytes)
+                let ok = run_one_action(&http, &peer.name, data_root, action, &remote_manifest, &local_manifest, &mut result, &mut sessions_touched, &on_bytes)
                     .await;
                 done += item_of(action).size_bytes;
                 on_progress(SyncProgress { done: done.min(total), total: Some(total), phase });
@@ -497,7 +466,7 @@ pub async fn sync_with_peer(
         let total = actions.len() as u64;
         on_progress(SyncProgress { done: 0, total: Some(total), phase });
         for (i, action) in actions.into_iter().enumerate() {
-            let ok = run_one_action(&client, &base_url, peer, data_root, action, &remote_manifest, &local_manifest, now_ms, &mut result, &mut sessions_touched, &|_| {})
+            let ok = run_one_action(&http, &peer.name, data_root, action, &remote_manifest, &local_manifest, &mut result, &mut sessions_touched, &|_| {})
                 .await;
             on_progress(SyncProgress { done: (i + 1) as u64, total: Some(total), phase });
             if let Some(why) = watch.after_item(ok, &peer.name).await {
@@ -523,68 +492,15 @@ pub async fn sync_with_peer(
     Ok(result)
 }
 
-/// `GET /idl1/v1/library` (library tiers spec 4a): the peer's session and
-/// workbook summary, for browsing what it holds. The body is held to the
-/// same [`MAX_DOCUMENT_BODY_BYTES`] cap as the manifest. A `503` is the peer
-/// still indexing its library, reported as such; any other non-success
-/// status, an over-cap body or malformed JSON is a typed [`TransportError`].
+/// The peer's session and workbook summary, for browsing what it holds.
 pub async fn fetch_library(addr: SocketAddr, peer: &Peer) -> Result<LibrarySummary, TransportError> {
-    if peer.protocol_version != PROTOCOL_VERSION {
-        return Err(sync_error(format!(
-            "peer {} speaks protocol {}, this build speaks {PROTOCOL_VERSION}",
-            peer.peer_id, peer.protocol_version
-        )));
-    }
-    let client = reqwest::Client::new();
-    let response = client
-        .get(format!("http://{addr}/idl1/v1/library"))
-        .bearer_auth(&peer.token)
-        .send()
-        .await
-        .map_err(|e| sync_error(format!("GET /library failed: {e}")))?;
-    let status = response.status();
-    if status == reqwest::StatusCode::SERVICE_UNAVAILABLE {
-        return Err(sync_error("the other device is still indexing its library"));
-    }
-    if !status.is_success() {
-        return Err(sync_error(format!("GET /library returned status {status}")));
-    }
-    let bytes = bounded_bytes(response, MAX_DOCUMENT_BODY_BYTES, "GET /library").await?;
-    serde_json::from_slice::<LibrarySummary>(&bytes).map_err(|e| sync_error(format!("GET /library returned malformed JSON: {e}")))
+    Http::to(peer, addr)?.get_json("library").await
 }
 
-/// `GET /idl1/v1/manifest` against `peer` at `addr`, without planning or moving
-/// anything: how a browse compares the peer's content hashes with this
-/// device's own. Same caps and errors as the fetch inside [`sync_with_peer`].
+/// The peer's manifest, without planning or moving anything: how a browse
+/// compares the peer's files with this device's own.
 pub async fn fetch_peer_manifest(addr: SocketAddr, peer: &Peer) -> Result<Manifest, TransportError> {
-    if peer.protocol_version != PROTOCOL_VERSION {
-        return Err(sync_error(format!(
-            "peer {} speaks protocol {}, this build speaks {PROTOCOL_VERSION}",
-            peer.peer_id, peer.protocol_version
-        )));
-    }
-    fetch_manifest(&reqwest::Client::new(), &format!("http://{addr}/idl1/v1"), &peer.token).await
-}
-
-/// `GET /idl1/v1/manifest` (PLAN §3). A non-success status (wrong token,
-/// peer down), an over-cap body (R102: capped at [`MAX_DOCUMENT_BODY_BYTES`],
-/// the same document tier `server.rs` holds `session.json`/workbook/track/
-/// profile `PUT`s to), or malformed JSON is a typed [`TransportError`] —
-/// this is one of the two failures that aborts the whole run (see
-/// [`sync_with_peer`]'s doc comment).
-async fn fetch_manifest(client: &reqwest::Client, base_url: &str, token: &str) -> Result<Manifest, TransportError> {
-    let response = client
-        .get(format!("{base_url}/manifest"))
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|e| sync_error(format!("GET /manifest failed: {e}")))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(sync_error(format!("GET /manifest returned status {status}")));
-    }
-    let bytes = bounded_bytes(response, MAX_DOCUMENT_BODY_BYTES, "GET /manifest").await?;
-    serde_json::from_slice::<Manifest>(&bytes).map_err(|e| sync_error(format!("GET /manifest returned malformed JSON: {e}")))
+    Http::to(peer, addr)?.get_json("manifest").await
 }
 
 /// `POST /idl1/v1/pair` (PLAN §3) — the *initiating* side of pairing:
@@ -618,7 +534,7 @@ pub async fn pair_with_peer(addr: SocketAddr, request: &PairRequest) -> Result<P
         let body = response.text().await.unwrap_or_default();
         return Err(sync_error(format!("POST /pair returned status {status}: {body}")));
     }
-    let bytes = bounded_bytes(response, MAX_DOCUMENT_BODY_BYTES, "POST /pair").await?;
+    let bytes = bounded_bytes(response, MAX_DOCUMENT_BYTES, "POST /pair").await?;
     serde_json::from_slice::<PairResponse>(&bytes).map_err(|e| sync_error(format!("POST /pair returned malformed JSON: {e}")))
 }
 
@@ -628,14 +544,12 @@ pub async fn pair_with_peer(addr: SocketAddr, request: &PairRequest) -> Result<P
 /// comment describes.
 #[allow(clippy::too_many_arguments)]
 async fn run_one_action(
-    client: &reqwest::Client,
-    base_url: &str,
-    peer: &Peer,
+    http: &Http,
+    peer_name: &str,
     data_root: &Path,
     action: &SyncAction,
     remote_manifest: &Manifest,
     local_manifest: &Manifest,
-    now_ms: i64,
     result: &mut SyncRunResult,
     sessions_touched: &mut BTreeSet<String>,
     on_bytes: &(dyn Fn(u64) + Send + Sync),
@@ -643,9 +557,9 @@ async fn run_one_action(
     let item = item_of(action);
     let outcome = match action {
         SyncAction::Pull(_) | SyncAction::PullForMerge(_) => {
-            pull_and_install(client, base_url, peer, data_root, item, remote_manifest, now_ms, on_bytes).await.map(|o| (true, Some(o)))
+            pull_and_install(http, peer_name, data_root, item, remote_manifest, on_bytes).await.map(|o| (true, Some(o)))
         }
-        SyncAction::Push(_) => match push_item(client, base_url, peer, data_root, item, local_manifest).await {
+        SyncAction::Push(_) => match push_item(http, data_root, item, local_manifest).await {
             Ok(PushOutcome::Sent) => Ok((false, None)),
             Ok(PushOutcome::SkippedVideo) => {
                 result.videos_skipped += 1;
@@ -708,27 +622,6 @@ fn tally_success(item: &SyncItem, is_pull: bool, install_outcome: Option<Install
     }
 }
 
-/// Builds the request path for `item` under `base_url` (PLAN §3's route
-/// table). `Err` only for a session-scoped class whose `item.session_id` is
-/// unexpectedly absent — a [`plan_sync`] invariant this function does not
-/// re-derive, just refuses to silently ignore.
-fn item_url(base_url: &str, item: &SyncItem) -> Result<String, TransportError> {
-    Ok(match item.class {
-        SyncClass::Blob => format!("{base_url}/blob/{}", item.key),
-        SyncClass::Derived => format!("{base_url}/session/{}/derived/{}.parquet", session_id_of(item)?, item.key),
-        SyncClass::DataParquet => format!("{base_url}/session/{}/data.parquet", session_id_of(item)?),
-        SyncClass::SessionJson => format!("{base_url}/session/{}/session.json", session_id_of(item)?),
-        SyncClass::Workbook => format!("{base_url}/workbook/{}", item.key),
-        SyncClass::Track => format!("{base_url}/track/{}", item.key),
-        SyncClass::Profile => format!("{base_url}/profile/{}", item.key),
-        SyncClass::Bike => format!("{base_url}/bike/{}", item.key),
-    })
-}
-
-fn session_id_of(item: &SyncItem) -> Result<&str, TransportError> {
-    item.session_id.as_deref().ok_or_else(|| sync_error(format!("{:?} item {} has no session_id", item.class, item.key)))
-}
-
 /// Deterministic `tmp/<digest>.part` path for `item` — the same logical
 /// item always names the same partial file, run to run, so a `.part` left
 /// behind by an interrupted pull is found and resumed rather than starting
@@ -744,69 +637,22 @@ fn tmp_part_path(data_root: &Path, item: &SyncItem) -> PathBuf {
     data_root.join("tmp").join(format!("{digest}.part"))
 }
 
-/// Streams `item`'s bytes from the peer into its `tmp/<digest>.part` file,
-/// resuming from the file's current length if it already exists, and
-/// returns the assembled whole-file bytes once the stream completes. Never
-/// installs — the caller does that, with `bytes` verified there (core's
-/// `install`, this task's brief: "do not duplicate it").
+/// Streams `item` from the peer into its `tmp/<digest>.part`, whose path it
+/// returns once complete, resuming from whatever is already there. `on_bytes`
+/// is told the file's length, bytes, at most every 100 ms and once at the end.
 ///
-/// Resume: a `206` whose `Content-Range` start matches what was asked for
-/// is appended to the existing `.part` file — the file on disk is never
-/// truncated or rewritten from byte 0 in this path, so a bad chunk mid-
-/// stream (a dropped connection) leaves the `.part` file exactly as long as
-/// it was before this call, ready to resume again. A `200` (the server
-/// ignored `Range`, or none was sent because no `.part` existed) always
-/// starts the file fresh. A `416` (R102: the peer's content is now shorter
-/// than the local partial — the range this call asked for no longer
-/// exists) or a `206` whose start does not match what was asked — either
-/// way the existing `.part` can never validly resume — deletes the stale
-/// `.part` before returning `Err`, so the next run starts the item over
-/// from byte 0 instead of requesting the same doomed range forever.
-///
-/// The response body itself is bounded by `item.class`'s [`body_cap`]
-/// (R102, the reverse of `server.rs`'s per-route `PUT` cap): a
-/// `Content-Length` over the cap is refused before any byte is written,
-/// and the running total is checked every chunk in case the peer omits
-/// `Content-Length` or lies about it — an over-cap transfer deletes the
-/// `.part` it was writing to and returns `Err` rather than leaving a
-/// cap-sized (or larger) unusable partial on disk.
-async fn download_item(client: &reqwest::Client, base_url: &str, token: &str, data_root: &Path, item: &SyncItem) -> Result<Vec<u8>, TransportError> {
-    download_item_with_cap(client, base_url, token, data_root, item, body_cap(item.class)).await
-}
-
-/// [`download_item`]'s body, with `cap` taken as a parameter instead of
-/// derived from `item.class` — production always calls it through
-/// `download_item` with the real [`MAX_DOCUMENT_BODY_BYTES`]/
-/// [`MAX_RAW_FILE_BODY_BYTES`] cap; this seam exists only so a test can
-/// exercise the cap-refusal paths with a small `cap` instead of allocating
-/// hundreds of MiB (R178).
-async fn download_item_with_cap(client: &reqwest::Client, base_url: &str, token: &str, data_root: &Path, item: &SyncItem, cap: u64) -> Result<Vec<u8>, TransportError> {
-    let tmp_path = download_to_part(client, base_url, token, data_root, item, cap, &|_| {}).await?;
-    tokio::fs::read(&tmp_path).await.map_err(|e| sync_error(format!("reading back {}: {e}", tmp_path.display())))
-}
-
-/// [`download_item_with_cap`]'s streaming half: everything up to a complete
-/// `tmp/<digest>.part` on disk, whose path it returns, without reading the
-/// file back (lead ruling E1: a video blob is installed from the file,
-/// never from memory). `on_bytes` is told the `.part`'s length, bytes,
-/// at most every 100 ms while streaming and once more at the end.
-async fn download_to_part(
-    client: &reqwest::Client,
-    base_url: &str,
-    token: &str,
-    data_root: &Path,
-    item: &SyncItem,
-    cap: u64,
-    on_bytes: &(dyn Fn(u64) + Send + Sync),
-) -> Result<PathBuf, TransportError> {
-    let url = item_url(base_url, item)?;
+/// A broken stream leaves the `.part` as a valid prefix to resume from. It is
+/// deleted when it can never be resumed: the peer's file is now shorter
+/// (`416`), it answered from another offset, or the body passed `cap` bytes.
+async fn download_to_part(http: &Http, data_root: &Path, item: &SyncItem, cap: u64, on_bytes: &(dyn Fn(u64) + Send + Sync)) -> Result<PathBuf, TransportError> {
+    let url = items::url_path(item);
     let tmp_path = tmp_part_path(data_root, item);
-    let tmp_dir = tmp_path.parent().expect("tmp_part_path always has a tmp/ parent");
-    tokio::fs::create_dir_all(tmp_dir).await.map_err(|e| sync_error(format!("creating {}: {e}", tmp_dir.display())))?;
+    let tmp_dir = data_root.join("tmp");
+    tokio::fs::create_dir_all(&tmp_dir).await.map_err(|e| sync_error(format!("creating {}: {e}", tmp_dir.display())))?;
 
     let existing_len = tokio::fs::metadata(&tmp_path).await.map(|m| m.len()).unwrap_or(0);
 
-    let mut request = client.get(&url).bearer_auth(token);
+    let mut request = http.request(reqwest::Method::GET, &url);
     if existing_len > 0 {
         request = request.header(reqwest::header::RANGE, range_header(existing_len));
     }
@@ -892,215 +738,90 @@ async fn download_to_part(
     Ok(tmp_path)
 }
 
-/// The manifest-sourced detail `item.class` needs beyond its bare identity
-/// (`apply::InstallContext`'s own doc comment) — read from `remote_manifest`,
-/// the same document [`plan_sync`] already consulted to plan this pull.
-fn build_install_context(item: &SyncItem, remote_manifest: &Manifest) -> Result<InstallContext, TransportError> {
-    match item.class {
-        SyncClass::DataParquet => {
-            let session_id = session_id_of(item)?;
-            let entry = remote_manifest
-                .sessions
-                .iter()
-                .find(|s| s.session_id == session_id)
-                .and_then(|s| s.data_parquet.as_ref())
-                .ok_or_else(|| sync_error(format!("remote manifest has no data.parquet entry for session {session_id}")))?;
-            Ok(InstallContext { claimed_data_parquet_versions: Some((entry.importer_version.clone(), entry.seam_correction_version.clone())), ..Default::default() })
-        }
-        SyncClass::SessionJson => {
-            let session_id = session_id_of(item)?;
-            let entry = remote_manifest
-                .sessions
-                .iter()
-                .find(|s| s.session_id == session_id)
-                .and_then(|s| s.session_json.as_ref())
-                .ok_or_else(|| sync_error(format!("remote manifest has no session.json entry for session {session_id}")))?;
-            Ok(InstallContext { peer_session_json_updated_at_ms: Some(entry.updated_at_ms), ..Default::default() })
-        }
-        SyncClass::Workbook => {
-            let entry = remote_manifest
-                .workbooks
-                .iter()
-                .find(|w| w.workbook_id == item.key)
-                .ok_or_else(|| sync_error(format!("remote manifest has no workbook entry for {}", item.key)))?;
-            Ok(InstallContext { peer_workbook_file_name: Some(entry.file_name.clone()), ..Default::default() })
-        }
-        SyncClass::Blob | SyncClass::Derived | SyncClass::Track | SyncClass::Profile | SyncClass::Bike => Ok(InstallContext::default()),
-    }
+/// The `(importer_version, seam_correction_version)` of a session's
+/// `data.parquet`, per the manifest of the side that holds it.
+fn data_parquet_versions(manifest: &Manifest, session_id: &str) -> Option<(String, String)> {
+    let entry = manifest.sessions.iter().find(|s| s.session_id == session_id)?.data_parquet.as_ref()?;
+    Some((entry.importer_version.clone(), entry.seam_correction_version.clone()))
 }
 
-/// Downloads `item` (resumably, see [`download_item`]), hands the assembled
-/// bytes to core's `install` — which verifies them, merges where the class
-/// calls for it, and writes (this task's brief: "do not duplicate it").
-///
-/// `.part` lifecycle (R102 ruling): a failure while bytes are still
-/// incomplete — the network call itself, a stale/mismatched resume
-/// ([`download_item`]'s own `Err`s, which already discard a `.part` they
-/// know is unrecoverable) — leaves whatever `.part` state `download_item`
-/// left behind, so a later run can resume it (the whole point of resume).
-/// Once `download_item` returns bytes, they are complete; any failure past
-/// that point — a manifest that no longer has the entry
-/// ([`build_install_context`]), or `install`'s own hash/parse/version
-/// check rejecting the assembled bytes — deletes the `.part` before
-/// returning, so a poisoned or mismatched prefix is never resumed against
-/// again: the next run restarts the item from byte 0.
+/// What `install` needs to know about `item` beyond its identity, from the
+/// manifest the pull was planned with.
+fn build_install_context(item: &SyncItem, remote: &Manifest) -> Result<InstallContext, TransportError> {
+    let missing = || sync_error(format!("remote manifest has no entry for {:?} {}", item.class, item.key));
+    let mut ctx = InstallContext::default();
+    match item.class {
+        SyncClass::DataParquet => ctx.claimed_data_parquet_versions = Some(data_parquet_versions(remote, &item.key).ok_or_else(missing)?),
+        SyncClass::SessionJson => {
+            let entry = remote.sessions.iter().find(|s| s.session_id == item.key).and_then(|s| s.session_json.as_ref());
+            ctx.peer_session_json_updated_at_ms = Some(entry.ok_or_else(missing)?.updated_at_ms);
+        }
+        SyncClass::Workbook => {
+            let entry = remote.workbooks.iter().find(|w| w.workbook_id == item.key);
+            ctx.peer_workbook_file_name = Some(entry.ok_or_else(missing)?.file_name.clone());
+        }
+        SyncClass::Blob | SyncClass::Derived | SyncClass::Track | SyncClass::Profile | SyncClass::Bike => {}
+    }
+    Ok(ctx)
+}
+
+/// Downloads `item` and installs it. The `.part` survives only an unfinished
+/// download: once complete it is installed or it is wrong, and a wrong one
+/// must not be resumed.
 async fn pull_and_install(
-    client: &reqwest::Client,
-    base_url: &str,
-    peer: &Peer,
+    http: &Http,
+    peer_name: &str,
     data_root: &Path,
     item: &SyncItem,
     remote_manifest: &Manifest,
-    now_ms: i64,
     on_bytes: &(dyn Fn(u64) + Send + Sync),
 ) -> Result<InstallOutcome, TransportError> {
-    if !item_shape_is_valid(item) {
-        return Err(sync_error(format!("{:?} item has a malformed session_id/key shape: session_id={:?} key={}", item.class, item.session_id, item.key)));
+    if !items::is_well_formed(item) {
+        return Err(sync_error(format!("{:?} item has malformed ids: session_id={:?} key={}", item.class, item.session_id, item.key)));
     }
-    if item.class == SyncClass::Blob {
-        // Lead ruling E1: a blob streams to its `.part`, is hashed from the
-        // file and renamed into place; it is never held in memory. A video
-        // has no size cap; a raw log keeps its class's.
-        let cap = if is_video_blob(remote_manifest, &item.key) { u64::MAX } else { body_cap(item.class) };
-        let part = download_to_part(client, base_url, &peer.token, data_root, item, cap, on_bytes).await?;
-        let (root, key, file) = (data_root.to_path_buf(), item.key.clone(), part.clone());
-        let install_result = match tokio::task::spawn_blocking(move || install_blob_file(&root, &key, &file)).await {
-            Ok(r) => r.map_err(|e| sync_error(format!("install Blob {}: {e}", item.key))),
-            Err(e) => Err(sync_error(format!("install Blob {}: {e}", item.key))),
-        };
-        // Complete either way: renamed into `blobs/`, or refused (R102).
-        let _ = tokio::fs::remove_file(&part).await;
-        return install_result;
-    }
-    if item.class == SyncClass::DataParquet {
-        // Streamed like a blob: a long ride's is far too large to assemble in
-        // a phone's memory.
-        let part = download_to_part(client, base_url, &peer.token, data_root, item, body_cap(item.class), on_bytes).await?;
-        let install_result = match (build_install_context(item, remote_manifest), session_id_of(item)) {
-            (Ok(ctx), Ok(session_id)) => {
-                let (root, id, file) = (data_root.to_path_buf(), session_id.to_string(), part.clone());
-                match tokio::task::spawn_blocking(move || install_data_parquet_file(&root, &id, &file, &ctx)).await {
-                    Ok(r) => r.map_err(|e| sync_error(format!("install DataParquet {}: {e}", item.key))),
-                    Err(e) => Err(sync_error(format!("install DataParquet {}: {e}", item.key))),
-                }
-            }
-            (Err(e), _) | (_, Err(e)) => Err(e),
-        };
-        // Complete either way: renamed into place, or refused (R102).
-        let _ = tokio::fs::remove_file(&part).await;
-        return install_result;
-    }
-    let bytes = download_item(client, base_url, &peer.token, data_root, item).await?;
-
-    let install_result = build_install_context(item, remote_manifest)
-        .and_then(|ctx| install(data_root, item, &bytes, &peer.name, now_ms, &ctx).map_err(|e| sync_error(format!("install {:?} {}: {e}", item.class, item.key))));
-
-    // The bytes are complete regardless of outcome from here on — discard
-    // the `.part` either way (R102).
-    let tmp_path = tmp_part_path(data_root, item);
-    let _ = tokio::fs::remove_file(&tmp_path).await;
-
-    install_result
-}
-
-/// Reads `item`'s bytes from wherever it lives locally, resolving a
-/// workbook's `file_name` from `local_manifest` (the id is the identity,
-/// C4 §6 — the on-disk file name is manifest-sourced detail, same pattern
-/// as `server.rs`'s `resolve_workbook_file_name`). Every path is built
-/// through [`safe_join`] (R100 belt-and-braces), even though every
-/// component here comes from this machine's own trusted manifest walk, not
-/// from the peer.
-fn read_local_item_bytes(data_root: &Path, item: &SyncItem, local_manifest: &Manifest) -> Result<Vec<u8>, TransportError> {
-    let path = match item.class {
-        SyncClass::Blob => blob_path(data_root, &item.key),
-        SyncClass::Derived => {
-            let session_id = session_id_of(item)?;
-            safe_join(data_root, &["sessions", session_id, "derived", &format!("{}.parquet", item.key)])
-                .ok_or_else(|| sync_error("derived path would land outside data_root"))?
-        }
-        SyncClass::DataParquet => {
-            let session_id = session_id_of(item)?;
-            safe_join(data_root, &["sessions", session_id, "data.parquet"]).ok_or_else(|| sync_error("data.parquet path would land outside data_root"))?
-        }
-        SyncClass::SessionJson => {
-            let session_id = session_id_of(item)?;
-            safe_join(data_root, &["sessions", session_id, "session.json"]).ok_or_else(|| sync_error("session.json path would land outside data_root"))?
-        }
-        SyncClass::Workbook => {
-            let file_name = local_manifest
-                .workbooks
-                .iter()
-                .find(|w| w.workbook_id == item.key)
-                .map(|w| w.file_name.clone())
-                .ok_or_else(|| sync_error(format!("local manifest has no workbook entry for {}", item.key)))?;
-            safe_join(data_root, &["workbooks", &format!("{file_name}.idl1wb")]).ok_or_else(|| sync_error("workbook path would land outside data_root"))?
-        }
-        SyncClass::Track => {
-            let current = safe_join(data_root, &["tracks", &format!("{}.{}", item.key, idl_rs::track_artifact::path::TRACK_EXT)])
-                .ok_or_else(|| sync_error("track path would land outside data_root"))?;
-            if current.is_file() { current } else { current.with_extension(idl_rs::track_artifact::path::LEGACY_TRACK_EXT) }
-        }
-        SyncClass::Profile => {
-            safe_join(data_root, &["profiles", &format!("{}.idl0p", item.key)]).ok_or_else(|| sync_error("profile path would land outside data_root"))?
-        }
-        SyncClass::Bike => {
-            safe_join(data_root, &["bikes", &format!("{}.json", item.key)]).ok_or_else(|| sync_error("bike path would land outside data_root"))?
-        }
-    };
-    std::fs::read(&path).map_err(|e| sync_error(format!("reading local {:?} {}: {e}", item.class, item.key)))
-}
-
-/// `PUT`s `item`'s local bytes to the peer. A `200` — whether or not the
-/// peer actually wrote anything (its `install` may find the bytes already
-/// present) — counts as success (this task's brief: "a `200` reporting no
-/// write still counts as success, not a transfer" — that distinction lives
-/// in the peer's own `InstallOutcome`, which this response never carries).
-/// A blob answered `409 {"skipped": "video"}` is a peer that does not hold
-/// video (C4 §6): [`PushOutcome::SkippedVideo`], not a failure.
-async fn push_item(client: &reqwest::Client, base_url: &str, peer: &Peer, data_root: &Path, item: &SyncItem, local_manifest: &Manifest) -> Result<PushOutcome, TransportError> {
-    let body = if item.class == SyncClass::Blob {
-        // Lead ruling E1: a blob is streamed from disk, never read whole.
-        let path = blob_path(data_root, &item.key);
-        let file = tokio::fs::File::open(&path).await.map_err(|e| sync_error(format!("opening local blob {}: {e}", item.key)))?;
-        reqwest::Body::wrap_stream(file_chunks(file))
-    } else {
-        reqwest::Body::from(read_local_item_bytes(data_root, item, local_manifest)?)
-    };
-    let url = item_url(base_url, item)?;
-    let response = client.put(&url).bearer_auth(&peer.token).body(body).send().await.map_err(|e| sync_error(format!("PUT {url} failed: {e}")))?;
-    let status = response.status();
-    if status == reqwest::StatusCode::CONFLICT && item.class == SyncClass::Blob {
-        let body = bounded_bytes(response, MAX_DOCUMENT_BODY_BYTES, "PUT blob 409").await?;
-        if is_skipped_video_body(&body) {
-            return Ok(PushOutcome::SkippedVideo);
-        }
-        return Err(sync_error(format!("PUT {url} returned status {status}")));
-    }
-    if !status.is_success() {
-        return Err(sync_error(format!("PUT {url} returned status {status}")));
-    }
-    Ok(PushOutcome::Sent)
-}
-
-/// Bytes read per chunk when streaming a file onto the wire.
-const STREAM_CHUNK_BYTES: usize = 256 * 1024;
-
-/// A file as a stream of chunks of at most [`STREAM_CHUNK_BYTES`], for a
-/// request or response body that must not hold the file in memory.
-pub(crate) fn file_chunks(file: tokio::fs::File) -> impl futures::Stream<Item = std::io::Result<Vec<u8>>> + Send + 'static {
-    use tokio::io::AsyncReadExt;
-    futures::stream::unfold(Some(file), |state| async move {
-        let mut file = state?;
-        let mut buf = vec![0u8; STREAM_CHUNK_BYTES];
-        match file.read(&mut buf).await {
-            Ok(0) => None,
-            Ok(n) => {
-                buf.truncate(n);
-                Some((Ok(buf), Some(file)))
-            }
-            Err(e) => Some((Err(e), None)),
-        }
+    let ctx = build_install_context(item, remote_manifest)?;
+    let video = item.class == SyncClass::Blob && is_video_blob(remote_manifest, &item.key);
+    let cap = if video { u64::MAX } else { items::max_bytes(item.class) };
+    let part = download_to_part(http, data_root, item, cap, on_bytes).await?;
+    let (root, name, received) = (data_root.to_path_buf(), peer_name.to_string(), item.clone());
+    tokio::task::spawn_blocking(move || {
+        let installed = install(&root, &received, &part, &name, &ctx);
+        let _ = std::fs::remove_file(&part);
+        installed
     })
+    .await
+    .map_err(|e| e.to_string())
+    .and_then(|r| r.map_err(|e| e.to_string()))
+    .map_err(|e| sync_error(format!("install {:?} {}: {e}", item.class, item.key)))
+}
+
+/// `PUT`s this device's copy of `item`, streamed from disk. A `200` is success
+/// whether or not the peer needed the bytes; a refusal carries its reason.
+async fn push_item(http: &Http, data_root: &Path, item: &SyncItem, local_manifest: &Manifest) -> Result<PushOutcome, TransportError> {
+    let what = format!("PUT /{}", items::url_path(item));
+    let (root, wanted) = (data_root.to_path_buf(), item.clone());
+    let path = tokio::task::spawn_blocking(move || items::local_path(&root, &wanted)).await.ok().flatten();
+    let path = path.ok_or_else(|| sync_error(format!("{what}: this device has no such file")))?;
+    let unreadable = |e: std::io::Error| sync_error(format!("{what}: reading {}: {e}", path.display()));
+    let file = tokio::fs::File::open(&path).await.map_err(unreadable)?;
+    let len = file.metadata().await.map_err(unreadable)?.len();
+
+    let mut request = http.request(reqwest::Method::PUT, &items::url_path(item)).header(reqwest::header::CONTENT_LENGTH, len);
+    if item.class == SyncClass::DataParquet {
+        if let Some((importer, seam)) = data_parquet_versions(local_manifest, &item.key) {
+            request = request.header(IMPORTER_VERSION_HEADER, importer).header(SEAM_VERSION_HEADER, seam);
+        }
+    }
+    let response = request.body(reqwest::Body::wrap_stream(chunks(file))).send().await.map_err(|e| sync_error(format!("{what} failed: {e}")))?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(PushOutcome::Sent);
+    }
+    let body = bounded_bytes(response, MAX_DOCUMENT_BYTES, &what).await.unwrap_or_default();
+    if status == reqwest::StatusCode::CONFLICT && item.class == SyncClass::Blob && is_skipped_video_body(&body) {
+        return Ok(PushOutcome::SkippedVideo);
+    }
+    Err(sync_error(format!("{what} returned status {status}: {}", String::from_utf8_lossy(&body))))
 }
 
 /// `true` for C4 §6's `{"skipped": "video"}` answer body.
@@ -1111,6 +832,7 @@ fn is_skipped_video_body(body: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use idl_library::blob::blob_path;
     use crate::sync::pairing::PairingState;
     use crate::sync::server::{SyncServer, SyncServerConfig};
     use idl_rs::store::atomic::sha256_hex as digest;
@@ -1310,18 +1032,6 @@ mod tests {
         // Assert
         assert_eq!(result.sessions_updated, 1);
         assert_eq!(result.sessions_touched, vec!["session-a".to_string()]);
-    }
-
-    #[test]
-    fn body_cap_a_729_mb_data_parquet_and_a_raw_log_that_size_fit() {
-        // Arrange — the ride of 2026-12-13, refused by the old 512 MiB cap.
-        let ride_bytes = 729_366_780;
-
-        // Act
-        let caps = (body_cap(SyncClass::DataParquet), body_cap(SyncClass::Blob));
-
-        // Assert
-        assert!(caps.0 > ride_bytes && caps.1 > ride_bytes, "{caps:?}");
     }
 
     #[tokio::test]
@@ -1993,28 +1703,27 @@ mod tests {
     }
 
     /// R102 finding 1, document tier: `Track` is a small-document class
-    /// (`server.rs`'s `MAX_DOCUMENT_BODY_BYTES`). Calls `download_item`
+    /// (`server.rs`'s `MAX_DOCUMENT_BYTES`). Calls `download_item`
     /// directly (no `plan_sync` involved) so the oversized response is
     /// requested deliberately rather than relying on a manifest walk to
     /// surface it. R178: `bounded_bytes`/`download_item` refuse on an
     /// advertised `Content-Length` alone, before a single byte is read — so
     /// the peer here is a raw one-shot server that *claims*
-    /// `MAX_DOCUMENT_BODY_BYTES + 1` and sends a handful of bytes, never a
+    /// `MAX_DOCUMENT_BYTES + 1` and sends a handful of bytes, never a
     /// real 16 MiB+ allocation.
     #[tokio::test]
-    async fn download_item_a_document_tier_response_over_the_cap_is_refused_and_nothing_is_written() {
+    async fn download_to_part_a_document_tier_response_over_the_cap_is_refused_and_nothing_is_written() {
         // Arrange
         let local_root = temp_data_root();
         let track_id = "9f3c1e2d-4b6a-4f1c-9c3d-2a7e8f9b0c1d";
-        let claimed_len = MAX_DOCUMENT_BODY_BYTES + 1;
+        let claimed_len = MAX_DOCUMENT_BYTES + 1;
         let raw_response = format!("HTTP/1.1 200 OK\r\nContent-Length: {claimed_len}\r\nConnection: close\r\n\r\nnope").into_bytes();
         let addr = spawn_raw_response_server(raw_response).await;
-        let base_url = format!("http://{addr}/idl1/v1");
         let item = SyncItem { class: SyncClass::Track, key: track_id.to_string(), session_id: None, size_bytes: claimed_len };
-        let client = reqwest::Client::new();
+        let http = Http::to(&test_peer("tok-1"), addr).unwrap();
 
         // Act
-        let err = download_item(&client, &base_url, "tok-1", &local_root, &item).await.unwrap_err();
+        let err = download_to_part(&http, &local_root, &item, items::max_bytes(item.class), &|_| {}).await.unwrap_err();
 
         // Assert
         assert_eq!(err.kind, TransportErrorKind::Sync);
@@ -2025,23 +1734,22 @@ mod tests {
     }
 
     /// R102 finding 1, session-file tier: `Blob` and `DataParquet` are held
-    /// to [`MAX_SESSION_FILE_BYTES`]. R178: see the document-tier test above for
+    /// to [`items::MAX_RIDE_FILE_BYTES`]. R178: see the document-tier test above for
     /// why this is a raw claimed-`Content-Length` response rather than a
     /// real 2 GiB+ file.
     #[tokio::test]
-    async fn download_item_a_session_file_response_over_the_cap_is_refused_and_nothing_is_written() {
+    async fn download_to_part_a_session_file_response_over_the_cap_is_refused_and_nothing_is_written() {
         // Arrange
         let local_root = temp_data_root();
         let placeholder_digest = "a".repeat(64);
-        let claimed_len = MAX_SESSION_FILE_BYTES + 1;
+        let claimed_len = items::MAX_RIDE_FILE_BYTES + 1;
         let raw_response = format!("HTTP/1.1 200 OK\r\nContent-Length: {claimed_len}\r\nConnection: close\r\n\r\nnope").into_bytes();
         let addr = spawn_raw_response_server(raw_response).await;
-        let base_url = format!("http://{addr}/idl1/v1");
         let item = SyncItem { class: SyncClass::Blob, key: placeholder_digest.clone(), session_id: None, size_bytes: claimed_len };
-        let client = reqwest::Client::new();
+        let http = Http::to(&test_peer("tok-1"), addr).unwrap();
 
         // Act
-        let err = download_item(&client, &base_url, "tok-1", &local_root, &item).await.unwrap_err();
+        let err = download_to_part(&http, &local_root, &item, items::max_bytes(item.class), &|_| {}).await.unwrap_err();
 
         // Assert
         assert_eq!(err.kind, TransportErrorKind::Sync);
@@ -2059,7 +1767,7 @@ mod tests {
     /// cap (R178's suggested seam) rather than a real document/raw-file
     /// cap, so the over-cap body here is a few KiB, not hundreds of MiB.
     #[tokio::test]
-    async fn download_item_with_cap_a_chunked_response_with_no_content_length_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
+    async fn download_to_part_a_chunked_response_with_no_content_length_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
         // Arrange
         let local_root = temp_data_root();
         let track_id = "9f3c1e2d-4b6a-4f1c-9c3d-2a7e8f9b0c1d";
@@ -2073,12 +1781,11 @@ mod tests {
         }
         raw_response.extend_from_slice(b"0\r\n\r\n");
         let addr = spawn_raw_response_server(raw_response).await;
-        let base_url = format!("http://{addr}/idl1/v1");
         let item = SyncItem { class: SyncClass::Track, key: track_id.to_string(), session_id: None, size_bytes: 0 };
-        let client = reqwest::Client::new();
+        let http = Http::to(&test_peer("tok-1"), addr).unwrap();
 
         // Act
-        let err = download_item_with_cap(&client, &base_url, "tok-1", &local_root, &item, cap).await.unwrap_err();
+        let err = download_to_part(&http, &local_root, &item, cap, &|_| {}).await.unwrap_err();
 
         // Assert
         assert_eq!(err.kind, TransportErrorKind::Sync);
@@ -2093,7 +1800,7 @@ mod tests {
     /// mid-stream check is exercised regardless of which cap tier the item
     /// nominally belongs to (the cap value itself is what's under test).
     #[tokio::test]
-    async fn download_item_with_cap_a_blob_class_chunked_response_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
+    async fn download_to_part_a_blob_class_chunked_response_that_exceeds_a_small_cap_mid_stream_is_refused_and_the_part_is_removed() {
         // Arrange
         let local_root = temp_data_root();
         let placeholder_digest = "b".repeat(64);
@@ -2107,12 +1814,11 @@ mod tests {
         }
         raw_response.extend_from_slice(b"0\r\n\r\n");
         let addr = spawn_raw_response_server(raw_response).await;
-        let base_url = format!("http://{addr}/idl1/v1");
         let item = SyncItem { class: SyncClass::Blob, key: placeholder_digest, session_id: None, size_bytes: 0 };
-        let client = reqwest::Client::new();
+        let http = Http::to(&test_peer("tok-1"), addr).unwrap();
 
         // Act
-        let err = download_item_with_cap(&client, &base_url, "tok-1", &local_root, &item, cap).await.unwrap_err();
+        let err = download_to_part(&http, &local_root, &item, cap, &|_| {}).await.unwrap_err();
 
         // Assert
         assert_eq!(err.kind, TransportErrorKind::Sync);
@@ -2120,41 +1826,5 @@ mod tests {
         assert!(!tmp_part_path(&local_root, &item).exists());
 
         let _ = std::fs::remove_dir_all(&local_root);
-    }
-
-    /// R102 Minor: a peer-supplied `session_id` containing a colon could
-    /// otherwise collide with a different item's identity in
-    /// `tmp_part_path`'s colon-joined digest input — `item_shape_is_valid`
-    /// is the guard `pull_and_install` checks before ever calling
-    /// `tmp_part_path` on a peer-sourced item.
-    #[test]
-    fn item_shape_is_valid_a_session_id_containing_a_colon_is_rejected() {
-        // Arrange
-        let item = SyncItem { class: SyncClass::Derived, key: "a".repeat(64), session_id: Some("s1:h".to_string()), size_bytes: 0 };
-
-        // Act
-        let valid = item_shape_is_valid(&item);
-
-        // Assert
-        assert!(!valid);
-    }
-
-    #[test]
-    fn item_shape_is_valid_a_key_that_is_not_the_expected_shape_is_rejected() {
-        // Arrange — a `Workbook` key must be `IdClass::Uuid`-shaped, not an
-        // arbitrary string.
-        let item = SyncItem { class: SyncClass::Workbook, key: "not-a-uuid".to_string(), session_id: None, size_bytes: 0 };
-
-        // Act & Assert
-        assert!(!item_shape_is_valid(&item));
-    }
-
-    #[test]
-    fn item_shape_is_valid_a_well_formed_blob_item_is_accepted() {
-        // Arrange
-        let item = SyncItem { class: SyncClass::Blob, key: "a".repeat(64), session_id: None, size_bytes: 0 };
-
-        // Act & Assert
-        assert!(item_shape_is_valid(&item));
     }
 }

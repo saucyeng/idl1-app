@@ -1,11 +1,11 @@
-//! LAN peer sync: wire DTOs and pairing (Task 7); the `axum` HTTP server
-//! and hand-parsed `Range` support (Task 8); mDNS advertise/browse (Task 9);
-//! the pull/push client (this task, PLAN §2/§4) — the driver that fetches a
-//! peer's manifest, asks core's `plan_sync` what moves, and moves it.
+//! LAN sync between two installs: pairing, mDNS discovery, the HTTP server and
+//! the client that fetches the peer's manifest, asks `plan_sync` what moves,
+//! and moves it.
 
 pub mod client;
 pub mod discovery;
 pub mod identity;
+pub mod items;
 #[cfg(test)]
 mod loopback_tests;
 pub mod pairing;

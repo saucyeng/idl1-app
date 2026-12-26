@@ -2827,13 +2827,9 @@ A new last phase after `"bike_log"`. Video blobs (`kind: "video"`, C4 §6)
 move only there, after every `session.json` has merged, so the
 "not pulled when unlinked" and mobile rules can be decided against the
 merged files. `done`/`total` are bytes in this phase. Video blob transfers
-count in `blobs_transferred`. Blob transfers stream from and to disk (no
-whole-file buffering). Video blobs have no size cap; other files keep
-transport's 512 MiB cap (raised for some pulls 2026-12-21, below).
+count in `blobs_transferred`. File size limits are in C4 §6.
 
-**Large sessions.** A pulled raw log or `data.parquet`
-streams to disk and may be up to 2 GiB. Derived channels, and every file
-received by `PUT`, keep the 512 MiB cap. After the transfer, a session that
+**Sessions that arrive without their data.** After the transfer, a session that
 has a logger blob here and no `data.parquet` is decoded from that blob under a
 last phase, `"decoding"` (`done`/`total` in sessions), as `import_file` would,
 with its `session.json` kept. What is still missing is listed in
