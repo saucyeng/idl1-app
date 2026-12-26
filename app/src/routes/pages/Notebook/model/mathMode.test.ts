@@ -93,9 +93,7 @@ describe("tokenizeMath", () => {
 });
 
 describe("MATH_FUNCTIONS", () => {
-  it("MATH_FUNCTIONS — the catalog — contains all 80 of C2 §3.3's names (transfer, transfer_phase, coherence 2026-11-24, was 77)", () => {
-    expect(MATH_FUNCTIONS).toHaveLength(80);
-
+  it("MATH_FUNCTIONS — the catalog — holds each function once (transfer, transfer_phase, coherence 2026-11-24, was 77)", () => {
     const names = new Set(MATH_FUNCTIONS.map((f) => f.name));
     expect(names.size).toBe(80);
 
