@@ -1,12 +1,4 @@
-/**
- * The notebook's side of the overlay readouts (video overlay spec §7b, §7c;
- * C3 §3.7.1): finds the names the readout cells read, opens a prepared
- * readout over the primary window's whole session, reads it at every
- * shared-cursor change through the newest-wins loop, and binds each answer
- * as the sandbox's `Readout`. React glue over the tested `scan.ts`,
- * `driver.ts` and `frame.ts`.
- */
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { closeReadout, openReadout, readReadout, type ReadoutTail } from "../../../../ipc/readout";
 import type { SandboxHost } from "../host/SandboxHost";
@@ -15,35 +7,30 @@ import { EMPTY_READOUT_FRAME, type ReadoutFrame } from "./frame";
 import { scanReadouts, tailCount } from "./scan";
 import { useDisplayUnits } from "./useDisplayUnits";
 
-/** What {@link useReadoutHost} reads from the notebook page. */
 export interface ReadoutHostInputs {
-  /** The page's sandbox host, read at call time. */
-  hostRef: MutableRefObject<SandboxHost | null>;
+  host: SandboxHost;
   /** The open workbook's id, or `null`. */
   workbookId: string | null;
   /** The primary window's session, or `null` with none selected. */
   sessionId: string | null;
-  /** The workbook text; a change reopens the handle (its evaluation may have moved). */
+  /** A change reopens the readout: its evaluation may have moved. */
   markdown: string | null;
-  /** Every `js` cell's source, in document order. */
-  jsCodes: readonly string[];
+  jsCells: readonly { code: string }[];
   /** The shared cursor, session-relative µs, `null` with none. */
   cursorTUs: bigint | null;
   /** The master video's frame rate (frames/s), or 60 with no video: the tail's spacing. */
   fps: number;
-  /** Bumped when the sandbox is rebuilt. */
-  primeEpoch: number;
-  /** Also told every frame bound as `Readout`, for readouts the page draws
-   *  itself (the overlay canvas, 2026-11-23). Never awaited. */
+  /** Also given every frame, for readouts the page draws itself. */
   onFrame?: (frame: ReadoutFrame) => void;
 }
 
-/** Runs the readouts for the notebook page. */
+/** Reads what the overlay readout cells show at every cursor change, over the
+ *  primary window's whole session, and binds it as the sandbox's `Readout`. */
 export function useReadoutHost(inputs: ReadoutHostInputs): void {
-  const { hostRef, workbookId, sessionId, markdown, jsCodes, cursorTUs, fps, primeEpoch } = inputs;
+  const { host, workbookId, sessionId, markdown, jsCells, cursorTUs, fps } = inputs;
   const onFrameRef = useRef(inputs.onFrame);
   onFrameRef.current = inputs.onFrame;
-  const scan = useMemo(() => scanReadouts(jsCodes), [jsCodes]);
+  const scan = useMemo(() => scanReadouts(jsCells.map((cell) => cell.code)), [jsCells]);
   const namesKey = scan.names.join("\u0000");
   const count = tailCount(scan.tailS, fps);
 
@@ -55,15 +42,13 @@ export function useReadoutHost(inputs: ReadoutHostInputs): void {
 
   const publish = (frame: ReadoutFrame) => {
     onFrameRef.current?.(frame);
-    hostRef.current?.setHostVar("Readout", { kind: "json", value: frame });
+    host.setHostVar("Readout", { kind: "json", value: frame });
   };
 
   const driverRef = useRef<ReturnType<typeof makeReadoutDriver> | null>(null);
   if (driverRef.current === null) {
     driverRef.current = makeReadoutDriver({
       read: readReadout,
-      // Nothing on the interaction path waits on IPC (CLAUDE.md §2): the
-      // draw never awaits this; it rebinds `Readout` when an answer lands.
       onValues: (v) => publish({ values: v.values, tail: v.tail ?? {}, ...metaRef.current, display: displayRef.current, tail_step_s: 1 / fpsRef.current }),
     });
   }
@@ -102,7 +87,7 @@ export function useReadoutHost(inputs: ReadoutHostInputs): void {
       driver.setHandle(null, null);
       if (opened !== null) void closeReadout(opened);
     };
-  }, [workbookId, sessionId, namesKey, markdown, count, fps, primeEpoch, driver]);
+  }, [workbookId, sessionId, namesKey, markdown, count, fps, driver]);
 
   useEffect(() => {
     if (cursorTUs === null) {

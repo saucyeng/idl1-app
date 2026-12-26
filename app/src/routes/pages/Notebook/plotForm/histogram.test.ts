@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { generate } from "./generate";
-import { histogramKey } from "./histogramKey";
+import { histogramKey } from "./formats/histogram";
 import { parse } from "./parse";
 import type { HistogramParams, HistogramPlotProps } from "./types";
 

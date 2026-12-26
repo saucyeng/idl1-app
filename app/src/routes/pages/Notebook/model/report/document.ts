@@ -21,7 +21,7 @@
  * window's own content — unlike a `math`/`table` cell, its chart is not
  * per-window content at all: `plotForm`-generated code always overlays
  * every selected window in the one chart it draws (plan §4), because that
- * is how `channelBindDriver.ts`'s `CombinedChannelPayload` already arrives
+ * is how `timeCharts.ts`'s `CombinedChannelPayload` already arrives
  * (every window's samples in one array, `w`-tagged). So every `js` cell is
  * decided exactly **once**, in document-cell order, by {@link
  * buildChartBlocks} — never once per selected window — and its block (a
@@ -40,11 +40,12 @@
 import type { CellOutput, IpcError, WindowEval } from "../../../../../ipc/workbook";
 import type { SessionSummary } from "../../../../../ipc/catalog";
 import { describeWindow, sessionLabel, type SelectionWindow } from "../../../../../state/selection";
-import type { ScannedCell } from "../cells";
+import { decodeByteRange, type ScannedCell } from "../cells";
 import { parse } from "../../plotForm/parse";
-import type { PlotProps, TimePlotProps } from "../../plotForm/types";
+import { chartFormat } from "../../plotForm/formats";
+import type { ChartKind, TimePlotProps } from "../../plotForm/types";
 import type { ProseBlock as ProseBlockData } from "../proseBlocks";
-import type { CombinedChannelPayload } from "../channelBindDriver";
+import type { CombinedChannelPayload } from "../timeCharts";
 import { formatUnit, type UnitDisplay } from "../unitText";
 import { defRateText, defValueText } from "../defValueText";
 import { X_MODE_OPTIONS, type XMode } from "../xMode";
@@ -250,20 +251,9 @@ function customCodeReason(cellId: string): string {
   return `Chart \`${cellId}\` is custom code and could not be included in this report.`;
 }
 
-/** A chart kind `renderChart.ts` (task R5) does not draw. It only renders
- *  a **time** chart; an FFT or histogram cell is parseable (not "custom
- *  code") but still out of that task's scope, so it gets an absence block
- *  that names which kind it is rather than one generic line. Exhaustive by
- *  the `Record` type, so a chart kind added to `PlotProps` without a reason
- *  here is a compile error, never a silent omission from a report. */
-const NON_TIME_CHART_ABSENCE_REASONS: Record<Exclude<PlotProps["chart"], "time">, string> = {
-  fft: "FFT/spectrum charts are not yet included in reports — this cell's chart could not be included.",
-  histogram: "Histogram charts are not yet included in reports — this cell's chart could not be included.",
-  scatter: "Scatter charts are not yet included in reports — this cell's chart could not be included.",
-  map: "Map charts are not yet included in reports — this cell's chart could not be included.",
-  lap: "Lap-progression charts are not yet included in reports — this cell's chart could not be included.",
-  spectrogram: "Spectrogram charts are not yet included in reports — this cell's chart could not be included.",
-};
+function chartKindReason(kind: ChartKind): string {
+  return `${chartFormat(kind).label} charts are not yet included in reports — this cell's chart could not be included.`;
+}
 
 /** This cell parsed and is a time chart, but no channel data was supplied
  *  for it at all (the caller never fetched/retained any, e.g. the cell was
@@ -421,15 +411,6 @@ function buildContentBlocks(
   return blocks;
 }
 
-/** Decodes a `ScannedCell.bodyRange` UTF-8 byte range out of `markdown` —
- *  the same conversion `model/sourcePalette.ts`'s own private
- *  `decodeByteRange` does (`.slice` alone is wrong here: a byte range, not
- *  a UTF-16 code-unit range). */
-function decodeByteRange(markdown: string, range: [number, number]): string {
-  const bytes = new TextEncoder().encode(markdown);
-  return new TextDecoder().decode(bytes.subarray(range[0], range[1]));
-}
-
 /** The worksheet-level {@link XMode}'s display label, read from the one
  *  place that names it (`model/xMode.ts`'s `X_MODE_OPTIONS`, the same list
  *  the worksheet's own X-mode control renders) rather than a second literal
@@ -507,7 +488,7 @@ function buildChartBlocks(
       continue;
     }
     if (props.chart !== "time") {
-      const reason = NON_TIME_CHART_ABSENCE_REASONS[props.chart];
+      const reason = chartKindReason(props.chart);
       entries.push(`Cell ${cellId}: ${reason}`);
       blocks.push({ kind: "absence", cellId, reason });
       continue;

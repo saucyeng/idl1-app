@@ -4,13 +4,11 @@ import { AxisKind } from "../../../../ipc/hostChannel";
 import {
   channelPayload,
   combineChannelWindows,
-  combineSpectrumWindows,
-  evalInlineMessage,
   isHostMessage,
-  layoutMessage,
-  spectrumPayload,
-  transformMessage,
-  type HostVarPayload,
+  joinWindows,
+  transferList,
+  unitProps,
+  type RasterFramePayload,
   type WindowDescriptor,
 } from "./protocol";
 
@@ -45,60 +43,6 @@ describe("isHostMessage", () => {
   });
 });
 
-describe("channelPayload", () => {
-  test("channelPayload — a decoded single-window channel — puts all four buffers in the transfer list exactly once", () => {
-    const t = new ArrayBuffer(8);
-    const v = new ArrayBuffer(8);
-    const tr = new ArrayBuffer(8);
-    const w = new ArrayBuffer(8);
-    const windows = [descriptor()];
-
-    const { message, transfer } = channelPayload("fork_velocity", 1, t, v, tr, w, windows, { state: "known", text: "mm" });
-
-    expect(transfer).toHaveLength(4);
-    expect(transfer.filter((b) => b === t)).toHaveLength(1);
-    expect(transfer.filter((b) => b === v)).toHaveLength(1);
-    expect(transfer.filter((b) => b === tr)).toHaveLength(1);
-    expect(transfer.filter((b) => b === w)).toHaveLength(1);
-    expect(message).toEqual({
-      type: "setHostVar",
-      name: "fork_velocity",
-      value: { kind: "channel", length: 1, t, v, tr, w, windows, unit: { state: "known", text: "mm" }, axisKind: AxisKind.Time },
-    });
-  });
-
-  // review-task7.md Important finding: `channelData.ts`'s `v` buffer must be
-  // built from a `Float64Array`, matching `sandbox/main.ts`'s
-  // `materializeHostVar`, which unconditionally does `new
-  // Float64Array(payload.t)`/`new Float64Array(payload.v)` on receipt — a
-  // narrower host-side element type would silently corrupt every value.
-  // This test round-trips real `t`/`v`/`w` values through the exact view
-  // construction `materializeHostVar` uses, without importing
-  // `sandbox/main.ts` itself (a separate bundle entry with import-time
-  // `window`/iframe side effects, per its own doc comment).
-  test("channelPayload — t/v/w built as Float64Array — survive the sandbox's Float64Array reinterpretation bit-for-bit", () => {
-    const tSource = new Float64Array([0, 1.5, 3.25]);
-    const vSource = new Float64Array([10.1, -2.5, NaN]);
-    const wSource = new Float64Array([0, 0, 1]);
-
-    const trSource = new Float64Array([0, 1.5, 0]);
-    const { message } = channelPayload("fork_velocity", 3, tSource.buffer, vSource.buffer, trSource.buffer, wSource.buffer, [descriptor(), descriptor()], {
-      state: "dimensionless",
-    });
-
-    const payload = message.value as Extract<HostVarPayload, { kind: "channel" }>;
-    const tRoundTripped = new Float64Array(payload.t);
-    const vRoundTripped = new Float64Array(payload.v);
-    const wRoundTripped = new Float64Array(payload.w);
-
-    expect(Array.from(tRoundTripped)).toEqual([0, 1.5, 3.25]);
-    expect(vRoundTripped[0]).toBe(10.1);
-    expect(vRoundTripped[1]).toBe(-2.5);
-    expect(Number.isNaN(vRoundTripped[2])).toBe(true);
-    expect(Array.from(wRoundTripped)).toEqual([0, 0, 1]);
-  });
-});
-
 describe("combineChannelWindows", () => {
   test("combineChannelWindows — no windows — returns an all-empty result", () => {
     const combined = combineChannelWindows([]);
@@ -106,7 +50,7 @@ describe("combineChannelWindows", () => {
     expect(combined).toEqual({ length: 0, t: new Float64Array(0), v: new Float64Array(0), tr: new Float64Array(0), w: new Float64Array(0), windows: [] });
   });
 
-  test("combineChannelWindows — a single window — is byte-identical to the pre-multi-window shape: no break, w all zero (R127 item 3)", () => {
+  test("combineChannelWindows — a single window — is byte-identical to the pre-multi-window shape: no break, w all zero", () => {
     const t = new Float64Array([0, 1, 2]);
     const v = new Float64Array([10, 11, 12]);
 
@@ -119,7 +63,7 @@ describe("combineChannelWindows", () => {
     expect(combined.windows).toEqual([descriptor()]);
   });
 
-  test("combineChannelWindows — two windows — inserts exactly one NaN break row between them, tagged with each window's own index (R127 item 4)", () => {
+  test("combineChannelWindows — two windows — inserts exactly one NaN break row between them, tagged with each window's own index", () => {
     const a = { descriptor: descriptor({ sessionId: "session-a" }), t: new Float64Array([0, 1]), v: new Float64Array([10, 11]) };
     const b = { descriptor: descriptor({ sessionId: "session-b" }), t: new Float64Array([0, 1, 2]), v: new Float64Array([20, 21, 22]) };
 
@@ -146,100 +90,92 @@ describe("combineChannelWindows", () => {
   });
 });
 
-describe("spectrumPayload", () => {
-  test("spectrumPayload — a decoded single-window spectrum — puts all three buffers in the transfer list exactly once", () => {
-    const f = new ArrayBuffer(8);
-    const m = new ArrayBuffer(8);
+const at = (values: ArrayBuffer): number[] => Array.from(new Float64Array(values));
+
+describe("channelPayload", () => {
+  const combined = combineChannelWindows([{ descriptor: descriptor(), t: new Float64Array([1, 3]), v: new Float64Array([10.1, NaN]) }]);
+  const mm = { state: "known", text: "mm" } as const;
+
+  test("channelPayload — a time axis — sends t, v, tr and w, with the unit and windows", () => {
+    const payload = channelPayload(combined, mm, AxisKind.Time);
+
+    if (payload.kind !== "table") throw new Error("expected a table");
+    expect(Object.keys(payload.columns)).toEqual(["t", "v", "tr", "w"]);
+    expect(at(payload.columns.t)).toEqual([1, 3]);
+    expect(at(payload.columns.v)).toEqual([10.1, NaN]);
+    expect(at(payload.columns.tr)).toEqual([0, 2]);
+    expect(payload).toMatchObject({ length: 2, windows: [descriptor()], props: { unit: "mm", unitState: "known" } });
+  });
+
+  test.each([
+    [AxisKind.Lap, ["lap", "v", "w"]],
+    [AxisKind.Frequency, ["f", "v", "w"]],
+  ])("channelPayload — axis kind %s — names the axis for what it holds and has no tr", (axisKind, names) => {
+    const payload = channelPayload(combined, mm, axisKind);
+
+    expect(payload.kind === "table" && Object.keys(payload.columns)).toEqual(names);
+  });
+
+  test("channelPayload — transferred — leaves the series it was made from readable", () => {
+    const payload = channelPayload(combined, mm, AxisKind.Time);
+
+    structuredClone(payload, { transfer: transferList(payload) });
+
+    expect(Array.from(combined.t)).toEqual([1, 3]);
+  });
+});
+
+describe("joinWindows", () => {
+  const part = (label: string, x: number[], y: number[]) => ({
+    descriptor: descriptor({ label }),
+    columns: { x: new Float64Array(x), y: new Float64Array(y) },
+  });
+
+  test("joinWindows — no windows — has no rows", () => {
+    expect(joinWindows([], { breaks: true })).toEqual({ length: 0, columns: { w: new Float64Array(0) }, windows: [] });
+  });
+
+  test("joinWindows — two windows with breaks — puts one all-NaN row between them", () => {
+    const { length, columns, windows } = joinWindows([part("a", [1, 2], [3, 4]), part("b", [5], [6])], { breaks: true });
+
+    expect(length).toBe(4);
+    expect(Array.from(columns.x)).toEqual([1, 2, NaN, 5]);
+    expect(Array.from(columns.y)).toEqual([3, 4, NaN, 6]);
+    expect(Array.from(columns.w)).toEqual([0, 0, NaN, 1]);
+    expect(windows.map((w) => w.label)).toEqual(["a", "b"]);
+  });
+
+  test("joinWindows — two windows without breaks — puts them end to end", () => {
+    const { columns } = joinWindows([part("a", [1, 2], [3, 4]), part("b", [5], [6])], { breaks: false });
+
+    expect(Array.from(columns.x)).toEqual([1, 2, 5]);
+    expect(Array.from(columns.w)).toEqual([0, 0, 1]);
+  });
+
+  test("joinWindows — columns of different lengths — keeps only the rows every column has", () => {
+    const { length, columns } = joinWindows([part("a", [1, 2, 3], [4, 5])], { breaks: true });
+
+    expect(length).toBe(2);
+    expect(Array.from(columns.x)).toEqual([1, 2]);
+  });
+});
+
+describe("transferList", () => {
+  test("transferList — each kind of payload — is every buffer it carries, once", () => {
+    const x = new ArrayBuffer(8);
     const w = new ArrayBuffer(8);
-    const windows = [descriptor()];
+    const frame = { windowIndex: 0, pixelWidth: 1, pixelHeight: 1, xDomain: [0, 1], yDomain: [0, 1], pixels: new ArrayBuffer(4) } satisfies RasterFramePayload;
 
-    const { message, transfer } = spectrumPayload("fork_travel_fft", 1, f, m, w, windows);
-
-    expect(transfer).toHaveLength(3);
-    expect(transfer.filter((b) => b === f)).toHaveLength(1);
-    expect(transfer.filter((b) => b === m)).toHaveLength(1);
-    expect(transfer.filter((b) => b === w)).toHaveLength(1);
-    expect(message).toEqual({
-      type: "setHostVar",
-      name: "fork_travel_fft",
-      value: { kind: "spectrum", length: 1, f, m, w, windows },
-    });
-  });
-
-  // Same byte-for-byte proof as `channelPayload`'s own Float64Array
-  // round-trip test, and for the same reason: `sandbox/main.ts`'s
-  // `materializeHostVar` unconditionally does `new
-  // Float64Array(payload.f)`/`new Float64Array(payload.m)`/`.w` on receipt,
-  // so a narrower host-side element type would silently corrupt every value.
-  test("spectrumPayload — f/m/w built as Float64Array — survive the sandbox's Float64Array reinterpretation bit-for-bit", () => {
-    const fSource = new Float64Array([0, 1000, 2000]);
-    const mSource = new Float64Array([10.1, -2.5, NaN]);
-    const wSource = new Float64Array([0, 0, 1]);
-
-    const { message } = spectrumPayload("fork_travel_fft", 3, fSource.buffer, mSource.buffer, wSource.buffer, [descriptor(), descriptor()]);
-
-    const payload = message.value as Extract<HostVarPayload, { kind: "spectrum" }>;
-    const fRoundTripped = new Float64Array(payload.f);
-    const mRoundTripped = new Float64Array(payload.m);
-    const wRoundTripped = new Float64Array(payload.w);
-
-    expect(Array.from(fRoundTripped)).toEqual([0, 1000, 2000]);
-    expect(mRoundTripped[0]).toBe(10.1);
-    expect(mRoundTripped[1]).toBe(-2.5);
-    expect(Number.isNaN(mRoundTripped[2])).toBe(true);
-    expect(Array.from(wRoundTripped)).toEqual([0, 0, 1]);
+    expect(transferList({ kind: "json", value: 1 })).toEqual([]);
+    expect(transferList({ kind: "table", length: 1, columns: { x, w }, windows: [], props: {} })).toEqual([x, w]);
+    expect(transferList({ kind: "raster", frames: [frame], windows: [], props: {} })).toEqual([frame.pixels]);
   });
 });
 
-describe("combineSpectrumWindows", () => {
-  test("combineSpectrumWindows — a single window — is byte-identical to the pre-R129 shape: no break, w all zero", () => {
-    const f = new Float64Array([0, 100, 200]);
-    const m = new Float64Array([1, 2, 3]);
-
-    const combined = combineSpectrumWindows([{ descriptor: descriptor(), f, m }]);
-
-    expect(combined.length).toBe(3);
-    expect(Array.from(combined.f)).toEqual([0, 100, 200]);
-    expect(Array.from(combined.m)).toEqual([1, 2, 3]);
-    expect(Array.from(combined.w)).toEqual([0, 0, 0]);
-    expect(combined.windows).toEqual([descriptor()]);
-  });
-
-  test("combineSpectrumWindows — two windows — inserts exactly one NaN break row between them, tagged with each window's own index", () => {
-    const a = { descriptor: descriptor({ sessionId: "session-a" }), f: new Float64Array([0, 100]), m: new Float64Array([1, 2]) };
-    const b = { descriptor: descriptor({ sessionId: "session-b" }), f: new Float64Array([0, 100]), m: new Float64Array([3, 4]) };
-
-    const combined = combineSpectrumWindows([a, b]);
-
-    expect(combined.length).toBe(5); // 2 + 1 break + 2
-    expect(Array.from(combined.m)).toEqual([1, 2, NaN, 3, 4]);
-    expect(Number.isNaN(combined.f[2])).toBe(true);
-    expect(Number.isNaN(combined.w[2])).toBe(true);
-    expect(Array.from(combined.w.slice(0, 2))).toEqual([0, 0]);
-    expect(Array.from(combined.w.slice(3))).toEqual([1, 1]);
-  });
-});
-
-describe("evalInlineMessage", () => {
-  test("evalInlineMessage — a span id and expression — builds the exact evalInline wire shape", () => {
-    const message = evalInlineMessage("cell-a:0", "count(fork_bottom_out)");
-
-    expect(message).toEqual({ type: "evalInline", spanId: "cell-a:0", expr: "count(fork_bottom_out)" });
-  });
-});
-
-describe("transformMessage", () => {
-  test("transformMessage — a cell id and a gesture-frame transform — builds the exact transform wire shape", () => {
-    const message = transformMessage("cell-a", -12.5, 1.2);
-
-    expect(message).toEqual({ type: "transform", cellId: "cell-a", translateXPx: -12.5, scaleX: 1.2 });
-  });
-});
-
-describe("layoutMessage", () => {
-  test("layoutMessage — a cell id and a client rect — builds the exact layout wire shape", () => {
-    const message = layoutMessage("cell-a", { top: 100, left: 8, width: 640 });
-
-    expect(message).toEqual({ type: "layout", cellId: "cell-a", top: 100, left: 8, width: 640 });
+describe("unitProps", () => {
+  test("unitProps — each state — gives the text only when the unit is known", () => {
+    expect(unitProps({ state: "known", text: "mm" })).toEqual({ unit: "mm", unitState: "known" });
+    expect(unitProps({ state: "dimensionless" })).toEqual({ unit: "", unitState: "dimensionless" });
+    expect(unitProps(null)).toEqual({ unit: "", unitState: "unknown" });
   });
 });

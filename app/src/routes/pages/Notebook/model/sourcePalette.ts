@@ -48,19 +48,9 @@
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { CellOutput, UnitLabel, Window as SelectedWindow } from "../../../../ipc/workbook";
 import type { GraphModel } from "./graphModel";
-import { scanCells } from "./cells";
+import { decodeByteRange, scanCells } from "./cells";
 import { tokenizeMath, type MathToken } from "./mathMode";
 import { rawUnitToLabel, UNIT_NOT_YET_EVALUATED } from "./unitLabel";
-
-/** Decodes a `scanCells`/`ScannedCell` UTF-8 byte range out of `markdown`
- *  — the same conversion `graphEdits.ts`'s own `cellBody` does (`.slice`
- *  alone is wrong here: `ScannedCell.bodyRange`/`ScannedDoc.frontMatterRange`
- *  are byte offsets, not UTF-16 code-unit offsets, so a non-ASCII byte
- *  before the range would desync a plain string slice). */
-function decodeByteRange(markdown: string, range: [number, number]): string {
-  const bytes = new TextEncoder().encode(markdown);
-  return new TextDecoder().decode(bytes.subarray(range[0], range[1]));
-}
 
 /** One raw-channel row — a session channel, unioned across the current
  *  selection. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addNodeFromChannel, addNodeFromConstant, deleteNode, editLiteralArg, renameDefinition, rewireInput } from "./graphEdits";
+import { addDefinition, deleteNode, editLiteralArg, renameDefinition, rewireInput } from "./graphEdits";
 import { readGraphLayout, writeGraphLayout } from "./graphLayout";
 
 const DOC =
@@ -185,38 +185,18 @@ describe("editLiteralArg", () => {
   });
 });
 
-describe("addNodeFromChannel", () => {
-  it("addNodeFromChannel — appends a new def_line referencing the channel", () => {
+describe("addDefinition", () => {
+  it("addDefinition — appends a new definition line", () => {
     // Act
-    const added = addNodeFromChannel(DOC, "a1b2c3d4", "IMU1_AccelZ", "accel_z");
+    const added = addDefinition(DOC, "a1b2c3d4", "accel_z", "[IMU1_AccelZ]");
 
     // Assert
-    expect(added).toContain("accel_z = [IMU1_AccelZ]");
-    expect(added).toContain("fork_bottom_out = [fork_velocity] > 5\naccel_z = [IMU1_AccelZ]");
+    expect(added).toContain("accel_z = [IMU1_AccelZ]\n");
   });
 
-  it("addNodeFromChannel — an unknown cellId — is a no-op", () => {
+  it("addDefinition — an unknown cellId — is a no-op", () => {
     // Act
-    const added = addNodeFromChannel(DOC, "deadbeef", "IMU1_AccelZ", "accel_z");
-
-    // Assert
-    expect(added).toBe(DOC);
-  });
-});
-
-describe("addNodeFromConstant", () => {
-  it("addNodeFromConstant — appends a new def_line referencing the constant bare, not bracketed", () => {
-    // Act
-    const added = addNodeFromConstant(DOC, "a1b2c3d4", "rider_mass_kg", "mass");
-
-    // Assert
-    expect(added).toContain("mass = rider_mass_kg");
-    expect(added).not.toContain("[rider_mass_kg]");
-  });
-
-  it("addNodeFromConstant — an unknown cellId — is a no-op", () => {
-    // Act
-    const added = addNodeFromConstant(DOC, "deadbeef", "rider_mass_kg", "mass");
+    const added = addDefinition(DOC, "deadbeef", "accel_z", "[IMU1_AccelZ]");
 
     // Assert
     expect(added).toBe(DOC);

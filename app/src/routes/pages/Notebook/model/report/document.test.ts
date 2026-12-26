@@ -6,7 +6,7 @@ import { describeWindow, sessionLabel, type SelectionWindow } from "../../../../
 import type { ScannedCell } from "../cells";
 import type { ProseBlock as ProseBlockData } from "../proseBlocks";
 import { AxisKind } from "../../../../../ipc/hostChannel";
-import type { CombinedChannelPayload } from "../channelBindDriver";
+import type { CombinedChannelPayload } from "../timeCharts";
 import { generate } from "../../plotForm/generate";
 import { buildReportDocument, formatChartCaption, type BuildReportDocumentInput } from "./document";
 

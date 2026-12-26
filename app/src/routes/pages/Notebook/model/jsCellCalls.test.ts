@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { extractChannelCalls, extractSpectrumCalls } from "./jsCellCalls";
+import { fftFormat } from "../plotForm/formats/fft";
+import { extractCalls, extractChannelCalls } from "./jsCellCalls";
+
+const spectrum = fftFormat.dataCall!;
 
 describe("extractChannelCalls", () => {
   it("extractChannelCalls — a bare channel() call with no surrounding form — extracts it", () => {
@@ -87,40 +90,53 @@ describe("extractChannelCalls", () => {
   });
 });
 
-describe("extractSpectrumCalls", () => {
-  it("extractSpectrumCalls — a bare spectrum() call with no surrounding form — extracts its channel and fft params", () => {
+describe("extractCalls", () => {
+  it("extractCalls — a bare spectrum() call with no surrounding form — extracts its channel and fft params", () => {
     // Arrange
     const code =
       'const s = spectrum("fork_velocity", { windowSize: 1024, hopSize: 512, window: "hann", detrend: "mean", scaling: "raw_magnitude", averaging: "mean" });';
 
     // Act
-    const calls = extractSpectrumCalls(code);
+    const calls = extractCalls(code, spectrum);
 
     // Assert
     expect(calls).toEqual([
-      {
-        channel: "fork_velocity",
-        fft: { windowSize: 1024, hopSize: 512, window: "hann", detrend: "mean", scaling: "raw_magnitude", averaging: "mean" },
-      },
+      ["fork_velocity", { windowSize: 1024, hopSize: 512, window: "hann", detrend: "mean", scaling: "raw_magnitude", averaging: "mean" }],
     ]);
   });
 
-  it("extractSpectrumCalls — a call missing a required fft_params key — is not extracted", () => {
+  it("extractCalls — a call missing a required fft_params key — is not extracted", () => {
     // Arrange
     const code = 'spectrum("fork_velocity", { windowSize: 1024, hopSize: 512, window: "hann", detrend: "mean", scaling: "raw_magnitude" });';
 
     // Act
-    const calls = extractSpectrumCalls(code);
+    const calls = extractCalls(code, spectrum);
 
     // Assert
     expect(calls).toEqual([]);
   });
 
-  it("extractSpectrumCalls — no spectrum() calls at all — returns an empty array", () => {
+  it("extractCalls — no spectrum() calls at all — returns an empty array", () => {
     // Act
-    const calls = extractSpectrumCalls('const data = channel("fork_velocity");');
+    const calls = extractCalls('const data = channel("fork_velocity");', spectrum);
 
     // Assert
     expect(calls).toEqual([]);
+  });
+
+  it("extractCalls — a call that never closes — is skipped, and a later call is still found", () => {
+    // Act
+    const calls = extractChannelCalls('spectrum("a", (; channel("b")');
+
+    // Assert
+    expect(calls.map((c) => c.channel)).toEqual(["b"]);
+  });
+
+  it("extractCalls — a parenthesis inside a string or comment — doesn't end the call", () => {
+    // Act
+    const calls = extractChannelCalls('channel("a)b") /* ) */ + channel("c")');
+
+    // Assert
+    expect(calls.map((c) => c.channel)).toEqual(["a)b", "c"]);
   });
 });

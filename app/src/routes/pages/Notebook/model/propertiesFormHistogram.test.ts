@@ -1,6 +1,5 @@
 /**
- * The histogram arm of the Properties pane's pure state logic (ruling R215
- * item 2): its seed, its parameter patcher, and the chart-type switch's
+ * The histogram arm of the Properties pane's pure state logic: its seed, its parameter patcher, and the chart-type switch's
  * behaviour across three chart kinds rather than two.
  */
 import { describe, expect, it } from "vitest";
@@ -8,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { generate } from "../plotForm/generate";
 import { parse } from "../plotForm/parse";
 import type { HistogramPlotProps, PlotProps } from "../plotForm/types";
-import { defaultHistogramPlotProps, setChartType, updateHistogramParams, updateXAxis, updateYAxis } from "./propertiesForm";
+import { newChart, setChartType, updateHistogramParams, updateXAxis, updateYAxis } from "./propertiesForm";
 
 const CHANNELS = [
   { id: "fork_velocity", label: "fork_velocity", unit: "m/s" },
@@ -16,13 +15,13 @@ const CHANNELS = [
 ];
 
 function histogramProps(): HistogramPlotProps {
-  return defaultHistogramPlotProps(CHANNELS);
+  return newChart("histogram", CHANNELS);
 }
 
-describe("defaultHistogramPlotProps", () => {
-  it("defaultHistogramPlotProps — carries C2 §5.3's documented histogram defaults", () => {
+describe("newChart histogram", () => {
+  it("newChart histogram — has 64 symmetric bins as fractions", () => {
     // Act
-    const props = defaultHistogramPlotProps(CHANNELS);
+    const props = newChart("histogram", CHANNELS);
 
     // Assert
     expect(props.chart).toBe("histogram");
@@ -30,9 +29,9 @@ describe("defaultHistogramPlotProps", () => {
     expect(props.mark.histogram).toEqual({ binMode: "count", binValue: 64, symmetric: true, normalise: "fraction" });
   });
 
-  it("defaultHistogramPlotProps — seeds the value-axis label from the channel's own unit (R65)", () => {
+  it("newChart histogram — seeds the value-axis label from the channel's own unit", () => {
     // Act
-    const props = defaultHistogramPlotProps(CHANNELS);
+    const props = newChart("histogram", CHANNELS);
 
     // Assert — the bin-edge axis is in the channel's unit, so the seed
     // lands on x, not y (y is a count or a fraction, and dimensionless).
@@ -40,17 +39,17 @@ describe("defaultHistogramPlotProps", () => {
     expect(props.y).toBeUndefined();
   });
 
-  it("defaultHistogramPlotProps — a channel with no recorded unit — offers no label suggestion", () => {
+  it("newChart histogram — a channel with no recorded unit — offers no label suggestion", () => {
     // Act
-    const props = defaultHistogramPlotProps([{ id: "x", label: "x" }]);
+    const props = newChart("histogram", [{ id: "x", label: "x" }]);
 
     // Assert
     expect(props.x).toBeUndefined();
   });
 
-  it("defaultHistogramPlotProps — no channels at all — still generates valid code", () => {
+  it("newChart histogram — no channels at all — still generates valid code", () => {
     // Act
-    const props = defaultHistogramPlotProps([]);
+    const props = newChart("histogram", []);
 
     // Assert
     expect(props.mark.channel).toBe("");

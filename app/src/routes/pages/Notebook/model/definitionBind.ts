@@ -1,26 +1,11 @@
-/**
- * Bare-identifier binding of every `math` definition, plus the `laps` and
- * `session` ambient host variables (C2 §5.1's first, `laps` and `session`
- * rows; §3.6.5 "Binding to JS").
- *
- * A definition is reachable as `channel("name")` only once a chart cell has
- * asked for it (`channelBindDriver.ts`); §5.1 promises more: *every* `math`
- * definition is a host variable **by name**, bound by rank, so a js cell can
- * write `Plot.lineY(lt, …)` and a prose span `${med.toFixed(2)}` without any
- * `channel(...)` call. This module is the data half of that: it turns the
- * `fetch_host_channel_v2` results (C3 §3.4's `IDLH` v2 bytes, decoded) into
- * the value to bind. It computes nothing — decoding and arrangement only.
- *
- * **What the wire carries decides what binds.** `IDLH` v2 holds a rank-0
- * value as one `v` sample with no axis, and a rank-1 value as `t`/`v` plus an
- * `axis_kind` (time, frequency or lap). It has no representation of a rank
- * ≥ 2 value or of a `win` axis, so those stay unbound (a reference to one
- * fails with the sandbox's ordinary "is not defined") until the wire grows
- * one — a contract change, not made here.
- */
+/** Values cells can use by name: every definition, and the ambient `laps`,
+ *  `session` and `cursor`. The engine can't send a value of rank 2 or more,
+ *  so such a definition stays unbound. */
+
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { AxisKindValue, DecodedHostChannel } from "../../../../ipc/hostChannel";
-import type { Window as SelectedWindow } from "../../../../ipc/workbook";
+import type { CellOutput, Window as SelectedWindow } from "../../../../ipc/workbook";
+import type { Definitions } from "../charts/chartType";
 import { combineChannelWindows, type WindowDescriptor } from "../host/protocol";
 
 /** One selected window's fetch request: the wire window plus the descriptor
@@ -30,19 +15,15 @@ export interface DefinitionWindow {
   descriptor: WindowDescriptor;
 }
 
-/** The IPC this driver needs, injected so it never imports `ipc/workbook.ts`
- *  (same shape as `LapDeps`). */
 export interface DefinitionBindDeps {
   fetchHostChannel: (window: SelectedWindow | null, defName: string, budget: number) => Promise<DecodedHostChannel>;
 }
 
 /** What to bind for one definition. */
 export type DefinitionBinding =
-  /** Rank 0 (C2 §3.6.5): the bare number, taken from the first window that
-   *  answered — a bare number has no window dimension to carry the rest. */
+  /** A bare number, from the first window that answered. */
   | { kind: "scalar"; value: number }
-  /** Rank 1: the combined per-window series, with the axis the engine
-   *  reported (`Time` → `t`, `Lap` → `lap`, `Frequency` → `f`). */
+  /** Every window's series. */
   | {
       kind: "series";
       length: number;
@@ -53,8 +34,7 @@ export type DefinitionBinding =
       windows: WindowDescriptor[];
       axisKind: AxisKindValue;
     }
-  /** Nothing the wire can carry as a bound value (an axis-less vector, or no
-   *  window answered). Left unbound. */
+  /** An axis-less vector, or no window answered. */
   | { kind: "unbound" };
 
 /** One window's decoded answer. */
@@ -63,14 +43,8 @@ export interface DefinitionWindowResult {
   decoded: DecodedHostChannel;
 }
 
-/**
- * Decides what `results` (one per window that answered, in selection order)
- * bind to. The first result fixes the rank: an axis-less value with exactly
- * one sample is rank 0; one with an axis is rank 1 on `axisKind`. Later
- * results whose axis kind differs from the first are dropped (a definition
- * has one shape; a disagreeing window is a stale or failed one, and mixing
- * axes in one record array would draw nonsense).
- */
+/** Decides what the windows' answers, in selection order, bind to. The first
+ *  fixes the shape; a window that disagrees failed or is out of date. */
 export function planDefinitionBinding(results: readonly DefinitionWindowResult[]): DefinitionBinding {
   if (results.length === 0) return { kind: "unbound" };
   const first = results[0].decoded;
@@ -98,15 +72,8 @@ export interface DefinitionBindAction {
   binding: DefinitionBinding;
 }
 
-/**
- * The subset of `names` that appear as whole identifiers in any of `sources`
- * (js cell code, inline `${…}` expressions). Only these are worth fetching:
- * a workbook may define a hundred definitions that only tables read, and
- * each fetch can cost a whole-session evaluation per window. A false
- * positive (a name inside a string or comment) costs one extra fetch; a
- * false negative cannot occur, since a bare identifier reference must spell
- * the name.
- */
+/** The `names` that appear as whole identifiers in `sources`: fetching one can
+ *  evaluate a whole session per window, and most only feed tables. */
 export function referencedDefinitionNames(names: readonly string[], sources: readonly string[]): string[] {
   const identifiers = new Set<string>();
   for (const source of sources) {
@@ -115,18 +82,10 @@ export function referencedDefinitionNames(names: readonly string[], sources: rea
   return names.filter((name) => identifiers.has(name));
 }
 
-/**
- * Fetches `defName` over every window in `windows`, one window at a time,
- * and dispatches the {@link DefinitionBinding} they plan to. Sequential on
- * purpose: each fetch may evaluate a whole session, so a fan-out multiplies
- * peak memory by the window count. A window whose fetch rejects (a
- * definition that fails to evaluate over that window, an unknown name)
- * simply contributes nothing; if none answer, nothing is dispatched and the
- * name stays unbound. `isStale()` is checked after every await: `true` means
- * a newer run superseded this one, and nothing more is fetched or dispatched.
+/** Fetches `defName` over `windows`, one at a time to bound memory, and
+ *  dispatches what they bind to, if anything.
  *
- * @param budget Largest number of points per window (C3 §3.4, `1..=65536`).
- */
+ *  @param budget the most points per window, up to 65536 */
 export async function runDefinitionBind(
   deps: DefinitionBindDeps,
   windows: readonly DefinitionWindow[],
@@ -149,7 +108,7 @@ export async function runDefinitionBind(
   dispatch({ name: defName, binding });
 }
 
-/** One entry of the `laps` host variable (C2 §5.1). */
+/** One entry of `laps`. */
 export interface HostLap {
   /** 1-based lap number. */
   number: number;
@@ -159,21 +118,19 @@ export interface HostLap {
   endT: number;
 }
 
-/** The `laps` host variable's value: `detail`'s lap table (`session.json`
- *  `laps[]`) as `{number, startT, endT}`, seconds session-relative, in file
- *  order. `[]` when there is no session. */
+/** `laps`, in file order; empty with no session. */
 export function hostLaps(detail: SessionDetail | null): HostLap[] {
   if (detail === null) return [];
   return detail.laps.map((l) => ({ number: l.lap_number, startT: l.start_time_secs, endT: l.end_time_secs }));
 }
 
-/** The `session` host variable's value (C2 §5.1). */
+/** `session`. */
 export interface HostSession {
   /** Session id. */
   id: string;
   /** Display name; omitted when empty. */
   name?: string;
-  /** Session start, Unix epoch milliseconds; 0 = unknown (C1 §3.1). */
+  /** Session start, Unix epoch ms; 0 = unknown. */
   timestampUtcMs: number;
 }
 
@@ -199,4 +156,13 @@ export interface HostCursor {
  *  (session-relative µs, `null` with none) and playback's `playing` flag. */
 export function hostCursor(tUs: bigint | null, playing: boolean): HostCursor {
   return { t: tUs === null ? null : Number(tUs) / 1e6, playing };
+}
+
+/** What the primary window's evaluated cells define that a chart can draw. */
+export function evaluatedDefinitions(outputs: ReadonlyMap<string, CellOutput>): Definitions {
+  const defs = [...outputs.values()].flatMap((o) => (o.kind === "math" ? o.defs : []));
+  return {
+    names: new Set(defs.filter((d) => d.value !== null && d.value.has_t).map((d) => d.name)),
+    units: new Map(defs.map((d) => [d.name, d.unit])),
+  };
 }

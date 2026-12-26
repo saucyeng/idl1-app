@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generate } from "../plotForm/generate";
 import { parse } from "../plotForm/parse";
 import type { PlotProps } from "../plotForm/types";
-import { CHART_TYPE_IDS } from "./chartTypeCatalog";
+import { CHART_TYPE_CATALOG } from "./chartTypeCatalog";
 import { chartEligibilityFor, insertChartCell, plotPropsForChartType } from "./graphToChart";
 
 describe("chartEligibilityFor", () => {
@@ -98,11 +98,11 @@ describe("insertChartCell", () => {
 });
 
 describe("plotPropsForChartType", () => {
-  it("plotPropsForChartType — every CHART_TYPE_IDS value — inserts a cell that parses back in the same chart type", () => {
+  it("plotPropsForChartType — every catalog entry — inserts a cell that parses back in the same chart type", () => {
     // Assert — `parse` normalises a time mark's omitted `lap` to `null`,
     // so the round trip is compared on the generated code, not on a deep
     // equality of the seed props themselves.
-    for (const id of CHART_TYPE_IDS) {
+    for (const { id } of CHART_TYPE_CATALOG) {
       const props = plotPropsForChartType(id, "x");
       const fence = insertChartCell("", "x", id).slice("```js\n".length).replace(/```\n$/, "");
       const parsed = parse(fence);

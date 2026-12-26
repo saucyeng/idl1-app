@@ -4,7 +4,7 @@ import * as Plot from "@observablehq/plot";
 import type { TimePlotProps } from "../../plotForm/types";
 import type { PlotThemeOptions } from "../../theme/plotTheme";
 import { AxisKind } from "../../../../../ipc/hostChannel";
-import type { CombinedChannelPayload } from "../channelBindDriver";
+import type { CombinedChannelPayload } from "../timeCharts";
 import { buildPlotOptions, MissingChannelDataError } from "./renderChart";
 
 /** The real `@observablehq/plot` module, statically imported here (not by

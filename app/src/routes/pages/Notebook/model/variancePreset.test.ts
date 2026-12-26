@@ -1,6 +1,6 @@
 /**
  * The lap variance preset and the plot-level x-binding controls behind it
- * (ruling R215 item 4), plus the lap-relative column `combineChannelWindows`
+ *, plus the lap-relative column `combineChannelWindows`
  * derives for them.
  */
 import { describe, expect, it } from "vitest";
@@ -9,47 +9,48 @@ import { combineChannelWindows, type WindowDescriptor } from "../host/protocol";
 import { generate } from "../plotForm/generate";
 import { parse } from "../plotForm/parse";
 import type { TimePlotProps } from "../plotForm/types";
-import { defaultVariancePlotProps, setTimeXField, timeXFieldOf } from "./propertiesForm";
+import { varianceChart } from "../plotForm/formats/time";
+import { setTimeXField, timeXFieldOf } from "./propertiesForm";
 import { TIME_CHART_X_AXIS_OPTIONS, DISTANCE_X_MODE_DISABLED_REASON } from "./xMode";
 
-const CHANNELS = [{ id: "fork_delta", label: "fork_delta", unit: "s" }];
+const CHANNEL = { id: "fork_delta", label: "fork_delta", unit: "s" };
 
 function descriptor(label: string): WindowDescriptor {
   return { sessionId: "s1", span: { kind: "session" }, colour: "--chart-1", label };
 }
 
-describe("defaultVariancePlotProps", () => {
-  it("defaultVariancePlotProps — one line mark on the definition, bound to the lap-relative column", () => {
+describe("varianceChart", () => {
+  it("varianceChart — one line mark on the definition, bound to the lap-relative column", () => {
     // Act
-    const props = defaultVariancePlotProps(CHANNELS);
+    const props = varianceChart(CHANNEL);
 
     // Assert
     expect(props.chart).toBe("time");
     expect(props.marks).toEqual([{ channel: "fork_delta", mark: "lineY", xField: "tr" }]);
   });
 
-  it("defaultVariancePlotProps — labels the x axis as lap time, not session time", () => {
+  it("varianceChart — labels the x axis as lap time, not session time", () => {
     // Act
-    const props = defaultVariancePlotProps(CHANNELS);
+    const props = varianceChart(CHANNEL);
 
     // Assert
     expect(props.x?.label).toBe("Lap time (s)");
   });
 
-  it("defaultVariancePlotProps — sets no per-mark lap — the overlay is the window selection, not a narrowed fetch", () => {
+  it("varianceChart — sets no per-mark lap — the overlay is the window selection, not a narrowed fetch", () => {
     // Act
-    const props = defaultVariancePlotProps(CHANNELS);
+    const props = varianceChart(CHANNEL);
 
     // Assert — `MarkProps.lap` is plumbed but not applied to narrow a
     // fetch, so seeding it would promise a narrowing that does not happen.
     expect(props.marks[0].lap).toBeUndefined();
   });
 
-  it("defaultVariancePlotProps — round-trips through the grammar unchanged", () => {
+  it("varianceChart — round-trips through the grammar unchanged", () => {
     // Arrange — `parse` normalises a mark's omitted `lap` to `null`, so
     // the round trip is compared on the generated code rather than on a
     // deep equality of the seed props themselves.
-    const props = defaultVariancePlotProps(CHANNELS);
+    const props = varianceChart(CHANNEL);
 
     // Act
     const code = generate(props);
@@ -60,9 +61,9 @@ describe("defaultVariancePlotProps", () => {
     expect(code).toContain('{ x: "tr", y: "v" }');
   });
 
-  it("defaultVariancePlotProps — no channels at all — still generates valid code", () => {
+  it("varianceChart — no channels at all — still generates valid code", () => {
     // Act
-    const props = defaultVariancePlotProps([]);
+    const props = varianceChart({ id: "", label: "" });
 
     // Assert
     expect(props.marks[0].channel).toBe("");

@@ -19,8 +19,7 @@
  *
  * **Grey by reachability from unresolved session-channel roots (decision
  * 44).** A `"channel"` node (§3.7.3: a reference resolving to neither
- * another definition nor — via {@link findChannel}, ruling R141's "reuse
- * the one predicate" — a channel on *any* selected window's session) is a
+ * another definition nor a channel on *any* selected window's session) is a
  * **red ×**: a name that resolves nowhere is a typo, not a session gap. A
  * channel present on some selected session but absent from another's is
  * **grey** for the windows lacking it, and every node reachable from it
@@ -54,7 +53,6 @@
 
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { Window as SelectedWindow } from "../../../../ipc/workbook";
-import { findChannel } from "./jsCellBinding";
 import type { GraphModel, GraphNode } from "./graphModel";
 import { wireWindowKey, type WindowEvalState } from "./workbookState";
 
@@ -121,14 +119,18 @@ function aggregate(perWindow: PerWindowStatus[]): NodeStatusResult {
   return { status: worst, split };
 }
 
+function hasChannel(detail: SessionDetail, name: string): boolean {
+  return detail.channels.some((c) => c.channel_id === name);
+}
+
 /** For a `"channel"` node, whether it names a real channel on *any*
- *  selected window's session (ruling R141 Q1 — via {@link findChannel}).
+ *  selected window's session.
  *  `false` means the reference is a typo, not a session gap, regardless of
  *  which window is asked. */
 function resolvesSomewhere(name: string, selectedWindows: SelectedWindow[], sessionDetails: Map<string, SessionDetail>): boolean {
   return selectedWindows.some((w) => {
     const detail = sessionDetails.get(w.session_id);
-    return detail !== undefined && findChannel(detail.channels, name) !== null;
+    return detail !== undefined && hasChannel(detail, name);
   });
 }
 
@@ -137,7 +139,7 @@ function resolvesSomewhere(name: string, selectedWindows: SelectedWindow[], sess
 function channelWindowStatus(name: string, w: SelectedWindow, sessionDetails: Map<string, SessionDetail>, isTypo: boolean): PerWindowStatus {
   const detail = sessionDetails.get(w.session_id);
   if (detail === undefined) return "pending";
-  if (findChannel(detail.channels, name) !== null) return "ok";
+  if (hasChannel(detail, name)) return "ok";
   return isTypo ? "error" : "grey";
 }
 

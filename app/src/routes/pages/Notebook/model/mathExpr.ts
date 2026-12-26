@@ -111,48 +111,25 @@ function findMatchingClose(text: string, openIndex: number): number | null {
   return null;
 }
 
-/** Splits the text strictly between a call's parentheses into its top-level
- *  arguments, trimmed, respecting nested brackets and `"..."` string
- *  literals exactly as {@link findMatchingClose} does. `""` (a zero-argument
- *  call) yields `[]`, not `[""]`. */
-function splitTopLevelArgs(argsText: string): string[] {
+/** Splits a call's argument text at its commas, not those inside brackets or strings. */
+export function splitTopLevelArgs(argsText: string): string[] {
   if (argsText.trim().length === 0) return [];
-
   const args: string[] = [];
   let depth = 0;
   let inString = false;
-  let current = "";
-
-  for (const ch of argsText) {
-    if (inString) {
-      current += ch;
-      if (ch === '"') inString = false;
-      continue;
+  let start = 0;
+  for (let i = 0; i < argsText.length; i++) {
+    const ch = argsText[i];
+    if (ch === '"') inString = !inString;
+    else if (inString) continue;
+    else if ("([{".includes(ch)) depth += 1;
+    else if (")]}".includes(ch)) depth -= 1;
+    else if (ch === "," && depth === 0) {
+      args.push(argsText.slice(start, i).trim());
+      start = i + 1;
     }
-    if (ch === '"') {
-      inString = true;
-      current += ch;
-      continue;
-    }
-    if (ch === "(" || ch === "[" || ch === "{") {
-      depth += 1;
-      current += ch;
-      continue;
-    }
-    if (ch === ")" || ch === "]" || ch === "}") {
-      depth -= 1;
-      current += ch;
-      continue;
-    }
-    if (ch === "," && depth === 0) {
-      args.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += ch;
   }
-  args.push(current.trim());
-  return args;
+  return [...args, argsText.slice(start).trim()];
 }
 
 /** Recognises `expr` as a single outer catalog-function call spanning the

@@ -24,10 +24,11 @@
 import type { CellOutput } from "../../../../ipc/workbook";
 import { scanCells } from "./cells";
 import { readGraphLayout } from "./graphLayout";
-import { extractChannelCalls, extractSpectrumCalls } from "./jsCellCalls";
+import { extractChannelCalls, extractCalls } from "./jsCellCalls";
 import { scanMathExpr } from "./mathExpr";
 import { tokenizeMath } from "./mathMode";
 import { cellLabelFromBody } from "../graph/cellDisplayName";
+import { fftFormat } from "../plotForm/formats/fft";
 import { parse as parsePlotForm } from "../plotForm/parse";
 import type { MarkProps } from "../plotForm/types";
 
@@ -312,7 +313,7 @@ export function buildGraphModel(markdown: string, outputs: CellOutput[]): GraphM
     const id = chartNodeId(cell.id);
     nodes.push({ id, kind: "chart", name: cell.id, label: null, cellId: cell.id, exprText: null, mark: chartMarkOf(code) });
 
-    const refs = [...extractChannelCalls(code).map((c) => c.channel), ...extractSpectrumCalls(code).map((c) => c.channel)];
+    const refs = [...extractChannelCalls(code).map((c) => c.channel), ...extractCalls(code, fftFormat.dataCall!).map(([channel]) => channel)];
     for (const ref of new Set(refs)) {
       const isDefinition = definitionNames.has(ref);
       const sourceId = isDefinition ? definitionNodeId(ref) : channelNodeId(ref);

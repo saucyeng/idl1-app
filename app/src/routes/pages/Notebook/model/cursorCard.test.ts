@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { WindowDescriptor } from "../host/protocol";
-import { cursorCardRows, type CombinedChannelPayload } from "./cursorCard";
+import { cursorCardRows } from "./cursorCard";
+import type { CombinedChannelPayload as FullPayload } from "./timeCharts";
+
+type CombinedChannelPayload = Omit<FullPayload, "tr" | "axisKind">;
 
 function descriptor(label: string, colour: string): WindowDescriptor {
   return { sessionId: "s", span: { kind: "session" }, colour, label };

@@ -27,7 +27,7 @@ declare module "@observablehq/runtime" {
 
   /** An Observer per runtime-README.md's Observers section. */
   export interface Observer {
-    pending(): void;
+    pending?(): void;
     fulfilled(value: unknown): void;
     rejected(error: unknown): void;
   }

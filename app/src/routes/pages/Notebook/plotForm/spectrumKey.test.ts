@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { spectrumKey } from "./spectrumKey";
+import { spectrumKey } from "./formats/fft";
 import type { FftParams } from "./types";
 
 const baseParams: FftParams = {

@@ -14,7 +14,7 @@
  * (`model/cells.ts`) thought it saw.
  */
 import type { CellOutput } from "../../../../ipc/workbook";
-import type { ScannedCell } from "./cells";
+import { decodeByteRange, type ScannedCell } from "./cells";
 
 /** One `${…}` span a prose block's HTML contains, to be evaluated and its
  *  result spliced into that span's `<span data-span-id>` placeholder. */
@@ -41,12 +41,6 @@ export interface ProseBlock {
   /** Which side of the cell this block sits on. */
   position: "before" | "after";
   content: ProseBlockContent;
-}
-
-/** Decodes a `[start, end)` **UTF-8 byte** range (`model/cells.ts`'s convention) back into text. */
-function decodeByteRange(markdown: string, range: [number, number]): string {
-  const bytes = new TextEncoder().encode(markdown);
-  return new TextDecoder().decode(bytes.subarray(range[0], range[1]));
 }
 
 /** The subset of `spans` whose id actually appears as a `data-span-id` inside `html` — matched on the literal substring, never by parsing the HTML or inventing an id-naming convention (C3 §3.4's example id is illustrative only). */

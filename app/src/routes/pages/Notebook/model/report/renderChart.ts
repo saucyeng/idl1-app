@@ -30,7 +30,7 @@
 import type { MarkOptions as PlotMarkOptions, Markish, PlotOptions } from "@observablehq/plot";
 import type { MarkProps, TimePlotProps } from "../../plotForm/types";
 import type { PlotThemeOptions } from "../../theme/plotTheme";
-import type { CombinedChannelPayload } from "../channelBindDriver";
+import type { CombinedChannelPayload } from "../timeCharts";
 
 /**
  * Thrown when {@link buildPlotOptions}/{@link renderChart} is asked to draw

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { generate } from "./generate";
 import { parse } from "./parse";
-import { scatterKey } from "./scatterKey";
+import { scatterKey } from "./formats/scatter";
 import type { ScatterParams, ScatterPlotProps } from "./types";
 
 const PARAMS: ScatterParams = { pointBudget: 4096, equalAspect: true };

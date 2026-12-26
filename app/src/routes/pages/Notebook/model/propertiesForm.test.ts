@@ -1,22 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import type { FftPlotProps, PlotProps, TimePlotProps } from "../plotForm";
+import { spectrumAxisLabel } from "../plotForm/formats/fft";
+import { axisLabel } from "../plotForm/formats/format";
+import { CHART_KINDS } from "../plotForm/formats";
+import { generate } from "../plotForm/generate";
+import { parse } from "../plotForm/parse";
+import type { FftPlotProps, PlotProps, TimePlotProps } from "../plotForm/types";
 import {
   addMark,
   advanceFormState,
-  defaultFftPlotProps,
-  defaultPlotProps,
-  deriveFormViewState,
+  chartTypeChannel,
   fftScalingSelectOptions,
   INITIAL_FORM_STATE,
   moveMark,
+  newChart,
   overlapPercent,
   removeMark,
   resetToFormCode,
   setChartType,
   setColorLegend,
-  suggestAxisLabel,
-  suggestSpectrumAxisLabel,
   updateFftParams,
   updateMark,
   updateXAxis,
@@ -26,31 +28,13 @@ import {
 const ONE_MARK: TimePlotProps = { chart: "time", marks: [{ channel: "fork_travel", mark: "lineY" }] };
 const ONE_MARK_PARSED: PlotProps = { chart: "time", marks: [{ channel: "fork_travel", mark: "lineY", lap: null }] };
 
-describe("deriveFormViewState", () => {
-  it("deriveFormViewState — recognised plotForm code — returns parsed props, not custom", () => {
-    const code = 'Plot.plot({\n  marks: [\n    Plot.lineY(channel("fork_travel"), { x: "t", y: "v" })\n  ]\n})';
-
-    const view = deriveFormViewState(code);
-
-    expect(view.isCustom).toBe(false);
-    expect(view.props).toEqual(ONE_MARK_PARSED);
-  });
-
-  it("deriveFormViewState — code outside the plotForm subset — greys to custom", () => {
-    const view = deriveFormViewState("const x = 1;");
-
-    expect(view.isCustom).toBe(true);
-    expect(view.props).toBeNull();
-  });
-});
-
 describe("advanceFormState", () => {
-  it("advanceFormState — code parses — updates lastKnownProps to the fresh props", () => {
+  it("advanceFormState — code parses — updates both props and lastKnownProps", () => {
     const code = 'Plot.plot({\n  marks: [\n    Plot.lineY(channel("fork_travel"), { x: "t", y: "v" })\n  ]\n})';
 
     const next = advanceFormState(INITIAL_FORM_STATE, code);
 
-    expect(next.view.isCustom).toBe(false);
+    expect(next.props).toEqual(ONE_MARK_PARSED);
     expect(next.lastKnownProps).toEqual(ONE_MARK_PARSED);
   });
 
@@ -62,8 +46,7 @@ describe("advanceFormState", () => {
 
     const next = advanceFormState(parsedState, "const x = 1;");
 
-    expect(next.view.isCustom).toBe(true);
-    expect(next.view.props).toBeNull();
+    expect(next.props).toBeNull();
     expect(next.lastKnownProps).toEqual(ONE_MARK_PARSED);
   });
 
@@ -74,15 +57,15 @@ describe("advanceFormState", () => {
   });
 });
 
-describe("defaultPlotProps", () => {
-  it("defaultPlotProps — channels available — seeds one mark on the first channel", () => {
-    const props = defaultPlotProps([{ id: "fork_travel" }, { id: "shock_travel" }]);
+describe("newChart", () => {
+  it("newChart — channels available — seeds one mark on the first channel", () => {
+    const props = newChart("time", [{ id: "fork_travel", label: "Fork" }, { id: "shock_travel", label: "Shock" }]);
 
     expect(props).toEqual({ chart: "time", marks: [{ channel: "fork_travel", mark: "lineY" }] });
   });
 
-  it("defaultPlotProps — no channels available — seeds one mark with an empty channel name", () => {
-    const props = defaultPlotProps([]);
+  it("newChart — no channels available — seeds one mark with an empty channel name", () => {
+    const props = newChart("time", []);
 
     expect(props).toEqual({ chart: "time", marks: [{ channel: "", mark: "lineY" }] });
   });
@@ -95,8 +78,8 @@ describe("resetToFormCode", () => {
     expect(code).toBe('Plot.plot({\n  marks: [\n    Plot.lineY(channel("fork_travel"), { x: "t", y: "v" })\n  ]\n})');
   });
 
-  it("resetToFormCode — parse has never once succeeded — falls back to defaultPlotProps, not a no-op", () => {
-    const code = resetToFormCode(null, [{ id: "fork_travel" }]);
+  it("resetToFormCode — parse has never once succeeded — falls back to a new time chart, not a no-op", () => {
+    const code = resetToFormCode(null, [{ id: "fork_travel", label: "Fork" }]);
 
     expect(code).toBe('Plot.plot({\n  marks: [\n    Plot.lineY(channel("fork_travel"), { x: "t", y: "v" })\n  ]\n})');
   });
@@ -189,27 +172,27 @@ describe("updateXAxis / updateYAxis", () => {
   });
 });
 
-describe("suggestAxisLabel", () => {
-  it("suggestAxisLabel — channel with a unit — suggests \"label (unit)\"", () => {
-    const suggestion = suggestAxisLabel({ label: "Fork travel", unit: "mm" });
+describe("axisLabel", () => {
+  it("axisLabel — channel with a unit — suggests \"label (unit)\"", () => {
+    const suggestion = axisLabel({ id: "f", label: "Fork travel", unit: "mm" });
 
     expect(suggestion).toBe("Fork travel (mm)");
   });
 
-  it("suggestAxisLabel — channel with no unit — suggests nothing", () => {
-    const suggestion = suggestAxisLabel({ label: "Fork travel" });
+  it("axisLabel — channel with no unit — suggests nothing", () => {
+    const suggestion = axisLabel({ id: "f", label: "Fork travel" });
 
     expect(suggestion).toBeUndefined();
   });
 
-  it("suggestAxisLabel — channel with an empty-string unit — suggests nothing", () => {
-    const suggestion = suggestAxisLabel({ label: "Fork travel", unit: "" });
+  it("axisLabel — channel with an empty-string unit — suggests nothing", () => {
+    const suggestion = axisLabel({ id: "f", label: "Fork travel", unit: "" });
 
     expect(suggestion).toBeUndefined();
   });
 
-  it("suggestAxisLabel — no channel selected — suggests nothing", () => {
-    const suggestion = suggestAxisLabel(undefined);
+  it("axisLabel — no channel selected — suggests nothing", () => {
+    const suggestion = axisLabel(undefined);
 
     expect(suggestion).toBeUndefined();
   });
@@ -233,9 +216,9 @@ describe("setColorLegend", () => {
 
 const CHANNELS = [{ id: "fork_velocity", label: "Fork velocity", unit: "m/s" }, { id: "shock_velocity", label: "Shock velocity" }];
 
-describe("defaultFftPlotProps", () => {
-  it("defaultFftPlotProps — a channel with a unit — seeds windowSize 2048, hopSize 1024, hann/mean/raw_magnitude/mean, x.type log, and a y label", () => {
-    const props = defaultFftPlotProps(CHANNELS);
+describe("newChart — fft", () => {
+  it("newChart — fft, a channel with a unit — seeds windowSize 2048, hopSize 1024, hann/mean/raw_magnitude/mean, x.type log, and a y label", () => {
+    const props = newChart("fft", CHANNELS);
 
     expect(props).toEqual({
       chart: "fft",
@@ -249,37 +232,37 @@ describe("defaultFftPlotProps", () => {
     });
   });
 
-  it("defaultFftPlotProps — no channels available — seeds an empty channel name and no y label", () => {
-    const props = defaultFftPlotProps([]);
+  it("newChart — fft, no channels available — seeds an empty channel name and no y label", () => {
+    const props = newChart("fft", []);
 
     expect(props.mark.channel).toBe("");
     expect(props.y).toBeUndefined();
   });
 });
 
-describe("suggestSpectrumAxisLabel", () => {
-  it("suggestSpectrumAxisLabel — raw_magnitude scaling, a channel with a unit — suggests Magnitude (unit)", () => {
-    expect(suggestSpectrumAxisLabel({ label: "Fork velocity", unit: "m/s" }, "raw_magnitude")).toBe("Magnitude (m/s)");
+describe("spectrumAxisLabel", () => {
+  it("spectrumAxisLabel — raw_magnitude scaling, a channel with a unit — suggests Magnitude (unit)", () => {
+    expect(spectrumAxisLabel({ id: "f", label: "Fork velocity", unit: "m/s" }, "raw_magnitude")).toBe("Magnitude (m/s)");
   });
 
-  it("suggestSpectrumAxisLabel — the retired magnitude scaling spelling, a channel with a unit (R168 back-compat) — suggests Magnitude (unit)", () => {
-    expect(suggestSpectrumAxisLabel({ label: "Fork velocity", unit: "m/s" }, "magnitude")).toBe("Magnitude (m/s)");
+  it("spectrumAxisLabel — the retired magnitude scaling spelling, a channel with a unit — suggests Magnitude (unit)", () => {
+    expect(spectrumAxisLabel({ id: "f", label: "Fork velocity", unit: "m/s" }, "magnitude")).toBe("Magnitude (m/s)");
   });
 
-  it("suggestSpectrumAxisLabel — density scaling, a channel with a unit — suggests PSD (unit²/Hz)", () => {
-    expect(suggestSpectrumAxisLabel({ label: "Fork velocity", unit: "m/s" }, "density")).toBe("PSD (m/s²/Hz)");
+  it("spectrumAxisLabel — density scaling, a channel with a unit — suggests PSD (unit²/Hz)", () => {
+    expect(spectrumAxisLabel({ id: "f", label: "Fork velocity", unit: "m/s" }, "density")).toBe("PSD (m/s²/Hz)");
   });
 
-  it("suggestSpectrumAxisLabel — spectrum scaling, a channel with a unit — suggests Power (unit²)", () => {
-    expect(suggestSpectrumAxisLabel({ label: "Fork velocity", unit: "m/s" }, "spectrum")).toBe("Power (m/s²)");
+  it("spectrumAxisLabel — spectrum scaling, a channel with a unit — suggests Power (unit²)", () => {
+    expect(spectrumAxisLabel({ id: "f", label: "Fork velocity", unit: "m/s" }, "spectrum")).toBe("Power (m/s²)");
   });
 
-  it("suggestSpectrumAxisLabel — a channel with no unit — suggests nothing", () => {
-    expect(suggestSpectrumAxisLabel({ label: "Fork velocity" }, "raw_magnitude")).toBeUndefined();
+  it("spectrumAxisLabel — a channel with no unit — suggests nothing", () => {
+    expect(spectrumAxisLabel({ id: "f", label: "Fork velocity" }, "raw_magnitude")).toBeUndefined();
   });
 
-  it("suggestSpectrumAxisLabel — no channel selected — suggests nothing", () => {
-    expect(suggestSpectrumAxisLabel(undefined, "raw_magnitude")).toBeUndefined();
+  it("spectrumAxisLabel — no channel selected — suggests nothing", () => {
+    expect(spectrumAxisLabel(undefined, "raw_magnitude")).toBeUndefined();
   });
 });
 
@@ -339,10 +322,18 @@ describe("setChartType", () => {
     expect(setChartType(fftProps, "fft", CHANNELS)).toBe(fftProps);
   });
 
-  it("setChartType — no confirmation is required — the function itself has no side effect and always returns synchronously", () => {
-    const next = setChartType(timeProps, "fft", CHANNELS);
+  it("setChartType — any kind to any kind — carries the channel and writes code the form reads back", () => {
+    for (const from of CHART_KINDS) {
+      for (const to of CHART_KINDS) {
+        const start = newChart(from, CHANNELS, "shock_velocity");
 
-    expect(next).not.toBe(timeProps);
+        const next = setChartType(start, to, CHANNELS);
+
+        expect(next.chart).toBe(to);
+        expect(parse(generate(next))?.chart).toBe(to);
+        if (!["map", "lap"].includes(from) && !["map", "lap"].includes(to)) expect(chartTypeChannel(next, CHANNELS)).toBe("shock_velocity");
+      }
+    }
   });
 });
 
@@ -397,7 +388,7 @@ describe("fftScalingSelectOptions", () => {
     expect(fftScalingSelectOptions("density")).toEqual(["density", "spectrum", "raw_magnitude"]);
   });
 
-  it("fftScalingSelectOptions — current scaling is the retired \"magnitude\" spelling (R168 back-compat) — appends it as a fourth option", () => {
+  it("fftScalingSelectOptions — current scaling is the retired \"magnitude\" spelling — appends it as a fourth option", () => {
     const options = fftScalingSelectOptions("magnitude");
 
     expect(options).toEqual(["density", "spectrum", "raw_magnitude", "magnitude"]);

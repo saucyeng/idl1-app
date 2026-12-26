@@ -284,6 +284,12 @@ export function scanCells(markdown: string): ScannedDoc {
   return { frontMatterRange, cells };
 }
 
+/** The text at a scan's range. Ranges are UTF-8 byte offsets, so `slice` on
+ *  the string would be wrong after any non-ASCII character. */
+export function decodeByteRange(markdown: string, [start, end]: [number, number]): string {
+  return new TextDecoder().decode(new TextEncoder().encode(markdown).subarray(start, end));
+}
+
 /**
  * Replaces the body of the cell with id `cellId` with `newBody`, leaving
  * every other byte of `markdown` untouched. Operates on the UTF-8 byte

@@ -6,12 +6,12 @@
  * calls `cursor_readout`; only a pin does, via the existing `model/cursor.ts`
  * /R62 readout path, unchanged by this module -- R134 item 7).
  *
- * **R139's data source.** `channelBindDriver.ts` already builds one
+ * **R139's data source.** `timeCharts.ts` already builds one
  * combined `{t, v, w, windows}` payload per (cell, channel) -- every
  * selected window's own decimated samples, concatenated, `w[i]` naming
  * which window sample `i` belongs to (R127/R129) -- immediately before
  * handing it to the sandbox and dropping it. The caller now **retains**
- * that payload (`CombinedChannelPayload`, `channelBindDriver.ts`) instead,
+ * that payload (`CombinedChannelPayload`, `timeCharts.ts`) instead,
  * so this module reads rows straight out of already-decoded, already-
  * decimated host memory: no new fetch, no per-window tile retention, and
  * correct for however many windows are selected by construction (the
@@ -19,21 +19,10 @@
  * primary).
  */
 import type { UnitLabel } from "../../../../ipc/workbook";
-import type { WindowDescriptor } from "../host/protocol";
 import { primaryWindowNote } from "./jsCellNote";
-import { cursorTimeInWindow, type AbsoluteSpan } from "./viewportWindows";
+import type { CombinedChannelPayload } from "./timeCharts";
+import { cursorTimeInWindow } from "./viewportWindows";
 import { wireWindowKey } from "./workbookState";
-
-/** The combined per-window payload `channelBindDriver.ts`'s `CombinedChannelPayload` is -- re-exported here as a type-only alias so this module's own public signature doesn't force every caller to import from `channelBindDriver.ts` for one type. */
-export interface CombinedChannelPayload {
-  length: number;
-  t: Float64Array;
-  v: Float64Array;
-  w: Float64Array;
-  windows: WindowDescriptor[];
-  /** `windows[k]`'s own already-resolved `AbsoluteSpan`, aligned 1:1 with `windows` by index. */
-  spans: AbsoluteSpan[];
-}
 
 /** One row of the cursor value card. */
 export interface CursorCardRow {
@@ -72,11 +61,11 @@ export interface CursorCardRow {
  * window's own point budget, never the whole payload. `null` when
  * `payload` has no samples at all for `windowIndex` (every selected window
  * with no overlap is already excluded from `payload` entirely, per
- * `channelBindDriver.ts`'s own doc comment -- this only fires for a
+ * `timeCharts.ts`'s own doc comment -- this only fires for a
  * genuinely empty run, which the *count* of rows never claims in the
  * first place).
  */
-function nearestValue(payload: CombinedChannelPayload, windowIndex: number, tSec: number): number | null {
+function nearestValue(payload: Pick<CombinedChannelPayload, "length" | "t" | "v" | "w">, windowIndex: number, tSec: number): number | null {
   let best: number | null = null;
   let bestDistance = Infinity;
   for (let i = 0; i < payload.length; i++) {
@@ -112,7 +101,7 @@ function nearestValue(payload: CombinedChannelPayload, windowIndex: number, tSec
  * @param selectedWindowKeys Decision 61: `AppState.selection`'s own windows,
  *   as `model/workbookState.ts`'s `wireWindowKey` strings -- `payload` is a
  *   *retained* map keyed by (cell, channel), not by window (see
- *   `channelBindDriver.ts`'s `CombinedChannelPayload` doc comment), so a
+ *   `timeCharts.ts`'s `CombinedChannelPayload` doc comment), so a
  *   window unchecked in the Data tab can still be sitting in `payload`
  *   until the next successful bind overwrites it. This card must never
  *   show that window's row in the meantime -- every window in
@@ -123,7 +112,7 @@ function nearestValue(payload: CombinedChannelPayload, windowIndex: number, tSec
  */
 export function cursorCardRows(
   offsetUs: number,
-  payload: CombinedChannelPayload,
+  payload: Pick<CombinedChannelPayload, "length" | "t" | "v" | "w" | "windows" | "spans">,
   seriesLabel: string,
   unit: UnitLabel,
   totalWindowCount: number,

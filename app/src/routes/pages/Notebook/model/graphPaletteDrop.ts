@@ -20,7 +20,7 @@
  */
 
 import { appendMathCell, dedupeName, sanitiseIdentifier } from "./canvasBuild";
-import { addNodeFromChannel, addNodeFromConstant } from "./graphEdits";
+import { addDefinition } from "./graphEdits";
 import type { GraphModel } from "./graphModel";
 import type { PaletteRow } from "./sourcePalette";
 
@@ -60,6 +60,7 @@ export function dropPaletteSource(markdown: string, model: GraphModel, row: Pale
   }
 
   const nextMarkdown =
-    row.kind === "constant" ? addNodeFromConstant(markdown, targetCellId, row.name, newDefName) : addNodeFromChannel(markdown, targetCellId, row.name, newDefName);
+    // A constant is written bare; in brackets it would be looked up as a channel.
+    addDefinition(markdown, targetCellId, newDefName, row.kind === "constant" ? row.name : `[${row.name}]`);
   return { markdown: nextMarkdown, placed: { kind: "node", name: newDefName } };
 }

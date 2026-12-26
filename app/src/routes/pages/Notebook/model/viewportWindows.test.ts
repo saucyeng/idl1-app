@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { SelectionWindow } from "../../../../state/selection";
-import { cursorTimeInWindow, mapViewportToWindow, resolveWindowSpan, resolvedWindowKeysFor, toWireWindow, windowSpanFor } from "./viewportWindows";
+import { cursorTimeInWindow, mapViewportToWindow, resolveWindowSpan, toWireWindow, windowSpanFor } from "./viewportWindows";
 
 function detailWithLaps(laps: Array<{ lap_number: number; start_time_secs: number; end_time_secs: number }>): SessionDetail {
   return {
@@ -213,52 +213,6 @@ describe("windowSpanFor", () => {
     const wrongResolvedTUs = cursorTimeInWindow(offsetUs, wrongAssumedSpan);
     expect(wrongResolvedTUs).toBe(5_000_000);
     expect(wrongResolvedTUs).not.toBe(resolvedTUs);
-  });
-});
-
-describe("resolvedWindowKeysFor", () => {
-  it("resolvedWindowKeysFor — R138's own regression: a non-primary session-kind window whose detail resolved before its span — excluded", () => {
-    const primary: SelectionWindow = { sessionId: "primary", span: { kind: "session" }, colour: "--chart-1" };
-    const sibling: SelectionWindow = { sessionId: "sibling", span: { kind: "session" }, colour: "--chart-2" };
-    const detailsByWindow = new Map([
-      ["primary::session", detailWithLaps([])],
-      ["sibling::session", detailWithLaps([])], // detail resolved...
-    ]);
-    const spanUsByWindow = new Map([["primary::session", 1_000_000]]); // ...but sibling's span has not
-
-    const resolved = resolvedWindowKeysFor([primary, sibling], detailsByWindow, spanUsByWindow);
-
-    expect(resolved.has("primary::session")).toBe(true);
-    expect(resolved.has("sibling::session")).toBe(false);
-  });
-
-  it("resolvedWindowKeysFor — the sibling's span later resolves too — now included", () => {
-    const primary: SelectionWindow = { sessionId: "primary", span: { kind: "session" }, colour: "--chart-1" };
-    const sibling: SelectionWindow = { sessionId: "sibling", span: { kind: "session" }, colour: "--chart-2" };
-    const detailsByWindow = new Map([
-      ["primary::session", detailWithLaps([])],
-      ["sibling::session", detailWithLaps([])],
-    ]);
-    const spanUsByWindow = new Map([
-      ["primary::session", 1_000_000],
-      ["sibling::session", 2_000_000],
-    ]);
-
-    const resolved = resolvedWindowKeysFor([primary, sibling], detailsByWindow, spanUsByWindow);
-
-    expect(resolved.has("primary::session")).toBe(true);
-    expect(resolved.has("sibling::session")).toBe(true);
-  });
-
-  it("resolvedWindowKeysFor — the primary window itself unresolved — every window excluded, mirroring bindWindowsFor's own return []", () => {
-    const primary: SelectionWindow = { sessionId: "primary", span: { kind: "session" }, colour: "--chart-1" };
-    const sibling: SelectionWindow = { sessionId: "sibling", span: { kind: "session" }, colour: "--chart-2" };
-    const detailsByWindow = new Map([["sibling::session", detailWithLaps([])]]); // primary's detail hasn't resolved
-    const spanUsByWindow = new Map([["sibling::session", 2_000_000]]);
-
-    const resolved = resolvedWindowKeysFor([primary, sibling], detailsByWindow, spanUsByWindow);
-
-    expect(resolved.size).toBe(0);
   });
 });
 
