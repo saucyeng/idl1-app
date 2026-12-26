@@ -1,60 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { DEFAULT_DENSE, DENSE_GEOMETRY, denseChromeMode, denseGeometry, LOOSE_GEOMETRY, readDenseMode, sharesXAxisAbove, writeDenseMode } from "./denseMode";
-
-/** Installs a `window.localStorage` double for one test. The `node`
- *  environment has no `window` at all, so this creates it rather than
- *  patching one. */
-function stubStorage(store: Map<string, string>, throwing = false): void {
-  const storage = {
-    getItem: (key: string) => {
-      if (throwing) throw new Error("blocked");
-      return store.get(key) ?? null;
-    },
-    setItem: (key: string, value: string) => {
-      if (throwing) throw new Error("blocked");
-      store.set(key, value);
-    },
-  };
-  vi.stubGlobal("window", { localStorage: storage });
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe("readDenseMode — nothing stored — is today's spacing", () => {
-  it("defaults to off, and stays off when storage itself throws", () => {
-    // Arrange
-    stubStorage(new Map());
-    const empty = readDenseMode();
-    stubStorage(new Map([["idl1.notebook.dense.v1", "true"]]), true);
-
-    // Act
-    const blocked = readDenseMode();
-
-    // Assert
-    expect(empty).toBe(DEFAULT_DENSE);
-    expect(blocked).toBe(DEFAULT_DENSE);
-  });
-
-  it("reads back what was written, and treats anything else as the default", () => {
-    // Arrange
-    const store = new Map<string, string>();
-    stubStorage(store);
-
-    // Act
-    writeDenseMode(true);
-    const on = readDenseMode();
-    writeDenseMode(false);
-    const off = readDenseMode();
-    store.set("idl1.notebook.dense.v1", "yes please");
-    const nonsense = readDenseMode();
-
-    // Assert
-    expect([on, off, nonsense]).toEqual([true, false, DEFAULT_DENSE]);
-  });
-});
+import { DENSE_GEOMETRY, denseChromeMode, denseGeometry, LOOSE_GEOMETRY, sharesXAxisAbove } from "./denseMode";
 
 describe("denseGeometry — dense stacking — removes every gap and every pad", () => {
   it("is all zeroes on, and today's spacing off", () => {

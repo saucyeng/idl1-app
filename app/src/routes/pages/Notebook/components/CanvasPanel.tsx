@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { join, videoDir } from "@tauri-apps/api/path";
 
 import { NoteBlock } from "@/components/brand/NoteBlock";
@@ -8,6 +8,8 @@ import { fetchRasterMetaV2, fetchRasterV2, type SpectrogramParams } from "../../
 import { spectroExtentUs } from "../readout/spectroSlice";
 import { closeReadout, openReadout, readReadout } from "../../../../ipc/readout";
 import { videoUrl, type SessionVideo } from "../../../../ipc/video";
+import type { Store } from "../../../../state/createStore";
+import { asRecord, savedStore, savedValue } from "../../../../state/savedValue";
 import { aspectOf, CANVAS_SIZES, readCanvasLayout, writeCanvasLayout, type CanvasLayout, type CanvasSize } from "../model/canvasLayout";
 import { runOverlayExport } from "../model/exportRunner";
 import { exportPlan, POST_ROLL_S, PRE_ROLL_S, presetLayout, type ExportResolution, type OverlayPreset } from "../model/overlayPlan";
@@ -34,8 +36,8 @@ export interface CanvasPanelProps {
   videos: readonly SessionVideo[] | null;
   cursorUs: number | null;
   playing: boolean;
-  /** The latest readout values the notebook bound (`useReadoutHost`'s `onFrame`), as a store so a new frame redraws only this panel. */
-  frames: ReadoutFrameStore;
+  /** The latest readout values, in a store so a new frame redraws only this panel. */
+  frames: Store<ReadoutFrame | null>;
   /** Writes the workbook (the `canvas` key changed). */
   onMarkdownChange: (markdown: string) => void;
   /** Starts or pauses the notebook's playback. */
@@ -52,28 +54,19 @@ function clock(s: number): string {
   return `${sign}${m}:${(a - m * 60).toFixed(1).padStart(4, "0")}`;
 }
 
-/** The latest readout frame, readable and watchable without re-rendering the page. */
-export interface ReadoutFrameStore {
-  get(): ReadoutFrame | null;
-  subscribe(listener: () => void): () => void;
+/** ffmpeg's own simple choices. */
+interface ExportOptions {
+  resolution: ExportResolution;
+  encoder: string;
+  /** The encoder's constant quality; lower is better. */
+  quality: number;
+  speed: "fast" | "medium" | "slow";
 }
 
-/** A {@link ReadoutFrameStore} and its setter. */
-export function makeReadoutFrameStore(): ReadoutFrameStore & { set(frame: ReadoutFrame): void } {
-  let current: ReadoutFrame | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => current,
-    set(frame) {
-      current = frame;
-      for (const l of listeners) l();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
+const DEFAULT_EXPORT: ExportOptions = { resolution: 1080, encoder: "libx264", quality: 20, speed: "medium" };
+
+/** The options last used on this device. */
+const exportOptions = savedStore(savedValue("idl1.overlayExport", DEFAULT_EXPORT, (raw) => ({ ...DEFAULT_EXPORT, ...(asRecord(raw) as Partial<ExportOptions>) })));
 
 const SELECT = "rounded-[var(--radius-structural)] border border-rule bg-control px-1 py-0.5 font-mono text-label-2";
 
@@ -97,7 +90,7 @@ type ExportState =
  */
 export function CanvasPanel(props: CanvasPanelProps) {
   const { markdown, videoCellId, jsCells, videos, cursorUs, playing } = props;
-  const frame = useSyncExternalStore(props.frames.subscribe, props.frames.get);
+  const frame = props.frames.use();
   const display = useDisplayUnits();
   const stored = useMemo(() => readCanvasLayout(markdown), [markdown]);
   const calls = useMemo(() => {
@@ -219,25 +212,8 @@ export function CanvasPanel(props: CanvasPanelProps) {
 
   const [exportState, setExportState] = useState<ExportState>({ kind: "idle" });
   const cancelRef = useRef(false);
-  // ffmpeg's own simple choices; the last ones used stay for next time (this viewer only).
-  const [opts, setOpts] = useState<{ resolution: ExportResolution; encoder: string; quality: number; speed: "fast" | "medium" | "slow" }>(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem("idl1.overlayExport") ?? "null") as unknown;
-      if (saved !== null && typeof saved === "object") return { resolution: 1080, encoder: "libx264", quality: 20, speed: "medium", ...(saved as object) };
-    } catch {
-      // storage refused: defaults
-    }
-    return { resolution: 1080, encoder: "libx264", quality: 20, speed: "medium" };
-  });
-  const setOpt = (patch: Partial<typeof opts>) => {
-    const next = { ...opts, ...patch };
-    setOpts(next);
-    try {
-      window.localStorage.setItem("idl1.overlayExport", JSON.stringify(next));
-    } catch {
-      // storage refused: kept for this session only
-    }
-  };
+  const opts = exportOptions.use();
+  const setOpt = (change: Partial<ExportOptions>) => exportOptions.set({ ...opts, ...change });
   const encoders = ffmpeg?.encoders ?? [];
   const encoder = encoders.includes(opts.encoder) ? opts.encoder : (encoders[0] ?? "libx264");
 

@@ -1,126 +1,43 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { readNotebookPrefs, writeNotebookPrefs } from "./notebookPrefs";
+import { notebookPrefs, parseNotebookPrefs, updateNotebookPrefs } from "./notebookPrefs";
 
-/** A minimal `Storage`-shaped stub, matching `Settings/prefsStore.test.ts`'s
- *  `fakeLocalStorage` shape — vitest's `node` test environment has no real
- *  `window.localStorage`. */
-function fakeLocalStorage(overrides?: Partial<Storage>): Storage {
-  const map = new Map<string, string>();
-  return {
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      map.set(key, value);
-    },
-    removeItem: (key: string) => {
-      map.delete(key);
-    },
-    clear: () => map.clear(),
-    key: () => null,
-    get length() {
-      return map.size;
-    },
-    ...overrides,
-  } as Storage;
-}
+describe("parseNotebookPrefs", () => {
+  it("parseNotebookPrefs — a full document — passes through", () => {
+    const stored = { last_workbook_id: "wb-1", input_map_preset_id: "basic-mouse", x_mode: "time" };
 
-afterEach(() => {
-  delete (globalThis as { window?: unknown }).window;
-});
+    const prefs = parseNotebookPrefs(stored);
 
-describe("readNotebookPrefs", () => {
-  it("readNotebookPrefs — nothing stored yet — returns the default (null/null/time)", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-
-    const prefs = readNotebookPrefs();
-
-    expect(prefs).toEqual({ last_workbook_id: null, input_map_preset_id: null, x_mode: "time" });
+    expect(prefs).toEqual(stored);
   });
 
-  it("readNotebookPrefs — a document written before x_mode existed — normalized to time, not undefined", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.notebook.ui.v1", JSON.stringify({ last_workbook_id: "wb-1" }));
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
-
-    const prefs = readNotebookPrefs();
-
-    expect(prefs.x_mode).toBe("time");
-  });
-
-  it("readNotebookPrefs — x_mode: 'distance' stored while still unselectable (R136) — clamped to time, never silently drawn as distance", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.notebook.ui.v1", JSON.stringify({ last_workbook_id: "wb-1", x_mode: "distance" }));
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
-
-    const prefs = readNotebookPrefs();
-
-    expect(prefs.x_mode).toBe("time");
-  });
-
-  it("readNotebookPrefs — a written value — round-trips through write then read", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-
-    writeNotebookPrefs({ last_workbook_id: "wb-1", input_map_preset_id: "basic-mouse", x_mode: "time" });
-    const prefs = readNotebookPrefs();
-
-    expect(prefs).toEqual({ last_workbook_id: "wb-1", input_map_preset_id: "basic-mouse", x_mode: "time" });
-  });
-
-  it("readNotebookPrefs — a document written before input_map_preset_id existed — normalized to null, not undefined", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.notebook.ui.v1", JSON.stringify({ last_workbook_id: "wb-1" }));
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
-
-    const prefs = readNotebookPrefs();
+  it("parseNotebookPrefs — an older document with only the workbook — the rest gets defaults, not undefined", () => {
+    const prefs = parseNotebookPrefs({ last_workbook_id: "wb-1" });
 
     expect(prefs).toEqual({ last_workbook_id: "wb-1", input_map_preset_id: null, x_mode: "time" });
   });
 
-  it("readNotebookPrefs — corrupt JSON stored under the key — falls back to defaults", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.notebook.ui.v1", "{not json");
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
+  it("parseNotebookPrefs — a stored distance axis while it can't be chosen — time", () => {
+    const prefs = parseNotebookPrefs({ last_workbook_id: "wb-1", x_mode: "distance" });
 
-    const prefs = readNotebookPrefs();
-
-    expect(prefs).toEqual({ last_workbook_id: null, input_map_preset_id: null, x_mode: "time" });
+    expect(prefs?.x_mode).toBe("time");
   });
 
-  it("readNotebookPrefs — a value of the wrong shape — falls back to defaults", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.notebook.ui.v1", JSON.stringify({ something_else: 1 }));
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
+  it("parseNotebookPrefs — text, another shape, or a field of the wrong type — falls back whole", () => {
+    const stored = ["{not json", { something_else: 1 }, { last_workbook_id: 3 }, { last_workbook_id: null, x_mode: 4 }];
 
-    const prefs = readNotebookPrefs();
+    const parsed = stored.map(parseNotebookPrefs);
 
-    expect(prefs).toEqual({ last_workbook_id: null, input_map_preset_id: null, x_mode: "time" });
-  });
-
-  it("readNotebookPrefs — getItem throws — returns defaults rather than throwing", () => {
-    (globalThis as { window?: unknown }).window = {
-      localStorage: fakeLocalStorage({
-        getItem: () => {
-          throw new Error("storage refused");
-        },
-      }),
-    };
-
-    const prefs = readNotebookPrefs();
-
-    expect(prefs).toEqual({ last_workbook_id: null, input_map_preset_id: null, x_mode: "time" });
+    expect(parsed).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 
-describe("writeNotebookPrefs", () => {
-  it("writeNotebookPrefs — setItem throws — does not throw, drops the write silently", () => {
-    (globalThis as { window?: unknown }).window = {
-      localStorage: fakeLocalStorage({
-        setItem: () => {
-          throw new Error("storage refused");
-        },
-      }),
-    };
+describe("updateNotebookPrefs", () => {
+  it("updateNotebookPrefs — one preference — keeps the others", () => {
+    notebookPrefs.set({ last_workbook_id: "wb-1", input_map_preset_id: "basic-mouse", x_mode: "time" });
 
-    expect(() => writeNotebookPrefs({ last_workbook_id: "wb-1", input_map_preset_id: null, x_mode: "time" })).not.toThrow();
+    updateNotebookPrefs({ last_workbook_id: "wb-2" });
+
+    expect(notebookPrefs.get()).toEqual({ last_workbook_id: "wb-2", input_map_preset_id: "basic-mouse", x_mode: "time" });
   });
 });

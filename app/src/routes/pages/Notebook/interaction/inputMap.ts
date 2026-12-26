@@ -143,10 +143,8 @@ export const BASIC_MOUSE_PRESET: InputMapPreset = {
 /** Every preset this build ships, in the order a picker should list them. */
 export const INPUT_MAP_PRESETS: readonly InputMapPreset[] = [TRACKPAD_PRESET, TWO_WHEEL_MOUSE_PRESET, BASIC_MOUSE_PRESET];
 
-/** Looks up a preset by {@link InputMapPreset.id}, or `null` if `id` names none of {@link INPUT_MAP_PRESETS} (e.g. a prefs value from a build with a preset this one dropped). */
-export function findInputMapPreset(id: string): InputMapPreset | null {
-  return INPUT_MAP_PRESETS.find((preset) => preset.id === id) ?? null;
-}
+/** The preset with a stored id; the basic mouse for none or an unknown one. */
+export const inputMapPreset = (id: string | null): InputMapPreset => INPUT_MAP_PRESETS.find((preset) => preset.id === id) ?? BASIC_MOUSE_PRESET;
 
 /** The action `preset` binds `eventKind` to — a plain lookup, so the gesture handler never branches on preset identity itself. */
 export function actionFor(preset: InputMapPreset, eventKind: InputEventKind): GestureAction {

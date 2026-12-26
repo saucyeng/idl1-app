@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionFor,
   BASIC_MOUSE_PRESET,
-  findInputMapPreset,
+  inputMapPreset,
   INPUT_MAP_PRESETS,
   TRACKPAD_PRESET,
   TWO_WHEEL_MOUSE_PRESET,
@@ -64,12 +64,13 @@ describe("BASIC_MOUSE_PRESET", () => {
   });
 });
 
-describe("findInputMapPreset", () => {
-  it("findInputMapPreset — a known id — the matching preset", () => {
-    expect(findInputMapPreset("basic-mouse")).toBe(BASIC_MOUSE_PRESET);
+describe("inputMapPreset", () => {
+  it("inputMapPreset — a known id — the matching preset", () => {
+    expect(inputMapPreset("trackpad")).toBe(TRACKPAD_PRESET);
   });
 
-  it("findInputMapPreset — an unknown id — null, never a guessed fallback preset", () => {
-    expect(findInputMapPreset("nonexistent")).toBeNull();
+  it("inputMapPreset — none stored, or an unknown id — the basic mouse", () => {
+    expect(inputMapPreset(null)).toBe(BASIC_MOUSE_PRESET);
+    expect(inputMapPreset("nonexistent")).toBe(BASIC_MOUSE_PRESET);
   });
 });
