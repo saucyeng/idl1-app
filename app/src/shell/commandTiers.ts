@@ -88,10 +88,7 @@ export const COMMAND_IDS = {
    * "Docs" button open the same panel by calling `openDocs` directly.
    */
   helpWorkbookReference: "help.workbookReference",
-  /**
-   * Opens the Docs panel at the bundled CLI reference — a second document `DocsPanel.tsx` now reads by name, alongside
-   * the workbook reference `help.workbookReference` opens.
-   */
+  /** Opens the Docs panel at the bundled CLI reference. */
   helpCliReference: "help.cliReference",
   /**
    * Opens the release-notes panel `updateState.ts` already owns, without the periodic checker's network round trip

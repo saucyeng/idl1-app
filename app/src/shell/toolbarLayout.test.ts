@@ -234,8 +234,7 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
   it("a layout decided on the stale nominal footprints does overlap — the bug this guards against", () => {
     // Arrange
     const real = withMeasuredGroupWidths(MEASURED);
-    // 1600 px: the nominal footprints say all six groups fit *with labels*
-    // (1295 px), the real ones need 1679 px. That gap is the bug.
+    // 1600 px: the nominal footprints say all six groups fit *with labels* (1295 px), the real ones need 1679 px.
     const staleDecision = toolbarLayout(1600, NOTEBOOK_TOOLBAR_GROUPS);
 
     // Act

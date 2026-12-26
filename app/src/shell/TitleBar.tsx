@@ -15,13 +15,8 @@ export interface TitleBarProps {
 }
 
 /**
- * The window's title bar (extended): the app glyph, the menu bar, the drag region, and the window controls, 32 px tall
- * on every platform.
- *
- * This replaces the old `TopBar`, whose four jobs all moved on: the destination tabs became the activity bar, the
- * selection chips and the device dot went to the status bar, and the palette trigger became `View ▸ Command palette`
- * with the same `Ctrl/⌘-K` it always had. What is left is what a title bar is for — the window's identity, its menus,
- * and its controls.
+ * The window's title bar: the app glyph, the menu bar, the drag region, and the window controls, 32 px tall on every
+ * platform.
  *
  * `data-tauri-drag-region` sits on the glyph and the spacer only, never on the header itself, so a press that lands on
  * a menu title or a window control is a click on that control and not a drag. The attribute is present or absent, never
