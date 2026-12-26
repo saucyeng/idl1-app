@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-/** One pending crash report (C3 §3.13, added 2026-10-21). */
+/** One pending crash report (C3 §3.13). */
 export interface CrashReport {
   /** The report's file name. */
   id: string;
@@ -20,9 +20,10 @@ export async function dismissCrashReports(ids: string[]): Promise<void> {
   return invoke<void>("dismiss_crash_reports", { ids });
 }
 
-/** Tells the bridge the app is about to exit on purpose (`note_app_exiting`,
- *  added 2026-12-20): a panic from then on is shutdown noise, filed in
- *  `crash/seen/` instead of being shown at the next launch. */
+/**
+ * Tells the bridge the app is about to exit on purpose (`note_app_exiting`): a panic from then on is shutdown noise,
+ * filed in `crash/seen/` instead of being shown at the next launch.
+ */
 export async function noteAppExiting(): Promise<void> {
   return invoke<void>("note_app_exiting");
 }

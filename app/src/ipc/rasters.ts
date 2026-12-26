@@ -40,8 +40,7 @@ export function decodeRaster(buf: ArrayBuffer): DecodedRaster {
 /** Raster kind (C3 §3.6). */
 export type RasterKind = "spectrogram" | "histogram2d";
 
-/** `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "spectrogram"`
- *  (C3 §3.6, closes open question 6.4 per ledger R25). */
+/** `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "spectrogram"` (C3 §3.6). */
 export interface SpectrogramParams {
   /** `nperseg`, samples per FFT segment. */
   window_size: number;
@@ -49,19 +48,17 @@ export interface SpectrogramParams {
   hop_size: number;
   window: "rectangular" | "hann" | "hamming";
   detrend: "none" | "mean" | "linear";
-  /** The maths language's three scaling names, which the wire adopted in
-   *  ruling R167 so a chart cannot offer a scaling no definition can spell.
-   *  `"magnitude"` is the retired spelling of `"raw_magnitude"`: the engine
-   *  still accepts it (a serde alias, identical computation) and stored
-   *  workbooks carry it in their plot props, so it stays in the union and
-   *  out of the pickers. Anything newly written spells `"raw_magnitude"`. */
+  /**
+   * The maths language's three scaling names. `"magnitude"` is the older spelling of `"raw_magnitude"`: the engine
+   * accepts it (a serde alias, identical computation) and stored workbooks carry it in their plot props, so it stays in
+   * the union and out of the pickers. Anything newly written spells `"raw_magnitude"`.
+   */
   scaling: "density" | "spectrum" | "raw_magnitude" | "magnitude";
 }
 
 /**
- * `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "histogram2d"` (C3 §3.6, amended).
- * `x_bins`/`y_bins` must equal the command's own `width`/`height` in wave 1 — the fields are kept rather than removed
- * because bins < pixels is the intended future extension.
+ * `fetch_raster_v2`/`fetch_raster_meta_v2`'s `params` when `kind === "histogram2d"` (C3 §3.6). `x_bins`/`y_bins` must
+ * equal the command's own `width`/`height`.
  */
 export interface Histogram2dParams {
   /** The second channel; the command's own `channel` argument is the X channel. */
@@ -138,8 +135,8 @@ export async function fetchRasterMetaV2(
 }
 
 /**
- * `fetchFftV2`'s `averaging` argument (C3 §3.6, ruling R63 (3)). `"none"` requires the request's segmentation to
- * produce exactly one segment — more is `invalid_argument` with `detail: { segments: n }`.
+ * `fetchFftV2`'s `averaging` argument (C3 §3.6). `"none"` requires the request's segmentation to produce exactly one
+ * segment — more is `invalid_argument` with `detail: { segments: n }`.
  */
 export type FftAveraging = "none" | "mean" | "median" | "max";
 
@@ -190,11 +187,9 @@ export function decodeFft(buf: ArrayBuffer): DecodedFft {
 
 /**
  * Fetches and decodes one channel's FFT spectrum over `window` (C3 §3.6). `window`'s span resolves the same way
- * `evalWorkbookV2` resolves one: `{ kind: "session" }` takes the whole channel, `{ kind: "lap", lap_number: n }`
- * selects that lap's recording-time window from `session.json`'s `laps[]`, and `{ kind: "range" }` makes an FFT over a
- * dragged range expressible for the first time. Ruling R85's order stands: slice to the window first, then apply R76's
- * guards (`"none"`-averaging exactly-one-segment; a window too short/degenerate to derive a sample rate) to the
- * window's own samples. Settle-bound only, same rule as `fetchRasterV2`.
+ * `evalWorkbookV2` resolves one. The engine slices to the window first, then applies its guards (`"none"`-averaging
+ * exactly-one-segment; a window too short or degenerate to derive a sample rate) to the window's own samples.
+ * Settle-bound only, same rule as `fetchRasterV2`.
  */
 export async function fetchFftV2(
   window: Window,

@@ -1,11 +1,9 @@
 /**
- * `IDLM` v1 decoder: a simulation's result (C3 §3.15; whole-bike sim loop
- * spec §6, D1). The bridge's `sim_result_wire` is the encoder. One layout for
- * every component the simulator grows: a new component adds tracks.
+ * `IDLM` v1 decoder: a simulation's result (C3 §3.15; docs/specs/whole-bike-sim-loop.md §6). The bridge's
+ * `sim_result_wire` is the encoder. One layout for every component the simulator grows: a new component adds tracks.
  *
- * Bytes, little-endian: `"IDLM"`, `u32` version, `u32` header length, the
- * header (UTF-8 JSON), zero padding to a multiple of 4, then `f32` frame
- * times, then each track's values in header order, `[frame][count][dims]`.
+ * Bytes, little-endian: `"IDLM"`, `u32` version, `u32` header length, the header (UTF-8 JSON), zero padding to a
+ * multiple of 4, then `f32` frame times, then each track's values in header order, `[frame][count][dims]`.
  */
 
 /** What one sample of a track is. */

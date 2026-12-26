@@ -25,9 +25,9 @@ export interface ImporterInfo {
 }
 
 /**
- * Resolution of `importFile` (C3 §3.3, amended): the new session's catalog row plus the importer's recovered warnings
- * (e.g. truncation) for this one import. `warnings` is per-import state and must never be folded into `session` — a
- * catalog row (`SessionSummary`) carries no per-import state.
+ * Resolution of `importFile` (C3 §3.3): the new session's catalog row plus the importer's recovered warnings (e.g.
+ * truncation) for this one import. `warnings` is per-import state and must never be folded into `session` — a catalog
+ * row (`SessionSummary`) carries no per-import state.
  */
 export interface ImportOutcome {
   /** The newly imported session's catalog row (§3.2). */

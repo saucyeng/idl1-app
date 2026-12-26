@@ -61,9 +61,7 @@ export async function setDataDir(path: string | null): Promise<DataDirInfo> {
 }
 
 /**
- * One `move_data_dir` progress tick (C3 §3.10 as amended). `done`/`total` count files, and `phase` runs `"move"` then
- * `"catalog"`. Structurally the same shape `ipc/device.ts` uses; declared here rather than imported so neither module
- * depends on the other.
+ * One `move_data_dir` progress tick (C3 §3.10). `done`/`total` count files, and `phase` runs `"move"` then `"catalog"`.
  */
 export interface MoveProgress {
   done: number;
@@ -73,8 +71,7 @@ export interface MoveProgress {
 }
 
 /**
- * Moves the whole library to `newRoot` and switches the override to it (C3 §3.10, C4 §1 "Moving the root", ruling R196
- * as amended).
+ * Moves the whole library to `newRoot` and switches the override to it (C3 §3.10, C4 §1 "Moving the root").
  *
  * Moves every top-level entry of the library but `tmp/` and `catalog.sqlite*` (`blobs/`, `sessions/`, `bikes/`,
  * `AGENTS.md` and the rest) one file at a time — a rename on the same volume, otherwise copy, verify, delete — so peak
@@ -89,8 +86,7 @@ export async function moveDataDir(newRoot: string, onProgress: (p: MoveProgress)
   return invoke<DataDirInfo>("move_data_dir", { newRoot, progress });
 }
 
-/** The SPEC §8 device-config document a bike profile stores and pushes
- *  verbatim (C3 §3.10). */
+/** The device-config document a bike profile stores and pushes verbatim (C3 §3.10). */
 export interface BikeProfile {
   profile_id: string;
   profile_name: string;

@@ -86,19 +86,16 @@ export function decodeScatter(buf: ArrayBuffer): DecodedScatter {
 }
 
 /**
- * The one square range that makes a cloud's two axes equal-aspect (idl0's G-G circle default, `scatter_chart.dart`): a
- * range wide enough for both extents, centred on zero when the data straddles zero on either axis.
+ * The one square range that makes a cloud's two axes equal-aspect: wide enough for both extents, centred on zero when
+ * the data straddles zero on either axis.
  *
  * **Why zero-centred matters.** A G-G diagram's reference is the friction circle, centred at the origin. Squaring the
  * axes about the *data*'s centre instead would draw a circle off-centre from the plotted points and make a biased cloud
  * look symmetric. When neither axis straddles zero (an always-positive pair, e.g. travel against travel), the square
- * fits the union extent instead, since there is no origin in view to centre on.
+ * fits the union extent instead.
  *
  * Returns `null` when the cloud has no extent to square (both axes degenerate) — the caller leaves Plot to pick its own
  * domains rather than passing a zero-width one.
- *
- * Pure; this is axis geometry for a picture, not a number the sync model depends on, which is why it lives here and not
- * in `core`.
  */
 export function equalAspectDomain(scatter: DecodedScatter): [number, number] | null {
   const { xMin, xMax, yMin, yMax } = scatter;

@@ -40,9 +40,7 @@ export interface SessionSummary {
   duration_ms: number | null;
 }
 
-/** `LapDetail.sectors` element (C1 §6 `laps[].sectors[]`, C3 §6 item 11,
- *  closed 2026-09-06) — the landed `session_json::SectorJson` shape,
- *  mirrored field for field. */
+/** `LapDetail.sectors` element (C1 §6 `laps[].sectors[]`), mirroring `session_json::SectorJson` field for field. */
 export interface LapSector {
   name: string;
   /** i64, UTC ms */
@@ -55,8 +53,7 @@ export interface LapSector {
   end_time_secs: number;
 }
 
-/** `LapDetail.neutral_zone_visits` element (C1 §6
- *  `laps[].neutral_zone_visits[]`, C3 §6 item 11, closed 2026-09-06). */
+/** `LapDetail.neutral_zone_visits` element (C1 §6 `laps[].neutral_zone_visits[]`). */
 export interface LapNeutralZoneVisit {
   name: string;
   /** i64, UTC ms */
@@ -92,9 +89,8 @@ export interface LapDetail {
   start_time_secs: number;
   /** f64, seconds */
   end_time_secs: number;
-  /** present when sector_gates is non-empty (C3 §6 item 11, closed) */
+  /** present when sector_gates is non-empty */
   sectors: LapSector[];
-  /** C3 §6 item 11, closed */
   neutral_zone_visits: LapNeutralZoneVisit[];
 }
 
@@ -346,8 +342,7 @@ export async function listSessions(): Promise<SessionSummary[]> {
 
 /** Reads one session's canonical files directly, not the catalog cache
  *  (C3 §3.2). Settle-bound, e.g. explicit session-detail open. */
-/** A ride's totals (C3 §3.2 `ride_summary`, added 2026-10-16); each null
- *  when the session has no data for it. */
+/** A ride's totals (C3 §3.2 `ride_summary`); each null when the session has no data for it. */
 export interface RideSummary {
   /** bpm */
   avg_hr_bpm: number | null;
@@ -363,8 +358,7 @@ export async function rideSummary(sessionId: string): Promise<RideSummary> {
   return invoke<RideSummary>("ride_summary", { sessionId });
 }
 
-/** What `export_sessions_fit` wrote (C3 §3.2; one session 2026-11-05,
- *  several merged 2026-12-01). */
+/** What `export_sessions_fit` wrote (C3 §3.2). */
 export interface FitExportReport {
   /** The file written, as named. */
   path: string;
@@ -445,8 +439,7 @@ export async function saveSessionMetadata(sessionId: string, metadata: SessionMe
 /**
  * Removes `sessionId`'s session directory and catalog rows (C3 §3.2). `deleteBlob: true` additionally removes the blob
  * at `blobs/sha256/<2>/<62>` when no other session still references it (blobs are content-addressed and shared by
- * construction, C4 §3); `false` keeps it (idl0's "Forget session"). Explicit, destructive user action — always confirm
- * first.
+ * construction, C4 §3); `false` keeps it. Explicit, destructive user action — always confirm first.
  */
 export async function deleteSession(sessionId: string, deleteBlob: boolean): Promise<void> {
   return invoke<void>("delete_session", { sessionId, deleteBlob });

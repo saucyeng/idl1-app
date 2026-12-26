@@ -24,9 +24,10 @@ export interface OpensOn {
   lap_number: number | null;
 }
 
-/** The light wire marker for a `HostChannel` (C3 §3.4, ledger R22/R45): the
- *  full `{length, t, v}` shape stays in-process (core) — the sample bytes
- *  cross via a binary command deferred to wave 2 (L5/L6, ledger R45). */
+/**
+ * The light wire marker for a `HostChannel` (C3 §3.4): the full `{length, t, v}` shape stays in-process (core); the
+ * sample bytes cross via `fetchHostChannelV2`.
+ */
 export interface HostChannelRef {
   /** u32 */
   length: number;
@@ -63,21 +64,24 @@ export interface UnitNote {
   message: string;
 }
 
-/** One `math`-cell definition's evaluated result (C3 §3.4, ledger R21) — one
- *  entry per definition, in `def_line` source order; empty for `table`/`js`
- *  cells. */
+/**
+ * One `math`-cell definition's evaluated result (C3 §3.4) — one entry per definition, in `def_line` source order; empty
+ * for `table`/`js` cells.
+ */
 export interface CellDefResult {
   name: string;
   label: string | null;
-  /** `null` on failure — see `error` (ledger R22). */
+  /** `null` on failure — see `error`. */
   value: HostChannelRef | null;
-  /** `math_*` kind only — a structural problem on this definition keeps it
-   *  out of `defs` entirely and is reported, if anywhere, on the cell's own
-   *  `errors` instead (ledger R22). */
+  /**
+   * `math_*` kind only — a structural problem on this definition keeps it out of `defs` entirely and is reported, if
+   * anywhere, on the cell's own `errors` instead.
+   */
   error: IpcError | null;
-  /** Hz, or `null` when a rate is genuinely **not applicable** — a scalar
-   *  reduction has no sample rate. Never "unknown": ruling R152 split this
-   *  from the unit. Do not infer a unit from a name. */
+  /**
+   * Hz, or `null` when a rate is genuinely **not applicable** — a scalar reduction has no sample rate. Never "unknown".
+   * Do not infer a unit from a name.
+   */
   sample_rate_hz: number | null;
   /**
    * This definition's inferred unit — independent of `value`/`error`: a definition can carry a determined unit even
@@ -88,11 +92,11 @@ export interface CellDefResult {
   unit_notes: UnitNote[];
 }
 
-/** One `${…}` inline span (C2 §5.2) inside a cell's rendered prose HTML
- *  (`CellOutput.prose_before_html`/`prose_after_html`), added post-sign
- *  (2026-09-05, ledger R70) so a consumer can fill each
- *  `<span data-span-id="…"></span>` placeholder without its own `${…}` scan
- *  of the raw prose text. */
+/**
+ * One `${…}` inline span (C2 §5.2) inside a cell's rendered prose HTML
+ * (`CellOutput.prose_before_html`/`prose_after_html`), so a consumer can fill each `<span data-span-id="…"></span>`
+ * placeholder without its own `${…}` scan of the raw prose text.
+ */
 export interface ProseSpan {
   /** Matches a `prose_before_html`/`prose_after_html` placeholder's
    *  `data-span-id` attribute exactly, e.g. `"{cell_id}-before:0"`. */
@@ -107,37 +111,34 @@ export interface ProseSpan {
 export interface CellOutput {
   /** C2 fence-string id */
   cell_id: string;
-  /** "prose" removed (ledger R21) — prose has no fence id and never gets its
-   *  own `CellOutput` entry. */
+  /** Prose has no fence id and never gets its own `CellOutput` entry. */
   kind: "math" | "table" | "js" | "video";
-  /** present when evaluation succeeded; `null` for `math`/`js` (their
-   *  results live in `defs`); `{ model, results }` for a successfully
-   *  evaluated `table` cell (ledger R21). */
+  /**
+   * present when evaluation succeeded; `null` for `math`/`js` (their results live in `defs`); `{ model, results }` for
+   * a successfully evaluated `table` cell.
+   */
   value: unknown | null;
-  /** math cells only: one entry per definition; empty for `table`/`js`
-   *  cells (ledger R21). */
+  /** math cells only: one entry per definition; empty for `table`/`js` cells. */
   defs: CellDefResult[];
-  /** plural, always present, `[]` on success (ledger R22) */
+  /** plural, always present, `[]` on success */
   errors: IpcError[];
-  /** Rendered HTML of this cell's `prose_before` (C2 §2.4), added post-sign
-   *  (2026-09-05, ledger R70) — `null` when this cell has no `prose_before`.
-   *  `${…}` spans appear as `<span data-span-id="{id}"></span>` placeholders
-   *  (see `prose_spans`) for the sandbox to fill; raw HTML the author typed
-   *  is escaped, never passed through (R69's sandbox security boundary). */
+  /**
+   * Rendered HTML of this cell's `prose_before` (C2 §2.4) — `null` when this cell has no `prose_before`. `${…}` spans
+   * appear as `<span data-span-id="{id}"></span>` placeholders (see `prose_spans`) for the sandbox to fill; raw HTML
+   * the author typed is escaped, never passed through (the sandbox's security boundary).
+   */
   prose_before_html: string | null;
   /** Same as `prose_before_html`, for `prose_after` — non-`null` only on the
    *  last cell in the document (C2 §2.4). */
   prose_after_html: string | null;
-  /** Every `${…}` span across `prose_before_html` then `prose_after_html`,
-   *  in document order (ledger R70). */
+  /** Every `${…}` span across `prose_before_html` then `prose_after_html`, in document order. */
   prose_spans: ProseSpan[];
 }
 
-/** One retired math-builtin name a migration rewrote (C2 §3.8, ledger
- *  R151 item 9/10) — `SaveResult.migrations` and `WorkbookSource.
- *  pending_migrations`'s element shape, mirroring `idl_rs::math::
- *  DocumentRename` (`crates/idl1-bridge/src/commands/workbook.rs`'s
- *  `RenamedFunction`). */
+/**
+ * One retired math-builtin name a migration rewrote (C2 §3.8): the element shape of `SaveResult.migrations` and
+ * `WorkbookSource.pending_migrations`, mirroring `idl_rs::math::DocumentRename`.
+ */
 export interface RenamedFunction {
   /** The `math`/`table` cell this rename occurred in. */
   cell_id: string;
@@ -172,16 +173,17 @@ export interface WorkbookEvent {
   kind: "changed" | "conflict";
   /** cells affected by this event */
   cell_ids: string[];
-  /** sha256 of the file's bytes after this change, hex — equals
-   *  `SaveResult.hash` when this event reflects the app's own successful
-   *  save (added post-sign, 2026-09-05, ledger R67). */
+  /**
+   * sha256 of the file's bytes after this change, hex — equals `SaveResult.hash` when this event reflects the app's own
+   * successful save.
+   */
   hash: string;
 }
 
-/** `read_workbook`'s return (C3 §3.4, ledger R59): the file's raw text and
- *  hash, without parsing — a document whose front matter is malformed
- *  enough for `openWorkbook` to reject it must still be readable here, so
- *  it can be repaired in the editor. */
+/**
+ * `read_workbook`'s return (C3 §3.4): the file's raw text and hash, without parsing — a document whose front matter is
+ * malformed enough for `openWorkbook` to reject it must still be readable here, so it can be repaired in the editor.
+ */
 export interface WorkbookSource {
   /** The file's UTF-8 text, verbatim. */
   markdown: string;
@@ -190,11 +192,11 @@ export interface WorkbookSource {
   hash: string;
   /** Absolute path, under `<data>/workbooks/`. */
   path: string;
-  /** Retired function names this file would be rewritten to on the next
-   *  save (R151 item 9's passive on-open notice) — `[]` when `markdown`
-   *  carries none, including every `version: 4` document. Read-only:
-   *  nothing has been written, and this list plays no part in `hash`
-   *  (`markdown` above is unmigrated). */
+  /**
+   * Retired function names this file would be rewritten to on the next save — `[]` when `markdown` carries none,
+   * including every `version: 4` document. Read-only: nothing has been written, and this list plays no part in `hash`
+   * (`markdown` above is unmigrated).
+   */
   pending_migrations: RenamedFunction[];
 }
 
@@ -220,16 +222,17 @@ export interface Window {
   colour: string;
 }
 
-/** One `list_math_builtins` catalog row (C3 §3.4, ledger R64.2). */
+/** One `list_math_builtins` catalog row (C3 §3.4). */
 export interface MathBuiltinDto {
   name: string;
   /** Valid argument counts for `name` — more than one entry when the
    *  builtin documents more than one call form. */
   arity: number[];
   status: "implemented" | "not_implemented";
-  /** Retired names that now migrate to this one (C2 §3.8), e.g.
-   *  `["variance_time"]` for `lap_delta_time` — `[]` for every function
-   *  nothing was ever renamed from (ledger R157, scipy-alignment lane). */
+  /**
+   * Retired names that now migrate to this one (C2 §3.8), e.g. `["variance_time"]` for `lap_delta_time` — `[]` for
+   * every function nothing was ever renamed from.
+   */
   renamed_from: string[];
   /** C2 §3.3's Category column — how the generated reference groups the entry. */
   category: string;
@@ -253,18 +256,18 @@ export async function openWorkbook(idOrPath: string): Promise<WorkbookHandle> {
   return invoke<WorkbookHandle>("open_workbook", { idOrPath });
 }
 
-/** Reads a workbook's raw text and hash, without parsing (C3 §3.4, ledger
- *  R59) — closes the gap that made `saveWorkbook` unusable as specified:
- *  nothing else lets the editor read the file it is about to save
- *  `basedOnHash` against. Deliberately does not raise the document-fatal
- *  `workbook_*` kinds `openWorkbook` does. */
+/**
+ * Reads a workbook's raw text and hash, without parsing (C3 §3.4), so the editor has a hash to pass to `saveWorkbook`
+ * as `basedOnHash`. Deliberately does not raise the document-fatal `workbook_*` kinds `openWorkbook` does.
+ */
 export async function readWorkbook(idOrPath: string): Promise<WorkbookSource> {
   return invoke<WorkbookSource>("read_workbook", { idOrPath });
 }
 
-/** Mints a new, minimal valid v3 workbook named `name` (C3 §3.4, ledger
- *  R59). The file name derives from `name`, filesystem-sanitised — a
- *  `file_name` collision appends `-2`, `-3`, … rather than erroring. */
+/**
+ * Mints a new, minimal valid v3 workbook named `name` (C3 §3.4). The file name derives from `name`,
+ * filesystem-sanitised — a `file_name` collision appends `-2`, `-3`, … rather than erroring.
+ */
 export async function createWorkbook(name: string): Promise<WorkbookHandle> {
   return invoke<WorkbookHandle>("create_workbook", { name });
 }
@@ -279,12 +282,12 @@ export async function createWorkbook(name: string): Promise<WorkbookHandle> {
 export type WindowEval = { ok: CellOutput[] } | { error: IpcError };
 
 /**
- * Evaluates every cell in document order, once per entry of `windows`, in order (C3 §3.4, ruling R117 — replaces
- * `evalWorkbook`'s `sessionId` + `lapContext` pair). Runs on cell content change (debounced by the editor), on a
- * `watchWorkbook` file-change event, and once on workbook open — never per animation frame (C3 §4).
+ * Evaluates every cell in document order, once per entry of `windows`, in order (C3 §3.4). Runs on cell content change
+ * (debounced by the editor), on a `watchWorkbook` file-change event, and once on workbook open — never per animation
+ * frame (C3 §4).
  *
- * `windows: []` evaluates once against no session — byte-identical to the deprecated `eval_workbook(id, null, null)`
- * "nothing selected" result — and still resolves a one-element array, so a caller always has a result to render.
+ * `windows: []` evaluates once against no session and still resolves a one-element array, so a caller always has a
+ * result to render.
  *
  * The returned array has exactly one {@link WindowEval} per `windows` entry, same order: each is that window's `{ ok:
  * CellOutput[] }` or that window's `{ error: IpcError }` — siblings still evaluate when one window's session/lap/range
@@ -299,22 +302,21 @@ export async function evalWorkbookV2(id: string, windows: Window[]): Promise<Win
  *  definition's actual decimated sample data. */
 export type HostChannel = DecodedHostChannel;
 
-/** `fetchHostChannelV2`'s `view` (C3 §3.4, amended 2026-11-05): the part of
- *  the evaluated definition to send, µs on the window's session clock,
- *  `t0_us <= t < t1_us`. The definition is still evaluated over `window`;
- *  this only chooses what is sliced, envelope-decimated and sent. */
+/**
+ * `fetchHostChannelV2`'s `view` (C3 §3.4): the part of the evaluated definition to send, µs on the window's session
+ * clock, `t0_us <= t < t1_us`. The definition is still evaluated over `window`; this only chooses what is sliced,
+ * envelope-decimated and sent.
+ */
 export interface HostChannelView {
   t0_us: number;
   t1_us: number;
 }
 
 /**
- * Evaluates the named `math` definition and fetches its sample data, decimated to `budget` points (C3 §3.4, ruling R117
- * — replaces `fetchHostChannel`'s `sessionId`). `window: null` reproduces the old session-less behaviour; a non-null
- * `window` closes the gap where the old command evaluated session-wide even when a lap was selected, so this always
- * agrees with `evalWorkbookV2` over the same window. `budget`: max points, `1..=65536`. Settle-bound only (C3 §4) —
- * never a hover/pan/zoom handler; decimation to the caller's own tile/chart budget happens server-side before any byte
- * is produced.
+ * Evaluates the named `math` definition and fetches its sample data, decimated to `budget` points (C3 §3.4). `window:
+ * null` evaluates with no session; otherwise the result always agrees with `evalWorkbookV2` over the same window.
+ * `budget`: max points, `1..=65536`. Settle-bound only (C3 §4) — never a hover/pan/zoom handler; decimation to the
+ * caller's own tile/chart budget happens server-side before any byte is produced.
  */
 export async function fetchHostChannelV2(
   workbookId: string,
@@ -327,20 +329,20 @@ export async function fetchHostChannelV2(
   return decodeHostChannel(buf);
 }
 
-/** Lists every math builtin the engine implements (C3 §3.4, ledger R64.2) —
- *  a thin catalog dump for the notebook editor's function reference to
- *  verify itself against at startup. Never rejects. */
+/**
+ * Lists every math builtin the engine implements (C3 §3.4) for the notebook editor's function reference to verify
+ * itself against at startup. Never rejects.
+ */
 export async function listMathBuiltins(): Promise<MathBuiltinDto[]> {
   return invoke<MathBuiltinDto[]>("list_math_builtins");
 }
 
-/** Saves `markdown` as the workbook's new content (C3 §3.4). Explicit save
- *  action. `basedOnHash` added post-sign (ledger R44): `null` means
- *  "creating a new workbook" (the target must not already exist); a
- *  non-null value is the hash the editor last read. A stale hash rejects
- *  with the `conflict` kind (C3 §2), not `invalid_argument` — the caller
- *  must present that differently ("this file changed elsewhere — reload?"),
- *  not as a plain error toast. */
+/**
+ * Saves `markdown` as the workbook's new content (C3 §3.4). Explicit save action. `basedOnHash`: `null` means "creating
+ * a new workbook" (the target must not already exist); a non-null value is the hash the editor last read. A stale hash
+ * rejects with the `conflict` kind (C3 §2), not `invalid_argument` — the caller must present that differently ("this
+ * file changed elsewhere — reload?"), not as a plain error toast.
+ */
 export async function saveWorkbook(id: string, markdown: string, basedOnHash: string | null): Promise<SaveResult> {
   return invoke<SaveResult>("save_workbook", { id, markdown, basedOnHash });
 }

@@ -22,12 +22,11 @@ export const AxisKind = {
 /** One of {@link AxisKind}'s values. */
 export type AxisKindValue = (typeof AxisKind)[keyof typeof AxisKind];
 
-/** A decoded `IDLH` v2 host channel (C3 §3.4's `fetch_host_channel`): the
- *  decimated `t`/`v` sample arrays for one `math`-cell definition,
- *  `t` empty when the source has no recorded axis (a scalar or
- *  table-column result). Copied out of the response buffer via `DataView`
- *  (ruling R59 Q3(a): decoders copy, they never view the buffer in place),
- *  never a zero-copy view. */
+/**
+ * A decoded `IDLH` v2 host channel (C3 §3.4's `fetch_host_channel`): the decimated `t`/`v` sample arrays for one
+ * `math`-cell definition, `t` empty when the source has no recorded axis (a scalar or table-column result). Copied out
+ * of the response buffer via `DataView`, never a zero-copy view.
+ */
 export interface DecodedHostChannel {
   /** Whether the source carries a recorded axis (header `flags` bit 0). */
   hasT: boolean;

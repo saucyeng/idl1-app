@@ -85,7 +85,7 @@ export async function setSessionStart(sessionId: string, timestampUtcMs: number)
 
 /**
  * Lists importable files directly inside `path` (C3 §3.3, non-recursive). Returns from directory metadata plus a 4 KiB
- * header peek per `.idl0` — nothing is hashed and no file body is read, so it is effectively instant however large the
+ * header peek per log file —nothing is hashed and no file body is read, so it is effectively instant however large the
  * folder is. Desktop only.
  */
 export async function scanFolder(path: string): Promise<ScanEntry[]> {
