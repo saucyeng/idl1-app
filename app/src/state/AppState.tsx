@@ -4,17 +4,15 @@ import { initialRoute } from "../shell/launchLayout";
 import { shellPrefs } from "../shell/shellPrefs";
 import { nextWindows, type SelectionModifier, type SelectionWindow } from "./selection";
 
-/** The session and lap/range selection shared across tabs: the Data tab
- *  writes this slice, the Notebook reads it to drive `eval_workbook_v2`
- *  (C1 §6.1, ruling R111/R115). An ordered list of {@link SelectionWindow}
- *  — one representation for a session, a lap or an explicit drag range, no
- *  single-session special case. Supersedes the old `{ sessionId,
- *  lapContext }` shape (ledger R41/R52 Q5) outright — see this module's
- *  git history for that shape, not a field kept alongside this one. */
+/**
+ * The session and lap/range selection shared across tabs: the Data tab writes this slice, the Notebook reads it to
+ * drive `eval_workbook_v2` (C1 §6.1). An ordered list of {@link SelectionWindow} — one representation for a session, a
+ * lap or an explicit drag range, no single-session special case. Supersedes the old `{ sessionId, lapContext }` shape
+ * (ledger R41/R52 Q5) outright — see this module's git history for that shape, not a field kept alongside this one.
+ */
 export type Selection = SelectionWindow[];
 
-/** The `Selection` slice's value before any window is chosen — "nothing
- *  selected" (decision 48). */
+/** The `Selection` slice's value before any window is chosen — "nothing selected". */
 export const initialSelection: Selection = [];
 
 /** App-shell state: the current tab plus the values every tab may need
@@ -56,11 +54,11 @@ export type AppAction =
   | { type: "TOGGLE_WINDOW"; window: SelectionWindow; modifier: SelectionModifier }
   | { type: "SET_WINDOW_COLOUR"; index: number; colour: string };
 
-/** Pure reducer — the unit-tested half of this module (CLAUDE.md §4: UI
- *  rendering is not unit-tested; this is not rendering). Holds no selection
- *  logic of its own: `TOGGLE_WINDOW` delegates to `selection.ts`'s
- *  `nextWindows`, and a caller minting a brand-new window picks its colour
- *  via `selection.ts`'s `assignColour` before dispatching. */
+/**
+ * Pure reducer — the unit-tested half of this module (UI rendering is not unit-tested; this is not rendering). Holds no
+ * selection logic of its own: `TOGGLE_WINDOW` delegates to `selection.ts`'s `nextWindows`, and a caller minting a
+ * brand-new window picks its colour via `selection.ts`'s `assignColour` before dispatching.
+ */
 export function appStateReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case "NAVIGATE":
