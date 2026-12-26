@@ -383,7 +383,7 @@ function readImuSampleRate(obj: Record<string, unknown>, path: string, repairs: 
     return DEFAULT_IMU_SAMPLE_RATE_HZ;
   }
   if (!VALID_IMU_ODR_HZ.has(value)) {
-    repairs.push({ path, reason: `${value} Hz is not a valid IMU ODR (SPEC §8); kept as read — never silently snapped` });
+    repairs.push({ path, reason: `${value} Hz is not a valid IMU rate; kept as read — never silently snapped` });
   }
   return value;
 }

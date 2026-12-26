@@ -171,7 +171,7 @@ describe("parseConfig", () => {
 
     // Assert
     expect(result.config.imu.sample_rate_hz).toBe(800);
-    expect(result.repairs).toEqual([{ path: "imu.sample_rate_hz", reason: expect.stringContaining("not a valid IMU ODR") }]);
+    expect(result.repairs).toEqual([{ path: "imu.sample_rate_hz", reason: expect.stringContaining("not a valid IMU rate") }]);
   });
 
   it("parseConfig — analog.channels holds a non-object entry — that entry is dropped with a Repair, the rest survive", () => {

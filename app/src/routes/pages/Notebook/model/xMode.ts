@@ -43,7 +43,7 @@ export interface XModeOption {
  * single string.
  */
 export const DISTANCE_X_MODE_DISABLED_REASON =
-  "Needs per-lap track-position alignment (a core feature, not yet built — see ruling R136); a naive cumulative-distance axis would silently misalign laps that took different lines through the same corner.";
+  "Needs per-lap track-position alignment, which is not built yet; a naive cumulative-distance axis would silently misalign laps that took different lines through the same corner.";
 
 /** Every mode the worksheet's X-mode control offers, in display order. */
 export const X_MODE_OPTIONS: readonly XModeOption[] = [

@@ -171,14 +171,14 @@ function pushWarning(issues: ValidationIssue[], path: string, message: string): 
 /** Checks `imu.sample_rate_hz` against the hardware's ODR set. */
 function checkImuSampleRate(imu: DeviceConfig["imu"], sets: ImuValueSets, issues: ValidationIssue[]): void {
   if (!sets.odrHz.includes(imu.sample_rate_hz)) {
-    pushError(issues, "imu.sample_rate_hz", `${imu.sample_rate_hz} Hz is not a valid IMU rate (SPEC §8); valid values: ${sets.odrHz.join(", ")} Hz`);
+    pushError(issues, "imu.sample_rate_hz", `${imu.sample_rate_hz} Hz is not a valid IMU rate; valid values: ${sets.odrHz.join(", ")} Hz`);
   }
 }
 
 /** Checks one range field (`accel_range_g` or `gyro_range_dps`) against its LOGGER_SPEC §8 valid-value list. */
 function checkRange(value: number, validValues: readonly number[], path: string, label: string, unit: string, issues: ValidationIssue[]): void {
   if (!validValues.includes(value)) {
-    pushError(issues, path, `${value} ${unit} is not a valid ${label} (SPEC §8); valid values: ${validValues.map((v) => `${v} ${unit}`).join(", ")}`);
+    pushError(issues, path, `${value} ${unit} is not a valid ${label}; valid values: ${validValues.map((v) => `${v} ${unit}`).join(", ")}`);
   }
 }
 
@@ -235,20 +235,20 @@ function checkImu(imu: DeviceConfig["imu"], hardware: Hardware, issues: Validati
 function checkGps(gps: GpsBlock, hardware: Hardware, issues: ValidationIssue[]): void {
   const rateMax = hardware === "idl0" ? GPS_RATE_HZ_MAX : GPS_RATE_HZ_MAX_IDL1;
   if (!Number.isInteger(gps.sample_rate_hz)) {
-    pushError(issues, "gps.sample_rate_hz", `${gps.sample_rate_hz} Hz is not an integer (SPEC §8: "Integer 1-10 Hz")`);
+    pushError(issues, "gps.sample_rate_hz", `${gps.sample_rate_hz} Hz is not a whole number; use ${GPS_RATE_HZ_MIN} to ${rateMax} Hz`);
   } else if (gps.sample_rate_hz < GPS_RATE_HZ_MIN || gps.sample_rate_hz > rateMax) {
-    pushError(issues, "gps.sample_rate_hz", `${gps.sample_rate_hz} Hz is outside the ${GPS_RATE_HZ_MIN}..${rateMax} Hz range (SPEC §8)`);
+    pushError(issues, "gps.sample_rate_hz", `${gps.sample_rate_hz} Hz is outside the ${GPS_RATE_HZ_MIN}..${rateMax} Hz range`);
   } else if (hardware === "idl1" && gps.sample_rate_hz > gpsRateLimitHz(gps.constellations)) {
     pushError(
       issues,
       "gps.sample_rate_hz",
-      `${gps.sample_rate_hz} Hz is above the ${gpsRateLimitHz(gps.constellations)} Hz the GPS holds with these constellations; turn some off or lower the rate (SPEC §8 "Rate limit by constellations")`,
+      `${gps.sample_rate_hz} Hz is above the ${gpsRateLimitHz(gps.constellations)} Hz the GPS holds with these constellations; turn some off or lower the rate`,
     );
   }
 
   const models = gpsDynamicModels(hardware);
   if (!models.includes(gps.dynamic_model)) {
-    pushError(issues, "gps.dynamic_model", `"${gps.dynamic_model}" is not a valid dynamic model (SPEC §8); valid values: ${models.join(", ")}`);
+    pushError(issues, "gps.dynamic_model", `"${gps.dynamic_model}" is not a valid dynamic model; valid values: ${models.join(", ")}`);
   } else if (hardware === "idl1" && gps.dynamic_model === "stationary") {
     pushWarning(issues, "gps.dynamic_model", "stationary assumes the logger is not moving; fixes while riding may be poor or missing");
   }
@@ -268,9 +268,9 @@ function checkGpsAdvanced(gps: GpsBlock, issues: ValidationIssue[]): void {
   if (gps.constellations !== undefined) {
     const bad = gps.constellations.filter((c) => !(GPS_CONSTELLATIONS as readonly string[]).includes(c));
     if (gps.constellations.length === 0) {
-      pushError(issues, "gps.constellations", "at least one constellation must be on (SPEC §8)");
+      pushError(issues, "gps.constellations", "at least one constellation must be on");
     } else if (bad.length > 0) {
-      pushError(issues, "gps.constellations", `${bad.join(", ")} is not a constellation; valid: ${GPS_CONSTELLATIONS.join(", ")} (SPEC §8)`);
+      pushError(issues, "gps.constellations", `${bad.join(", ")} is not a constellation; valid: ${GPS_CONSTELLATIONS.join(", ")}`);
     }
   }
   for (const field of GPS_ADVANCED_FIELDS) {
@@ -278,7 +278,7 @@ function checkGpsAdvanced(gps: GpsBlock, issues: ValidationIssue[]): void {
     if (value === undefined) continue;
     const onStep = field.step === 1 ? Number.isInteger(value) : Math.abs(value * 10 - Math.round(value * 10)) < 1e-9;
     if (!onStep || value < field.min || value > field.max) {
-      pushError(issues, `gps.${field.key}`, `${value} is not ${field.min}..${field.max}${field.step === 1 ? "" : ` in steps of ${field.step}`} (SPEC §8)`);
+      pushError(issues, `gps.${field.key}`, `${value} is not ${field.min}..${field.max}${field.step === 1 ? "" : ` in steps of ${field.step}`}`);
       continue;
     }
     const tighter = field.tighter === "higher" ? value > field.defaultValue : field.tighter === "lower" ? value < field.defaultValue : false;
@@ -289,7 +289,7 @@ function checkGpsAdvanced(gps: GpsBlock, issues: ValidationIssue[]): void {
   const minSats = gps.min_satellites ?? 3;
   const maxSats = gps.max_satellites ?? 32;
   if (minSats > maxSats) {
-    pushError(issues, "gps.min_satellites", `minimum satellites ${minSats} is more than the maximum ${maxSats} (SPEC §8)`);
+    pushError(issues, "gps.min_satellites", `minimum satellites ${minSats} is more than the maximum ${maxSats}`);
   }
 }
 
@@ -409,7 +409,7 @@ function checkHrm(hrm: HrmBlock | undefined, issues: ValidationIssue[]): void {
     pushError(
       issues,
       "heart_rate_monitor.device_address",
-      `"${hrm.device_address}" is not a valid BLE address; SPEC §8 requires 6 uppercase hex bytes, colon-separated, e.g. "AA:BB:CC:DD:EE:FF"`,
+      `"${hrm.device_address}" is not a valid BLE address; it needs 6 uppercase hex bytes, colon-separated, e.g. "AA:BB:CC:DD:EE:FF"`,
     );
   }
 }

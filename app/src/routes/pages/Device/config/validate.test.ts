@@ -353,7 +353,7 @@ describe("validateConfig", () => {
     // Assert
     expect(issues).toHaveLength(1);
     expect(issues[0].severity).toBe("error");
-    expect(issues[0].message).toMatch(/integer/i);
+    expect(issues[0].message).toMatch(/whole number/);
   });
 
   it("validateConfig — gps.dynamic_model \"car\" — an error listing the five valid models", () => {
