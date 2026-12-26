@@ -78,15 +78,14 @@ function branch(children: ReturnType<typeof leaf>[], sizePx: number) {
   return { type: "branch" as const, data: children, size: sizePx };
 }
 
-/** The `panels` record for `ids` — every panel present in a layout must
- *  have an entry here or Dockview has nothing to construct.
+/**
+ * The `panels` record for `ids` — every panel present in a layout must have an entry here or Dockview has nothing to
+ * construct.
  *
- *  `renderer: "always"` on all three, deliberately and load-bearing: it
- *  puts a panel's content in Dockview's overlay render container, which is
- *  repositioned rather than reparented when the panel moves group or its
- *  tab goes inactive. A reparented element loses its descendants' scroll
- *  offsets and reloads any iframe inside it, which is exactly what R239's
- *  brief item 4 asks not to happen on a re-dock. */
+ * `renderer: "always"` on all three is load-bearing: it puts a panel's content in Dockview's overlay render container,
+ * which is repositioned rather than reparented when the panel moves group or its tab goes inactive. A reparented
+ * element loses its descendants' scroll offsets and reloads any iframe inside it.
+ */
 function panelStates(ids: readonly DockPanelId[]): SerializedDockview["panels"] {
   const panels: SerializedDockview["panels"] = {};
   for (const id of ids) {
@@ -118,16 +117,10 @@ function dockview(root: SerializedDockview["grid"]["root"], ids: readonly DockPa
 }
 
 /**
- * The four named layouts ("the R218/R227 aspect-ratio presets become named saved layouts applied through the same
- * serialiser"), keyed by the preset id they replace so `layoutPresets.ts`'s cycle, picker and per-class defaults keep
- * working unchanged.
+ * The four named layouts, keyed by preset id (`layoutPresets.ts`):
  *
- * Each reproduces the arrangement `ColumnFrame.tsx` built for that preset:
- *
- * - **Output** — the Notebook alone, full width. Maths and Code are absent from the tree, which is what R213 item 1's
- *   "notebook output full width" means and what `visibleColumnIds` did by dropping the column.
- * - **Maths** — Maths | Code | Notebook left to right, the Notebook at {@link OUTPUT_COLUMN_MIN_WIDTH_PX} ("output
- *   narrow (min width, still live)").
+ * - **Output** — the Notebook alone, full width.
+ * - **Maths** — Maths | Code | Notebook left to right, the Notebook at {@link OUTPUT_COLUMN_MIN_WIDTH_PX}, still live.
  * - **Split** — the same three, the Notebook taking the width the other two do not.
  * - **Stacked** — Code beside, and Maths as a row above the Notebook ({@link STACKED_MATHS_ROW_HEIGHT_PX}) rather than
  *   a column beside it.
@@ -186,10 +179,7 @@ export function namedDockLayout(id: LayoutPresetId): SerializedDockview {
   }
 }
 
-/** The layout a viewport of shape `cls` opens with before anything has
- *  been stored for it — R213 item 2's per-class default, unchanged
- *  ("ultrawide → Split, wide → Stacked, narrow → Output"), now expressed
- *  as a layout rather than a preset id. */
+/** The layout a viewport of shape `cls` opens with before anything has been stored for it. */
 export function defaultDockLayoutFor(cls: AspectClass): SerializedDockview {
   return namedDockLayout(DEFAULT_PRESET_BY_CLASS[cls]);
 }
@@ -241,11 +231,7 @@ function collectPanelIds(node: unknown, found: Set<DockPanelId>, depth: number):
 
 /**
  * The panels a layout actually shows, in {@link DOCK_PANEL_IDS} order, or `null` when the layout is not one this build
- * can construct.
- *
- * This is what the ribbon's three toggles read: "the toggles reflect panel presence" (brief item 2) is this function
- * applied to the live layout, so a panel dragged shut by its tab and one closed from the ribbon leave the toggles
- * saying the same thing.
+ * can construct. The ribbon's three toggles read this from the live layout, so they agree however a panel was closed.
  */
 export function dockLayoutPanelIds(layout: unknown): DockPanelId[] | null {
   const record = asRecord(layout);

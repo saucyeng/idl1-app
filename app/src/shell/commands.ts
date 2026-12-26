@@ -1,13 +1,7 @@
 import { COMMAND_IDS, COMMAND_TIERS, type CommandTier } from "./commandTiers";
 import { ROUTES, type RouteId } from "../routes/types";
 
-/**
- * One entry in the command palette (`CommandPalette.tsx`). A later lane
- * registers more commands by building its own `ShellCommand[]` and
- * concatenating it with this module's list at the call site — nothing here
- * needs editing (UI-4 brief "The shell itself": "type it so a lane can
- * register commands without editing this file").
- */
+/** One entry in the command palette (`CommandPalette.tsx`). */
 export interface ShellCommand {
   /** Stable, unique across every command source. */
   id: string;
@@ -19,11 +13,7 @@ export interface ShellCommand {
   run: () => void;
 }
 
-/**
- * The four tab-switch commands (UI-4 brief "The shell itself": "populated
- * with the four tab-switch commands and nothing else"), one per
- * `routes/types.ts`'s `ROUTES`, in that order.
- */
+/** The four tab-switch commands, one per `routes/types.ts`'s `ROUTES`, in that order. */
 export function tabSwitchCommands(onNavigate: (route: RouteId) => void): ShellCommand[] {
   return ROUTES.map((route) => ({
     id: `nav:${route.id}`,
@@ -34,14 +24,9 @@ export function tabSwitchCommands(onNavigate: (route: RouteId) => void): ShellCo
 }
 
 /**
- * Every notebook command as a palette entry, from the one tier table ("the ribbon, the menu bar and the palette all
- * render from this table").
- *
- * Grouped by tier rather than by ribbon group, because that is the question a palette answers: someone who knows the
- * command reaches for it by name, and someone who does not is scanning for what the app can do at all. A dropdown root
- * with no action of its own (the View button) is not an entry — there is nothing to run — and neither is a command
- * nothing has registered, which in the palette means it is absent rather than listed and inert, the one place where
- * R220's "disabled, never hidden" would put a row in a filtered list that cannot be chosen.
+ * Every notebook command as a palette entry, grouped by tier. A dropdown root with no action of its own (the View
+ * button) is not an entry, and neither is a command nothing has registered: a row in a filtered list that can't be
+ * chosen is worse than none.
  *
  * @param available The registered command ids (`commandRegistry.ts`'s `useRegisteredCommands`).
  * @param run Invokes one command id; normally `commandRegistry.ts`'s `runCommand`.

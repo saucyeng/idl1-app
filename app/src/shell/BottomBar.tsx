@@ -9,9 +9,10 @@ import type { ActivityBadges } from "./activityBadges";
 export interface BottomBarProps {
   activeRoute: RouteId;
   onNavigate: (route: RouteId) => void;
-  /** The same badges the wide layout's activity bar shows — R220 item 3
-   *  folds the status bar into this bar, and a background job's progress
-   *  and the device's link are what the status bar had to say. */
+  /**
+   * The same badges the wide layout's activity bar shows; on narrow layouts this bar stands in for the status bar, so
+   * it carries a background job's progress and the device's link.
+   */
   badges: ActivityBadges;
 }
 

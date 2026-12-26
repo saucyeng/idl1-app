@@ -46,10 +46,9 @@ import { libraryRoot } from "./libraryRoot";
  * monitor recalls that shape's layout preset) and returned, because the sidebar's width and collapsed state are
  * remembered per class too.
  *
- * The debounce is the ruling's own ("re-evaluated on resize with a 200 ms debounce and never flips during a gesture"):
- * a window dragged between monitors, or a maximise animation, crosses several ratios on the way, and only where it
- * comes to rest names the arrangement the user wants back. Measured once on mount un-debounced, so the first frame is
- * already the right class rather than a default that then flips.
+ * Re-evaluated on resize with a 200 ms debounce: a window dragged between monitors, or a maximise animation, crosses
+ * several ratios on the way, and only where it comes to rest counts. Measured once on mount un-debounced, so the first
+ * frame is already the right class.
  */
 function useAspectClass(): AspectClass {
   const [cls, setCls] = useState<AspectClass>(() =>
@@ -90,12 +89,12 @@ function useAspectClass(): AspectClass {
 }
 
 /**
- * The app frame, VS Code's anatomy at R212's density: a title bar carrying the menus and the window controls, a 48 px
- * activity bar of four icons, a resizable sidebar holding the active activity's own navigation, the editor area (the
- * Notebook toolbar row plus `RouteHost`), and a 22 px status bar.
+ * The app frame: a title bar carrying the menus and the window controls, a 48 px activity bar of four icons, a
+ * resizable sidebar holding the active activity's own navigation, the editor area (the Notebook toolbar row plus
+ * `RouteHost`), and a 22 px status bar.
  *
- * Narrow layouts keep the paper/sheet behaviour R184 set: no activity bar and no sidebar, the four activities as a
- * bottom tab bar with the status folded into it, and the menus behind one "⋯" button in the title strip.
+ * Narrow layouts have no activity bar and no sidebar: the four activities are a bottom tab bar with the status folded
+ * into it, and the menus sit behind one "⋯" button in the title strip.
  *
  * The shell registers only the commands it owns — navigation, the sidebar, the preset cycle, the palette, About.
  * Everything else in the menus is registered by the page that owns the state it acts on (`shell/commandRegistry.ts`),
@@ -156,9 +155,9 @@ export default function AppShell() {
     fetchEngineVersion().then((v) => dispatch({ type: "SET_ENGINE_VERSION", version: v }));
   }, [dispatch]);
 
-  // Update checker (channel check 2026-10-15, `updateWiring`): timers only — never on the interaction path. Registered
-  // unconditionally; a check that fails (the updater plugin never registered, the feed unreachable) is an `error` state
-  // the chrome never shows (`updateChipLabel`), so nothing here needs its own guard.
+  // Update checker (`updateWiring`): timers only, never on the interaction path. Registered unconditionally; a check
+  // that fails (the updater plugin never registered, the feed unreachable) is an `error` state the chrome never shows
+  // (`updateChipLabel`), so nothing here needs its own guard.
   const updateWired = useMemo(updateWiring, []);
   const updateIo = updateWired.io;
   useEffect(() => {
@@ -232,11 +231,9 @@ export default function AppShell() {
     };
   }, [onNavigate, toggleSidebar, updateIo, dataRootPath, state.route, state.engineVersion]);
 
-  // The View menu's three toggles (maths graph, properties, dense output) are *not* registered here. They are the
-  // Notebook toolbar's own controls, and its handlers carry R213 item 3's bookkeeping — a column thrown by hand moves
-  // the active preset to `"custom"`. Registering a bare `setStudioColumnVisible` from the shell would let the status
-  // bar print a preset name the columns no longer match. The Notebook page registers all three
-  // (`routes/pages/Notebook/index.tsx`), which is also where the state they read lives.
+  // The View menu's three toggles (maths graph, properties, dense output) are *not* registered here but by the Notebook
+  // page (`routes/pages/Notebook/index.tsx`), whose handlers also move the active preset to `"custom"`. A bare
+  // `setStudioColumnVisible` from the shell would let the status bar print a preset name the columns no longer match.
 
   // One keydown handler for every menu shortcut, resolved through
   // `menuModel.ts` so the key a menu prints and the key that fires can
@@ -286,29 +283,21 @@ export default function AppShell() {
   const sidebarShortcut = formatShortcut({ key: "b", mod: true }, commandGlyph);
 
   return (
-    /* THE LAYER ROOT (ruling R221.1). Two invariants live here, and
-       `shell/stackingLayers.test.ts` checks both against this file:
-
-       1. **One chrome layer over one content container.** Every chrome
-          region carries `shell-chrome` -- one class, one z-index -- and the
-          single `shell-content` container below isolates everything a route
-          draws. Nothing in this file states a z-index. A new piece of
-          chrome found painting under a chart is missing that class; it does
-          not need a number of its own.
-       2. **Nothing here scrolls.** This root is a fixed viewport-height
-          column with `overflow-hidden`, as are `html`, `body` and `#root`
-          (`styles/index.css`). The title bar, activity bar, sidebar and
-          status bar hold their place by being flex items that neither grow
-          nor shrink; the content container is the only thing that scrolls.
-          `h-[100dvh]`, not `h-screen`: on a webview whose toolbars come and
-          go, `100vh` is the *largest* viewport and overflows the visible
-          one. `w-full`, not `w-screen`: `100vw` counts the scrollbar's
-          width and overflows the window by it. */
+    /*
+     * The layer root. Two invariants live here, and `shell/stackingLayers.test.ts` checks both against this file:
+     *
+     * 1. **One chrome layer over one content container.** Every chrome region carries `shell-chrome` (one class, one
+     *   z-index), and the single `shell-content` container below isolates everything a route draws. Nothing in this
+     *   file states a z-index. Chrome found painting under a chart is missing that class.
+     * 2. **Nothing here scrolls.** This root is a fixed viewport-height column with `overflow-hidden`, as are `html`,
+     *   `body` and `#root` (`styles/index.css`); the content container is the only thing that scrolls. `h-[100dvh]`,
+     *   not `h-screen`: on a webview whose toolbars come and go, `100vh` is the *largest* viewport and overflows the
+     *   visible one. `w-full`, not `w-screen`: `100vw` counts the scrollbar's width and overflows the window by it.
+     */
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-bg text-fg">
       {/* One 32 px title bar at every width. Narrow layouts have no room for five menu titles beside the window
           controls, so the bar names the screen and carries its "⋯" and Settings (`PHONE_SCREENS`) rather than
-          disappearing — the strip is also where a window with `decorations: false` is dragged, maximized and closed,
-          and where the ruling puts the narrow layout's commands. */}
+          disappearing: the strip is also where a window with `decorations: false` is dragged, maximized and closed. */}
       <TitleBar phone={narrow ? { route: state.route, onNavigate } : undefined} />
 
       <div className="flex min-h-0 flex-1">
@@ -330,21 +319,10 @@ export default function AppShell() {
         <div className="flex min-w-0 min-h-0 flex-1 flex-col">
           <div ref={slots.toolbar.set} className="shell-chrome" />
           <div ref={slots.timeline.set} className="shell-chrome" />
-          {/* THE ONE CONTENT CONTAINER (ruling R221.1). Everything a route
-              draws lives inside this element, and `shell-content`'s
-              `isolation: isolate` makes it a stacking context: the sandbox
-              iframe host's fixed positioning, a sticky table header's
-              `z-10`, a cell's overlay chrome — every z-index inside a route is scoped
-              here and cannot reach past the chrome layer, whatever value it
-              picks.
-
-              The invariant, which is what stops the one-patch-per-bug
-              habit: chrome carries `shell-chrome` and nothing else in this
-              file carries a z-index. If a new piece of chrome is found
-              painting under a chart, it is missing that class — it does not
-              need a number. New chrome also belongs in
-              `shell/stackingLayers.ts`'s region table, which
-              `stackingLayers.test.ts` checks this file against. */}
+          {/* The one content container. `shell-content`'s `isolation: isolate` makes it a stacking context, so every
+              z-index inside a route (the sandbox iframe host, a sticky table header, a cell's overlay chrome) is
+              scoped here and can't reach past the chrome layer. New chrome belongs in `shell/stackingLayers.ts`'s
+              region table. */}
           <div className="shell-content min-h-0 flex-1">
             <RouteHost layout={layout} />
           </div>

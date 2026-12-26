@@ -27,9 +27,8 @@ export interface PairFromLinkDeps {
 }
 
 /**
- * Pairs with the computer a QR link names, and nothing else: no sync. Until 2026-11-05 it synced everything both ways
- * at once, which on a new device can mean whole libraries ("that should be off by default, particularly for new
- * devices"). The new device is stored with automatic sync off on both sides; what moves is chosen in Settings → Sync →
+ * Pairs with the computer a QR link names, and nothing else: no sync, since on a new device that could mean whole
+ * libraries. The new device is stored with automatic sync off on both sides; what moves is chosen in Settings → Sync →
  * Browse. Returns the toast's title and description.
  */
 export async function pairFromLink(link: string, deps: PairFromLinkDeps): Promise<{ title: string; description: string }> {
@@ -56,9 +55,9 @@ async function pairOnce(link: string): Promise<void> {
 }
 
 /**
- * Handles QR pairing links: the phone's camera opens the app with `idl1://pair?…`, and the app pairs (and, since
- * 2026-11-05, does not sync: see {@link pairFromLink}). Covers both an app launched by the link and one already
- * running. A no-op where the deep-link plugin isn't available (tests, a browser).
+ * Handles QR pairing links: the phone's camera opens the app with `idl1://pair?…`, and the app pairs without syncing
+ * (see {@link pairFromLink}). Covers both an app launched by the link and one already running. A no-op where the
+ * deep-link plugin isn't available (tests, a browser).
  */
 export function useDeepLinkPairing(): void {
   useEffect(() => {

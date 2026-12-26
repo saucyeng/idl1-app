@@ -1,17 +1,11 @@
 /**
  * The engine's command table, as the app sees it.
  *
- * `cliTable.json` is generated — `idl-rs docs cli --json --out app/src/shell/cliTable.json` — and checked in, the same
- * arrangement `docs/WORKBOOK-REFERENCE.md` already uses: CI regenerates it and fails on a diff, so the copy in this
- * repo cannot drift from the engine's own table. Nothing here parses or validates it beyond the shapes below; the
- * engine's tests own its contents.
+ * `cliTable.json` is generated (`idl-rs docs cli --json --out app/src/shell/cliTable.json`) and checked in; CI
+ * regenerates it and fails on a diff. The engine's tests own its contents.
  *
- * This module exists so `commandTiers.ts` and the engine can be checked against each other on the ids they share
- * (`cliTable.test.ts`). It is deliberately not wired into the ribbon: `commandTiers.ts` stays the UI's table, because a
- * UI command is not the same thing as a CLI command — the UI has `view.*` entries with no CLI counterpart, and the CLI
- * has `catalog verify` with no button.
- *
- * It is also the seed of R228 item 2's agent tool schemas. Those are not built yet.
+ * It exists so `commandTiers.ts` can be checked against the engine on the ids they share (`cliTable.test.ts`). It
+ * doesn't feed the ribbon: UI commands and CLI commands are different sets.
  */
 
 import table from "./cliTable.json";

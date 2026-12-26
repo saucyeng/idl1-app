@@ -50,13 +50,9 @@ function Block({ block }: { block: ReleaseNotesBlock }) {
 }
 
 /**
- * The release-notes panel the status bar's "Update available · vX" item opens (item 2 of the brief): the release body
- * rendered as Markdown, the background download's progress, "Restart to update" once it is downloaded (install,
- * relaunch) or "Download" for a release the user fetches, and "Later".
- *
- * Built on the app's existing `Dialog` primitive rather than the R220 sidebar (whose panels are one per activity,
- * published through `sidebarSlot.ts` and keyed to `RouteId`) — a fifth, non-navigational sidebar entry would mean
- * widening that contract for one transient notice. Disclosed lane-local decision (updater brief).
+ * The release-notes panel the status bar's "Update available · vX" item opens: the release body rendered as Markdown,
+ * the background download's progress, "Restart to update" once it is downloaded (install, relaunch) or "Download" for a
+ * release the user fetches, and "Later".
  */
 export default function UpdatePanel() {
   const state = updateState.use();

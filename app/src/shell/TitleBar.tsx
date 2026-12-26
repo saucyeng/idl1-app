@@ -38,10 +38,7 @@ export default function TitleBar({ phone }: TitleBarProps) {
   const parentTab = phone !== undefined && screen !== null && screen.tab !== phone.route ? screen.tab : null;
 
   return (
-    /* `shell-chrome` is the whole stacking story now (ruling R221.1): one
-       class, one z-index, shared by every chrome region. It replaces the
-       `relative z-10` this bar carried since R209 — the patch that started
-       the one-element-at-a-time habit R221.1 ends. */
+    /* `shell-chrome` is the whole stacking story: one class, one z-index, shared by every chrome region. */
     <header
       className={cn(
         "shell-chrome flex shrink-0 items-center border-b border-rule bg-surface text-body-small",

@@ -32,8 +32,7 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-/** A Tailwind z-index utility written on a className, e.g. `z-10` or
- *  `z-[9999]` — the per-element patch R221.1 abolishes. */
+/** A Tailwind z-index utility written on a className, e.g. `z-10` or `z-[9999]`, which no chrome region may use. */
 const Z_PATCH = /\bz-(\d|\[)/;
 
 describe("the stacking model", () => {

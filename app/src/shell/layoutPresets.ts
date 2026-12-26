@@ -1,18 +1,9 @@
 /**
- * The four named studio arrangements. Isaac, 2026-09-11: "hop back to having the output notebook fullscreen when I'm
- * done with maths; different setups on my ultrawide vs 16:9; stack the sources and maths map vertically on 16:9".
+ * The four named studio arrangements: their ids, labels, glyphs and tooltips. What each one arranges is
+ * `dockLayout.ts`'s `namedDockLayout`; the active preset is persisted by `shell/layoutPreset.ts`.
  *
- * A preset is **not** a new window manager: it is one write over the column mechanism that already exists — the R161
- * show/hide toggles' visibility record, plus the one bit of `ColumnFrame` geometry R213 adds (the maths panel as a row
- * above the output instead of a column beside it) and the output column's width. Everything a preset sets, a user can
- * then change by hand; doing so moves the active preset to `"custom"` ({@link presetAfterColumnChange}) so the toggles
- * and the preset picker can never disagree about what is on screen.
- *
- * The output register (Paper · Studio) is an independent switch and is deliberately absent here — R213 item 1's own
- * last line.
- *
- * Pure and dependency-free apart from {@link AspectClass} (`toolbarLayout.ts`'s pattern): no `react` import, no DOM, no
- * storage. The store that persists the active preset is `shell/layoutPreset.ts`.
+ * Changing by hand anything a preset set moves the active preset to `"custom"` ({@link presetAfterColumnChange}), so
+ * the toggles and the preset picker can't disagree. The output register (Paper · Studio) is an independent switch.
  */
 
 import type { AspectClass } from "./aspectClass";
@@ -39,23 +30,12 @@ export const OUTPUT_COLUMN_MIN_WIDTH_PX = 320;
 export interface LayoutPresetSpec {
   id: LayoutPresetId;
   label: string;
-  /** A single mono character — the "icon" of R213 item 3's "four icons with
-   *  labels at the density scale". Box-drawing rather than an icon font: the
-   *  toolbar is already mono at `--nb-text-label`, and these draw the actual
-   *  arrangement. */
+  /** A single mono character that draws the arrangement (box-drawing, not an icon font). */
   glyph: string;
   title: string;
 }
 
-/**
- * The four presets, in {@link LAYOUT_PRESET_CYCLE} order.
- *
- * **What a preset no longer holds.** Until the dock, each entry also carried the arrangement it applied: which panes it
- * turned on, where the maths panel sat, how wide the output opened. `dockLayout.ts`'s `namedDockLayout` now says all of
- * that, as one serialised document, and a fact stated in two files is a fact that can disagree with itself — the
- * reviewer's second finding, 2026-09-20. So this table keeps only what is *about the preset rather than the
- * arrangement*: its id, the word on its button, its glyph and its tooltip.
- */
+/** The four presets, in {@link LAYOUT_PRESET_CYCLE} order. */
 export const LAYOUT_PRESETS: readonly LayoutPresetSpec[] = [
   {
     id: "output",

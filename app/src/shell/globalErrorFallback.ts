@@ -1,20 +1,7 @@
 /**
- * The pure "what to show" decision for a failure {@link RouteErrorBoundary}
- * structurally cannot catch: a `window` `"error"` event (a throw inside a
- * raw `setTimeout`/`setInterval`/event-handler callback, never part of a
- * React commit) or a `"unhandledrejection"` event (a rejected promise
- * nothing `await`s/`.then`s into a render). `RouteErrorBoundary.tsx`'s own
- * doc comment names this exact gap: "an unhandled rejection never reaches a
- * component's render or commit phase, so no boundary in React can see it —
- * that class of failure needs its own `.catch`, not a boundary". This
- * module is that catch's decision half; `GlobalErrorBanner.tsx` registers
- * the two `window` listeners once and feeds their event into the matching
- * function here, so a failure of this class is named for the user (a
- * shell-level banner) instead of leaving a blank/black screen with nothing
- * but a console line only a developer would see (2026-09-07,
- * notebook-black task; moved from `AppShell.tsx` into its own separate
- * React root by the 2026-09-07 shell-unmount task so the banner survives
- * an app-root unmount -- see `GlobalErrorBanner.tsx`'s doc comment).
+ * Decides what to show for a failure no React boundary can catch: a `window` `"error"` event (a throw inside a raw
+ * timer or event callback) or an `"unhandledrejection"` event. `GlobalErrorBanner.tsx` registers the two `window`
+ * listeners once and feeds their events in here.
  */
 import { describeRouteError, type RouteErrorDescription } from "./routeErrorFallback";
 

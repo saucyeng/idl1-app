@@ -1,13 +1,8 @@
 /**
- * Turns whatever a route's render/effect threw into a short, safe-to-render
- * `{ name, message }` pair for {@link ../shell/RouteErrorBoundary.tsx}'s
- * fallback UI. `React.ErrorInfo`'s own `componentStack` is not surfaced here
- * (it is logged, not shown) — this is only the one line a user reads.
+ * Turns whatever a route's render/effect threw into a short, safe-to-render `{ name, message }` pair for {@link
+ * ../shell/RouteErrorBoundary.tsx}'s fallback UI. `React.ErrorInfo`'s own `componentStack` is logged, not shown.
  *
- * Never throws itself: a boundary's fallback path is the last line of
- * defence (CLAUDE.md's "a throwing cell, theme or page must never blank the
- * app" rule, this task's own charter) — a formatter that itself throws on a
- * malformed thrown value would defeat the point.
+ * Never throws itself, even on a malformed thrown value: a boundary's fallback path is the last line of defence.
  */
 export interface RouteErrorDescription {
   /** The thrown value's constructor name (`error.name` for an `Error`),

@@ -3,13 +3,9 @@
  *  playback controls always stay. */
 
 /**
- * The six ribbon groups, left to right (replacing R212's own six).
- *
- * The four command groups are `shell/commandTiers.ts`'s `RibbonGroupId` — `panels`, `file`, `library`, `view` — and the
- * two that are not commands at all are `window` (which windows are selected) and `transport` (play, speed, follow
- * mode). The old `columns`/`document`/`actions` trio is gone: `columns` became `panels` under full words, and
- * `document` and `actions` were the two groups whose loose buttons overlapped, now split between `file` and `library`
- * as core buttons with their occasional commands behind a chevron.
+ * The six ribbon groups, left to right. The four command groups are `shell/commandTiers.ts`'s `RibbonGroupId` —
+ * `panels`, `file`, `library`, `view` — and the two that are not commands at all are `window` (which windows are
+ * selected) and `transport` (play, speed, follow mode).
  */
 export type ToolbarGroupId = "panels" | "file" | "library" | "view" | "window" | "transport";
 
@@ -18,11 +14,11 @@ export type ToolbarGroupId = "panels" | "file" | "library" | "view" | "window" |
  *  is read before "what do I do to it". */
 export const TOOLBAR_GROUP_ORDER: readonly ToolbarGroupId[] = ["panels", "file", "library", "view", "window", "transport"];
 
-/** The order groups leave the row in as it narrows — right to left, which
- *  is R212's rule unchanged: the view group first, then library, then file,
- *  and the panel toggles last, because a reader who cannot see the columns
- *  cannot get them back. `window` and `transport` are absent because they
- *  never collapse (R212 rule 4). */
+/**
+ * The order groups leave the row in as it narrows, right to left: the view group first, then library, then file, and
+ * the panel toggles last, because a reader who cannot see the columns cannot get them back. `window` and `transport`
+ * are absent because they never collapse.
+ */
 export const TOOLBAR_COLLAPSE_ORDER: readonly ToolbarGroupId[] = ["view", "library", "file", "panels"];
 
 /**
@@ -53,10 +49,11 @@ export const TOOLBAR_GROUP_GAP = 13;
  *  when at least one group has actually collapsed into it. */
 export const TOOLBAR_OVERFLOW_WIDTH = 22 + TOOLBAR_GROUP_GAP;
 
-/** The six groups' nominal footprints — the first-frame fallback only. See
- *  {@link ToolbarGroupSpec} and {@link withMeasuredGroupWidths}. Sized for
- *  R225 item 3's geometry: a big button is 36 px wide unlabelled and about
- *  64 px with its 11 px label, and a split button adds a 16 px chevron. */
+/**
+ * The six groups' nominal footprints — the first-frame fallback only. See {@link ToolbarGroupSpec} and {@link
+ * withMeasuredGroupWidths}. A big button is 36 px wide unlabelled and about 64 px with its 11 px label, and a split
+ * button adds a 16 px chevron.
+ */
 export const NOTEBOOK_TOOLBAR_GROUPS: readonly ToolbarGroupSpec[] = [
   // Notebook · Maths · Code, three big toggle buttons.
   { id: "panels", labelledWidth: 204, compactWidth: 120 },
@@ -64,7 +61,7 @@ export const NOTEBOOK_TOOLBAR_GROUPS: readonly ToolbarGroupSpec[] = [
   { id: "file", labelledWidth: 166, compactWidth: 110 },
   // Import ▾, one split button.
   { id: "library", labelledWidth: 86, compactWidth: 58 },
-  // View ▾, then Paper · Studio, R213's preset picker and Dense.
+  // View ▾, then Paper · Studio, the preset picker and Dense.
   { id: "view", labelledWidth: 400, compactWidth: 200 },
   // Session + laps. Never collapses; truncates instead.
   { id: "window", labelledWidth: 160, compactWidth: 96 },
@@ -176,15 +173,11 @@ export function withMeasuredGroupWidths(
 }
 
 /**
- * Where one inline group sits on the row, and where its contents actually
- * paint (ruling R216 item 4's regression guard).
+ * Where one inline group sits on the row, and where its contents actually paint.
  *
- * `start`/`end` bound the group's flex **box**; `contentEnd` is where its
- * contents reach. The two differ only when the row is over-subscribed: a
- * `flex-shrink` box compresses below its content, the content paints past
- * the box's right edge, and the next group's box — which starts where this
- * box ends — is painted over. That is exactly the reported bug, so it is
- * what {@link inlineGroupSpans} models and what the tests assert against.
+ * `start`/`end` bound the group's flex **box**; `contentEnd` is where its contents reach. The two differ only when the
+ * row is over-subscribed: a `flex-shrink` box compresses below its content, the content paints past the box's right
+ * edge, and the next group's box — which starts where this box ends — is painted over.
  */
 export interface ToolbarGroupSpan {
   id: string;
@@ -236,25 +229,16 @@ export interface PackedItem {
 }
 
 /**
- * `items` packed left to right along a track `availableWidth` CSS pixels
- * wide, with `gap` between neighbours and `reserved` px held back at the
- * right (ruling R225 item 3's root-cause fix).
+ * `items` packed left to right along a track `availableWidth` CSS pixels wide, with `gap` between neighbours and
+ * `reserved` px held back at the right.
  *
- * This is the model behind both halves of the overlap bug, and the reason
- * it is one function rather than two. R216 item 4 fixed it between *groups*:
- * a `flex-shrink` box compresses below its contents, the contents paint past
- * the box's right edge, and the next box — which starts where this one ends
- * — is painted over. R225 item 3 fixes the same thing one level down,
- * between *buttons inside a group*, where Save, Export, Create, Rescan, the
- * gesture select and the X-axis select were siblings with the default
- * `flex-shrink: 1` and did exactly that to each other. The fix in the markup
- * is `flex-nowrap` on the container and `shrink-0` on every child; the
- * guarantee that it holds is a test over this function at every width.
+ * One function for the groups on the row and for the buttons inside a group. The markup keeps either from overlapping
+ * with `flex-nowrap` on the container and `shrink-0` on every child; the guarantee that it holds is a test over this
+ * function at every width.
  *
- * Excess is taken off the boxes in proportion to their widths, CSS
- * `flex-shrink: 1`'s own rule, while `contentEnd` keeps the natural size.
- * A layout in which no `end` ever falls short of its own `contentEnd` is one
- * that cannot overlap.
+ * Excess is taken off the boxes in proportion to their widths, CSS `flex-shrink: 1`'s own rule, while `contentEnd`
+ * keeps the natural size. A layout in which no `end` ever falls short of its own `contentEnd` is one that cannot
+ * overlap.
  *
  * @param items The boxes to place, in visual order.
  * @param availableWidth The track's inner width, in CSS px.

@@ -1,20 +1,11 @@
 /**
  * Whether this platform's window is drawn by us or by the operating system, and what the window-control cluster
- * contains when it is ours. Isaac, 2026-09-11: "the outermost shell with minimize/maximize/close inline with the
- * File/Edit dropdowns, like VS Code, to save the 10 px and look nicer".
- *
- * Pure and dependency-free (`toolbarLayout.ts`'s pattern): no `react` import, no DOM, no Tauri. The caller passes the
- * user agent in and wires the buttons; this module only decides.
+ * contains when it is ours. The caller passes the user agent in and wires the buttons; this module only decides.
  */
 
 /**
- * The title bar's height in CSS px — R216 item 1's own number, and the
- * whole point of the exercise: the native Windows caption is 32 px and the
- * old top bar was 44 px *below* it, so folding one into the other gives the
- * notebook back a caption's worth of vertical space.
- *
- * Matches `--space-8` in `tokens.css`; stated here as a number because the
- * layout decisions in this module are arithmetic, not CSS.
+ * The title bar's height in CSS px, the native Windows caption's own. Matches `--space-8` in `tokens.css`; a number
+ * here because the layout decisions in this module are arithmetic, not CSS.
  */
 export const TITLE_BAR_HEIGHT_PX = 32;
 

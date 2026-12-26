@@ -1,26 +1,17 @@
 /**
- * The one command-tier table. Isaac, 2026-09-11: "the save, export, new, create, rescan, mouse, time/distance buttons
- * all overlap; a CAD-style deal where they can be both big buttons and dropdowns that extend to other big buttons,
- * small buttons and nested dropdowns; think through the tiers: what gets used all the time, occasionally, and the bare
- * minimum that won't overwhelm a new user".
+ * The one command table. Every notebook command is declared here exactly once, with the tier that decides where it
+ * appears:
  *
- * Every notebook command is declared here exactly once, with the tier that decides where it appears:
- *
- * - **core** — a big labelled button, always on the ribbon. This is also the new-user minimum: open a document, save
- *   it, import data, see which windows are selected, show or hide the three panels.
- * - **occasional** — one level down, inside the dropdown half of the core button it hangs off ({@link
- *   TieredCommand.parent}). Promoted to visible small buttons by the "Show occasional commands as buttons" preference
- *   (`shell/ribbonPrefs.ts`).
+ * - **core** — a big labelled button, always on the ribbon; the new user's minimum.
+ * - **occasional** — inside the dropdown half of the core button it hangs off ({@link TieredCommand.parent}). Promoted
+ *   to visible small buttons by the "Show occasional commands as buttons" preference (`shell/ribbonPrefs.ts`).
  * - **rare** — maintenance, diagnostics and dev toggles, nested one level further inside the same dropdown.
  *
  * The ribbon (`Notebook/components/NotebookToolbar.tsx`), the menu bar (`shell/menuModel.ts`) and the command palette
- * (`shell/commands.ts`) all render from this table, so a command's label, icon and shortcut are written once and cannot
- * drift between the three places it appears.
+ * (`shell/commands.ts`) all render from this table.
  *
- * Pure and dependency-free (`toolbarLayout.ts`'s pattern): no `react`, no DOM, no store import. Whether a command can
- * run *right now* is not a property of the table — it is whether `shell/commandRegistry.ts` holds a handler for the id,
- * which is R220 item 1's rule: a command with no registration renders disabled rather than absent, so "this does not
- * exist yet" is said out loud instead of by a control that silently does nothing.
+ * Whether a command can run right now is not in the table: `shell/commandRegistry.ts` holds a handler for its id or it
+ * doesn't, and one with no handler renders disabled rather than absent.
  */
 
 /** A keyboard binding, as a menu or a ribbon tooltip prints it. `key` is a
@@ -63,16 +54,14 @@ export const COMMAND_IDS = {
   libraryRebuild: "library.rebuild",
   /** Verify, quarantine and importer rebuilds: the Data page's maintenance panel. */
   libraryMaintenance: "library.maintenance",
-  /** Ruling R244/R249 (Welcome-commands lane): reveals `<data>` in the OS
-   *  file manager, via the `@tauri-apps/plugin-opener` `revealItemInDir`
-   *  call the shell now registers (`AppShell.tsx`). */
+  /** Reveals `<data>` in the OS file manager. Registered by `AppShell.tsx`. */
   libraryRevealFolder: "library.revealFolder",
   editUndo: "edit.undo",
   editRedo: "edit.redo",
-  /** Appends an empty `video` cell to the open notebook (lead ruling
-   *  2026-10-18, lane-video-app E2; Isaac: "the same way regular charts
-   *  are added"). Edit menu only, like undo/redo: not in
-   *  {@link COMMAND_TIERS}. Registered by `Notebook/index.tsx`. */
+  /**
+   * Appends an empty `video` cell to the open notebook. Edit menu only, like undo/redo: not in {@link COMMAND_TIERS}.
+   * Registered by `Notebook/index.tsx`.
+   */
   editInsertVideoCell: "edit.insertVideoCell",
   viewMenu: "view.menu",
   viewToggleSidebar: "view.toggleSidebar",
@@ -92,16 +81,11 @@ export const COMMAND_IDS = {
   goSettings: "go.settings",
   helpAbout: "help.about",
   helpCheckForUpdates: "help.checkForUpdates",
-  /**
-   * Opens the Welcome panel from the Help menu. The **one** id this ruling adds, and it had to be added — R244's "no
-   * new command surface" is about the panel's own buttons, every one of which runs an id that already existed, and it
-   * also asks for the panel to be "reachable from Help", which is a command by definition.
-   */
+  /** Opens the Welcome panel from the Help menu. */
   helpWelcome: "help.welcome",
   /**
-   * Opens the Docs panel at the bundled workbook reference (`docsPanelStore.ts`'s `openDocs(null, "workbook")`).
-   * Registered by `AppShell.tsx`, alongside `F1`/the code column's own "Docs" button, which open the same panel by
-   * calling `openDocs` directly rather than through the registry.
+   * Opens the Docs panel at the bundled workbook reference. Registered by `AppShell.tsx`; `F1` and the code column's
+   * "Docs" button open the same panel by calling `openDocs` directly.
    */
   helpWorkbookReference: "help.workbookReference",
   /**
@@ -140,9 +124,7 @@ export interface TieredCommand {
   /** Unique within this table. Equal to {@link command} for everything but
    *  a dropdown root. */
   id: CommandId;
-  /** Shown on the button and in the menus. Full words, sentence case,
-   *  active voice — R225 item 2: "Graph/Properties/Cells deserve full
-   *  words: Maths, Code, Notebook". */
+  /** Shown on the button and in the menus. Full words, sentence case, active voice. */
   label: string;
   /** A `lucide-react` icon name. Resolved to a component by the ribbon
    *  (`Notebook/components/ribbonIcons.ts`); kept a string here so this
@@ -170,12 +152,8 @@ export interface TieredCommand {
 /**
  * Every notebook command, in ribbon order within each group.
  *
- * Two entries name work the app does not perform yet and therefore have no
- * registration: `library.rebuild` (the `start_rebuild_job` background
- * reimport, which no page registers as a command today) and the pointer-mode
- * submenu when no chart is mounted. Both render disabled, which is R220
- * item 1's own convention — the alternative, omitting them, would make the
- * dropdown's shape depend on state and hide that the capability exists.
+ * Two entries can have no registration and then render disabled: `library.rebuild`, which no page registers, and the
+ * pointer-mode submenu when no chart is mounted. Omitting them would make the dropdown's shape depend on state.
  */
 export const COMMAND_TIERS: readonly TieredCommand[] = [
   // --- panels: the three columns, in full words ---
@@ -404,9 +382,7 @@ export function commandById(id: string): TieredCommand | undefined {
   return BY_ID.get(id);
 }
 
-/** The core commands of `group`, in table order — the ribbon's big labelled
- *  buttons for that group, and (across every group) R225 item 4's new-user
- *  minimum. */
+/** The core commands of `group`, in table order: the ribbon's big labelled buttons for that group. */
 export function coreCommands(group: RibbonGroupId): TieredCommand[] {
   return COMMAND_TIERS.filter((entry) => entry.group === group && entry.tier === "core");
 }

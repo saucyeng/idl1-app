@@ -1,18 +1,12 @@
 /**
- * The title bar's menu tree: File, Edit, View, Go, Help, each a dropdown of the commands that actually exist in the app
- * today, each with its shortcut label.
+ * The title bar's menu tree: File, Edit, View, Go, Help, each a dropdown of commands with their shortcut labels.
  *
- * Pure and dependency-free (`aspectClass.ts`'s pattern): no `react`, no DOM, no store import. The tree here names
- * *command ids* only; whether a command can run right now is the caller's question, answered by handing {@link
- * resolveMenus} the set of ids currently registered in `shell/commandRegistry.ts`. That is what enforces R220 item 1's
- * "nothing invents a command that does not exist": an id with no registered handler renders disabled (VS Code's own
- * behaviour for a command whose context is not active), and a menu whose every item is disabled still renders, because
- * a menu that appeared and disappeared with the active tab would be a moving target.
+ * The tree names *command ids* only; {@link resolveMenus} is handed the set of ids currently registered in
+ * `shell/commandRegistry.ts`. An id with no registered handler renders disabled, and a menu whose every item is
+ * disabled still renders, because a menu that appeared and disappeared with the active tab would be a moving target.
  *
- * **Amended.** Every notebook command's id, label and shortcut now come from `shell/commandTiers.ts`, the one table the
- * ribbon renders from too, so the menu bar cannot print a label or a keystroke the ribbon disagrees with. Only Edit, Go
- * and Help — which are the editor's undo history, the activity bar's destinations and the About dialog, none of them
- * notebook commands — are still declared here.
+ * Every notebook command's id, label and shortcut come from `shell/commandTiers.ts`, the table the ribbon renders from
+ * too. Only Edit, Go and Help, which hold no notebook commands, are declared here.
  */
 import type { RouteId } from "../routes/types";
 import { COMMAND_IDS, commandById, type CommandId, type Shortcut } from "./commandTiers";
@@ -99,14 +93,8 @@ function separator(id: string): MenuSeparatorItem {
 }
 
 /**
- * The menu bar, left to right. Every command here is one the app already performs from some other control: File's five
- * are the Notebook toolbar's document and actions groups plus the Data tab's import buttons, View's are the toolbar's
- * view group plus the sidebar and the palette, Go's four are the activity bar's own destinations, and Edit's are the
- * code editor's own undo history plus "Insert video cell" (lead ruling 2026-10-18, E2: added here first, since a
- * notebook has no other insert control yet). Otherwise nothing here is a feature this menu introduces.
- *
- * `Ctrl+1..4` for Go matches R220 item 1's activity-bar keys; `Ctrl+B` for the sidebar and `Ctrl+K` for the palette are
- * the bindings the shell already owns.
+ * The menu bar, left to right. Every command here is one the app also performs from some other control, except Edit's
+ * "Insert video cell".
  */
 export const MENUS: readonly Menu[] = [
   {
@@ -143,9 +131,8 @@ export const MENUS: readonly Menu[] = [
     items: [
       tiered(MENU_COMMAND_IDS.viewToggleSidebar),
       separator("view-1"),
-      // The three notebook panels, under the words R225 item 2 gives them:
-      // the cells column is "Notebook", the graph is "Maths", the
-      // properties/code column is "Code".
+      // The three notebook panels: the cells column is "Notebook", the graph is "Maths", the properties/code column is
+      // "Code".
       tiered(MENU_COMMAND_IDS.viewToggleCells),
       tiered(MENU_COMMAND_IDS.viewToggleGraph),
       tiered(MENU_COMMAND_IDS.viewToggleProperties),

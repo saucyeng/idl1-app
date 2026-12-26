@@ -18,10 +18,8 @@ describe("LAYOUT_PRESETS — the table itself", () => {
   });
 
   it("LAYOUT_PRESETS — every preset — says only what it is called, never what it arranges", () => {
-    // Ruling R239 moved the arrangement to `dockLayout.ts`'s
-    // `namedDockLayout`. A `columns`/`mathsOrientation`/`outputWidthPx`
-    // back on this table would be the duplicate source of truth the
-    // reviewer caught on 2026-09-20.
+    // `dockLayout.ts`'s `namedDockLayout` owns the arrangement; a `columns`/`mathsOrientation`/`outputWidthPx` on this
+    // table would be a second source of truth.
     const fields = LAYOUT_PRESETS.flatMap((spec) => Object.keys(spec));
 
     expect(new Set(fields)).toEqual(new Set(["id", "label", "glyph", "title"]));

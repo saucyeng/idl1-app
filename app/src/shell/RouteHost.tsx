@@ -25,30 +25,21 @@ const ROUTE_ELEMENTS = {
 } as const;
 
 /**
- * Renders every destination's page, always mounted, and hides every page but the active one with the `hidden` attribute
- * (UI-DIRECTION "Persistence": "every destination and column keeps its state while hidden (mount-and-hide, not
- * unmount)"). `hidden` (plus the `[hidden]` CSS rule in `shell.css`, needed because a page's own layout classes can
- * otherwise out-specificity the attribute's UA style) removes the inactive subtree from the accessibility tree and tab
- * order for free (R93 open question 1).
+ * Renders every destination's page, always mounted, and hides every page but the active one with the `hidden`
+ * attribute, so each keeps its state. `hidden` (plus the `[hidden]` CSS rule in `shell.css`, needed because a page's
+ * own layout classes can otherwise out-specificity the attribute's UA style) also removes the inactive subtree from the
+ * accessibility tree and tab order.
  *
- * Also keeps `shell/routeVisibility.tsx`'s module-scope "active route" store current, so `Device/index.tsx`'s
- * `STATUS_POLL_DEPS` composition (and any later route-visibility consumer) can read it. This is a local state sync, not
- * an IPC effect — its dependency array is the route id alone (a string), matching the effects rule's "data only"
- * requirement.
+ * Also keeps `shell/routeVisibility.tsx`'s module-scope "active route" store current.
  *
- * On the `wide` layout, the active Notebook route additionally docks inside `ColumnFrame` — the "studio" layout
- * (UI-DIRECTION decision 20's model: "Notebook = maths graph + properties + output columns; Data docks left of it").
- * The Notebook page element is still the single instance this function always renders; `ColumnFrame` only changes where
- * it sits. The maths and properties columns are both empty containers that publish their DOM node (`graphSlot.ts`,
- * `editorSlot.ts`) for the Notebook page to portal its real `GraphCanvas`/`EditorPanes` into — R109's rule, since every
- * value either one needs lives in that page. Every other route fills the full width, unchanged, at every layout (Device
- * is explicitly single-column at every width per its per-tab direction).
+ * On the `wide` layout the active Notebook route docks inside the studio layout. The Notebook page element is still the
+ * single instance this function always renders; only where it sits changes. The maths and properties panels are empty
+ * containers that publish their DOM node (`graphSlot.ts`, `editorSlot.ts`) for the Notebook page to portal its real
+ * `GraphCanvas`/`EditorPanes` into, since every value either one needs lives in that page. Every other route fills the
+ * full width at every layout.
  *
- * Each route's element is wrapped in its own {@link RouteErrorBoundary} (mount-and-hide keeps every route's effects
- * running whether or not it is the active tab, so a throw in an *inactive* route had nothing to catch it either —
- * confirmed live, an uncaught effect throw in one always-mounted route blanked the whole shell). The boundary is per
- * route, not one boundary around the whole `.map`, so one tab's failure never takes any other tab, or the shell chrome
- * around this component, down with it.
+ * Each route's element is wrapped in its own {@link RouteErrorBoundary}, so one tab's failure never takes another tab,
+ * or the shell chrome, down with it.
  */
 export default function RouteHost({ layout }: { layout: ShellLayout }) {
   const [state] = useAppState();

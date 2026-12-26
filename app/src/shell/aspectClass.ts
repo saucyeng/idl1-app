@@ -1,14 +1,9 @@
 /**
- * The viewport's *shape* class — the key a layout preset is remembered under, so the same laptop recalls one
- * arrangement on its ultrawide desk monitor and another on its own 16:9 panel, with no switch to flip by hand.
+ * The viewport's shape class (width ÷ height): the key a layout preset is remembered under, so one laptop recalls one
+ * arrangement on an ultrawide monitor and another on its own 16:9 panel.
  *
- * Deliberately **not** `shell/layout.ts`'s `ShellLayout`: that one answers "how much width is there" (600 px / 1200 px,
- * where the nav bar goes, whether the column frame exists at all) and this one answers "what shape is it" (width ÷
- * height). A 1280 × 1024 monitor and a 2560 × 1080 ultrawide are both `wide` to `resolveLayout` and are the two
- * arrangements R213 exists to keep apart.
- *
- * Pure and dependency-free (`toolbarLayout.ts`'s pattern): no `react` import, no DOM. The caller owns the resize
- * listener and hands the size here.
+ * Not the same question as `shell/layout.ts`'s `ShellLayout`, which answers how much width there is: a 1280 × 1024
+ * monitor and a 2560 × 1080 ultrawide are both `wide` there.
  */
 
 /** The three viewport shapes a preset is remembered per. */

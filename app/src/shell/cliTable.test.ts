@@ -1,13 +1,6 @@
 /**
- * The agreement test ruling R230 item 2 asks for: the app's command table
- * and the engine's must not disagree about a command they both name.
- *
- * "Both name" is the operative word. The two tables overlap rather than
- * match — the UI has `view.*` and `go.*` entries no CLI command corresponds
- * to, and the engine has `catalog.verify` with no button — so this checks
- * the intersection, and separately checks that the intersection is not
- * empty, which is what would silently happen if an id spelling drifted on
- * one side.
+ * The app's command table and the engine's must agree on every command they both name. The tables overlap rather than
+ * match, so this checks the intersection, and that it isn't empty (which is what a drifted id spelling would cause).
  */
 
 import { describe, expect, it } from "vitest";
