@@ -156,7 +156,7 @@ function selfContainedSandbox(): Plugin {
 export default defineConfig(async () => ({
   plugins: [reactWithoutSandboxPreamble(), tailwindcss(), selfContainedSandbox()],
 
-  // shadcn's `@/*` import alias (docs/vendor/shadcn/vite.mdx, existing-project path)
+  // shadcn's `@/*` import alias
   resolve: {
     alias: {
       "@": srcDir,

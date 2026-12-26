@@ -23,8 +23,7 @@
  * name in the Rust catalog itself, not here. `and`/`or`/`not` are C2 §3.2
  * grammar operators, not catalog entries (`mathMode.ts`'s `KEYWORDS` set);
  * `main(col[])` (C2 §4) is a table-cell-only function documented in C2 §4.
- * Regenerate with (same working directory `docs/CI.md` documents for the
- * other two generated files):
+ * Regenerate with from the repository root (`CONTRIBUTING.md`):
  *
  *     cargo run --manifest-path rust/Cargo.toml -p idl-rs-cli -- \
  *       docs workbook --json \

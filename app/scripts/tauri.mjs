@@ -9,7 +9,7 @@
 //
 // A `"tauri:dev"` npm script alone would have left `npm run tauri dev`
 // unprotected, which is exactly the command a developer who has not read
-// `docs/CI.md` types. Routing the plain `tauri` script through here means the
+// `app/README.md` types. Routing the plain `tauri` script through here means the
 // overlay is added whichever way dev is started. Every other subcommand,
 // `build` included, is passed through untouched, so release bundles are
 // unaffected.

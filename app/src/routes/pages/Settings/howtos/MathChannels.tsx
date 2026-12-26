@@ -1,7 +1,7 @@
 /** "Math Channels" how-to article — deriving new channels via expressions.
  *
  * Carried from idl0's `assets/howtos/math_channels.md`, rewritten for
- * idl1's workbook model (`docs/superpowers/specs/2026-09-03-idl1-c2-workbook-v3.md`):
+ * idl1's workbook model (`docs/specs/c2-workbook.md`):
  * idl0's separate "Maths" tab with a dedicated expression editor is gone —
  * math channels are now `math` cells written directly in the notebook
  * document that opens with each session (the Notebook tab, L6), mixed with
