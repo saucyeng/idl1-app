@@ -7,7 +7,7 @@ description: launch and drive the idl1 desktop app: screenshots, clicks, JS, con
 
 `tools/drive/drive.mjs` starts the **installed** idl1 (the nightly, not a dev build: no
 cargo on this machine) with WebView2's DevTools port open, then attaches with
-`playwright-core` over CDP. The app stays running between commands. Spec: video DRAFT §8.
+`playwright-core` over CDP. The app stays running between commands.
 
 ## Setup (once per checkout)
 

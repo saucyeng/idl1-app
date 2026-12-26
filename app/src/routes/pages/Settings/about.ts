@@ -15,7 +15,7 @@ const APP_VERSION = "0.1.0";
 
 /** The session/workbook schema version this build understands, per C1's
  *  `session.json` `schema_version` field
- *  (`docs/superpowers/specs/2026-09-03-idl1-c1-session-schema.md`).
+ *  (`docs/specs/c1-session-schema.md`).
  *  Hardcoded for the same reason as {@link APP_VERSION} — no command or
  *  `SessionSummary` field surfaces this value today, so it is an invented
  *  display string that mirrors C1's numeric `schema_version: 1` by hand.

@@ -1,20 +1,16 @@
-# idl1 app
+# The app
 
-The Tauri v2 + React/TypeScript frontend for idl1. Talks only to `idl1-bridge` commands
-(`crates/idl1-bridge/`) — never to `idl-rs` or `idl1-transport` directly (CLAUDE.md §2).
+Tauri v2 and React. The interface talks only to `idl1-bridge` commands, through one typed function each in `src/ipc`.
 
-**Status:** M0 scaffold. See the repository root `README.md` for project status and
-`../CLAUDE.md` for the layer rules this crate lives under.
+```
+npm install
+npm run tauri dev     # the app
+npx vitest run        # tests
+npm run lint          # layer rules
+```
 
-## Develop
+`npm run tauri dev` goes through `scripts/tauri.mjs`, which adds `src-tauri/tauri.dev.conf.json`: a different app
+identifier, so a development build can't open or delete from your real library.
 
-    npm install
-    npm run tauri dev
-
-## Test
-
-    npm test
-
-## Recommended IDE setup
-
-[VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+Where things live: [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md). Rules and generated files:
+[../CONTRIBUTING.md](../CONTRIBUTING.md).

@@ -2,7 +2,7 @@
 // Dev-only tool: launch the installed idl1 desktop app with WebView2's DevTools
 // port open, and drive it over CDP with playwright-core. Never shipped, never
 // compiled in: the port is opened only through WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
-// set on the launched process. Spec: docs/superpowers/specs/2026-10-16-idl1-video-DRAFT.md §8.
+// set on the launched process.
 //
 //   node tools/drive/drive.mjs <command> [args]   (see `help`)
 //
