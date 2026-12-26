@@ -1,5 +1,5 @@
-//! GPS trace commands for the map cell (C3 §3.5, ruling R217 item 1):
-//! `fetch_gps_trace_v2` over L3's projection and path decimation, encoded by
+//! GPS trace commands for the map cell (C3 §3.5): `fetch_gps_trace_v2` over
+//! L3's projection and path decimation, encoded by
 //! [`crate::gps_wire::encode_gps_trace_idlg`], and its JSON sibling
 //! `fetch_gps_trace_meta` carrying the track underlay and axis domains.
 //!
@@ -11,8 +11,7 @@
 //! **Latitude never reaches the app.** Both commands return metres in one
 //! local ENU frame ([`crate::gps_projection::EnuFrame`]), and both anchor on
 //! the **session's** own fixes, so the trace and the underlay are in the same
-//! frame and origin (C2 §5.3). The sandbox draws a plane and computes nothing
-//! (CLAUDE.md §2).
+//! frame and origin (C2 §5.3). The sandbox draws a plane and computes nothing.
 //!
 //! Same `_via`-suffixed idiom as `commands/scatter.rs`: this module's tests
 //! exercise the `_via` functions directly, because `tauri::State` and
@@ -112,13 +111,12 @@ pub(crate) fn window_fixes(handle: &idl_rs::session::handle::SessionHandle, t0: 
     (kept_fixes, kept_times, kept_indices)
 }
 
-/// Transport-agnostic core of `fetch_gps_trace_v2` (C3 §3.5, ruling R217
-/// item 1).
+/// Transport-agnostic core of `fetch_gps_trace_v2` (C3 §3.5).
 ///
-/// Resolution order matches `fetch_scatter`/`fetch_fft_v2` (rulings R85,
-/// R123): `budget` is validated, then the window resolves — an unknown lap,
-/// or a range failing R119/R120, is `invalid_argument` before any sample is
-/// read — then the fixes are sliced to it, projected, and decimated.
+/// Resolution order matches `fetch_scatter`/`fetch_fft_v2`: `budget` is
+/// validated, then the window resolves — an unknown lap, or a range failing
+/// R119/R120, is `invalid_argument` before any sample is read — then the fixes
+/// are sliced to it, projected, and decimated.
 ///
 /// **A session with no GPS fixes returns an empty trace, not an error.** A
 /// bike ridden indoors has no trace; that is a true answer.
@@ -198,8 +196,7 @@ pub fn fetch_gps_trace_v2_via(
     Ok(encode_gps_trace_idlg(&dx, &dy, &dt, dc.as_deref()))
 }
 
-/// Transport-agnostic core of `fetch_gps_trace_meta` (C3 §3.5, ruling R217
-/// item 1).
+/// Transport-agnostic core of `fetch_gps_trace_meta` (C3 §3.5).
 ///
 /// The frame is the **session's**, not the track's, and the track is projected
 /// into it: a track outlives any one session and a session may run only part
@@ -292,8 +289,8 @@ fn finite_domain(values: &[f64]) -> (f64, f64) {
 }
 
 /// One window's GPS trace, projected into a local ENU frame and decimated by
-/// perpendicular distance, as `IDLG` v1 bytes (C3 §3.5, ruling R217 item 1).
-/// Settle-bound only (C3 §4): never a hover/pan/zoom handler.
+/// perpendicular distance, as `IDLG` v1 bytes (C3 §3.5). Settle-bound only (C3
+/// §4): never a hover/pan/zoom handler.
 #[tauri::command(async)]
 pub fn fetch_gps_trace_v2(
     workbook_id: String,
@@ -308,9 +305,9 @@ pub fn fetch_gps_trace_v2(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// The map cell's underlay and axis domains (C3 §3.5, ruling R217 item 1) —
-/// the track's reference polyline and gates projected into the same frame and
-/// origin as every `fetch_gps_trace_v2` payload for the same session.
+/// The map cell's underlay and axis domains (C3 §3.5) — the track's reference
+/// polyline and gates projected into the same frame and origin as every
+/// `fetch_gps_trace_v2` payload for the same session.
 #[tauri::command(async)]
 pub fn fetch_gps_trace_meta(
     session_id: String,

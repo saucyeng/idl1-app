@@ -1,6 +1,6 @@
-//! Library commands (C3 §3.3, added 2026-09-10, ruling R191):
-//! `set_session_start`, `scan_folder`, `list_stale_sessions`,
-//! `reimport_sessions`, `inbox_status`. None runs on the interaction path.
+//! Library commands (C3 §3.3): `set_session_start`, `scan_folder`,
+//! `list_stale_sessions`, `reimport_sessions`, `inbox_status`. None runs on
+//! the interaction path.
 //!
 //! Same `_via`-function idiom as every other module in this directory: each
 //! `#[tauri::command]` is a thin wrapper over a plain function this module's
@@ -27,10 +27,10 @@ pub struct ScanEntry {
     /// Importer id by extension (`list_importers`' vocabulary), `null` when
     /// no importer covers this file.
     pub importer_id: Option<String>,
-    /// `null` = not checked; import de-duplicates by content hash
-    /// regardless (C3 §3.3, ruling R201 item 2). Always `null` from this
-    /// command, which never hashes; the field stays on the wire because
-    /// core's hashing scan (the CLI's) still answers it.
+    /// `null` = not checked; import de-duplicates by content hash regardless
+    /// (C3 §3.3). Always `null` from this command, which never hashes; the
+    /// field stays on the wire because core's hashing scan (the CLI's) still
+    /// answers it.
     pub already_imported: Option<bool>,
     /// Session start from a header peek, UTC milliseconds (`0` = the header
     /// has no clock value); `null` when the format offers no peek.
@@ -50,9 +50,9 @@ impl From<idl_library::scan::ScanEntry> for ScanEntry {
     }
 }
 
-/// C3 §3.3 `StaleSession` — one session whose `data.parquet` was written by
-/// a different importer version than this build runs. Versions are SemVer
-/// strings (ruling R194 item 3).
+/// C3 §3.3 `StaleSession` — one session whose `data.parquet` was written by a
+/// different importer version than this build runs. Versions are SemVer
+/// strings.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct StaleSession {
     pub session_id: String,
@@ -91,15 +91,15 @@ pub struct ReimportReport {
 }
 
 /// Transport-agnostic core of `set_session_start` (C3 §3.3). Writes the
-/// user-supplied start into `session.json` with `timestamp_source: "user"`
-/// (C1 §3.1/§6, ruling R194) via core, then updates this session's catalog
-/// `timestamp_utc_ms` so listing and sorting agree with the file (R194 item
-/// 3 — the catalog's own populate path already prefers `session.json` when
-/// the source is `"user"`, so a later `rebuild_catalog` reaches the same
-/// value), and returns the re-read `SessionDetail`, the shape
-/// `save_session_metadata` returns for the same reason. A targeted
-/// `UPDATE`, not a full `index_session` re-index: nothing but the start
-/// changed, and re-indexing re-reads `data.parquet` for every column.
+/// user-supplied start into `session.json` with `timestamp_source: "user"` (C1
+/// §3.1/§6) via core, then updates this session's catalog `timestamp_utc_ms`
+/// so listing and sorting agree with the file (R194 item 3 — the catalog's own
+/// populate path already prefers `session.json` when the source is `"user"`,
+/// so a later `rebuild_catalog` reaches the same value), and returns the
+/// re-read `SessionDetail`, the shape `save_session_metadata` returns for the
+/// same reason. A targeted `UPDATE`, not a full `index_session` re-index:
+/// nothing but the start changed, and re-indexing re-reads `data.parquet` for
+/// every column.
 ///
 /// The catalog update is skipped in exactly one case: a `<data>` with
 /// no `catalog.sqlite` yet is left alone rather than having one created
@@ -146,10 +146,10 @@ fn map_session_json_error(e: idl_rs::store::session_json::SessionJsonError) -> I
 }
 
 /// Transport-agnostic core of `scan_folder` (C3 §3.3): core's own
-/// non-recursive folder scan, converted to the wire shape. Nothing is
-/// hashed and no file body is read, so this returns from directory
-/// metadata alone however large the folder is (ruling R201 item 2) —
-/// hence no `data_dir` argument: there is no blob store to consult.
+/// non-recursive folder scan, converted to the wire shape. Nothing is hashed
+/// and no file body is read, so this returns from directory metadata alone
+/// however large the folder is — hence no `data_dir` argument: there is no
+/// blob store to consult.
 fn scan_folder_via(path: &str) -> Result<Vec<ScanEntry>, IpcError> {
     let entries = idl_library::scan::scan_folder(Path::new(path))?;
     Ok(entries.into_iter().map(ScanEntry::from).collect())
@@ -221,10 +221,9 @@ pub fn reimport_sessions(
     data_dir: tauri::State<'_, DataDir>,
     cache: tauri::State<'_, crate::session_cache::SessionCache>,
 ) -> Result<ReimportReport, IpcError> {
-    // Every named session's `data.parquet` is rewritten, so every decode
-    // of one is stale — invalidated up front rather than per success, since
-    // a failed rebuild can still have replaced the file before failing
-    // (ruling R203.2).
+    // Every named session's `data.parquet` is rewritten, so every decode of
+    // one is stale — invalidated up front rather than per success, since a
+    // failed rebuild can still have replaced the file before failing.
     for session_id in &session_ids {
         cache.invalidate_session(session_id);
     }
@@ -233,9 +232,9 @@ pub fn reimport_sessions(
     }))
 }
 
-/// C3 §3.3 `inbox_status()` — desktop only; on mobile the inbox does not
-/// exist at all (ruling R191), so this is `unsupported_platform` rather than
-/// an empty status, which would claim a working, empty inbox.
+/// C3 §3.3 `inbox_status()` — desktop only; on mobile the inbox does not exist
+/// at all, so this is `unsupported_platform` rather than an empty status,
+/// which would claim a working, empty inbox.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command(async)]
 pub fn inbox_status(inbox: tauri::State<'_, crate::inbox::InboxState>) -> Result<crate::inbox::InboxStatus, IpcError> {
@@ -350,8 +349,8 @@ mod tests {
         // Assert
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].importer_id.as_deref(), Some("idl0"));
-        // R201 item 2: never hashed, so `null` — "not checked", not "not
-        // imported"; import de-duplicates by content hash regardless.
+        // Never hashed, so `null` — "not checked", not "not imported"; import
+        // de-duplicates by content hash regardless.
         assert_eq!(entries[0].already_imported, None);
         // The header peek reports the fixture header's own start, with no
         // record decoding at all.

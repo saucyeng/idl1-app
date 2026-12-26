@@ -1,16 +1,15 @@
-//! This device's own sync identity — `identity.json` (ruling R105 item 1,
-//! L11 Task 13). Holds `{ peer_id, name }`: `peer_id` is a `uuid` v4 minted
-//! once on first read and never regenerated (regenerating it would orphan
-//! every pairing this instance already has); `name` defaults to the OS
-//! hostname when readable, else [`DEFAULT_NAME`], and the user may change
-//! it (`set_sync_device_name`, C3 §3.9).
+//! This device's own sync identity — `identity.json`. Holds `{ peer_id, name
+//! }`: `peer_id` is a `uuid` v4 minted once on first read and never
+//! regenerated (regenerating it would orphan every pairing this instance
+//! already has); `name` defaults to the OS hostname when readable, else
+//! [`DEFAULT_NAME`], and the user may change it (`set_sync_device_name`, C3
+//! §3.9).
 //!
 //! Lives beside the peer file (`peers.json`) in `app_config_dir()`, not in
-//! `settings.json` — that file is C4's user-facing store and syncs
-//! semantics this file must not (ruling R105). `identity_path` is passed in
-//! by the caller (never resolved from a Tauri app handle here), matching
-//! `pairing::save_peers`' "no Tauri dependency for a path" rule (CLAUDE.md
-//! §2); outside `<data>` so it never syncs (ruling R88).
+//! `settings.json` — that file is C4's user-facing store and syncs semantics
+//! this file must not. `identity_path` is passed in by the caller (never
+//! resolved from a Tauri app handle here), matching `pairing::save_peers`' "no
+//! Tauri dependency for a path" rule; outside `<data>` so it never syncs.
 
 use std::path::Path;
 
@@ -21,7 +20,7 @@ use crate::error::{TransportError, TransportErrorKind};
 
 use super::pairing::write_json_atomic;
 
-/// The display name used when the OS hostname cannot be read (ruling R105).
+/// The display name used when the OS hostname cannot be read.
 pub const DEFAULT_NAME: &str = "idl1";
 
 /// This device's sync identity — `identity.json`'s exact shape.

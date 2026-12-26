@@ -17,19 +17,17 @@ pub mod fft_wire;
 pub mod gps_projection;
 pub mod gps_wire;
 pub mod host_channel_wire;
-/// Local crash reports (C3 §3.13, 2026-10-21).
+/// Local crash reports (C3 §3.13).
 pub mod crash;
-/// Build-time guard over the engine's delete sites (ruling R196). Test-only
-/// — it contains no runtime code, only the scan and the audited allowlist.
+/// Build-time guard over the engine's delete sites. Test-only — it contains no
+/// runtime code, only the scan and the audited allowlist.
 #[cfg(test)]
 mod delete_guard;
 pub mod error;
-/// Shared, single-flight workbook evaluations keyed by their inputs
-/// (evaluation-memory spec §4.2.A).
+/// Shared, single-flight workbook evaluations keyed by their inputs.
 pub mod eval_registry;
-/// `<data>/inbox` watching (C4 §2, ruling R191). Desktop only — the inbox
-/// does not exist on mobile, where `inbox_status` returns
-/// `unsupported_platform`.
+/// `<data>/inbox` watching (C4 §2). Desktop only — the inbox does not exist on
+/// mobile, where `inbox_status` returns `unsupported_platform`.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod inbox;
 pub mod job;

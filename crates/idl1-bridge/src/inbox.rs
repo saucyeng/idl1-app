@@ -1,4 +1,4 @@
-//! `<data>/inbox` — the drop folder (C4 §2, ruling R191). Desktop only.
+//! `<data>/inbox` — the drop folder (C4 §2). Desktop only.
 //!
 //! A file dropped into `<data>/inbox` is imported through the same path
 //! `import_file` uses, then **deleted**: its bytes are already in `blobs/`,
@@ -8,11 +8,11 @@
 //! `<name>.error.txt` holding the C3 §2 `IpcError` as JSON, and is never
 //! retried automatically.
 //!
-//! A file counts as ready only after two seconds of unchanged size (R191) —
-//! a large `.idl0` copied in over a slow link must not be imported
-//! half-written. This is a second watcher struct, deliberately not a
-//! generalisation of [`crate::watcher::WorkbookWatcher`] (R191), whose
-//! self-write suppression and hash bookkeeping answer a different question.
+//! A file counts as ready only after two seconds of unchanged size — a large
+//! `.idl0` copied in over a slow link must not be imported half-written. This
+//! is a second watcher struct, deliberately not a generalisation of
+//! [`crate::watcher::WorkbookWatcher`], whose self-write suppression and hash
+//! bookkeeping answer a different question.
 //!
 //! The inbox is not synced, not catalogued and ignored by repair: nothing
 //! outside this module ever looks at `<data>/inbox`.
@@ -26,7 +26,7 @@ use notify::{RecursiveMode, Watcher};
 
 use crate::error::{IpcError, IpcErrorKind};
 
-/// How long a file's size must stay unchanged before it is imported (R191).
+/// How long a file's size must stay unchanged before it is imported.
 pub const SETTLE: Duration = Duration::from_secs(2);
 
 /// How long to keep waiting for a file that never settles (a partial copy
@@ -94,8 +94,8 @@ impl InboxState {
         let imported_since_launch = Arc::new(Mutex::new(0u32));
         let in_flight: Arc<Mutex<HashSet<PathBuf>>> = Arc::new(Mutex::new(HashSet::new()));
 
-        // Launch scan (R191): everything already in the folder, handled
-        // exactly as a freshly dropped file is.
+        // Launch scan: everything already in the folder, handled exactly as a
+        // freshly dropped file is.
         for entry in std::fs::read_dir(&path)?.flatten() {
             let file = entry.path();
             if file.is_file() {
@@ -200,7 +200,7 @@ fn wait_until_stable(file: &Path, settle: Duration) -> bool {
 }
 
 /// Imports one settled inbox file through the same core entry points
-/// `import_file` uses, then deletes it (R191). The catalog row is updated
+/// `import_file` uses, then deletes it. The catalog row is updated
 /// incrementally by core's import pipeline; nothing else here touches it.
 fn import_one(data_dir: &Path, file: &Path) -> Result<(), IpcError> {
     let ext = file
@@ -235,12 +235,11 @@ fn import_one(data_dir: &Path, file: &Path) -> Result<(), IpcError> {
     Ok(())
 }
 
-/// An `.mp4` is linked, not imported (C4 §2, added 2026-10-16): it is
-/// matched to sessions by time, and exactly one overlapping session links
-/// it; then the inbox copy is deleted, its bytes being in `blobs/`. No
-/// overlapping session is `video_no_overlap`, several is
-/// `video_ambiguous` naming them; either way the caller moves the file to
-/// `failed/` for the user to link by hand.
+/// An `.mp4` is linked, not imported (C4 §2): it is matched to sessions by
+/// time, and exactly one overlapping session links it; then the inbox copy is
+/// deleted, its bytes being in `blobs/`. No overlapping session is
+/// `video_no_overlap`, several is `video_ambiguous` naming them; either way
+/// the caller moves the file to `failed/` for the user to link by hand.
 fn link_one_video(data_dir: &Path, file: &Path) -> Result<(), IpcError> {
     use idl_rs::video::{OverlapSpans, VideoError};
     let matched = idl_library::video::match_videos(data_dir, &[file.to_path_buf()])
@@ -270,9 +269,9 @@ fn link_one_video(data_dir: &Path, file: &Path) -> Result<(), IpcError> {
 }
 
 /// Moves a failed file to `inbox/failed/<name>` and writes
-/// `inbox/failed/<name>.error.txt` beside it (R191). Best-effort: a failure
-/// to move leaves the file where it is, to be retried at the next launch
-/// scan — the alternative (deleting it) would lose the user's data.
+/// `inbox/failed/<name>.error.txt` beside it. Best-effort: a failure to move
+/// leaves the file where it is, to be retried at the next launch scan — the
+/// alternative (deleting it) would lose the user's data.
 fn move_to_failed(inbox: &Path, file: &Path, error: &IpcError) {
     let failed_dir = inbox.join(FAILED_DIR);
     if std::fs::create_dir_all(&failed_dir).is_err() {

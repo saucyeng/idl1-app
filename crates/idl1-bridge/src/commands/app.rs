@@ -41,8 +41,7 @@ pub struct AppSettingsDto {
     pub rider_name: String,
     /// Unit system used across the app. Engine default is `Imperial`.
     pub unit_system: UnitSystem,
-    /// The command "Ask an agent" spawns (ruling R222 item 3). Engine
-    /// default is `claude`.
+    /// The command "Ask an agent" spawns. Engine default is `claude`.
     pub agent_command: String,
 }
 
@@ -59,8 +58,8 @@ impl From<AppSettings> for AppSettingsDto {
 
 /// `set_settings`'s argument. Same fields as [`AppSettingsDto`] — `data_dir`
 /// is present on the wire (C3's `AppSettings` is one TS interface for both
-/// directions) but ignored server-side; `set_data_dir` is the sole writer
-/// of that key (ruling R59 Q5).
+/// directions) but ignored server-side; `set_data_dir` is the sole writer of
+/// that key.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AppSettingsArg {
     /// Present on the wire for symmetry with [`AppSettingsDto`]; ignored by
@@ -70,9 +69,9 @@ pub struct AppSettingsArg {
     pub rider_name: String,
     /// Unit system to persist.
     pub unit_system: UnitSystem,
-    /// The agent command to persist (ruling R222 item 3). Trimmed and
-    /// validated at spawn time by `commands::docs`, not here: a setting
-    /// the user is halfway through typing must still be storable.
+    /// The agent command to persist. Trimmed and validated at spawn time by
+    /// `commands::docs`, not here: a setting the user is halfway through
+    /// typing must still be storable.
     #[serde(default = "default_agent_command_arg")]
     pub agent_command: String,
 }
@@ -121,10 +120,10 @@ fn get_settings_via(settings_path: &Path) -> AppSettingsDto {
 }
 
 /// `set_settings`'s transport-agnostic core: a whole-document replace of
-/// `rider_name`/`unit_system` only. `arg.data_dir` is deliberately not
-/// applied — `set_data_dir_via` is the sole writer of that key (ruling R59
-/// Q5). Re-reads after the write so the response reflects what is actually
-/// on disk, not merely echoed from the argument.
+/// `rider_name`/`unit_system` only. `arg.data_dir` is deliberately not applied
+/// — `set_data_dir_via` is the sole writer of that key. Re-reads after the
+/// write so the response reflects what is actually on disk, not merely echoed
+/// from the argument.
 fn set_settings_via(settings_path: &Path, arg: AppSettingsArg) -> Result<AppSettingsDto, IpcError> {
     let mut current = idl_library::settings::load(settings_path);
     current.rider_name = arg.rider_name;
@@ -154,18 +153,17 @@ fn get_data_dir_via(
 }
 
 /// `set_data_dir`'s transport-agnostic core: read-modify-write of only the
-/// `data_dir` key, preserving `rider_name`/`unit_system` (ruling R59 Q5).
-/// Does not move existing files. `path` must be an absolute path the app
-/// can create a `data` subdir under; a relative path or an uncreatable path
-/// is `invalid_argument`. That `data` subdir is created *before*
-/// `settings.json` is written — a failed create leaves nothing written.
-/// The **full** C4 §2 tree (`blobs/sha256/`, `sessions/`, `workbooks/`,
-/// `tracks/`, `tmp/quarantine/`) is completed immediately afterward, in
-/// this same call, as a side effect of the trailing
-/// `crate::paths::resolve_data_dir` call below re-reading the just-written
-/// override — the identical code path `get_data_dir`/app startup use, so
-/// there is no second, duplicated subdirectory list to keep in sync. This
-/// does *not* wait for the caller's restart; `restart_required` on the
+/// `data_dir` key, preserving `rider_name`/`unit_system`. Does not move
+/// existing files. `path` must be an absolute path the app can create a `data`
+/// subdir under; a relative path or an uncreatable path is `invalid_argument`.
+/// That `data` subdir is created *before* `settings.json` is written — a
+/// failed create leaves nothing written. The **full** C4 §2 tree
+/// (`blobs/sha256/`, `sessions/`, `workbooks/`, `tracks/`, `tmp/quarantine/`)
+/// is completed immediately afterward, in this same call, as a side effect of
+/// the trailing `crate::paths::resolve_data_dir` call below re-reading the
+/// just-written override — the identical code path `get_data_dir`/app startup
+/// use, so there is no second, duplicated subdirectory list to keep in sync.
+/// This does *not* wait for the caller's restart; `restart_required` on the
 /// returned [`DataDirInfo`] reflects only that the *running* managed
 /// `state::DataDir` value still points at the old root until relaunch, not
 /// that the new root's tree is incomplete.
@@ -425,16 +423,15 @@ fn is_usable_move_target(target: &Path, moving: &[std::ffi::OsString]) -> Result
 /// once the bytes are safely at `dst` and gone from `src`.
 ///
 /// Verification is by sha256 for a blob — whose path *names* its own digest,
-/// so the check is against the content address itself rather than against
-/// the source, and catches pre-existing corruption too — and by byte length
-/// for everything else (C4 §1 as amended by R197). A verify failure leaves
-/// the source in place, untouched: the destination copy is the one that is
-/// wrong, and deleting the original on the strength of it is the one
-/// unrecoverable mistake this function can make.
-/// `allow_rename` is `false` only from a test, to force the cross-volume
-/// branch: two temp directories on one developer machine share a volume, so
-/// a rename always succeeds there and the verification path — the only part
-/// that can refuse — would never run.
+/// so the check is against the content address itself rather than against the
+/// source, and catches pre-existing corruption too — and by byte length for
+/// everything else (C4 §1). A verify failure leaves the source in place,
+/// untouched: the destination copy is the one that is wrong, and deleting the
+/// original on the strength of it is the one unrecoverable mistake this
+/// function can make. `allow_rename` is `false` only from a test, to force the
+/// cross-volume branch: two temp directories on one developer machine share a
+/// volume, so a rename always succeeds there and the verification path — the
+/// only part that can refuse — would never run.
 fn move_one_file(src: &Path, dst: &Path, rel: &Path, allow_rename: bool) -> Result<(), IpcError> {
     if let Some(parent) = dst.parent() {
         std::fs::create_dir_all(parent)
@@ -553,7 +550,7 @@ fn collect_dirs_deepest_first(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// `move_data_dir`'s transport-agnostic core (C3 §3.10, C4 §1 "Moving the
-/// root", ruling R196 as amended by R197).
+/// root", ruling R196).
 ///
 /// **Moves** every top-level entry of the *running* `<data>` root that
 /// [`travels`] — `blobs/`, `sessions/`, `workbooks/`, `tracks/`,
@@ -710,11 +707,10 @@ pub fn set_data_dir<R: tauri::Runtime>(
 /// `new_root` — every top-level entry but `tmp/` and `catalog.sqlite*`, one
 /// file at a time: renamed on the same volume, otherwise copied with every
 /// blob's sha256 verified on arrival and the source then deleted — rebuilds
-/// the catalog there, then sets the override (C4 §1 "Moving the root",
-/// rulings R196, R197). The old root is emptied of everything that moved,
-/// its emptied directories with it; `tmp/` and the old catalog stay. Desktop
-/// only — the override itself is desktop only (C4 §1, ruling R183), so a
-/// move has nowhere to go on mobile.
+/// the catalog there, then sets the override (C4 §1 "Moving the root"). The
+/// old root is emptied of everything that moved, its emptied directories with
+/// it; `tmp/` and the old catalog stay. Desktop only — the override itself is
+/// desktop only (C4 §1), so a move has nowhere to go on mobile.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command(async)]
 pub fn move_data_dir<R: tauri::Runtime>(
@@ -1152,8 +1148,8 @@ mod tests {
         }
         assert_eq!(info.override_path, Some(new_root.display().to_string()));
         assert_eq!(idl_library::settings::load(&settings).data_dir, Some(new_root.display().to_string()));
-        // Moved, not copied (R197): the sources are gone and the emptied
-        // directories with them, while tmp/ and the old catalog stay.
+        // Moved, not copied: the sources are gone and the emptied directories
+        // with them, while tmp/ and the old catalog stay.
         assert!(!old_data.join(&blob_rel).exists());
         assert!(!old_data.join("sessions").join("s1").exists());
         assert!(!old_data.join("blobs").exists());
@@ -1204,9 +1200,9 @@ mod tests {
 
     #[test]
     fn move_data_dir_via_bikes_agents_md_and_every_other_top_level_entry_move_and_only_tmp_and_the_catalog_stay() {
-        // Arrange — the entries the five original trees missed (2026-11-25):
-        // the bike files, the agent's two notes, the inbox, and one entry
-        // nothing in the library knows by name.
+        // Arrange — the entries the five original trees missed: the bike
+        // files, the agent's two notes, the inbox, and one entry nothing in
+        // the library knows by name.
         let app_data = temp_root();
         let app_config = temp_root();
         let settings = settings_path(&app_config);

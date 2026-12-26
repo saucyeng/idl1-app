@@ -1,10 +1,10 @@
-//! The QR pairing link (2026-10-16, Isaac: "click the sync button on the
-//! computer, snap the QR code"). The offering device shows
-//! `idl1://pair?v=1&peer=<id>&name=<name>&code=<6 digits>&addr=<ip:port>…`
-//! as a QR code; the phone's camera opens the app with it, and the app pairs
-//! through the same `POST /pair` as a typed code. Carrying the addresses
-//! means pairing does not depend on the phone seeing the computer over
-//! mDNS, which Android networks often block.
+//! The QR pairing link (Isaac: "click the sync button on the computer, snap
+//! the QR code"). The offering device shows
+//! `idl1://pair?v=1&peer=<id>&name=<name>&code=<6 digits>&addr=<ip:port>…` as
+//! a QR code; the phone's camera opens the app with it, and the app pairs
+//! through the same `POST /pair` as a typed code. Carrying the addresses means
+//! pairing does not depend on the phone seeing the computer over mDNS, which
+//! Android networks often block.
 
 use std::net::{IpAddr, SocketAddr};
 

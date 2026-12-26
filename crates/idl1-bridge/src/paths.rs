@@ -33,10 +33,10 @@ pub const MISSING_ROOT_REASON: &str = "missing_root";
 /// under the platform default (nothing to recover to).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResolveError {
-    /// The `settings.json` override names a path that does not exist, is not
-    /// a directory, or cannot be written to (C4 §1 "Missing root", ruling
-    /// R196). The library is **not** opened: no fallback to the platform
-    /// default, no creation of `path`, no write to the bootstrap file.
+    /// The `settings.json` override names a path that does not exist, is not a
+    /// directory, or cannot be written to (C4 §1 "Missing root"). The library
+    /// is **not** opened: no fallback to the platform default, no creation of
+    /// `path`, no write to the bootstrap file.
     DataDirMissing {
         /// The override root exactly as `settings.json` spells it.
         path: PathBuf,
@@ -90,8 +90,8 @@ impl From<ResolveError> for IpcError {
 /// already exist as a writable directory. If it does not, this returns
 /// [`ResolveError::DataDirMissing`] and touches nothing: the override root is
 /// not created, the platform default is not used and not populated, and
-/// `settings.json` is not rewritten (C4 §1 "Missing root", ruling R196). An
-/// empty-looking library is the failure that rule exists to prevent.
+/// `settings.json` is not rewritten (C4 §1 "Missing root"). An empty-looking
+/// library is the failure that rule exists to prevent.
 pub fn resolve_data_dir(app_data_dir: &Path, app_config_dir: &Path) -> Result<PathBuf, ResolveError> {
     let settings_path = app_config_dir.join("settings.json");
     let override_root = match std::fs::read_to_string(&settings_path) {
@@ -200,7 +200,7 @@ mod tests {
         );
         // '\u{feff}' prepended, matching a UTF-8 BOM as PowerShell's `Out-File`
         // default encoding writes it — the exact real-world failure mode this
-        // task fixes (runs/2026-09-03/decisions.md, "settings.json BOM trap").
+        // task fixes ("settings.json BOM trap").
         let with_bom = format!("\u{feff}{json}");
         std::fs::write(app_config.path().join("settings.json"), with_bom).unwrap();
 

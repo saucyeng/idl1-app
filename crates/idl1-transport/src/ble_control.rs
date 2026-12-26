@@ -21,12 +21,11 @@ pub enum ControlCommand {
     /// buffer, so new sessions can be spotted without WiFi (SPEC §7.2).
     FilesReadBegin = 0x0A,
     /// Powers the logger off, as a long button press does: any session is
-    /// closed first, and the button wakes it (SPEC §7.2, added 2026-10-19).
+    /// closed first, and the button wakes it (SPEC §7.2).
     PowerOff = 0x0B,
-    /// "Still here": sent every 5 s while the app uses the link, so the
-    /// logger can drop a link whose app has died (SPEC §7.2 link liveness,
-    /// added 2026-10-21). Older firmware rejects it; callers ignore the
-    /// result.
+    /// "Still here": sent every 5 s while the app uses the link, so the logger
+    /// can drop a link whose app has died (SPEC §7.2 link liveness). Older
+    /// firmware rejects it; callers ignore the result.
     Keepalive = 0x0C,
 }
 
@@ -79,10 +78,10 @@ impl AckCode {
 /// negative or out-of-range `status` (a platform error, not a device ACK) is
 /// a refusal.
 ///
-/// `ConfigReadBegin` answered `0x81` means the logger has no config file
-/// (SPEC §7.2), so that one refusal is `TransportErrorKind::Config`; every
-/// other is `Ble`. Only backends that report the device's own ACK byte
-/// (Android's) can use this: `btleplug` on Windows drops it (SPEC §14a).
+/// `ConfigReadBegin` answered `0x81` means the logger has no config file (SPEC
+/// §7.2), so that one refusal is `TransportErrorKind::Config`; every other is
+/// `Ble`. Only backends that report the device's own ACK byte (Android's) can
+/// use this: `btleplug` on Windows drops it.
 pub fn ack_result(command: Option<ControlCommand>, status: i32) -> Result<(), TransportError> {
     let code = u8::try_from(status).map(AckCode::from_byte).unwrap_or(AckCode::Unknown(u8::MAX));
     if code.is_success() {

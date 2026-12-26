@@ -1,6 +1,6 @@
-//! Binary encoder for the `fetch_scatter` IPC endpoint (C3 §3.5, ruling R215
-//! item 3): a 48-byte header carrying the cloud's pre-decimation extent, then
-//! the decimated `x` array and the `y` array back to back.
+//! Binary encoder for the `fetch_scatter` IPC endpoint (C3 §3.5): a 48-byte
+//! header carrying the cloud's pre-decimation extent, then the decimated `x`
+//! array and the `y` array back to back.
 //!
 //! The scatter sibling of `fft_wire.rs`'s `IDLF` and `tile.rs`'s `IDLT` — same
 //! "fixed header + raw arrays" idiom, a different magic and field set because

@@ -28,7 +28,7 @@ fn wifi_error(message: impl Into<String>) -> TransportError {
 pub const DEVICE_BASE_URL: &str = "http://192.168.4.1";
 
 /// The logger AP's WPA2 passphrase (SPEC §6). The same on every device today.
-// TODO(idl0): per-device password (SPEC §6, TODO #16).
+// TODO: per-device password (SPEC §6).
 pub const DEVICE_AP_PASSWORD: &str = "datalogger123";
 
 /// Builds the `Range` request header for a resumed download starting at
@@ -71,8 +71,8 @@ pub struct PingResponse {
     pub proto_version: u32,
     /// Battery charge, percent — SPEC §6.1's wire key is the bare `battery`;
     /// renamed here to match `ble_status::DeviceStatus::battery_pct`'s
-    /// unit-suffixed convention (judgment call, Task 6, matching this
-    /// crate's naming pattern flagged in prior reviews).
+    /// unit-suffixed convention (judgment call, matching this crate's naming
+    /// pattern flagged in prior reviews).
     #[serde(rename = "battery")]
     pub battery_pct: u8,
     /// SD card state, mirroring the §7.3 `SD:` line's raw string.
@@ -540,9 +540,9 @@ mod tests {
     }
 }
 
-/// Integration-shaped tests: `ReqwestWifi` against a hand-rolled HTTP/1.1
-/// mock device server (Task 7 Step 2/3), rather than a real IDL0 device —
-/// that half of the proof is Task 9's manual step.
+/// Integration-shaped tests: `ReqwestWifi` against a hand-rolled HTTP/1.1 mock
+/// device server, rather than a real IDL0 device — that half of the proof is
+/// Task 9's manual step.
 ///
 /// `pub(crate)` (not private): Task 8's composed sequencing test
 /// (`ble_transport.rs`, `mod sequencing`) reuses `spawn_mock_server` for its

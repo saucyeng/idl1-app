@@ -1,13 +1,12 @@
-//! Channel-vs-channel scatter command (C3 §3.5, ruling R215 item 3):
-//! `fetch_scatter` over L3's [`crate::scatter::scatter_points`] pairing and
-//! decimation, encoded by [`crate::scatter_wire::encode_scatter_idls`].
+//! Channel-vs-channel scatter command (C3 §3.5): `fetch_scatter` over L3's
+//! [`crate::scatter::scatter_points`] pairing and decimation, encoded by
+//! [`crate::scatter_wire::encode_scatter_idls`].
 //!
 //! **Binary, unlike `fetch_histogram`.** A G-G cloud is up to `point_budget`
-//! points — thousands, each two `f64`s — so this belongs with `fetch_tile`
-//! and `fetch_fft_v2` on C3 §1's binary side, not with the histogram's few
-//! hundred JSON numbers. The engine owns the pairing, the finite filtering,
-//! the extent and the decimation; the sandbox draws and nothing else (design
-//! §4, CLAUDE.md §2).
+//! points — thousands, each two `f64`s — so this belongs with `fetch_tile` and
+//! `fetch_fft_v2` on C3 §1's binary side, not with the histogram's few hundred
+//! JSON numbers. The engine owns the pairing, the finite filtering, the extent
+//! and the decimation; the sandbox draws and nothing else (design §4).
 //!
 //! Same `_via`-suffixed idiom as `commands/tiles.rs`/`commands/rasters.rs`:
 //! this module's tests exercise `fetch_scatter_via` directly, because
@@ -24,24 +23,23 @@ use crate::session_cache::SessionCache;
 use crate::session_source::{load_lazy_session_handle, resolve_window, WindowDto};
 use crate::state::DataDir;
 
-/// Largest `point_budget` a caller may request (C3 §3.5, ruling R215 item 3).
-/// A decimated cloud is drawn one SVG circle per point; past a few tens of
-/// thousands the renderer, not the transport, is the limit — 65 536 also
-/// bounds one response at 1 MiB, the same order as a wide `fetch_tile`.
+/// Largest `point_budget` a caller may request (C3 §3.5). A decimated cloud is
+/// drawn one SVG circle per point; past a few tens of thousands the renderer,
+/// not the transport, is the limit — 65 536 also bounds one response at 1 MiB,
+/// the same order as a wide `fetch_tile`.
 pub const MAX_SCATTER_POINTS: u32 = 65_536;
 
-/// Transport-agnostic core of `fetch_scatter` (C3 §3.5, ruling R215 item 3).
+/// Transport-agnostic core of `fetch_scatter` (C3 §3.5).
 ///
-/// Resolution order matches `fetch_histogram`/`fetch_fft_v2` (rulings R85,
-/// R123): the window resolves first — an unknown `lap`, or a `range` failing
-/// R119/R120, is `invalid_argument` before any sample is read — then both
-/// channels are sliced to it and paired. A scatter consumes the time axis (it
-/// plots one channel against another, not against `t`), so the window is
-/// correctly this function's slicing domain.
+/// Resolution order matches `fetch_histogram`/`fetch_fft_v2`: the window
+/// resolves first — an unknown `lap`, or a `range` failing R119/R120, is
+/// `invalid_argument` before any sample is read — then both channels are
+/// sliced to it and paired. A scatter consumes the time axis (it plots one
+/// channel against another, not against `t`), so the window is correctly this
+/// function's slicing domain.
 ///
 /// Both channels are read through the byte-budgeted [`SessionCache`], one
-/// column at a time (rulings R203.1, R211), via the lazy session handle
-/// `scatter_points` pairs from.
+/// column at a time, via the lazy session handle `scatter_points` pairs from.
 ///
 /// **Both channel ids are validated before any pairing.** `scatter_points`
 /// slices by name and an absent channel silently yields an empty vector,
@@ -99,9 +97,8 @@ pub fn fetch_scatter_via(
 }
 
 /// Pairs two channels over `window` into a decimated XY cloud as `IDLS` v1
-/// bytes (C3 §3.5, ruling R215 item 3). `point_budget` is the caller's own
-/// cap on how many points it will draw. Settle-bound only (C3 §4): never a
-/// hover/pan/zoom handler.
+/// bytes (C3 §3.5). `point_budget` is the caller's own cap on how many points
+/// it will draw. Settle-bound only (C3 §4): never a hover/pan/zoom handler.
 #[tauri::command(async)]
 pub fn fetch_scatter(
     window: WindowDto,

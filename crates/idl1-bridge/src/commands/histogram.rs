@@ -1,5 +1,5 @@
-//! Value-distribution histogram command (C3 §3.6, ruling R215 item 2):
-//! `fetch_histogram` over L3's [`idl_rs::histogram`] binner.
+//! Value-distribution histogram command (C3 §3.6): `fetch_histogram` over L3's
+//! [`idl_rs::histogram`] binner.
 //!
 //! **Why this is a command and not sandbox code.** The histogram chart is one
 //! channel's value distribution over a selected window (C1 §6.1). Binning it
@@ -25,12 +25,12 @@ use crate::session_source::{resolve_window, session_dir, WindowDto};
 use crate::state::DataDir;
 
 /// Largest `bins` a caller may request, and the cap `bin_mode: "width"`
-/// resolves against (C3 §3.6, ruling R215 item 2). A histogram is drawn one
-/// bar per bin into a chart a few hundred CSS pixels wide; 4096 is already
-/// far past the point where a bar is sub-pixel, and it bounds the response
-/// at ~64 kB of JSON. Shares its value with `commands/tiles.rs`'
-/// `MAX_COLUMN_COUNT` by coincidence of reasoning, not by dependency — the
-/// two caps answer different questions and are free to diverge.
+/// resolves against (C3 §3.6). A histogram is drawn one bar per bin into a
+/// chart a few hundred CSS pixels wide; 4096 is already far past the point
+/// where a bar is sub-pixel, and it bounds the response at ~64 kB of JSON.
+/// Shares its value with `commands/tiles.rs`' `MAX_COLUMN_COUNT` by
+/// coincidence of reasoning, not by dependency — the two caps answer different
+/// questions and are free to diverge.
 pub const MAX_HISTOGRAM_BINS: u32 = 4096;
 
 /// `HistogramParams.bin_mode` (C3 §3.6): how `bin_value` is to be read.
@@ -57,11 +57,11 @@ pub enum NormaliseToken {
     Fraction,
 }
 
-/// `fetch_histogram`'s `params` argument (C3 §3.6). Every field is required:
-/// a histogram's picture is fully determined by these four values plus the
+/// `fetch_histogram`'s `params` argument (C3 §3.6). Every field is required: a
+/// histogram's picture is fully determined by these four values plus the
 /// window, and a default living in the engine would be a parameter of the
-/// picture the document does not state (CLAUDE.md §3, the same rule C2
-/// §5.3's `fft_params` follows).
+/// picture the document does not state (the same rule C2 §5.3's `fft_params`
+/// follows).
 #[derive(Debug, Clone, Copy, serde::Deserialize)]
 pub struct HistogramParams {
     pub bin_mode: BinModeToken,
@@ -88,9 +88,9 @@ pub struct HistogramResponse {
     /// Finite-sample count per bin. Sums to `total`.
     pub counts: Vec<u32>,
     /// What the chart plots, per `params.normalise` — `counts[i]` as `f64`
-    /// under `"counts"`, `counts[i] / total` under `"fraction"`. Computed
-    /// here rather than app-side so no number the picture depends on is
-    /// derived in JavaScript (CLAUDE.md §2).
+    /// under `"counts"`, `counts[i] / total` under `"fraction"`. Computed here
+    /// rather than app-side so no number the picture depends on is derived in
+    /// JavaScript.
     pub values: Vec<f64>,
     /// Total finite samples binned over the window. `0` for a degenerate
     /// result.
@@ -135,19 +135,18 @@ fn bin_count_from_value(bin_value: f64) -> Result<usize, IpcError> {
     Ok(bin_value as usize)
 }
 
-/// Transport-agnostic core of `fetch_histogram` (C3 §3.6, ruling R215 item 2).
+/// Transport-agnostic core of `fetch_histogram` (C3 §3.6).
 ///
 /// Resolution order mirrors [`crate::commands::rasters::fetch_fft_v2_via`]
-/// exactly, and for the same reason (ruling R85): resolve the window first
-/// — surfacing an unknown `lap` or a degenerate `range` before any sample is
-/// read — then slice the channel to it, then bin the *sliced* window, never
-/// the whole channel. A histogram consumes the time axis, so it is an
-/// aggregation over the window (ruling R123's reasoning for the FFT applies
-/// unchanged here).
+/// exactly, and for the same reason: resolve the window first — surfacing an
+/// unknown `lap` or a degenerate `range` before any sample is read — then
+/// slice the channel to it, then bin the *sliced* window, never the whole
+/// channel. A histogram consumes the time axis, so it is an aggregation over
+/// the window (ruling R123's reasoning for the FFT applies unchanged here).
 ///
 /// The channel comes through the app's byte-budgeted [`SessionCache`] — one
-/// column, not the whole `data.parquet` (ruling R203.1/R211) — and is decoded
-/// at most once while the cache holds it.
+/// column, not the whole `data.parquet` — and is decoded at most once while
+/// the cache holds it.
 ///
 /// `not_found`: unknown `session_id` or `channel`. `invalid_argument`: an
 /// unknown `lap` number, a `range` failing R119/R120, or a `bin_value` that
@@ -200,10 +199,9 @@ pub fn fetch_histogram_via(
     Ok(HistogramResponse { bin_edges: h.bin_edges, counts: h.counts, values, total: h.total, bins: bins_used })
 }
 
-/// Bins one channel's values over `window` into a value-distribution
-/// histogram (C3 §3.6, ruling R215 item 2). Small JSON, not binary bytes —
-/// see this module's own doc comment. Settle-bound only (C3 §4): never a
-/// hover/pan/zoom handler.
+/// Bins one channel's values over `window` into a value-distribution histogram
+/// (C3 §3.6). Small JSON, not binary bytes — see this module's own doc
+/// comment. Settle-bound only (C3 §4): never a hover/pan/zoom handler.
 #[tauri::command(async)]
 pub fn fetch_histogram(
     window: WindowDto,

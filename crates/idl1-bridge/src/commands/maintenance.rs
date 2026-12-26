@@ -1,7 +1,6 @@
 //! Maintenance group: quarantine review (C3 §3.2) and whole-`<data>`
 //! verify/repair (C3 §3.10) — thin wrappers over the landed
-//! `idl_library::quarantine`/`idl_library::verify` modules (Task 6, C4
-//! §7, ruling R86).
+//! `idl_library::quarantine`/`idl_library::verify` modules (C4 §7).
 
 use std::path::Path;
 
@@ -77,9 +76,9 @@ fn list_quarantine_via(data_dir: &Path) -> Result<Vec<QuarantineEntry>, IpcError
 }
 
 /// `resolve_quarantine`'s transport-agnostic core. `action` maps
-/// `"restore"`/`"discard"` to [`ResolveAction`]; anything else — including
-/// the stub's former `"retry"` (ruling R86 Q2) — is `invalid_argument`
-/// with the received value in `detail`, never silently aliased.
+/// `"restore"`/`"discard"` to [`ResolveAction`]; anything else — including the
+/// stub's former `"retry"` — is `invalid_argument` with the received value in
+/// `detail`, never silently aliased.
 fn resolve_quarantine_via(data_dir: &Path, entry_id: &str, action: &str) -> Result<(), IpcError> {
     let action = match action {
         "restore" => ResolveAction::Restore,

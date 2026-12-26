@@ -1,10 +1,10 @@
-//! Binary tile encoder for the chart-tile IPC endpoint (C3 §3.5, v2 layout,
-//! ledger R25). Three little-endian regions after a fixed 32-byte header: a
-//! **sample region** (`decimate_channel`'s bucket min/max pairs), a
-//! **column region** (coarser per-pixel-column min/max/mean, so hover reads
-//! never need IPC — design §6), and a **column time region** (each column's
-//! first-sample `t_us`, exact — never synthesized from `nominal_rate_hz`;
-//! C1 §2/§3.1, "time is recorded, not assumed").
+//! Binary tile encoder for the chart-tile IPC endpoint (C3 §3.5, v2 layout).
+//! Three little-endian regions after a fixed 32-byte header: a **sample
+//! region** (`decimate_channel`'s bucket min/max pairs), a **column region**
+//! (coarser per-pixel-column min/max/mean, so hover reads never need IPC —
+//! design §6), and a **column time region** (each column's first-sample
+//! `t_us`, exact — never synthesized from `nominal_rate_hz`; C1 §2/§3.1, "time
+//! is recorded, not assumed").
 
 use crate::chart_decimation::{column_stats, column_times_us, decimate_channel};
 
@@ -140,8 +140,8 @@ mod tests {
 
     #[test]
     fn offset_formula_matches_c3_3_5_worked_example_pure_arithmetic() {
-        // Arrange — L3-R30: the worked example's "512 samples" pins the
-        // offset arithmetic, not a real `sample_count` this plan ever emits.
+        // Arrange — the worked example's "512 samples" pins the offset
+        // arithmetic, not a real `sample_count` this plan ever emits.
         let sample_count: u64 = 512;
         let column_count: u64 = 256;
 

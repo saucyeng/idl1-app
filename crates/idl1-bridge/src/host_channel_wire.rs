@@ -11,10 +11,10 @@ use idl_rs::workbook::v3::{AxisKind, HostChannel, HostChannelView};
 const MAGIC: &[u8; 4] = b"IDLH";
 
 /// The `IDLH` wire format's version number (C3 §3.4). **Version 2** since
-/// 2026-09-11 (ruling R217 item 5): `axis_kind` occupies the first two of
-/// version 1's eight reserved bytes, so the header is still 24 bytes and
-/// every payload offset is unchanged — a version-1 reader handed these bytes
-/// reads the same samples at the same places.
+/// 2026-09-11: `axis_kind` occupies the first two of version 1's eight
+/// reserved bytes, so the header is still 24 bytes and every payload offset is
+/// unchanged — a version-1 reader handed these bytes reads the same samples at
+/// the same places.
 const VERSION: u16 = 2;
 
 /// `flags` bit 0: the payload carries a non-empty `t` (recorded axis).
@@ -31,28 +31,26 @@ const FLAG_HAS_T: u16 = 1;
 /// boundary. Then `t` as `t_length` times `f64` (seconds) at
 /// offset 24, then `v` as `length` times `f64` at offset `24 + t_length*8`.
 ///
-/// Decimation (amended 2026-11-05, C3 §3.4) is a min/max envelope chosen by
-/// [`envelope_indices`]: `budget / 2` equal time buckets, each sending its
-/// lowest and its highest sample as two ordinary samples at their own
-/// recorded times. The result is still one value per point in time order, a
-/// plain line series, so it fits a host channel bound to a JS variable; and
-/// unlike the every-Nth stride it replaced, a spike between kept samples is
-/// never dropped. A value within `budget` is sent whole. `v` and (when
-/// non-empty) `t` are picked at the same indices so a sample's value and its
-/// recorded time stay paired. `hc.t` is already in
-/// seconds by the time it reaches this function (`idl_rs::workbook::v3::to_host_channel`
-/// does the microsecond-to-second conversion) — this encoder does not
-/// repeat it.
+/// Decimation (C3 §3.4) is a min/max envelope chosen by [`envelope_indices`]: `budget /
+/// 2` equal time buckets, each sending its lowest and its highest sample as two ordinary
+/// samples at their own recorded times. The result is still one value per point in time
+/// order, a plain line series, so it fits a host channel bound to a JS variable; and
+/// unlike the every-Nth stride it replaced, a spike between kept samples is never
+/// dropped. A value within `budget` is sent whole. `v` and (when non-empty) `t` are
+/// picked at the same indices so a sample's value and its recorded time stay paired.
+/// `hc.t` is already in seconds by the time it reaches this function
+/// (`idl_rs::workbook::v3::to_host_channel` does the microsecond-to-second conversion) —
+/// this encoder does not repeat it.
 ///
 /// `budget` is assumed to be at least 1 — validating the caller's `budget`
 /// argument (C3 §3.4's `1..=65536` range) is the calling command's job,
 /// before this function is ever reached; this function does not exceed
 /// `budget` but does not itself validate it.
 ///
-/// The `axis_kind` field is read off `hc` (ruling R233), never passed in: an
-/// argument here is a question every call site has to answer again, and every
-/// one of them answered `Time` because that was the only shape that existed.
-/// The value knows its own axis, so the encoder asks it.
+/// The `axis_kind` field is read off `hc`, never passed in: an argument here
+/// is a question every call site has to answer again, and every one of them
+/// answered `Time` because that was the only shape that existed. The value
+/// knows its own axis, so the encoder asks it.
 pub fn encode_host_channel_idlh(hc: &HostChannel, budget: u32) -> Vec<u8> {
     let has_t = !hc.t.is_empty() && hc.t.len() >= hc.v.len();
     let keep = envelope_indices(0..hc.v.len(), &hc.v, |i| if has_t { Some(hc.t[i]) } else { None }, budget);
@@ -133,12 +131,11 @@ pub fn encode_host_channel_view_idlh(view: &HostChannelView, budget: u32) -> Vec
     encode_host_channel_view_idlh_in(view, budget, None)
 }
 
-/// [`encode_host_channel_view_idlh`] over the part of `view` inside
-/// `range_us` (`t0 <= t_us < t1`, the session clock), then decimated
-/// (C3 §3.4 `fetch_host_channel_v2`'s `view`, 2026-11-05). `None`, or a
-/// value without a time axis on the session clock (no `t`, or a `[lap]`
-/// axis), sends the whole value. `t_us` is recorded time and so ascending,
-/// which the slice relies on.
+/// [`encode_host_channel_view_idlh`] over the part of `view` inside `range_us`
+/// (`t0 <= t_us < t1`, the session clock), then decimated (C3 §3.4
+/// `fetch_host_channel_v2`'s `view`). `None`, or a value without a time axis
+/// on the session clock (no `t`, or a `[lap]` axis), sends the whole value.
+/// `t_us` is recorded time and so ascending, which the slice relies on.
 pub fn encode_host_channel_view_idlh_in(view: &HostChannelView, budget: u32, range_us: Option<(i64, i64)>) -> Vec<u8> {
     let has_t = view.t_len() > 0 && view.t_len() == view.v.len();
     let slice = match range_us {

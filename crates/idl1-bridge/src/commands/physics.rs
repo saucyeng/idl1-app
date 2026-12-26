@@ -1,8 +1,8 @@
 //! C3 §3.16 `solve_physics` / `cancel_solve_physics`: the physics solver over
-//! a stretch of a ride, from the app (2026-11-23). The outputs land in the
-//! ride's derived files and read back as plain channels
-//! (`idl_library::estimated`), so a workbook re-evaluated after a solve sees
-//! them. One solve at a time; the webview never waits on it (R201).
+//! a stretch of a ride, from the app. The outputs land in the ride's derived
+//! files and read back as plain channels (`idl_library::estimated`), so a
+//! workbook re-evaluated after a solve sees them. One solve at a time; the
+//! webview never waits on it.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

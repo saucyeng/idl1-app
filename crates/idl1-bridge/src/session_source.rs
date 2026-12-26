@@ -23,7 +23,7 @@ pub fn session_dir(data_dir: &Path, session_id: &str) -> PathBuf {
 }
 
 /// A [`ChannelSource`] that serves one session's channels out of the app's
-/// byte-budgeted [`SessionCache`] (rulings R211.1 and R211.2).
+/// byte-budgeted [`SessionCache`].
 ///
 /// This is what makes the workbook evaluator read one channel at a time.
 /// Before it, every `eval_workbook_v2`/`fetch_host_channel_v2`/spectrum call
@@ -94,8 +94,7 @@ impl ChannelSource for CachedChannelSource {
 }
 
 /// A [`SessionHandle`] over `session_id` that decodes **one channel at a
-/// time**, through `cache`, and the source it reads from (rulings R211.1,
-/// R211.2).
+/// time**, through `cache`, and the source it reads from.
 ///
 /// The replacement for the whole-session `load_session_handle` this module
 /// used to export: the handle answers identity and the channel list from
@@ -142,15 +141,14 @@ fn unknown_lap(lap: u32) -> IpcError {
 }
 
 /// Builds an [`IpcErrorKind::InvalidArgument`] for a `laps[]` entry whose
-/// `start_time_secs >= end_time_secs` (ruling R130). `LapJson` deserialises
-/// plain `f64`s with no ordering check, and `start_time_secs ==
-/// end_time_secs == 0.0` is indistinguishable downstream from
-/// `window_index_range`'s "no window selected" sentinel — it would
-/// silently resolve to the whole channel rather than the invalid lap it
-/// is. C1 treats `session.json` as data to validate, not trust: a
-/// corrupted or hand-edited file (or one from an older engine) can produce
-/// this even though the shipped lap detectors cannot. `detail: { "lap": n
-/// }`, matching [`unknown_lap`]'s shape for the same `Lap` span kind.
+/// `start_time_secs >= end_time_secs`. `LapJson` deserialises plain `f64`s
+/// with no ordering check, and `start_time_secs == end_time_secs == 0.0` is
+/// indistinguishable downstream from `window_index_range`'s "no window
+/// selected" sentinel — it would silently resolve to the whole channel rather
+/// than the invalid lap it is. C1 treats `session.json` as data to validate,
+/// not trust: a corrupted or hand-edited file (or one from an older engine)
+/// can produce this even though the shipped lap detectors cannot. `detail: {
+/// "lap": n }`, matching [`unknown_lap`]'s shape for the same `Lap` span kind.
 fn invalid_lap_bounds(lap: u32) -> IpcError {
     IpcError::with_detail(
         IpcErrorKind::InvalidArgument,
@@ -167,9 +165,9 @@ fn try_read_session_json(data_dir: &Path, session_id: &str) -> Result<SessionJso
     read_session_json(&path).map_err(|_| ())
 }
 
-/// One session's id plus the tagged-union span the UI picked (C1 §6.1, R115)
-/// — the wire shape of a time window, `snake_case`, deserialised straight
-/// from JS's `Window`.
+/// One session's id plus the tagged-union span the UI picked (C1 §6.1) — the
+/// wire shape of a time window, `snake_case`, deserialised straight from JS's
+/// `Window`.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct WindowDto {
     /// The session `span` is resolved against. A window is meaningless
@@ -177,9 +175,9 @@ pub struct WindowDto {
     pub session_id: String,
     /// Which portion of `session_id`'s recording this window names.
     pub span: SpanDto,
-    /// A chart-token name (`--chart-1` … `--chart-8`), never a hex literal
-    /// (C1 §6.1, R117.6). Not validated at this layer — see
-    /// [`resolve_window`]'s doc comment for why.
+    /// A chart-token name (`--chart-1` … `--chart-8`), never a hex literal (C1
+    /// §6.1). Not validated at this layer — see [`resolve_window`]'s doc
+    /// comment for why.
     pub colour: String,
 }
 
@@ -200,37 +198,35 @@ pub enum SpanDto {
     /// An explicit span. **Not** epoch time — session-relative.
     Range {
         /// Start, microseconds since `session_id`'s first sample (the same
-        /// axis as `Channel.t_us`). C1 §6.1 states `t0_us < t1_us` as part
-        /// of the type, not an unchecked producer invariant — a value
-        /// violating it is rejected by [`resolve_window`] (ruling R120).
+        /// axis as `Channel.t_us`). C1 §6.1 states `t0_us < t1_us` as part of
+        /// the type, not an unchecked producer invariant — a value violating
+        /// it is rejected by [`resolve_window`].
         t0_us: i64,
         /// End, microseconds since `session_id`'s first sample.
         t1_us: i64,
     },
 }
 
-/// The session's full recorded span, microseconds, **half-open**: the
-/// earliest `t_us` across every channel of `session_id`'s `data.parquet`,
-/// and one microsecond past the latest (ruling R126). Every resolved
-/// window is half-open `[t0, t1)` (C1 §6.1), and `t_us` is integer
-/// microseconds, so `last_us + 1` is the exact, minimal half-open bound
-/// containing the sample at `last_us` — no recorded sample can fall in
-/// `(last_us, last_us + 1)`. Using the last sample's own `t_us` as the end
-/// (the pre-R126 behaviour) silently dropped that final sample from every
-/// windowed reduction over a whole-session window.
-/// `Channel.t_us` is µs since the session's first sample, but not every
-/// channel starts (or ends) at the same sample — e.g. an event-driven
-/// channel's first `t_us` can be well after `0` — so the session's own
-/// start is the min across all of them and the end is one past the max,
-/// not any one channel's own span (contrast [`idl_rs::session::handle::
-/// SessionMeta::duration_ms`], which is the *longest single channel's*
-/// span and does not track the start offset at all). `(0, 0)` for a
-/// session with no channels or only empty channels. [`full_session_span_secs`]
-/// is this in seconds, the unit
-/// [`resolve_window`] returns; this µs form exists for
-/// [`no_overlap`]'s `session_span_us` detail, which must name the same
-/// integer axis as the caller's `t0_us`/`t1_us` rather than a lossy
-/// seconds round-trip.
+/// The session's full recorded span, microseconds, **half-open**: the earliest
+/// `t_us` across every channel of `session_id`'s `data.parquet`, and one
+/// microsecond past the latest. Every resolved window is half-open `[t0, t1)`
+/// (C1 §6.1), and `t_us` is integer microseconds, so `last_us + 1` is the
+/// exact, minimal half-open bound containing the sample at `last_us` — no
+/// recorded sample can fall in `(last_us, last_us + 1)`. Using the last
+/// sample's own `t_us` as the end (the pre-R126 behaviour) silently dropped
+/// that final sample from every windowed reduction over a whole-session
+/// window. `Channel.t_us` is µs since the session's first sample, but not
+/// every channel starts (or ends) at the same sample — e.g. an event-driven
+/// channel's first `t_us` can be well after `0` — so the session's own start
+/// is the min across all of them and the end is one past the max, not any one
+/// channel's own span (contrast [`idl_rs::session::handle::
+/// SessionMeta::duration_ms`], which is the *longest single channel's* span
+/// and does not track the start offset at all). `(0, 0)` for a session with no
+/// channels or only empty channels. [`full_session_span_secs`] is this in
+/// seconds, the unit [`resolve_window`] returns; this µs form exists for
+/// [`no_overlap`]'s `session_span_us` detail, which must name the same integer
+/// axis as the caller's `t0_us`/`t1_us` rather than a lossy seconds
+/// round-trip.
 fn full_session_span_us(data_dir: &Path, session_id: &str) -> Result<(i64, i64), IpcError> {
     let dir = session_dir(data_dir, session_id);
     if !dir.join("data.parquet").exists() {
@@ -238,10 +234,10 @@ fn full_session_span_us(data_dir: &Path, session_id: &str) -> Result<(i64, i64),
     }
     // Read from `t`'s column statistics, not by decoding the session: `t` is
     // the union of every channel's timestamps, so its minimum *is* the
-    // earliest first sample and its maximum the latest last sample — the
-    // same two numbers the per-channel scan above it used to produce, for
-    // the price of a footer read (ruling R211.1). Resolving a window used
-    // to cost a whole-session decode, on every window of every evaluation.
+    // earliest first sample and its maximum the latest last sample — the same
+    // two numbers the per-channel scan above it used to produce, for the price
+    // of a footer read. Resolving a window used to cost a whole-session
+    // decode, on every window of every evaluation.
     let bounds = idl_rs::store::parquet::read_time_axis_bounds(&dir)
         .map_err(|e| IpcError::new(IpcErrorKind::Io, format!("sizing session '{session_id}': {}", e.message)))?;
     match bounds {
@@ -258,14 +254,14 @@ fn full_session_span_secs(data_dir: &Path, session_id: &str) -> Result<(f64, f64
 }
 
 /// Builds an [`IpcErrorKind::InvalidArgument`] for a `Range` span that does
-/// not overlap `session_id`'s recorded span at all (C1 §6.1, ruling R119).
-/// `detail: { session_id, t0_us, t1_us, session_span_us }` names every value
-/// the caller needs to explain the failure without re-deriving it —
-/// `session_span_us` is [`full_session_span_us`]'s half-open `[start_us,
-/// end_us)` (R126; `end_us` is one microsecond past the last recorded
-/// sample, not that sample's own timestamp), the same integer axis as the
-/// caller's own `t0_us`/`t1_us` (not a seconds round-trip, which would lose
-/// precision `full_session_span_secs` already discards).
+/// not overlap `session_id`'s recorded span at all (C1 §6.1). `detail: {
+/// session_id, t0_us, t1_us, session_span_us }` names every value the caller
+/// needs to explain the failure without re-deriving it — `session_span_us` is
+/// [`full_session_span_us`]'s half-open `[start_us, end_us)` (`end_us` is one
+/// microsecond past the last recorded sample, not that sample's own
+/// timestamp), the same integer axis as the caller's own `t0_us`/`t1_us` (not
+/// a seconds round-trip, which would lose precision `full_session_span_secs`
+/// already discards).
 fn no_overlap(session_id: &str, t0_us: i64, t1_us: i64, session_span_us: (i64, i64)) -> IpcError {
     IpcError::with_detail(
         IpcErrorKind::InvalidArgument,
@@ -282,15 +278,14 @@ fn no_overlap(session_id: &str, t0_us: i64, t1_us: i64, session_span_us: (i64, i
     )
 }
 
-/// Builds an [`IpcErrorKind::InvalidArgument`] for a `Range` span whose
-/// `t0_us >= t1_us` (ruling R120, amending R119). C1 §6.1 states
-/// `t0_us < t1_us` as part of the `Range` type, so a value violating it is
-/// invalid input, not a degenerate-but-legal single-sample window — slicing
-/// is inclusive at `t1`, so an in-span `(T, T)` would otherwise select
-/// exactly one sample rather than the empty selection the user actually
-/// asked for (e.g. dragging both boundary cursors together, decision 52).
-/// `detail` shares [`no_overlap`]'s shape:
-/// `{ session_id, t0_us, t1_us, session_span_us }`.
+/// Builds an [`IpcErrorKind::InvalidArgument`] for a `Range` span whose `t0_us
+/// >= t1_us`. C1 §6.1 states `t0_us < t1_us` as part of the `Range` type, so a
+/// value violating it is invalid input, not a degenerate-but-legal
+/// single-sample window — slicing is inclusive at `t1`, so an in-span `(T, T)`
+/// would otherwise select exactly one sample rather than the empty selection
+/// the user actually asked for (e.g. dragging both boundary cursors together,
+/// decision 52). `detail` shares [`no_overlap`]'s shape: `{ session_id, t0_us,
+/// t1_us, session_span_us }`.
 fn invalid_range_order(session_id: &str, t0_us: i64, t1_us: i64, session_span_us: (i64, i64)) -> IpcError {
     IpcError::with_detail(
         IpcErrorKind::InvalidArgument,
@@ -307,13 +302,13 @@ fn invalid_range_order(session_id: &str, t0_us: i64, t1_us: i64, session_span_us
 }
 
 /// Resolves a [`WindowDto`]'s span to its recording-time bounds, seconds,
-/// against `data_root`'s session store (C1 §6.1, R115; generalises the
-/// the old lap-only form).
+/// against `data_root`'s session store (C1 §6.1; generalises the the old
+/// lap-only form).
 ///
-/// **A resolved window is half-open `[t0, t1)`** (ruling R126, C1 §6.1):
-/// `t1` is one microsecond past the window's last sample, never that
-/// sample's own timestamp. `idl-rs`'s `window_index_range` (`core/src/math/
-/// eval.rs`) relies on this to reduce over every sample in the window, and
+/// **A resolved window is half-open `[t0, t1)`** (C1 §6.1): `t1` is one
+/// microsecond past the window's last sample, never that sample's own
+/// timestamp. `idl-rs`'s `window_index_range` (`core/src/math/ eval.rs`)
+/// relies on this to reduce over every sample in the window, and
 /// `full_session_span_us`'s `last_us + 1` is what makes `Session` honour it.
 ///
 /// - `Session` resolves to [`full_session_span_secs`] — the full recorded
@@ -324,24 +319,22 @@ fn invalid_range_order(session_id: &str, t0_us: i64, t1_us: i64, session_span_us
 ///   [`unknown_lap`] (`invalid_argument`, `detail: { "lap": n }`).
 /// - `Range` converts `t0_us`/`t1_us` to seconds against
 ///   [`full_session_span_secs`]'s bounds. A range that **overlaps** the
-///   session's recorded span (including only partially) clamps each
-///   endpoint independently to that span — a boundary cursor dragged past
-///   the edge (decision 52), which is legitimate; the in-bounds edge of a
-///   partial overlap is kept exactly, only the out-of-bounds edge moves. A
-///   range that does **not overlap at all** is
-///   [`no_overlap`] (`invalid_argument`, `detail: { session_id, t0_us,
-///   t1_us, session_span_us }`), **not** a zero-width `(t, t)` window: this
-///   crate's own slicing primitive
+///   session's recorded span (including only partially) clamps each endpoint
+///   independently to that span — a boundary cursor dragged past the edge
+///   (decision 52), which is legitimate; the in-bounds edge of a partial
+///   overlap is kept exactly, only the out-of-bounds edge moves. A range that
+///   does **not overlap at all** is [`no_overlap`] (`invalid_argument`,
+///   `detail: { session_id, t0_us, t1_us, session_span_us }`), **not** a
+///   zero-width `(t, t)` window: this crate's own slicing primitive
 ///   ([`idl_rs::session::handle::time_window_index_range`]) is inclusive at
-///   `t1`, and the clamp target is always a real recorded sample's `t_us`,
-///   so `(T, T)` would select exactly one sample rather than none — ruling
-///   R119, C1 §6.1. `t0_us >= t1_us` is rejected the same way, via
+///   `t1`, and the clamp target is always a real recorded sample's `t_us`, so
+///   `(T, T)` would select exactly one sample rather than none — ruling R119,
+///   C1 §6.1. `t0_us >= t1_us` is rejected the same way, via
 ///   [`invalid_range_order`], even when both endpoints fall inside the
-///   session's span — C1 §6.1 states `t0_us < t1_us` as part of the
-///   `Range` type, not an unchecked producer invariant, and an in-span
-///   `(T, T)` is the same defect one step inward: inclusive-at-`t1`
-///   slicing would still select exactly one sample rather than the empty
-///   selection the caller asked for (ruling R120, amending R119).
+///   session's span — C1 §6.1 states `t0_us < t1_us` as part of the `Range`
+///   type, not an unchecked producer invariant, and an in-span `(T, T)` is the
+///   same defect one step inward: inclusive-at-`t1` slicing would still select
+///   exactly one sample rather than the empty selection the caller asked for.
 ///
 /// `Session` and `Range` load the session's `data.parquet` (via
 /// [`load_session`]) to know its span, so a missing session is
@@ -382,11 +375,11 @@ pub fn resolve_window_with(
                 .find(|l| l.lap_number == *lap_number)
                 .map(|l| (l.start_time_secs, l.end_time_secs))
                 .ok_or_else(|| unknown_lap(*lap_number))?;
-            // R130: `session.json` is validated, not trusted — an unordered
-            // (or degenerate) pair is rejected here rather than reaching
+            // `session.json` is validated, not trusted — an unordered (or
+            // degenerate) pair is rejected here rather than reaching
             // `window_index_range`, where `(0.0, 0.0)` is indistinguishable
-            // from "no window selected" and would silently return the
-            // whole channel.
+            // from "no window selected" and would silently return the whole
+            // channel.
             if start < end {
                 Ok((start, end))
             } else {
@@ -399,15 +392,14 @@ pub fn resolve_window_with(
                 return Err(invalid_range_order(&window.session_id, *t0_us, *t1_us, session_span_us));
             }
             let (session_start_us, session_end_us) = session_span_us;
-            // Half-open overlap test (ruling R128, amending R126/R119):
-            // `session_span_us` is now `[session_start_us, session_end_us)`
-            // (R126), so the closed-bound `<`/`>` this used before R126
-            // under-rejects at the boundary — a range starting exactly at
-            // `session_end_us` has no sample it could possibly cover (no
-            // recorded sample falls at or after `session_end_us`) and must
-            // be `no_overlap`, not a zero-width clamp that `window_index_
-            // range`'s `(0.0, 0.0)`-only sentinel then silently reads back
-            // as "no window", i.e. the whole channel.
+            // Half-open overlap test: `session_span_us` is now
+            // `[session_start_us, session_end_us)`, so the closed-bound
+            // `<`/`>` this used before R126 under-rejects at the boundary — a
+            // range starting exactly at `session_end_us` has no sample it
+            // could possibly cover (no recorded sample falls at or after
+            // `session_end_us`) and must be `no_overlap`, not a zero-width
+            // clamp that `window_index_ range`'s `(0.0, 0.0)`-only sentinel
+            // then silently reads back as "no window", i.e. the whole channel.
             if *t1_us <= session_start_us || *t0_us >= session_end_us {
                 return Err(no_overlap(&window.session_id, *t0_us, *t1_us, session_span_us));
             }
@@ -420,9 +412,8 @@ pub fn resolve_window_with(
     }
 }
 
-/// Builds a [`MathLapContext`] scoped to a single resolved [`WindowDto`]
-/// (C1 §6.1, R115) — used by `eval_workbook_v2` and its siblings
-/// (Task 4 onward).
+/// Builds a [`MathLapContext`] scoped to a single resolved [`WindowDto`] (C1
+/// §6.1) — used by `eval_workbook_v2` and its siblings (Task 4 onward).
 ///
 /// `main_lap_bounds` is always a one-entry vec — [`resolve_window`]'s
 /// bounds for `window` — and `main_lap_number` is always `Some(1)`,
@@ -540,7 +531,7 @@ mod tests {
         let (handle, _source) = load_lazy_session_handle(&root, "s1", &SessionCache::new()).unwrap();
 
         // Assert — identity from the footer, samples and unit through the
-        // cache one channel at a time (ruling R211.1).
+        // cache one channel at a time.
         assert_eq!(handle.channel_samples("Speed"), vec![1.0, 2.0]);
         assert_eq!(idl_rs::math::ChannelLookup::unit_of(&handle, "Speed").as_deref(), Some("m/s"));
         assert!(handle.channels().iter().any(|c| c.channel_id == "Speed"));
@@ -611,9 +602,9 @@ mod tests {
     #[test]
     fn resolve_window_session_span_full_recorded_span_from_t_us() {
         // Arrange — `seed_session`'s "Speed" channel's last sample is at
-        // 500_000 µs; the resolved span is half-open, one microsecond past
-        // it (ruling R126), so the last sample is not silently dropped by a
-        // downstream half-open reduction.
+        // 500_000 µs; the resolved span is half-open, one microsecond past it,
+        // so the last sample is not silently dropped by a downstream half-open
+        // reduction.
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto { session_id: "s1".to_string(), span: SpanDto::Session, colour: String::new() };
@@ -664,13 +655,13 @@ mod tests {
 
     #[test]
     fn resolve_window_lap_span_degenerate_zero_zero_bounds_invalid_argument_with_detail() {
-        // Arrange — a `laps[]` entry with `start_time_secs == end_time_secs
-        // == 0.0` (a corrupted or hand-edited `session.json`; the shipped
+        // Arrange — a `laps[]` entry with `start_time_secs == end_time_secs ==
+        // 0.0` (a corrupted or hand-edited `session.json`; the shipped
         // detectors cannot produce this). A lap of zero duration selects
         // nothing, so it is rejected at the trust boundary rather than
-        // resolved into an empty window downstream (ruling R130; the
-        // sentinel that made it read as the whole channel is gone since
-        // R128 item 3, but the bounds are still invalid data).
+        // resolved into an empty window downstream (the sentinel that made it
+        // read as the whole channel is gone since R128 item 3, but the bounds
+        // are still invalid data).
         let root = temp_root();
         seed_session(&root, "s1");
         let mut doc = empty_session_json("s1");
@@ -759,7 +750,7 @@ mod tests {
 
         // Assert — the in-bounds edge (t0_us = 300_000 µs = 0.3 s) is kept
         // exactly; only the out-of-bounds end clamps to the session's
-        // half-open end, one microsecond past its last sample (R126).
+        // half-open end, one microsecond past its last sample.
         assert_eq!(span, (0.3, 0.500_001));
 
         let _ = std::fs::remove_dir_all(&root);
@@ -767,9 +758,8 @@ mod tests {
 
     #[test]
     fn resolve_window_range_span_wholly_after_session_invalid_argument_with_detail() {
-        // Arrange — session's half-open end is 500_001 µs (one past its
-        // last sample, R126); this range starts after it, so there is no
-        // overlap at all (ruling R119).
+        // Arrange — session's half-open end is 500_001 µs (one past its last
+        // sample); this range starts after it, so there is no overlap at all.
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto {
@@ -798,13 +788,12 @@ mod tests {
 
     #[test]
     fn resolve_window_range_span_starting_exactly_at_the_half_open_session_end_no_overlap() {
-        // Arrange — R128 (amending R126): `session_span_us`'s end is
-        // half-open (`last_us + 1` = 500_001 µs here), so a range starting
-        // there covers no sample the session actually has — it must be
-        // rejected as `no_overlap`, never accepted as an in-bounds range
-        // that clamps to a zero-width `(X, X)` window (which
-        // `window_index_range`'s sentinel would then silently read back as
-        // the whole channel).
+        // Arrange — `session_span_us`'s end is half-open (`last_us + 1` =
+        // 500_001 µs here), so a range starting there covers no sample the
+        // session actually has — it must be rejected as `no_overlap`, never
+        // accepted as an in-bounds range that clamps to a zero-width `(X, X)`
+        // window (which `window_index_range`'s sentinel would then silently
+        // read back as the whole channel).
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto {
@@ -835,7 +824,7 @@ mod tests {
     #[test]
     fn resolve_window_range_span_wholly_before_session_invalid_argument_with_detail() {
         // Arrange — session starts at 0 µs; this range ends before it, so
-        // there is no overlap at all (ruling R119).
+        // there is no overlap at all.
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto {
@@ -867,8 +856,7 @@ mod tests {
         // Arrange — t0_us == t1_us falls inside the session's recorded span
         // (0..500_000 µs), but slicing is inclusive at t1, so this would
         // otherwise select exactly one sample — rejected as an ordering
-        // violation, not resolved as a legitimate single-sample overlap
-        // (ruling R120, amending R119).
+        // violation, not resolved as a legitimate single-sample overlap.
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto {
@@ -897,13 +885,12 @@ mod tests {
 
     #[test]
     fn resolve_window_range_span_mis_ordered_and_wholly_outside_session_invalid_range_order_not_no_overlap() {
-        // Arrange — both defects at once: `t0_us > t1_us` (R120) *and* the
-        // range falls entirely outside the session's recorded span
-        // (0..500_000 µs) as R119's `no_overlap` alone would also reject.
-        // The two R120 tests above both use in-span endpoints, so they only
-        // pin ordering precedence for an in-span pair — this pins that the
-        // ordering check fires first regardless, per `resolve_window`'s own
-        // check order.
+        // Arrange — both defects at once: `t0_us > t1_us` *and* the range
+        // falls entirely outside the session's recorded span (0..500_000 µs)
+        // as R119's `no_overlap` alone would also reject. The two R120 tests
+        // above both use in-span endpoints, so they only pin ordering
+        // precedence for an in-span pair — this pins that the ordering check
+        // fires first regardless, per `resolve_window`'s own check order.
         let root = temp_root();
         seed_session(&root, "s1");
         let window = WindowDto {
@@ -1135,7 +1122,7 @@ mod tests {
     fn load_window_context_session_span_bounds_the_whole_recorded_span() {
         // Arrange — `seed_session`'s "Speed" channel's last sample is at
         // 500_000 µs; the resolved bound is half-open, one microsecond past
-        // it (ruling R126).
+        // it.
         let root = temp_root();
         seed_session(&root, "s1");
         let handle = load_lazy_session_handle(&root, "s1", &SessionCache::new()).unwrap().0;

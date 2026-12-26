@@ -1,7 +1,7 @@
 //! Import commands (C3 §3.3): `import_file`, `list_importers`. Bridges C3's
 //! `importer_id` vocabulary to `idl_library::import`'s extension-keyed
-//! `import_idl0`/`import_file` entry points (L2 Task 6, L2-R13) and
-//! `idl_rs::import::importers()`'s FIT/GPX/CSV registry (L2 Task 7, R51 Q2).
+//! `import_idl0`/`import_file` entry points and
+//! `idl_rs::import::importers()`'s FIT/GPX/CSV registry.
 //!
 //! Same `_via`-function idiom as every other module in this directory: each
 //! `#[tauri::command]` is a thin wrapper over a plain function this module's
@@ -44,11 +44,11 @@ impl From<&idl_rs::import::ImporterInfo> for ImporterInfo {
     }
 }
 
-/// C3 §3.3 `import_file`'s return (lead ruling R60, 2026-09-05): wraps the
-/// catalog row with the importer's own recovered warnings (a dropped
-/// duplicate GPX timestamp, a `.idl0` truncation recovery) — a
-/// `SessionSummary` alone (a fixed catalog-row shape) has no field to carry
-/// a per-import advisory, and dropping one would violate CLAUDE.md §5.
+/// C3 §3.3 `import_file`'s return: wraps the catalog row with the importer's
+/// own recovered warnings (a dropped duplicate GPX timestamp, a `.idl0`
+/// truncation recovery) — a `SessionSummary` alone (a fixed catalog-row shape)
+/// has no field to carry a per-import advisory, and dropping one would violate
+/// CLAUDE.md §5.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ImportOutcome {
     /// The freshly-imported session's catalog row.
@@ -105,18 +105,17 @@ fn resolve_extension(path: &str, importer_id: Option<&str>) -> Result<String, Ip
     }
 }
 
-/// Transport-agnostic core of `import_file` (C3 §3.3). Reads `path` from
-/// disk — the user's own pasted path (ledger R55), never resolved against
-/// `data_dir` — dispatches to `import_idl0` (the `"idl0"` branch) or
-/// `import_file` (every other resolved extension; core's own `import_file`
-/// refuses `"idl0"` by design, L2-R13) by [`resolve_extension`]'s result,
-/// rebuilds the catalog (C4 §5's rebuild is cheap and idempotent —
-/// incremental catalog indexing does not exist yet), and reads the
-/// freshly-imported row back from `catalog_read::list_sessions` by
-/// `session_id`. `on_progress` is called with `"reading"` before the file
-/// is sized and mapped, `"decoding"` before the importer call, and
-/// `"materializing"` after a successful import and before the catalog
-/// rebuild — never called again once a call has failed.
+/// Transport-agnostic core of `import_file` (C3 §3.3). Reads `path` from disk
+/// — the user's own pasted path, never resolved against `data_dir` —
+/// dispatches to `import_idl0` (the `"idl0"` branch) or `import_file` (every
+/// other resolved extension; core's own `import_file` refuses `"idl0"` by
+/// design) by [`resolve_extension`]'s result, rebuilds the catalog (C4 §5's
+/// rebuild is cheap and idempotent — incremental catalog indexing does not
+/// exist yet), and reads the freshly-imported row back from
+/// `catalog_read::list_sessions` by `session_id`. `on_progress` is called with
+/// `"reading"` before the file is sized and mapped, `"decoding"` before the
+/// importer call, and `"materializing"` after a successful import and before
+/// the catalog rebuild — never called again once a call has failed.
 #[cfg(test)]
 fn import_file_via(
     data_dir: &Path,
@@ -127,8 +126,8 @@ fn import_file_via(
     import_file_with(&ImportRunner::InProcess, data_dir, path, importer_id, on_progress)
 }
 
-/// The flag that starts the app's own executable as an import worker
-/// (2026-11-23): `<exe> --idl1-import-worker <data_dir> <ext> <path>`.
+/// The flag that starts the app's own executable as an import worker: `<exe>
+/// --idl1-import-worker <data_dir> <ext> <path>`.
 pub const IMPORT_WORKER_FLAG: &str = "--idl1-import-worker";
 
 /// Where an import runs.
@@ -206,9 +205,9 @@ pub enum WorkerAnswer {
 /// The import itself: the logger entry point for `.idl0`/`.idl1`, the
 /// importer registry otherwise. Session id and warnings.
 fn import_in_process(data_dir: &Path, path: &str, ext: &str) -> Result<(String, Vec<String>), IpcError> {
-    // The path forms map the file rather than copying it onto the heap
-    // (ruling R203.3). Logger files (`.idl0`, `.idl1`) share one entry
-    // point; the parser tells them apart by their magic bytes.
+    // The path forms map the file rather than copying it onto the heap. Logger
+    // files (`.idl0`, `.idl1`) share one entry point; the parser tells them
+    // apart by their magic bytes.
     let report = if ext == "idl0" || ext == "idl1" {
         core_import::import_idl0_path(data_dir, Path::new(path))
     } else {
@@ -263,10 +262,10 @@ fn import_file_with(
     let ext = resolve_extension(path, importer_id)?;
 
     on_progress("reading");
-    // Sized before anything is read (ruling R203.4). An import's heap peak
-    // is the parsed `Session` plus one channel's Arrow column plus the
-    // encoded output — the raw log itself is a memory map, not heap, since
-    // R203.3 — so twice the file size is a conservative ceiling for it.
+    // Sized before anything is read. An import's heap peak is the parsed
+    // `Session` plus one channel's Arrow column plus the encoded output — the
+    // raw log itself is a memory map, not heap, since R203.3 — so twice the
+    // file size is a conservative ceiling for it.
     let file_len = std::fs::metadata(path)
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
@@ -328,9 +327,9 @@ pub fn import_file(
         let _ = progress.send(Progress { done: 0, total: None, phase: phase.to_string() });
     })?;
     // A re-import under an existing `session_id` rewrites that session's
-    // `data.parquet`, so any channel decoded from the old one is stale
-    // (ruling R203.2). Harmless on a first import — nothing is resident
-    // under a session id that did not exist a moment ago.
+    // `data.parquet`, so any channel decoded from the old one is stale.
+    // Harmless on a first import — nothing is resident under a session id that
+    // did not exist a moment ago.
     cache.invalidate_session(&outcome.session.session_id);
     Ok(outcome)
 }
@@ -542,8 +541,8 @@ mod tests {
 
     #[test]
     fn import_file_via_idl0_source_routes_to_import_idl0_not_import_file() {
-        // Arrange — core's own `import_file` refuses the extension "idl0"
-        // (L2-R13); this proves the idl0 branch is actually taken instead.
+        // Arrange — core's own `import_file` refuses the extension "idl0";
+        // this proves the idl0 branch is actually taken instead.
         let data_root = temp_root();
         let path = temp_file("session.idl0", &minimal_idl0_buffer(16_384));
         let mut phases = Vec::new();

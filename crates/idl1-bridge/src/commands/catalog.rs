@@ -1,7 +1,7 @@
 //! Catalog commands (C3 §3.2): `list_sessions`, `get_session`, `list_laps`,
 //! `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track` — thin
-//! wrappers over the new core read layer `idl_library::catalog_read`
-//! (ledger R40; L1 landed the catalog writer/rebuilder only).
+//! wrappers over the new core read layer `idl_library::catalog_read` (L1
+//! landed the catalog writer/rebuilder only).
 //!
 //! Same idiom as `device.rs`: each `#[tauri::command]` is a one-line
 //! wrapper over a `_via`-suffixed plain function taking `data_dir: &Path`
@@ -319,9 +319,9 @@ impl From<catalog_read::LapSummary> for LapSummary {
 /// (`idl_library::catalog::RebuildReport`) also carries `blobs_indexed`,
 /// `laps_indexed`, `lap_summary_indexed` and `skipped`; those are dropped
 /// at this boundary, not forwarded, since C3 §3.2 fixes this shape.
-// TODO(idl0): core's `skipped` (non-fatal per-entity rebuild problems) has
-// nowhere to go in C3 §3.2's `RebuildReport` shape — surfacing it needs a
-// contract change (e.g. a `warnings: string[]` field), not fixed here.
+// TODO: core's `skipped` (non-fatal per-entity rebuild problems) has nowhere
+// to go in C3 §3.2's `RebuildReport` shape — surfacing it needs a contract
+// change (e.g. a `warnings: string[]` field), not fixed here.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct RebuildReport {
     pub sessions_indexed: u32,
@@ -362,12 +362,12 @@ impl From<catalog_read::TrackSummary> for TrackSummary {
     }
 }
 
-/// C3 §3.2 `Gate` — decimal degrees. The `.idl0t` file stores degrees x1e7
-/// (SPEC §17b.1); that scaling is a wire detail of the file, never of the
-/// IPC surface — core's `laps::model::Gate` is already decimal degrees
-/// (ruling R27). `Deserialize` (added Task 4) lets this double as
-/// `TrackDraft`'s wire mirror — `save_track`'s input needs the same shape
-/// `get_track` returns, just read instead of written.
+/// C3 §3.2 `Gate` — decimal degrees. The `.idl0t` file stores degrees x1e7;
+/// that scaling is a wire detail of the file, never of the IPC surface —
+/// core's `laps::model::Gate` is already decimal degrees. `Deserialize` (added
+/// Task 4) lets this double as `TrackDraft`'s wire mirror — `save_track`'s
+/// input needs the same shape `get_track` returns, just read instead of
+/// written.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct GateWire {
     pub lat1: f64,
@@ -454,9 +454,9 @@ impl From<&GpsFixWire> for idl_rs::gps::GpsFix {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum LapTimingWire {
-    /// One start/finish gate. `out_lap_gate` (pit exit) and `in_lap_gate`
-    /// (pit entry) are optional (2026-11-13): `null` or absent = no such
-    /// gate, so a draft from an older frontend still saves.
+    /// One start/finish gate. `out_lap_gate` (pit exit) and `in_lap_gate` (pit
+    /// entry) are optional: `null` or absent = no such gate, so a draft from
+    /// an older frontend still saves.
     Circuit {
         start_finish: GateWire,
         #[serde(default)]
@@ -495,9 +495,9 @@ impl From<&LapTimingWire> for idl_rs::laps::model::LapTiming {
     }
 }
 
-/// C3 §3.2 `TrackDetail` — `get_track`'s return. **REVISED (2026-09-06, L8x,
-/// ruling R86)** — the four fields C3 §6 open question 10 left `unknown` are
-/// now typed, decimal degrees on the wire.
+/// C3 §3.2 `TrackDetail` — `get_track`'s return. **REVISED (L8x)** — the four
+/// fields C3 §6 open question 10 left `unknown` are now typed, decimal degrees
+/// on the wire.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct TrackDetail {
     pub track_id: String,
@@ -537,7 +537,7 @@ fn get_session_via(data_dir: &Path, session_id: &str) -> Result<SessionDetail, I
     let mut detail: SessionDetail = catalog_read::get_session(data_dir, session_id)?.into();
     // The ride's derived channels (physics solves, a linked video's motion)
     // are channels a workbook can name too, so they are listed with the
-    // blob's (2026-11-23). The catalogue indexes only `data.parquet`.
+    // blob's. The catalogue indexes only `data.parquet`.
     for c in idl_library::estimated::derived_channel_infos(data_dir, session_id) {
         if detail.channels.iter().any(|existing| existing.channel_id == c.name) {
             continue;
@@ -615,13 +615,12 @@ pub fn get_session(session_id: String, data_dir: tauri::State<'_, DataDir>) -> R
 
 /// C3 §3.2 `list_laps(session_id)`.
 ///
-/// Indexes this one session first when its lap/track index is missing or
-/// stale (ruling R207 item 1: "opening a workbook or a session needs only
-/// that session's index"). The check is a `session.json` read, so the
-/// common case — an already-indexed session — costs nothing; the
-/// library-wide job is never waited on here, and an indexing failure is not
-/// fatal, since a session with no laps yet still lists (empty) rather than
-/// refusing to open.
+/// Indexes this one session first when its lap/track index is missing or stale
+/// ("opening a workbook or a session needs only that session's index"). The
+/// check is a `session.json` read, so the common case — an already-indexed
+/// session — costs nothing; the library-wide job is never waited on here, and
+/// an indexing failure is not fatal, since a session with no laps yet still
+/// lists (empty) rather than refusing to open.
 #[tauri::command(async)]
 pub fn list_laps(
     session_id: String,
@@ -634,11 +633,11 @@ pub fn list_laps(
 
 /// C3 §3.2 `rebuild_catalog()`.
 ///
-/// Starts the library-wide lap/track index job when the rebuild succeeds
-/// (ruling R207 item 1) and returns without waiting for it: a rebuild
-/// re-derives the catalog from what is on disk, and a library that has
-/// never been indexed has no laps to copy until the job has run. Progress
-/// arrives as `index_progress`; `index_status()` reports it.
+/// Starts the library-wide lap/track index job when the rebuild succeeds and
+/// returns without waiting for it: a rebuild re-derives the catalog from what
+/// is on disk, and a library that has never been indexed has no laps to copy
+/// until the job has run. Progress arrives as `index_progress`;
+/// `index_status()` reports it.
 #[tauri::command(async)]
 pub fn rebuild_catalog<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -667,10 +666,9 @@ pub fn get_track(track_id: String, data_dir: tauri::State<'_, DataDir>) -> Resul
     get_track_via(&data_dir.0, &track_id)
 }
 
-/// C3 §3.2 `TrackDraft` — `save_track`'s argument (ruling R86). `track_id:
-/// None` creates (the command mints a UUID v4 and both timestamps); `Some`
-/// edits an existing track, preserving `created_at_ms` and bumping
-/// `updated_at_ms` to now.
+/// C3 §3.2 `TrackDraft` — `save_track`'s argument. `track_id: None` creates
+/// (the command mints a UUID v4 and both timestamps); `Some` edits an existing
+/// track, preserving `created_at_ms` and bumping `updated_at_ms` to now.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct TrackDraft {
     pub track_id: Option<String>,
@@ -695,10 +693,10 @@ pub struct SaveTrackResult {
 /// Maps a [`idl_rs::track_artifact::write::TrackWriteError`] to `IpcError`.
 /// `Io` (a filesystem failure, including exhausting C4 §4's atomic-write
 /// retry) maps straight through; `Encode` (the track failed to serialise to
-/// JSON — a programmer-error condition, never a caller mistake) folds into
-/// the cross-cutting `Internal`, matching `CatalogErrorKind::Sql`'s own
-/// precedent (ruling R46) for "a genuine failure, not the caller's fault".
-/// No new `IpcErrorKind` (this task's `Do not`).
+/// JSON — a programmer-error condition, never a caller mistake) folds into the
+/// cross-cutting `Internal`, matching `CatalogErrorKind::Sql`'s own precedent
+/// for "a genuine failure, not the caller's fault". No new `IpcErrorKind`
+/// (this task's `Do not`).
 fn map_track_write_error(e: idl_rs::track_artifact::write::TrackWriteError) -> IpcError {
     use idl_rs::track_artifact::write::TrackWriteErrorKind;
     match e.kind {
@@ -758,22 +756,21 @@ fn stale_session_ids(data_dir: &Path, current_hash: &str, warnings: &mut Vec<Str
     stale
 }
 
-/// Transport-agnostic core of `save_track` (C3 §3.2, ruling R86). One
-/// command for create and edit (PLAN Q4): `draft.track_id: None` mints `id`
-/// from `new_id` (a UUID v4 in canonical form, minted by the
-/// `#[tauri::command]` wrapper) and stamps both timestamps from `now_ms`;
-/// `Some(id)` requires the artifact to already exist (`not_found` otherwise),
-/// keeps its `created_at_ms` verbatim, and bumps only `updated_at_ms`. Never
-/// lets the caller set either timestamp directly. Validates before any
-/// filesystem write (`invalid_argument`, carrying the failed field in
-/// `detail`), then writes through the already-landed `write_track` (C4 §4
-/// atomic write, last-write-wins — no `conflict` kind, consistent with
-/// ruling R59 Q1(a)). When `catalog.sqlite` already exists, upserts the one
-/// `tracks` row afterward (`store::catalog::upsert_track`); a catalog
-/// failure is folded into `warnings`, never fails the call. Does not call
-/// `rescan_tracks` (PLAN §4) — instead recomputes `track_library_hash` over
-/// the post-write library and returns every stale session id for the UI to
-/// offer a rescan.
+/// Transport-agnostic core of `save_track` (C3 §3.2). One command for create
+/// and edit (PLAN Q4): `draft.track_id: None` mints `id` from `new_id` (a UUID
+/// v4 in canonical form, minted by the `#[tauri::command]` wrapper) and stamps
+/// both timestamps from `now_ms`; `Some(id)` requires the artifact to already
+/// exist (`not_found` otherwise), keeps its `created_at_ms` verbatim, and
+/// bumps only `updated_at_ms`. Never lets the caller set either timestamp
+/// directly. Validates before any filesystem write (`invalid_argument`,
+/// carrying the failed field in `detail`), then writes through the
+/// already-landed `write_track` (C4 §4 atomic write, last-write-wins — no
+/// `conflict` kind, consistent with ruling R59 Q1(a)). When `catalog.sqlite`
+/// already exists, upserts the one `tracks` row afterward
+/// (`store::catalog::upsert_track`); a catalog failure is folded into
+/// `warnings`, never fails the call. Does not call `rescan_tracks` — instead
+/// recomputes `track_library_hash` over the post-write library and returns
+/// every stale session id for the UI to offer a rescan.
 fn save_track_via(data_dir: &Path, draft: TrackDraft, now_ms: i64, new_id: &str) -> Result<SaveTrackResult, IpcError> {
     let (id, created_at_ms) = match &draft.track_id {
         None => (new_id.to_string(), now_ms),
@@ -837,12 +834,11 @@ pub struct DeleteTrackReport {
     pub warnings: Vec<String>,
 }
 
-/// Transport-agnostic core of `delete_track` (C3 §3.2, ruling R86).
-/// Deliberately does **not** rewrite any `session.json`: idl0 left stale
-/// `TrackVisit` references behind a delete too
-/// (`track_provider.dart`'s `deleteTrack` note, SPEC §12.3), the hierarchy
-/// view already skips visits whose `track_id` no longer resolves, and
-/// "Rescan tracks" is the user-driven repair. Rewriting every session
+/// Transport-agnostic core of `delete_track` (C3 §3.2). Deliberately does
+/// **not** rewrite any `session.json`: idl0 left stale `TrackVisit` references
+/// behind a delete too (`track_provider.dart`'s `deleteTrack` note), the
+/// hierarchy view already skips visits whose `track_id` no longer resolves,
+/// and "Rescan tracks" is the user-driven repair. Rewriting every session
 /// inside a delete would be unbounded work behind one button; this command
 /// instead returns `stale_session_ids` for the UI to offer that rescan.
 ///
@@ -913,21 +909,20 @@ fn reindex_session_row(data_dir: &Path, session_id: &str) -> Result<(), idl_libr
     idl_library::catalog::index_session(&conn, data_dir, session_id).map(|_| ())
 }
 
-/// Transport-agnostic core of `rescan_tracks`: re-runs visit/lap detection
-/// for one session against the current track library
-/// (`idl_library::lap_index::reindex_laps`, which always recomputes) and,
-/// when `catalog.sqlite` already exists, re-indexes that session's catalog
-/// rows (`idl_library::catalog::index_session`) — mirroring
-/// `store::import::finish_import`'s own catalog rule (Task 4): a bare data
-/// root that has never had `rebuild_catalog` run against it stays
-/// catalog-less, and this call is not the thing that creates one. A
-/// catalog-indexing failure is folded into `warnings` rather than failing
-/// the call, for the same reason: the lap rescan itself already succeeded
-/// and `rebuild_catalog` remains the recovery path. An unknown `session_id`
-/// (no `sessions/<id>/` directory) is `IpcErrorKind::NotFound`, matching
-/// `get_session`/`list_laps`, checked before `reindex_laps` runs so a
-/// missing session never surfaces as the less specific `io` a missing
-/// `data.parquet` would otherwise produce.
+/// Transport-agnostic core of `rescan_tracks`: re-runs visit/lap detection for
+/// one session against the current track library
+/// (`idl_library::lap_index::reindex_laps`, which always recomputes) and, when
+/// `catalog.sqlite` already exists, re-indexes that session's catalog rows
+/// (`idl_library::catalog::index_session`) — mirroring
+/// `store::import::finish_import`'s own catalog rule: a bare data root that
+/// has never had `rebuild_catalog` run against it stays catalog-less, and this
+/// call is not the thing that creates one. A catalog-indexing failure is
+/// folded into `warnings` rather than failing the call, for the same reason:
+/// the lap rescan itself already succeeded and `rebuild_catalog` remains the
+/// recovery path. An unknown `session_id` (no `sessions/<id>/` directory) is
+/// `IpcErrorKind::NotFound`, matching `get_session`/`list_laps`, checked
+/// before `reindex_laps` runs so a missing session never surfaces as the less
+/// specific `io` a missing `data.parquet` would otherwise produce.
 fn rescan_tracks_via(data_dir: &Path, session_id: &str) -> Result<RescanReport, IpcError> {
     let start = std::time::Instant::now();
 
@@ -1087,12 +1082,11 @@ fn other_session_dirs(data_dir: &Path, exclude_session_id: &str) -> impl Iterato
 
 /// Transport-agnostic core of `delete_session` (C3 §3.2). Removes
 /// `<data>/sessions/<session_id>/` recursively, then the catalog's rows for
-/// this session via `idl_library::catalog::delete_session` — the raw SQL
-/// and the `laps`/`lap_summary` `ON DELETE CASCADE` reasoning live in
-/// `core` (ruling R68: bytes-on-disk stays in `core`, this crate stays
-/// thin), not a full `rebuild_catalog` (needlessly expensive per delete; an
-/// accepted, bounded divergence risk `rebuild_catalog` remains available to
-/// reconcile).
+/// this session via `idl_library::catalog::delete_session` — the raw SQL and
+/// the `laps`/`lap_summary` `ON DELETE CASCADE` reasoning live in `core`
+/// (bytes-on-disk stays in `core`, this crate stays thin), not a full
+/// `rebuild_catalog` (needlessly expensive per delete; an accepted, bounded
+/// divergence risk `rebuild_catalog` remains available to reconcile).
 ///
 /// `delete_blob: true` additionally removes the blob at
 /// `blobs/sha256/<2>/<62>` named by the session's `blob_sha256`, but only
@@ -1145,9 +1139,9 @@ pub fn save_session_metadata(
     save_session_metadata_via(&data_dir.0, &session_id, metadata)
 }
 
-/// C3 §3.2 `ride_summary(session_id)` (added 2026-10-16): the ride form's
-/// totals — average and max heart rate, GPS distance — worked out in core
-/// (`session::summary`). Reads the session's channels, so `async`.
+/// C3 §3.2 `ride_summary(session_id)`: the ride form's totals — average and
+/// max heart rate, GPS distance — worked out in core (`session::summary`).
+/// Reads the session's channels, so `async`.
 #[tauri::command(async)]
 pub fn ride_summary(
     session_id: String,
@@ -2220,7 +2214,7 @@ mod tests {
         assert_eq!(back["in_lap_gate"], serde_json::Value::Null);
     }
 
-    // ---- save_track (Task 4, L8x) -----------------------------------------
+    // ---- save_track (L8x) -----------------------------------------
 
     mod save_track {
         use super::*;
@@ -2457,7 +2451,7 @@ mod tests {
         }
     }
 
-    // ---- delete_track (Task 5, L8x) ---------------------------------------
+    // ---- delete_track (L8x) ---------------------------------------
 
     mod delete_track {
         use super::*;
@@ -2632,7 +2626,7 @@ mod tests {
         }
     }
 
-    // ---- rescan_tracks (Task 8) ------------------------------------------
+    // ---- rescan_tracks ------------------------------------------
 
     mod rescan_tracks {
         use super::*;
@@ -2661,10 +2655,10 @@ mod tests {
             fixes
         }
 
-        /// A track whose reference polyline covers the same lat range/
-        /// longitude as [`three_lap_fixes`], with a circuit start/finish
-        /// gate at lat 0.05: three crossings, so two laps (the stretch before the
-        /// first crossing is not a lap, track-matching spec 2026-11-13).
+        /// A track whose reference polyline covers the same lat range/ longitude
+        /// as [`three_lap_fixes`], with a circuit start/finish gate at lat 0.05:
+        /// three crossings, so two laps (the stretch before the first crossing is
+        /// not a lap).
         fn circuit_track(id: &str) -> Track {
             let polyline: Vec<GpsFix> =
                 (0..=100).map(|i| GpsFix { timestamp_ms: i * 1000, lat: i as f64 * 0.001, lon: 0.0005 }).collect();

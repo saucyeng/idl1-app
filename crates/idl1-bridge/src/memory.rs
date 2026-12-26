@@ -1,5 +1,5 @@
-//! The app's memory budget and the pre-allocation failsafe (ruling R203.4),
-//! sized from the machine (evaluation-memory spec §4.2.G, Phase 3).
+//! The app's memory budget and the pre-allocation failsafe, sized from the
+//! machine (Phase 3).
 //!
 //! Every allocation that scales with a session — an import, a channel
 //! decode, a raster — is sized before it is attempted and refused, as the
@@ -14,11 +14,10 @@ use std::time::{Duration, Instant};
 use crate::error::{IpcError, IpcErrorKind};
 
 /// Fraction of physical RAM the budget may claim, as `(numerator,
-/// denominator)` — 50 % (evaluation-memory spec §4.2.G, Isaac's Q3 answer,
-/// 2026-10-27, replacing ruling R203.2's 25 % capped at 2 GiB). There is no
-/// absolute cap: a larger machine gets a larger budget. Free physical memory
-/// is deliberately not the limit — the OS pages other programs out to make
-/// room — the commit guard ([`MachineBudget::budget_now`]) is.
+/// denominator)` — 50 % (replacing ruling R203.2's 25 % capped at 2 GiB).
+/// There is no absolute cap: a larger machine gets a larger budget. Free
+/// physical memory is deliberately not the limit — the OS pages other programs
+/// out to make room — the commit guard ([`MachineBudget::budget_now`]) is.
 pub const BUDGET_FRACTION: (u64, u64) = (1, 2);
 
 /// Floor on the budget: 256 MiB. Reached only when physical memory reads
@@ -114,8 +113,8 @@ pub trait MemoryProbe: Send + Sync {
 /// commit still available only once the commit total is past physical RAM.
 /// Below that it reads low by `RAM − commit total`: admission is then
 /// stricter than it need be, never looser.
-// TODO(idl0): read `CommitLimit − CommitTotal` directly
-// (`K32GetPerformanceInfo`) to remove that bias.
+// TODO: read `CommitLimit − CommitTotal` directly (`K32GetPerformanceInfo`) to
+// remove that bias.
 #[derive(Debug, Default)]
 pub struct SystemProbe;
 
@@ -148,9 +147,8 @@ impl MemoryProbe for SystemProbe {
 /// Management`'s `PagingFiles`: an entry `path min max` (MB) grows to `max`;
 /// `path 0 0` and `?:\pagefile.sys` are system-managed, which grow to
 /// `max(3 × RAM, 4 GB)` (Microsoft's documented system-managed maximum).
-// TODO(idl0): the growth is bounded neither by the volume's free space nor
-// by the system-managed cap of 1/8 of the volume; a full disk makes it
-// optimistic.
+// TODO: the growth is bounded neither by the volume's free space nor by the
+// system-managed cap of 1/8 of the volume; a full disk makes it optimistic.
 fn page_file_growth_bytes(current_bytes: u64, physical_bytes: u64) -> u64 {
     let Some(entries) = paging_files() else { return 0 };
     let max_bytes: u64 = entries.iter().map(|e| page_file_max_bytes(e, physical_bytes)).sum();
@@ -186,7 +184,7 @@ fn paging_files() -> Option<Vec<String>> {
     None
 }
 
-/// The machine-aware budget (evaluation-memory spec §4.2.G):
+/// The machine-aware budget:
 ///
 /// ```text
 /// B_max  = physical RAM × 50 %                     (no absolute cap)
@@ -275,9 +273,9 @@ pub fn resource_exhausted(needed_bytes: u64, budget: u64, hint: &str) -> IpcErro
 /// budget decision is actually made against.
 ///
 /// Applied by the byte-counting reservation
-/// `session_cache::SessionCache::reserve` holds for a decode's duration
-/// (ruling R211.2). Saturating, so an absurd estimate clamps rather than
-/// wrapping to a small number that would pass.
+/// `session_cache::SessionCache::reserve` holds for a decode's duration.
+/// Saturating, so an absurd estimate clamps rather than wrapping to a small
+/// number that would pass.
 pub fn with_estimate_margin(needed_bytes: u64) -> u64 {
     let (num, den) = ESTIMATE_MARGIN;
     needed_bytes.saturating_mul(num) / den

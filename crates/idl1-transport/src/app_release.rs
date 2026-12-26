@@ -11,16 +11,15 @@
 //! - **nightly** — the one moving release `release.yml` replaces on every
 //!   push to `main` ([`NIGHTLY_TAG`]).
 //!
-//! **When a release is offered.** Checking a channel *other* than the one
-//! the running build was made for is a switch, and a switch is always
-//! offered: the channel's latest release, whatever its version (Isaac,
-//! 2026-10-15: "switch back to beta or stable at any time"). That installs
-//! because every APK carries the same `versionCode` (`release.yml`'s
-//! `ANDROID_VERSION_CODE`), and Android accepts an equal one. On the build's
-//! own channel, nightly is newer by the CI build number and beta/stable by
-//! semver. The build number is only a label, which release titles carry
-//! as `(build <n>`
-//! (`idl1 nightly (build 20, abc1234)`, `idl1 v0.2.0 (build 31)`).
+//! **When a release is offered.** Checking a channel *other* than the one the
+//! running build was made for is a switch, and a switch is always offered: the
+//! channel's latest release, whatever its version ("switch back to beta or
+//! stable at any time"). That installs because every APK carries the same
+//! `versionCode` (`release.yml`'s `ANDROID_VERSION_CODE`), and Android accepts
+//! an equal one. On the build's own channel, nightly is newer by the CI build
+//! number and beta/stable by semver. The build number is only a label, which
+//! release titles carry as `(build <n>` (`idl1 nightly (build 20, abc1234)`,
+//! `idl1 v0.2.0 (build 31)`).
 //!
 //! Everything except the fetch is pure and unit-tested.
 

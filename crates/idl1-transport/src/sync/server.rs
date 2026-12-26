@@ -61,7 +61,7 @@ pub struct SyncServerConfig {
     /// `0` asks the OS for an ephemeral port — how the tests bind.
     pub port: u16,
     /// The LAN address to bind. Production binds `0.0.0.0`; tests bind
-    /// `127.0.0.1` (this task's brief, "Key logic").
+    /// `127.0.0.1` ("Key logic").
     pub bind_addr: std::net::IpAddr,
     pub peer_id: String,
     pub name: String,
@@ -78,7 +78,7 @@ pub struct SyncServer {
 
 impl SyncServer {
     /// Binds and starts serving on the caller's runtime (this crate never
-    /// spawns its own, CLAUDE.md §2 / this task's brief).
+    /// spawns its own).
     pub async fn start(
         config: SyncServerConfig,
         pairing: Arc<Mutex<PairingState>>,
@@ -168,9 +168,9 @@ async fn handle_not_found() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-/// Rejects every request but `POST /idl1/v1/pair` (PLAN §3) without a
-/// bearer token matching a known peer. Token comparison is constant-time
-/// (this task's brief, "Key logic"). No body detail on rejection.
+/// Rejects every request but `POST /idl1/v1/pair` without a bearer token
+/// matching a known peer. Token comparison is constant-time ("Key logic"). No
+/// body detail on rejection.
 async fn auth_layer(State(state): State<ServerState>, request: Request, next: Next) -> Response {
     if request.uri().path() == "/idl1/v1/pair" {
         return next.run(request).await;
@@ -291,9 +291,8 @@ async fn handle_library(State(state): State<ServerState>) -> Response {
 /// Serves `path`'s bytes, honouring a single `Range` header (this task's
 /// brief: `Accept-Ranges: bytes`; `206`/`Content-Range` for a valid range;
 /// `416` for an unsatisfiable one). `404` if `path` is not a file — never
-/// leaks whether a directory exists at that path vs. nothing at all.
-/// Streamed from disk (lead ruling E1, 2026-10-18): a video blob can be
-/// gigabytes, so the file is never read whole.
+/// leaks whether a directory exists at that path vs. nothing at all. Streamed
+/// from disk: a video blob can be gigabytes, so the file is never read whole.
 async fn serve_file(path: &Path, headers: &HeaderMap) -> Response {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let Ok(mut file) = tokio::fs::File::open(path).await else {
@@ -588,7 +587,7 @@ mod tests {
     #[tokio::test]
     async fn blob_put_then_get_a_body_larger_than_the_stream_chunk_round_trips() {
         // Arrange — 1 MiB + 3 bytes: four 256 KiB chunks and a tail, both
-        // ways (lead ruling E1). Small enough to hold in a test.
+        // ways. Small enough to hold in a test.
         let data_root = temp_data_root();
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(

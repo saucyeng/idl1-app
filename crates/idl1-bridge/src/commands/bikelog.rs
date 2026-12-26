@@ -1,8 +1,7 @@
-//! Bike log and setup sheet commands (C3 §3.11, bike-log spec
-//! `2026-10-16-idl1-bike-log-DRAFT.md`): thin glue over
-//! `idl_library::bikelog`. Every number the screens show (the running
-//! sheet, which version is current, which notes are in conflict) is worked
-//! out here, never in JavaScript.
+//! Bike log and setup sheet commands (C3 §3.11): thin glue over
+//! `idl_library::bikelog`. Every number the screens show (the running sheet,
+//! which version is current, which notes are in conflict) is worked out here,
+//! never in JavaScript.
 
 use idl_rs::time::now_ms;
 use std::path::Path;

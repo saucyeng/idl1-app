@@ -1,6 +1,6 @@
 //! `AndroidBle`: SPEC §14a's `BleTransport` over the Kotlin plugin's GATT
-//! commands (SPEC §14b.2). Unlike `btleplug` on Windows, the plugin hands
-//! back the device's raw write status, so §7.2's ACK byte is read directly.
+//! commands. Unlike `btleplug` on Windows, the plugin hands back the device's
+//! raw write status, so §7.2's ACK byte is read directly.
 
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
@@ -89,7 +89,7 @@ struct ReadResult {
 
 #[derive(serde::Deserialize)]
 struct WriteResult {
-    /// Raw ATT/GATT status from `onCharacteristicWrite` (SPEC §14b.2).
+    /// Raw ATT/GATT status from `onCharacteristicWrite`.
     status: i32,
 }
 
@@ -107,8 +107,8 @@ fn encode(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-/// Asks for the Bluetooth runtime permissions if they aren't granted yet
-/// (SPEC §14b.2); a refusal is `PermissionDenied`, not a BLE failure.
+/// Asks for the Bluetooth runtime permissions if they aren't granted yet; a
+/// refusal is `PermissionDenied`, not a BLE failure.
 async fn ensure_permissions() -> Result<(), TransportError> {
     let result: Granted = call("bleEnsurePermissions", (), TransportErrorKind::Ble).await?;
     if result.granted {
@@ -165,7 +165,7 @@ impl AndroidBle {
         decode(&result.value)
     }
 
-    /// Write with response; returns the raw status (SPEC §14b.2).
+    /// Write with response; returns the raw status.
     async fn write(&self, uuid: &str, bytes: &[u8]) -> Result<i32, TransportError> {
         let c = self.current()?;
         let result: WriteResult = call(

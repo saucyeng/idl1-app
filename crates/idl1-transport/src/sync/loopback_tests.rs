@@ -521,9 +521,9 @@ async fn two_peers_a_adds_a_track_newer_than_bs_b_takes_it_the_reverse_direction
     b.shutdown().await;
 }
 
-/// Proves `session.json`'s per-field merge (C4 §6, R91): editing different
-/// fields on each side leaves both fields present on both sides after
-/// syncing both ways.
+/// Proves `session.json`'s per-field merge (C4 §6): editing different fields
+/// on each side leaves both fields present on both sides after syncing both
+/// ways.
 #[tokio::test]
 async fn two_peers_session_json_edited_on_each_side_in_different_fields_both_fields_survive_on_both_sides() {
     // Arrange

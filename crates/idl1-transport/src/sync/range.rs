@@ -1,6 +1,6 @@
-//! Hand-parsed `Range: bytes=...` header (PLAN §3, ruling R88: no
-//! `tower-http`). Only a single range is supported; a header naming more
-//! than one range is refused rather than silently answering the first.
+//! Hand-parsed `Range: bytes=...` header (ruling R88: no `tower-http`). Only a
+//! single range is supported; a header naming more than one range is refused
+//! rather than silently answering the first.
 
 use std::fmt;
 
@@ -10,15 +10,14 @@ pub enum RangeErrorKind {
     /// Not `bytes=...`, or the numeric part does not parse.
     Malformed,
     /// More than one range requested — this server answers a single range
-    /// only (PLAN §3).
+    /// only.
     Multiple,
     /// The requested start lies at or past the resource's length (RFC 7233
     /// "unsatisfiable" — the caller answers `416`).
     Unsatisfiable,
 }
 
-/// A `Range` header this server could not honour. Never `Err(String)`
-/// (CLAUDE.md §5).
+/// A `Range` header this server could not honour. Never `Err(String)`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RangeError {
     pub kind: RangeErrorKind,
@@ -97,10 +96,10 @@ pub fn parse_range(header: Option<&str>, len: u64) -> Result<Option<(u64, u64)>,
 /// Parses one `Range` numeric field (`start`, `end`, or a suffix length) as
 /// `u64`. A value that fails to parse *because it overflows `u64`* is
 /// [`RangeErrorKind::Unsatisfiable`], not [`RangeErrorKind::Malformed`]
-/// (review-task8 Minor / R100): every number this large is, by
-/// construction, at or past any real resource's length, so it is the same
-/// class of error as "start past the end" — `416`, not `400`. Any other
-/// parse failure (non-numeric, empty) stays `Malformed` — `400`.
+/// (review-task8 Minor): every number this large is, by construction, at or
+/// past any real resource's length, so it is the same class of error as "start
+/// past the end" — `416`, not `400`. Any other parse failure (non-numeric,
+/// empty) stays `Malformed` — `400`.
 fn parse_range_number(s: &str, what: &str) -> Result<u64, RangeError> {
     s.parse::<u64>().map_err(|e| match e.kind() {
         std::num::IntErrorKind::PosOverflow => {

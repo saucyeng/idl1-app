@@ -1,7 +1,7 @@
-//! `fetch_seams` (C3 §3.5, ruling R237): burst-seam boundary spans for one
-//! channel, so the chart can hatch a seam the way it already hatches a
-//! [`idl_rs::session::GapSpan`] gap — a second tone, since a seam is
-//! corrected data, not missing data.
+//! `fetch_seams` (C3 §3.5): burst-seam boundary spans for one channel, so the
+//! chart can hatch a seam the way it already hatches a
+//! [`idl_rs::session::GapSpan`] gap — a second tone, since a seam is corrected
+//! data, not missing data.
 //!
 //! **A small JSON sibling command, not a `fetch_tile` field (ruling R237's
 //! "choose the cheaper one" — chosen here).** A channel's seam spans are the
@@ -59,9 +59,9 @@ pub fn fetch_seams_via(
     Ok(SeamsResponse { spans })
 }
 
-/// Fetches one channel's burst-seam boundary spans (C3 §3.5, ruling R237).
-/// Cheap JSON, served from the session cache like `fetch_gps_trace_meta` —
-/// the app fetches this once per channel and caches it, never per tile.
+/// Fetches one channel's burst-seam boundary spans (C3 §3.5). Cheap JSON,
+/// served from the session cache like `fetch_gps_trace_meta` — the app fetches
+/// this once per channel and caches it, never per tile.
 #[tauri::command(async)]
 pub fn fetch_seams(
     session_id: String,

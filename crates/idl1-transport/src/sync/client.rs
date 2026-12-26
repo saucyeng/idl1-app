@@ -823,16 +823,16 @@ mod tests {
     }
 
     /// Spawns a one-shot raw HTTP/1.1 server that writes `raw_response`
-    /// verbatim to the first connection it accepts, then closes it — R178:
-    /// the cap-refusal tests need a peer that *advertises* an over-cap body
-    /// (or streams past a small cap with no honest `Content-Length`)
-    /// without this test process itself ever allocating a large buffer, so
-    /// they cannot use `start_test_server`'s real `serve_file` (which reads
-    /// the whole file off disk and reports its true length). Returns the
-    /// bound address; the caller is responsible for awaiting the client
-    /// call that connects to it before the function returns (nothing joins
-    /// the spawned task — it is a `tokio::test`, single connection, and the
-    /// process tears down the socket at test end).
+    /// verbatim to the first connection it accepts, then closes it: the
+    /// cap-refusal tests need a peer that *advertises* an over-cap body (or
+    /// streams past a small cap with no honest `Content-Length`) without this
+    /// test process itself ever allocating a large buffer, so they cannot use
+    /// `start_test_server`'s real `serve_file` (which reads the whole file off
+    /// disk and reports its true length). Returns the bound address; the
+    /// caller is responsible for awaiting the client call that connects to it
+    /// before the function returns (nothing joins the spawned task — it is a
+    /// `tokio::test`, single connection, and the process tears down the socket
+    /// at test end).
     async fn spawn_raw_response_server(raw_response: Vec<u8>) -> SocketAddr {
         let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1529,9 +1529,9 @@ mod tests {
         // Arrange — a track file whose own content id is not UUID-shaped
         // (`collect_tracks` only requires the file stem to match `track.id`,
         // no shape check) plans a `Pull`, but the server's `GET /track/<id>`
-        // route (`is_valid_id(_, IdClass::Uuid)`, R100) refuses to serve it
-        // — a real, deterministic `404` for a manifest-listed item,
-        // alongside a blob that pulls normally.
+        // route (`is_valid_id(_, IdClass::Uuid)`) refuses to serve it — a
+        // real, deterministic `404` for a manifest-listed item, alongside a
+        // blob that pulls normally.
         let local_root = temp_data_root();
         let remote_root = temp_data_root();
         let blob_content = b"lands fine";

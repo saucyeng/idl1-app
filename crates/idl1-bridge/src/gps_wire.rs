@@ -1,7 +1,6 @@
-//! Binary encoder for the `fetch_gps_trace_v2` IPC endpoint (C3 §3.5, ruling
-//! R217 item 1): a 16-byte header, then the projected path's `x`, `y` and `t`
-//! arrays back to back, then the colour-by channel's `c` array when there is
-//! one.
+//! Binary encoder for the `fetch_gps_trace_v2` IPC endpoint (C3 §3.5): a
+//! 16-byte header, then the projected path's `x`, `y` and `t` arrays back to
+//! back, then the colour-by channel's `c` array when there is one.
 //!
 //! The map sibling of `scatter_wire.rs`'s `IDLS` — the same "fixed header plus
 //! raw arrays" idiom, a different magic and field set because a trace is three

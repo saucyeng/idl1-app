@@ -44,7 +44,7 @@ impl From<idl1_transport::DiscoveredDevice> for DeviceDiscovered {
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ConnectionInfo {
     pub device_id: String,
-    /// Advertised name (SPEC §14b.5): the SSID and the `/ping` identity key.
+    /// Advertised name: the SSID and the `/ping` identity key.
     pub name: String,
     pub firmware_version: String,
     pub connected: bool,

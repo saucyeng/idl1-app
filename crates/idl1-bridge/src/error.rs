@@ -1,11 +1,10 @@
 //! The single typed error every `idl1-bridge` command returns (C3 §2).
-//! `IpcErrorKind` grows additively as each lane's core error enum lands
-//! (C3 §5, "IpcError.kind values are additive-only") — this file seeds the
-//! four cross-cutting kinds and the four kinds sourced from
-//! `idl1_transport::TransportErrorKind` (already shipped, M0 Task 2); L1–L4
-//! each add their own prefixed variants (`parse_*`, `math_*`, `config_*`,
-//! `export_*`) in their own Group B task here, never editing another lane's
-//! variant.
+//! `IpcErrorKind` grows additively as each lane's core error enum lands (C3
+//! §5, "IpcError.kind values are additive-only") — this file seeds the four
+//! cross-cutting kinds and the four kinds sourced from
+//! `idl1_transport::TransportErrorKind` (already shipped); L1–L4 each add
+//! their own prefixed variants (`parse_*`, `math_*`, `config_*`, `export_*`)
+//! in their own Group B task here, never editing another lane's variant.
 
 /// Machine-readable failure class. Frontend code routes on the serialized
 /// string, never on `IpcError::message`. Variants are additive-only once
@@ -29,13 +28,12 @@ pub enum IpcErrorKind {
     Io,
     /// Cross-cutting: an unexpected/programmer-error condition, not the caller's fault. Folds `ExportError::Json`.
     Internal,
-    /// Cross-cutting (added post-sign, 2026-09-04, lead ruling R44): an
-    /// optimistic-concurrency check failed (`store::atomic::RenameConflict`)
-    /// — the file on disk is no longer the version the caller based its edit
-    /// on. Not the caller's fault and not a bug (so not folded into
-    /// `InvalidArgument`) — a recoverable condition the UI must present
-    /// differently ("this file changed elsewhere — reload?"). Raised by
-    /// Workbook: `save_workbook`.
+    /// Cross-cutting: an optimistic-concurrency check failed
+    /// (`store::atomic::RenameConflict`) — the file on disk is no longer the
+    /// version the caller based its edit on. Not the caller's fault and not a
+    /// bug (so not folded into `InvalidArgument`) — a recoverable condition
+    /// the UI must present differently ("this file changed elsewhere —
+    /// reload?"). Raised by Workbook: `save_workbook`.
     Conflict,
     /// `WorkbookErrorKind::DuplicateCellId` — workbook: `eval_workbook_v2` (per cell only, C2 §3.5.A).
     WorkbookDuplicateCellId,
@@ -112,24 +110,22 @@ pub enum IpcErrorKind {
     /// `ImportErrorKind::ImportNotUtf8` — Import: `import_file` (`.gpx`/
     /// `.csv` source, C3 §2 `import_not_utf8`).
     ImportNotUtf8,
-    /// `ImportErrorKind::Collision` (added post-sign, 2026-09-05, lead
-    /// ruling R60) — Import: `import_file`, a re-import of a different blob
-    /// under an existing `session_id` (C4 §3). Kept distinct from the
-    /// cross-cutting `Conflict` kind — same precedent R44 set for
+    /// `ImportErrorKind::Collision` — Import: `import_file`, a re-import of a
+    /// different blob under an existing `session_id` (C4 §3). Kept distinct
+    /// from the cross-cutting `Conflict` kind — same precedent R44 set for
     /// `Conflict` itself — because this is not an optimistic-concurrency
     /// failure (C3 §2 `import_collision`).
     ImportCollision,
-    /// C3 §2 (added post-sign, 2026-09-05, lead ruling R59, extended by R63):
-    /// a device refused a control transition by returning a non-success
-    /// `AckCode` over the Control characteristic (SPEC §7.2) — distinct from
-    /// a transport-level failure (`Ble`), which covers "the write/read
-    /// itself didn't complete". **Platform-limited today** (R63/R63.1):
-    /// `btleplug`'s desktop backends surface only `Result<(), TransportError>`
-    /// from a Control write, never the raw ACK byte
+    /// C3 §2: a device refused a control transition by returning a non-success
+    /// `AckCode` over the Control characteristic (SPEC §7.2) — distinct from a
+    /// transport-level failure (`Ble`), which covers "the write/read itself
+    /// didn't complete". **Platform-limited today**: `btleplug`'s desktop
+    /// backends surface only `Result<(), TransportError>` from a Control
+    /// write, never the raw ACK byte
     /// (`idl1_transport::ble_transport::BtleplugBle::send_command`'s own doc
     /// comment) — so no call site in `idl1-bridge` can construct this kind
-    /// from a real `AckCode` yet. Device: `device_control` (see the
-    /// `// TODO(idl0):` at its `send_command` call site).
+    /// from a real `AckCode` yet. Device: `device_control` (see the `// TODO:`
+    /// at its `send_command` call site).
     DeviceRejected,
     /// `ConfigErrorKind::Parse` — Device: `preview_channel_registry` (C3 §3.8,
     /// malformed `idl0_config.json` JSON or a required field missing).
@@ -137,31 +133,31 @@ pub enum IpcErrorKind {
     /// `ConfigErrorKind::UnsupportedVersion` — Device: `preview_channel_registry`
     /// (C3 §3.8, `config_version` exceeds `DeviceConfig::SUPPORTED_VERSION`).
     ConfigUnsupportedVersion,
-    /// C3 §2 (added 2026-09-10, ruling R183): the command exists in the
-    /// contract but this build has no implementation of it on the platform
-    /// it is running on — neither a failure (`Internal`) nor a caller
-    /// mistake (`InvalidArgument`); the UI greys the feature out. First use
-    /// here: `inbox_status` on mobile (C3 §3.3, ruling R191 — the inbox is
-    /// desktop only). `detail` carries `{ platform }`.
+    /// C3 §2: the command exists in the contract but this build has no
+    /// implementation of it on the platform it is running on — neither a
+    /// failure (`Internal`) nor a caller mistake (`InvalidArgument`); the UI
+    /// greys the feature out. First use here: `inbox_status` on mobile (C3
+    /// §3.3, ruling R191 — the inbox is desktop only). `detail` carries `{
+    /// platform }`.
     UnsupportedPlatform,
-    /// SPEC §14b.5 (added 2026-09-25): the OS refused a runtime permission
-    /// the command needs (Android Bluetooth/location). The UI explains and
-    /// offers the system settings page, never a failure toast. `detail`
-    /// carries `{ permission: "ble" }`.
+    /// SPEC §14b.5: the OS refused a runtime permission the command needs
+    /// (Android Bluetooth/location). The UI explains and offers the system
+    /// settings page, never a failure toast. `detail` carries `{ permission:
+    /// "ble" }`.
     PermissionDenied,
-    /// C3 §1 (added 2026-09-10, lead ruling R203): the command was refused
-    /// **before** allocating, because the work would not fit the app's
-    /// memory budget — a session too large to decode, a raster too large to
-    /// render, an import too large to hold. Not `Internal` (nothing failed;
-    /// the app declined to try) and not `InvalidArgument` (the caller asked
-    /// for something legitimate that this machine cannot serve right now).
-    /// The UI shows it as a toast naming both numbers and the notebook
-    /// keeps running; the app never aborts on allocation failure (CLAUDE.md
-    /// §5). `detail` carries `{ needed_bytes, budget_bytes, hint }`.
+    /// C3 §1: the command was refused **before** allocating, because the work
+    /// would not fit the app's memory budget — a session too large to decode,
+    /// a raster too large to render, an import too large to hold. Not
+    /// `Internal` (nothing failed; the app declined to try) and not
+    /// `InvalidArgument` (the caller asked for something legitimate that this
+    /// machine cannot serve right now). The UI shows it as a toast naming both
+    /// numbers and the notebook keeps running; the app never aborts on
+    /// allocation failure. `detail` carries `{ needed_bytes, budget_bytes,
+    /// hint }`.
     ResourceExhausted,
-    /// `VideoErrorKind::Parse` (C3 §3.12, added 2026-10-16) — Video:
-    /// `link_video`, `match_videos`, `reestimate_video_offset`. Not an MP4
-    /// the engine can read. `detail` carries `{ reason }`.
+    /// `VideoErrorKind::Parse` (C3 §3.12) — Video: `link_video`,
+    /// `match_videos`, `reestimate_video_offset`. Not an MP4 the engine can
+    /// read. `detail` carries `{ reason }`.
     VideoParse,
     /// `VideoErrorKind::NoOverlap` (C3 §3.12) — Video: `link_video`,
     /// `match_videos`, `reestimate_video_offset`, the inbox. The video's time
@@ -173,22 +169,20 @@ pub enum IpcErrorKind {
     /// `VideoErrorKind::Ambiguous` (C3 §3.12) — the inbox only: more than
     /// one session overlaps the video. `detail` carries `{ session_ids }`.
     VideoAmbiguous,
-    /// `VideoErrorKind::NoTime` (C3 §3.12, lead ruling E4) — Video:
-    /// `match_videos`, the inbox. The file carries no recording time to
-    /// match by. No detail.
+    /// `VideoErrorKind::NoTime` (C3 §3.12) — Video: `match_videos`, the inbox.
+    /// The file carries no recording time to match by. No detail.
     VideoNoTime,
 }
 
 /// One JSON error crossing every fallible command (C3 §2). `detail`'s shape
 /// depends on `kind`; absent when there is nothing structured to add.
-/// `Deserialize` (added 2026-09-10, M4c) is not for the wire — commands only
-/// ever serialize this — but for `inbox/failed/<name>.error.txt`, the one
-/// place an `IpcError` is written to disk and read back (C3 §3.3
-/// `inbox_status`, ruling R191).
+/// `Deserialize` (M4c) is not for the wire — commands only ever serialize this
+/// — but for `inbox/failed/<name>.error.txt`, the one place an `IpcError` is
+/// written to disk and read back (C3 §3.3 `inbox_status`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IpcError {
     pub kind: IpcErrorKind,
-    /// Human-readable text. No stack traces (CLAUDE.md §5).
+    /// Human-readable text. No stack traces.
     pub message: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<serde_json::Value>,
@@ -234,14 +228,13 @@ impl From<idl1_transport::TransportError> for IpcError {
     }
 }
 
-/// C3 §3.2 (Catalog). `idl_library::catalog::CatalogError` folds three
-/// ways (ruling R46): `NotFound` (the requested entity does not exist) maps
-/// to `IpcErrorKind::NotFound`; `Sql` (a genuine SQLite failure — e.g. a
-/// corrupt `catalog.sqlite`) maps to `IpcErrorKind::Internal`, pointing the
-/// caller at `rebuild_catalog` rather than telling them their data is
-/// missing; `Io` maps to `IpcErrorKind::Io`. C3 §2's catalog rows are
-/// `not_found`/`io`/`internal` only — no new `IpcErrorKind` variant is
-/// added here.
+/// C3 §3.2 (Catalog). `idl_library::catalog::CatalogError` folds three ways:
+/// `NotFound` (the requested entity does not exist) maps to
+/// `IpcErrorKind::NotFound`; `Sql` (a genuine SQLite failure — e.g. a corrupt
+/// `catalog.sqlite`) maps to `IpcErrorKind::Internal`, pointing the caller at
+/// `rebuild_catalog` rather than telling them their data is missing; `Io` maps
+/// to `IpcErrorKind::Io`. C3 §2's catalog rows are `not_found`/`io`/`internal`
+/// only — no new `IpcErrorKind` variant is added here.
 impl From<idl_library::catalog::CatalogError> for IpcError {
     fn from(e: idl_library::catalog::CatalogError) -> Self {
         use idl_library::catalog::CatalogErrorKind;
@@ -254,14 +247,14 @@ impl From<idl_library::catalog::CatalogError> for IpcError {
     }
 }
 
-/// C3 §3.2 `rescan_tracks`. `idl_library::lap_index::LapIndexError` — `Io`
-/// (a filesystem failure reading `tracks/` or `data.parquet`) maps to
+/// C3 §3.2 `rescan_tracks`. `idl_library::lap_index::LapIndexError` — `Io` (a
+/// filesystem failure reading `tracks/` or `data.parquet`) maps to
 /// `IpcErrorKind::Io`; `Track` (a track artifact malformed badly enough to
 /// stop the whole library load, currently unreached — see the variant's own
 /// doc comment) folds into the cross-cutting `Internal`, the same bucket
 /// `CatalogErrorKind::Sql` uses for "a genuine failure, not the caller's
-/// fault, not merely missing data" (ruling R46 precedent) — not a dedicated
-/// C3 §2 row, since no code path constructs it today.
+/// fault, not merely missing data" — not a dedicated C3 §2 row, since no code
+/// path constructs it today.
 impl From<idl_library::lap_index::LapIndexError> for IpcError {
     fn from(e: idl_library::lap_index::LapIndexError) -> Self {
         use idl_library::lap_index::LapIndexErrorKind;
@@ -274,12 +267,12 @@ impl From<idl_library::lap_index::LapIndexError> for IpcError {
 }
 
 /// C3 §3.2 `index_status`/`start_index_job`.
-/// `idl_library::index_job::IndexJobError` — `Io` (reading
-/// `<data>/sessions/` or `<data>/tracks/`) maps to `IpcErrorKind::Io`;
-/// `Catalog` (`catalog.sqlite` will not open) folds into `Internal`, the
-/// same bucket `CatalogErrorKind::Sql` uses (ruling R46 precedent). Note
-/// that a *per-session* indexing failure never reaches here: it lands in
-/// `IndexJobReport::failed` and the run continues (ruling R208.1 item 2).
+/// `idl_library::index_job::IndexJobError` — `Io` (reading `<data>/sessions/`
+/// or `<data>/tracks/`) maps to `IpcErrorKind::Io`; `Catalog`
+/// (`catalog.sqlite` will not open) folds into `Internal`, the same bucket
+/// `CatalogErrorKind::Sql` uses. Note that a *per-session* indexing failure
+/// never reaches here: it lands in `IndexJobReport::failed` and the run
+/// continues.
 impl From<idl_library::index_job::IndexJobError> for IpcError {
     fn from(e: idl_library::index_job::IndexJobError) -> Self {
         use idl_library::index_job::IndexJobErrorKind;
@@ -340,12 +333,12 @@ impl From<&idl_rs::workbook::v3::WorkbookError> for IpcError {
     }
 }
 
-/// C3 §3.3 (Import). `idl_library::import::ImportError` — the boundary
-/// type both `import_idl0` and `import_file` return (L2-R13); it already
-/// wraps `ParseError`/`ImporterError` internally, so this is the one `From`
-/// impl this task adds (**not** `From<idl_rs::session::ParseError>`, which
-/// this file's own type never sees directly). `UnknownExtension` folds into
-/// the cross-cutting `InvalidArgument` (no dedicated C3 §2 row — L2's own
+/// C3 §3.3 (Import). `idl_library::import::ImportError` — the boundary type
+/// both `import_idl0` and `import_file` return; it already wraps
+/// `ParseError`/`ImporterError` internally, so this is the one `From` impl
+/// this task adds (**not** `From<idl_rs::session::ParseError>`, which this
+/// file's own type never sees directly). `UnknownExtension` folds into the
+/// cross-cutting `InvalidArgument` (no dedicated C3 §2 row — L2's own
 /// brief-task6 anticipated this mapping); every other variant gets its own
 /// `IpcErrorKind`, matching C3 §2's `import_*`/`parse_*` rows one for one.
 impl From<idl_library::import::ImportError> for IpcError {
@@ -371,15 +364,14 @@ impl From<idl_library::import::ImportError> for IpcError {
 }
 
 /// C3 §3.2 (`list_quarantine`/`resolve_quarantine`), C3 §3.10
-/// (`verify_data_dir`). `idl_library::quarantine::QuarantineError` folds
-/// four ways (ruling R86): `NotFound` (unknown `entry_id`, or nowhere to
-/// restore) maps to `IpcErrorKind::NotFound`; `Occupied` (a `"restore"`
-/// destination already exists) maps to `IpcErrorKind::InvalidArgument` —
-/// the caller can free the path and retry, so this is not an I/O failure;
-/// `Io` maps to `IpcErrorKind::Io`; `Encode` (the sidecar JSON could not be
-/// encoded/decoded) folds into the cross-cutting `Internal`, the same
-/// bucket `CatalogErrorKind::Sql` uses (R46 precedent) — no new
-/// `IpcErrorKind` variant is added here.
+/// (`verify_data_dir`). `idl_library::quarantine::QuarantineError` folds four
+/// ways: `NotFound` (unknown `entry_id`, or nowhere to restore) maps to
+/// `IpcErrorKind::NotFound`; `Occupied` (a `"restore"` destination already
+/// exists) maps to `IpcErrorKind::InvalidArgument` — the caller can free the
+/// path and retry, so this is not an I/O failure; `Io` maps to
+/// `IpcErrorKind::Io`; `Encode` (the sidecar JSON could not be
+/// encoded/decoded) folds into the cross-cutting `Internal`, the same bucket
+/// `CatalogErrorKind::Sql` uses — no new `IpcErrorKind` variant is added here.
 impl From<idl_library::quarantine::QuarantineError> for IpcError {
     fn from(e: idl_library::quarantine::QuarantineError) -> Self {
         use idl_library::quarantine::QuarantineErrorKind;
@@ -393,10 +385,9 @@ impl From<idl_library::quarantine::QuarantineError> for IpcError {
     }
 }
 
-/// C3 §3.3 `scan_folder` (added 2026-09-10, ruling R191): the folder-scan
-/// error folds two ways — `NotFound` (the folder is gone, or is not a
-/// directory) and `Io` (the directory listing failed). `internal` is never
-/// produced by core here.
+/// C3 §3.3 `scan_folder`: the folder-scan error folds two ways — `NotFound`
+/// (the folder is gone, or is not a directory) and `Io` (the directory listing
+/// failed). `internal` is never produced by core here.
 impl From<idl_library::scan::ScanError> for IpcError {
     fn from(e: idl_library::scan::ScanError) -> Self {
         use idl_library::scan::ScanErrorKind;
@@ -529,8 +520,8 @@ mod tests {
 
     #[test]
     fn catalog_error_sql_kind_converts_to_internal_not_not_found() {
-        // Arrange — R46: a genuine SQLite failure (corrupt catalog.sqlite)
-        // must surface as `internal`, pointing at `rebuild_catalog`, not
+        // Arrange — a genuine SQLite failure (corrupt catalog.sqlite) must
+        // surface as `internal`, pointing at `rebuild_catalog`, not
         // `not_found`, which would wrongly suggest the data is missing.
         let ce = idl_library::catalog::CatalogError {
             kind: idl_library::catalog::CatalogErrorKind::Sql,
@@ -627,8 +618,8 @@ mod tests {
 
     #[test]
     fn quarantine_error_occupied_kind_converts_to_invalid_argument_not_io() {
-        // Arrange — the caller can free the path and retry; this is not an
-        // I/O failure (ruling R86).
+        // Arrange — the caller can free the path and retry; this is not an I/O
+        // failure.
         let e = idl_library::quarantine::QuarantineError {
             kind: idl_library::quarantine::QuarantineErrorKind::Occupied,
             message: "destination already exists".to_string(),
@@ -643,7 +634,7 @@ mod tests {
 
     #[test]
     fn quarantine_error_encode_kind_folds_into_internal() {
-        // Arrange — same bucket CatalogErrorKind::Sql uses (R46 precedent).
+        // Arrange — same bucket CatalogErrorKind::Sql uses.
         let e = idl_library::quarantine::QuarantineError {
             kind: idl_library::quarantine::QuarantineErrorKind::Encode,
             message: "bad sidecar json".to_string(),
@@ -761,8 +752,8 @@ mod tests {
 
         #[test]
         fn import_error_collision_converts_to_import_collision_not_conflict() {
-            // Arrange — R60: kept distinct from the cross-cutting `Conflict`
-            // kind (same precedent R44 set for `Conflict` itself).
+            // Arrange — kept distinct from the cross-cutting `Conflict` kind
+            // (same precedent R44 set for `Conflict` itself).
             let e = import_error(idl_library::import::ImportErrorKind::Collision, "blob mismatch");
 
             // Act

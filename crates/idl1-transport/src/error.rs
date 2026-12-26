@@ -1,5 +1,5 @@
 //! Typed transport failures. Every fallible transport operation returns
-//! [`TransportError`]; free-form `Err(String)` is not allowed (CLAUDE.md §5).
+//! [`TransportError`]; free-form `Err(String)` is not allowed.
 
 use std::fmt;
 
@@ -17,8 +17,8 @@ pub enum TransportErrorKind {
     /// LAN peer sync failure (pairing, manifest, blob transfer).
     Sync,
     /// The OS refused a runtime permission the operation needs — Android's
-    /// Bluetooth/location grants (SPEC §14b.2). Not a failure of the device
-    /// or the link; the user can grant it in system settings.
+    /// Bluetooth/location grants. Not a failure of the device or the link; the
+    /// user can grant it in system settings.
     PermissionDenied,
 }
 

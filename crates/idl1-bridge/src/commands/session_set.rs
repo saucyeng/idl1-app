@@ -112,9 +112,9 @@ pub struct SetTableDto {
     pub row_members: Vec<usize>,
 }
 
-/// C3 `SessionSetResult.warnings[]` (ruling Q3 of 2026-10-28): a value over
-/// the set was computed over the members present; `missing` names each one
-/// left out, for the app's offer to fetch it.
+/// C3 `SessionSetResult.warnings[]`: a value over the set was computed over
+/// the members present; `missing` names each one left out, for the app's offer
+/// to fetch it.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct SetWarningDto {
     /// The table cell concerned; `null` for the whole set.
@@ -222,8 +222,8 @@ pub fn eval_session_set_via(
     Ok(result_from(report, groups))
 }
 
-/// C3 §3.4 `eval_session_set(workbook_id, on_progress)`. Async: it reads
-/// every member's data and computes over it (CLAUDE.md §3, R201).
+/// C3 §3.4 `eval_session_set(workbook_id, on_progress)`. Async: it reads every
+/// member's data and computes over it.
 #[tauri::command(async)]
 pub fn eval_session_set(
     workbook_id: String,

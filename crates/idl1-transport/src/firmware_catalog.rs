@@ -1,23 +1,23 @@
 //! The firmware release catalog: GitHub Releases of the repository named in
-//! Settings, as a list of installable firmware images (R198).
+//! Settings, as a list of installable firmware images.
 //!
-//! Besides the app's own update check (`app_release`), this is the only
-//! call the app makes to the public internet, and it
-//! runs only on "Check now" or on opening the Firmware section with the
-//! catalog enabled — never on a timer (R198). It lives in `idl1-transport`
-//! rather than `idl1-bridge` for the reason CLAUDE.md §2 gives: bytes on
-//! the wire belong to this crate, and `idl1-bridge` stays glue.
+//! Besides the app's own update check (`app_release`), this is the only call
+//! the app makes to the public internet, and it runs only on "Check now" or on
+//! opening the Firmware section with the catalog enabled — never on a timer.
+//! It lives in `idl1-transport` rather than `idl1-bridge` for the reason
+//! CLAUDE.md §2 gives: bytes on the wire belong to this crate, and
+//! `idl1-bridge` stays glue.
 //!
 //! Everything except [`fetch_releases`] and [`download_image`] is pure and
 //! unit-tested without a network: release-JSON parsing, asset matching,
 //! semver precedence, channel selection, and the `sha256sum` sidecar format.
 //!
-//! **Asset naming (R198):** a release is installable only if it carries an
-//! asset named `idl1-firmware-<semver>.bin`; an `idl1-firmware-<semver>.bin
-//! .sha256` sidecar beside it is optional but is what arms auto-confirm.
-//! SPEC §27.7 describes idl0's `idl0-firmware-v<ver>.bin.sha256`; R198 fixes
-//! idl1's names and wins here (CLAUDE.md: the app-side SPEC parts describe
-//! idl0 and are rewritten lane by lane).
+//! **Asset naming:** a release is installable only if it carries an asset
+//! named `idl1-firmware-<semver>.bin`; an `idl1-firmware-<semver>.bin .sha256`
+//! sidecar beside it is optional but is what arms auto-confirm. SPEC §27.7
+//! describes idl0's `idl0-firmware-v<ver>.bin.sha256`; R198 fixes idl1's names
+//! and wins here (CLAUDE.md: the app-side SPEC parts describe idl0 and are
+//! rewritten lane by lane).
 
 use std::cmp::Ordering;
 
@@ -31,7 +31,7 @@ fn catalog_error(message: impl Into<String>) -> TransportError {
     TransportError::new(TransportErrorKind::Wifi, message)
 }
 
-/// Which release channel a check is against (R198).
+/// Which release channel a check is against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FirmwareChannel {
@@ -46,8 +46,8 @@ pub enum FirmwareChannel {
 pub struct FirmwareRelease {
     /// The release version as semver text, leading `v` stripped — the same
     /// value the device reports as SPEC §7.3's `Firmware:` line and `/ping`'s
-    /// `fw`, because CI builds the image version from the git tag (SPEC
-    /// §27.7, "Version of record").
+    /// `fw`, because CI builds the image version from the git tag ("Version of
+    /// record").
     pub version: String,
     /// The git tag verbatim, e.g. `"v1.6.0-beta.1"`.
     pub tag: String,
@@ -65,9 +65,9 @@ pub struct FirmwareRelease {
     pub image_url: String,
     /// Size of that asset, bytes, as GitHub reports it.
     pub image_size_bytes: u64,
-    /// Download URL of the `idl1-firmware-<version>.bin.sha256` sidecar,
-    /// when the release publishes one. `None` means no app-side integrity
-    /// check is possible, which is what keeps auto-confirm disarmed (R198).
+    /// Download URL of the `idl1-firmware-<version>.bin.sha256` sidecar, when
+    /// the release publishes one. `None` means no app-side integrity check is
+    /// possible, which is what keeps auto-confirm disarmed.
     pub sha256_url: Option<String>,
 }
 
@@ -153,9 +153,9 @@ fn compare_prerelease(left: &str, right: &str) -> Ordering {
     }
 }
 
-/// Compares two version *strings*, returning `None` when either side does
-/// not parse as semver — the caller's cue to say "unknown version" rather
-/// than to offer an update (R198).
+/// Compares two version *strings*, returning `None` when either side does not
+/// parse as semver — the caller's cue to say "unknown version" rather than to
+/// offer an update.
 pub fn compare_versions(left: &str, right: &str) -> Option<Ordering> {
     Some(compare_semver(&parse_semver(left)?, &parse_semver(right)?))
 }
@@ -241,10 +241,10 @@ fn release_from_entry(entry: &serde_json::Value) -> Option<FirmwareRelease> {
     })
 }
 
-/// Filters `releases` to those the channel admits (R198): `stable` keeps
-/// only non-prereleases, `beta` keeps everything. Order is preserved, so a
-/// list from [`releases_from_github_json`] stays newest-first and its head
-/// is the channel's latest.
+/// Filters `releases` to those the channel admits: `stable` keeps only
+/// non-prereleases, `beta` keeps everything. Order is preserved, so a list
+/// from [`releases_from_github_json`] stays newest-first and its head is the
+/// channel's latest.
 pub fn for_channel(releases: &[FirmwareRelease], channel: FirmwareChannel) -> Vec<FirmwareRelease> {
     releases
         .iter()
@@ -287,11 +287,11 @@ pub struct DownloadedImage {
 const CATALOG_USER_AGENT: &str = "idl1-app";
 
 /// Fetches `repo`'s releases and returns the ones `channel` admits, newest
-/// first (R198). `repo` is `"owner/name"`, as typed in Settings.
+/// first. `repo` is `"owner/name"`, as typed in Settings.
 ///
-/// Public API, no auth token, no server (SPEC §27.7). An empty `repo` is a
-/// caller error, not a network round trip: the catalog is disabled by
-/// default and the caller must not reach here with it unset.
+/// Public API, no auth token, no server. An empty `repo` is a caller error,
+/// not a network round trip: the catalog is disabled by default and the caller
+/// must not reach here with it unset.
 pub async fn fetch_releases(
     repo: &str,
     channel: FirmwareChannel,
@@ -355,10 +355,10 @@ async fn fetch_releases_from(
 /// Downloads `release`'s image, hashes it, and verifies it against the
 /// release's sidecar when there is one.
 ///
-/// A **mismatch is an error** — R198: "a download whose sha256 mismatches is
-/// refused before any push". A *missing* sidecar is not an error; it comes
-/// back as [`DownloadedImage::sha256_verified`] `== false`, which is what
-/// keeps auto-confirm disarmed for that push.
+/// A **mismatch is an error**: "a download whose sha256 mismatches is refused
+/// before any push". A *missing* sidecar is not an error; it comes back as
+/// [`DownloadedImage::sha256_verified`] `== false`, which is what keeps
+/// auto-confirm disarmed for that push.
 ///
 /// `on_progress(done_bytes, total_bytes)` reports the image download only,
 /// with `total_bytes` from the response's `Content-Length` (or the catalog's

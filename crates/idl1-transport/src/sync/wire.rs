@@ -1,5 +1,5 @@
-//! Wire DTOs for LAN peer sync (C3 §3.9, PLAN §3). Plain data; no I/O, no
-//! protocol logic — that lives in `pairing.rs`.
+//! Wire DTOs for LAN peer sync (C3 §3.9). Plain data; no I/O, no protocol
+//! logic — that lives in `pairing.rs`.
 
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +22,8 @@ pub enum AutoSync {
     Mirror,
 }
 
-/// A peer we have paired with. Serialised to the peer file (PLAN §8 Q7);
-/// that file lives outside `<data>` so `token` never syncs.
+/// A peer we have paired with. Serialised to the peer file; that file lives
+/// outside `<data>` so `token` never syncs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Peer {
     /// Stable identifier for the peer app instance.
@@ -44,8 +44,8 @@ pub struct Peer {
 }
 
 /// A pairing code offered by this instance (C3 §3.9's `PairingCode`).
-/// Single-use, short-lived (PLAN §8 Q3): burnt on success, on expiry, or
-/// after `pairing::MAX_ATTEMPTS` failed redemptions.
+/// Single-use, short-lived: burnt on success, on expiry, or after
+/// `pairing::MAX_ATTEMPTS` failed redemptions.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PairingOffer {
     /// Exactly six decimal digits; leading zeros preserved (never parsed as
@@ -55,7 +55,7 @@ pub struct PairingOffer {
     pub expires_at_ms: i64,
 }
 
-/// `POST /idl1/v1/pair`'s request body (PLAN §3).
+/// `POST /idl1/v1/pair`'s request body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PairRequest {
     /// The code shown on the offering instance's screen.
@@ -68,7 +68,7 @@ pub struct PairRequest {
     pub protocol_version: u32,
 }
 
-/// `POST /idl1/v1/pair`'s response body (PLAN §3).
+/// `POST /idl1/v1/pair`'s response body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PairResponse {
     /// Stable identifier of the instance that offered the code.

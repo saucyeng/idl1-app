@@ -24,11 +24,11 @@ pub struct Hashes(pub Arc<crate::watcher::ExpectedHashSet>);
 pub struct Watchers(pub Mutex<HashMap<String, crate::watcher::WorkbookWatcher>>);
 
 
-/// The firmware/OTA state machine's current state (C3 §3.8, ruling R198).
-/// One per app: only one device can be updated at a time, and the sequence
-/// owns the BLE link while it runs. `push_firmware`/`confirm_firmware` write
-/// it (and emit `ota_state_changed` with the same value); `ota_state` reads
-/// it, so a UI mounting mid-flight sees where the sequence got to.
+/// The firmware/OTA state machine's current state (C3 §3.8). One per app: only
+/// one device can be updated at a time, and the sequence owns the BLE link
+/// while it runs. `push_firmware`/`confirm_firmware` write it (and emit
+/// `ota_state_changed` with the same value); `ota_state` reads it, so a UI
+/// mounting mid-flight sees where the sequence got to.
 pub struct Ota(pub Mutex<crate::commands::firmware::OtaState>);
 
 impl Default for Ota {

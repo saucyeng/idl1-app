@@ -1,8 +1,7 @@
 //! Binary raster encoder for the spectrogram/histogram2d IPC endpoint (C3
 //! §3.6): a 16-byte header, then row-major top-down RGBA8 pixel data — plus
-//! the `*_raster_meta` sibling functions (C3's `fetch_raster_meta_v2`, added
-//! post-sign, ledger R25/L3-R33) that expose the axis domains and colour
-//! scale without decoding pixel bytes.
+//! the `*_raster_meta` sibling functions (C3's `fetch_raster_meta_v2`) that
+//! expose the axis domains and colour scale without decoding pixel bytes.
 //!
 //! `RasterMeta` carries only what this crate can compute — no channel names,
 //! units, or axis-scale kind reach `idl-rs-core` (no session/catalog context
@@ -73,18 +72,18 @@ fn write_header(out: &mut Vec<u8>, width: u16, height: u16) {
 /// height)` would put time on the Y axis and DC (0 Hz) at row 0/top — this
 /// expression corrects both in one step.
 ///
-/// **Colour bounds are resolution-independent (ledger R38):** the Turbo
-/// normalisation uses `vmin`/`vmax` scanned over the **full, un-rebinned**
-/// `power` matrix — the same scan [`spectrogram_raster_meta`] performs — not
-/// over just the pixels this call happens to rebin onto. Nearest-cell rebin
-/// is a subset selection, not an average, so at low output resolution some
-/// extreme cells of `power` are never selected by any pixel; if the bounds
-/// came from the rebinned subset instead, the legend and the rendered image
-/// would disagree, and resizing a chart would re-normalise its own colours.
-/// Colour is data, not layout — a consequence of this: at low resolution the
-/// rendered raster can fail to contain any pixel at exactly `vmin` or
-/// `vmax`, since the cell that held that value may have been dropped by the
-/// rebin. The legend describes the mapping, not a census of what's on screen.
+/// **Colour bounds are resolution-independent:** the Turbo normalisation uses
+/// `vmin`/`vmax` scanned over the **full, un-rebinned** `power` matrix — the
+/// same scan [`spectrogram_raster_meta`] performs — not over just the pixels
+/// this call happens to rebin onto. Nearest-cell rebin is a subset selection,
+/// not an average, so at low output resolution some extreme cells of `power`
+/// are never selected by any pixel; if the bounds came from the rebinned
+/// subset instead, the legend and the rendered image would disagree, and
+/// resizing a chart would re-normalise its own colours. Colour is data, not
+/// layout — a consequence of this: at low resolution the rendered raster can
+/// fail to contain any pixel at exactly `vmin` or `vmax`, since the cell that
+/// held that value may have been dropped by the rebin. The legend describes
+/// the mapping, not a census of what's on screen.
 ///
 /// An empty/degenerate `samples` (or a spectrogram with `n_times == 0 ||
 /// n_freqs == 0`) still returns a well-formed header and a full transparent
@@ -105,7 +104,7 @@ pub fn build_spectrogram_raster_bytes(
     let (n_times, n_freqs) = (s.n_times as usize, s.n_freqs as usize);
     let (w, h) = (width as usize, height as usize);
 
-    // Bounds over the full matrix, before rebinning (R38) — matches
+    // Bounds over the full matrix, before rebinning — matches
     // `spectrogram_raster_meta` exactly, so the legend and the pixels agree.
     let (vmin, vmax) = finite_bounds(&s.power);
 
@@ -156,11 +155,11 @@ pub fn build_histogram2d_raster_bytes(
         .map(|&c| if c == 0 { f64::NAN } else { c as f64 })
         .collect();
 
-    // Bounds over the full count grid, same substitution as above (R38) —
-    // here the "full" grid and the encoded grid are already identical
-    // (histogram2d is sized directly to width*height, no separate rebin),
-    // but computing bounds this way keeps the pattern identical to the
-    // spectrogram builder and to `histogram2d_raster_meta`.
+    // Bounds over the full count grid, same substitution as above — here the
+    // "full" grid and the encoded grid are already identical (histogram2d is
+    // sized directly to width*height, no separate rebin), but computing bounds
+    // this way keeps the pattern identical to the spectrogram builder and to
+    // `histogram2d_raster_meta`.
     let (vmin, vmax) = finite_bounds(&values);
     let colours = colorize_with_bounds(&values, vmin, vmax);
     let mut out = Vec::with_capacity(HEADER_LEN + width as usize * height as usize * 4);
@@ -177,18 +176,18 @@ pub fn build_histogram2d_raster_bytes(
 /// "separate command, not stuffed into the header" design).
 ///
 /// `x_domain`/`y_domain` come from `times_secs`/`freqs_hz`'s own min/max.
-/// `vmin`/`vmax` are the finite bounds of the raw, un-rebinned `power`
-/// matrix — deliberately **not** rebinned to any particular `(width,
-/// height)` (this function takes none), so the colour scale is
-/// resolution-independent (ledger R38): the same channel at two different
-/// chart sizes gets the same legend, and resizing a chart never
-/// re-normalises its colours. [`build_spectrogram_raster_bytes`] scans these
-/// same, identical bounds before rebinning its pixels, so the legend this
-/// function reports and the pixels that builder draws always agree — even
-/// though nearest-cell rebin can drop the specific cell that held the
-/// extreme value, so the rendered raster may contain no pixel at exactly
-/// `vmin`/`vmax` at low output resolution. `transparent_zero` is always
-/// `false` — spectrogram power has no `count == 0` transparency rule.
+/// `vmin`/`vmax` are the finite bounds of the raw, un-rebinned `power` matrix
+/// — deliberately **not** rebinned to any particular `(width, height)` (this
+/// function takes none), so the colour scale is resolution-independent: the
+/// same channel at two different chart sizes gets the same legend, and
+/// resizing a chart never re-normalises its colours.
+/// [`build_spectrogram_raster_bytes`] scans these same, identical bounds
+/// before rebinning its pixels, so the legend this function reports and the
+/// pixels that builder draws always agree — even though nearest-cell rebin can
+/// drop the specific cell that held the extreme value, so the rendered raster
+/// may contain no pixel at exactly `vmin`/`vmax` at low output resolution.
+/// `transparent_zero` is always `false` — spectrogram power has no `count ==
+/// 0` transparency rule.
 pub fn spectrogram_raster_meta(
     samples: &[f64],
     sample_rate_hz: f64,

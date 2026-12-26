@@ -188,16 +188,16 @@ impl BtleplugBle {
 impl BleTransport for BtleplugBle {
     /// SPEC §7.4 step 1. `btleplug`'s scan surface is event-based
     /// (`Central::events`/`start_scan`, `CentralEvent::DeviceDiscovered`),
-    /// which is exactly why the trait above returns a live channel instead
-    /// of a batch `Vec` (Open question 6). This crate deliberately carries
-    /// no owned tokio runtime (Task 1) — the way this method still feeds a
-    /// channel *while* the scan is running, without blocking this call
-    /// until `timeout` elapses, is a task spawned onto whichever runtime is
-    /// already driving this call (the Tauri app's, at L5), never a runtime
-    /// this crate creates itself. That's why Task 7 added tokio's `rt`
-    /// feature to Cargo.toml — not present in Task 1's original list, and a
-    /// genuine judgment call rather than something the plan fixed in
-    /// advance (see the Cargo.toml comment and this task's report).
+    /// which is exactly why the trait above returns a live channel instead of
+    /// a batch `Vec` (Open question 6). This crate deliberately carries no
+    /// owned tokio runtime — the way this method still feeds a channel *while*
+    /// the scan is running, without blocking this call until `timeout`
+    /// elapses, is a task spawned onto whichever runtime is already driving
+    /// this call (the Tauri app's, at L5), never a runtime this crate creates
+    /// itself. That's why Task 7 added tokio's `rt` feature to Cargo.toml —
+    /// not present in Task 1's original list, and a genuine judgment call
+    /// rather than something the plan fixed in advance (see the Cargo.toml
+    /// comment and this task's report).
     async fn scan(
         &self,
         timeout: Duration,
@@ -382,15 +382,15 @@ impl BleTransport for BtleplugBle {
     /// (`0x03`/`0x80`/`0x81`/`0x82`) is never read off the WinRT
     /// `GattWriteResult` and so never reaches this crate (see
     /// `winrtble/ble/characteristic.rs` in the pinned source, `write_value`).
-    /// So `ble_control::AckCode::from_byte` (Task 3, pure and unit-tested)
-    /// cannot be driven by a real byte here: `Ok(())` is the only signal we
-    /// get for `AckCode::Success`, and every GATT-level failure — including
-    /// SPEC's mutex refusals — surfaces as a `TransportErrorKind::Ble` whose
-    /// message is `btleplug`'s own (coarser) error text, not a specific ACK
-    /// code. This is a genuine platform-API limitation, not a design choice
-    /// this crate could route around; flagged here for whoever reads
-    /// SPEC §14a next (Task 8) and for L9's mobile plugins, who may find a
-    /// richer readback on their own platform's BLE stack.
+    /// So `ble_control::AckCode::from_byte` (pure and unit-tested) cannot be
+    /// driven by a real byte here: `Ok(())` is the only signal we get for
+    /// `AckCode::Success`, and every GATT-level failure — including SPEC's
+    /// mutex refusals — surfaces as a `TransportErrorKind::Ble` whose message
+    /// is `btleplug`'s own (coarser) error text, not a specific ACK code. This
+    /// is a genuine platform-API limitation, not a design choice this crate
+    /// could route around; flagged here for whoever reads SPEC §14a next and
+    /// for L9's mobile plugins, who may find a richer readback on their own
+    /// platform's BLE stack.
     async fn send_command(&self, cmd: ControlCommand) -> Result<(), TransportError> {
         let peripheral = self.connected_peripheral().await?;
         let characteristic = characteristic_by_uuid(&peripheral, uuids::CONTROL)?;
@@ -434,15 +434,15 @@ impl BleTransport for BtleplugBle {
         let peripheral = self.connected_peripheral().await?;
         let characteristic = characteristic_by_uuid(&peripheral, uuids::CONFIG_TX)?;
 
-        // `ble_config::reassemble_config_reads` (Task 4, pure/tested) takes
-        // a *synchronous* `FnMut` — real Config TX reads are async GATT
-        // calls, so a sync closure can't drive them directly. Rather than
-        // re-deriving the "concatenate chunks until an empty read" rule
-        // here (Task 7's "no protocol decision gets made twice"), this
-        // pre-fetches every chunk (including the terminating empty one)
-        // through the real async read loop, then replays them through the
-        // same pure concatenation logic — same GATT reads either way, just
-        // decoupled from the concatenation step.
+        // `ble_config::reassemble_config_reads` (pure/tested) takes a
+        // *synchronous* `FnMut` — real Config TX reads are async GATT calls,
+        // so a sync closure can't drive them directly. Rather than re-deriving
+        // the "concatenate chunks until an empty read" rule here (Task 7's "no
+        // protocol decision gets made twice"), this pre-fetches every chunk
+        // (including the terminating empty one) through the real async read
+        // loop, then replays them through the same pure concatenation logic —
+        // same GATT reads either way, just decoupled from the concatenation
+        // step.
         let mut chunks = Vec::new();
         loop {
             let chunk = peripheral

@@ -1,8 +1,8 @@
 //! The `idl1-video` URI scheme (C3 §3.12): how a `<video>` element gets a
 //! linked video's bytes without any of them crossing IPC. The app registers
-//! [`video_protocol`] on its builder in `app/src-tauri` (video spec §10 item
-//! 5); `app/src/ipc/video.ts` builds the URL with
-//! `convertFileSrc(sha256, "idl1-video")`.
+//! [`video_protocol`] on its builder in `app/src-tauri`;
+//! `app/src/ipc/video.ts` builds the URL with `convertFileSrc(sha256,
+//! "idl1-video")`.
 //!
 //! `GET /<sha256>` serves `blobs/sha256/…` with a single `Range` (`206` and
 //! `Content-Range`), `Accept-Ranges: bytes` and `Content-Type: video/mp4`.

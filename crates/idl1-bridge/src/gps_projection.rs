@@ -1,13 +1,12 @@
 //! Projection of GPS fixes into a local ENU (east/north) frame, and
 //! perpendicular-distance decimation of the resulting path (C2 §5.3's map
-//! cell, C3 §3.5's `fetch_gps_trace_v2`, ruling R217 item 1).
+//! cell, C3 §3.5's `fetch_gps_trace_v2`).
 //!
 //! **Why this is `core` and not the renderer.** A map cell draws metres, not
 //! degrees: equal aspect is a property of the projection, and the comparison
-//! between two laps' lines through a corner is a number the sync model
-//! depends on. Projecting in JavaScript would put that number in the picture
-//! layer and duplicate [`idl_rs::track_projection`] (CLAUDE.md §2). The app
-//! never sees a latitude.
+//! between two laps' lines through a corner is a number the sync model depends
+//! on. Projecting in JavaScript would put that number in the picture layer and
+//! duplicate [`idl_rs::track_projection`]. The app never sees a latitude.
 //!
 //! **Equirectangular, not UTM or Web Mercator.** A session covers a track, a
 //! kilometre or two across; over that span an equirectangular projection about
@@ -76,12 +75,12 @@ impl EnuFrame {
 /// Indices of the points [`decimate_path`] keeps, or every index when the
 /// path already fits the budget.
 ///
-/// **Perpendicular distance, not stride** (C2 §5.3, ruling R217 item 1). A
-/// path is geometric: a uniform stride drops whichever fixes fall between its
-/// steps, and a hairpin taken slowly is exactly where the fixes are dense —
-/// striding a hairpin turns it into a corner. Douglas–Peucker keeps the
-/// points that carry the shape and drops the ones that sit on a straight, so
-/// the result is the shape rather than a sample of it.
+/// **Perpendicular distance, not stride** (C2 §5.3). A path is geometric: a
+/// uniform stride drops whichever fixes fall between its steps, and a hairpin
+/// taken slowly is exactly where the fixes are dense — striding a hairpin
+/// turns it into a corner. Douglas–Peucker keeps the points that carry the
+/// shape and drops the ones that sit on a straight, so the result is the shape
+/// rather than a sample of it.
 ///
 /// The returned indices are strictly increasing and always include the first
 /// and last point of a non-empty path. `budget` is a maximum, not a target: a

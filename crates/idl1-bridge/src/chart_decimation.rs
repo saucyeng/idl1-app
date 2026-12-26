@@ -10,12 +10,12 @@ pub const TIER_BASE: u32 = 8;
 pub const TILE_SIZE_BUCKETS: u32 = 1024;
 
 /// Largest tier `k` for which `TIER_BASE.pow(k)` fits `u32` — the engine's
-/// configured tier range (C3 §3.5, ledger R25). `fetch_tile`'s L5 wrapper
-/// rejects `tier > MAX_TIER` with `invalid_argument` before any bytes are
-/// produced; [`decimate_channel`] and `SessionHandle::decimate_tile` still
-/// return an explicit all-NaN tile for `tier > MAX_TIER`, checked before any
-/// bucket folds data (at every `tile_index`, including `0`), as defense in
-/// depth rather than relying on the caller.
+/// configured tier range (C3 §3.5). `fetch_tile`'s L5 wrapper rejects `tier >
+/// MAX_TIER` with `invalid_argument` before any bytes are produced;
+/// [`decimate_channel`] and `SessionHandle::decimate_tile` still return an
+/// explicit all-NaN tile for `tier > MAX_TIER`, checked before any bucket
+/// folds data (at every `tile_index`, including `0`), as defense in depth
+/// rather than relying on the caller.
 pub const MAX_TIER: u32 = 10;
 
 /// Decimates `samples[start..start+span]` into `2 * TILE_SIZE_BUCKETS` floats,
@@ -93,16 +93,16 @@ pub fn empty_tile() -> Vec<f64> {
 
 /// Column `j`'s raw-sample bucket range (half-open, raw-sample index space)
 /// within a tile's own sample span — `tile_index * TILE_SIZE_BUCKETS *
-/// bucket_size(tier) .. + TILE_SIZE_BUCKETS * bucket_size(tier)`, divided
-/// into `column_count` equal-width slices (C3 §3.5, ledger R30). Shared by
-/// [`column_stats`] and [`column_times_us`] so their bucket boundaries can
-/// never diverge. `u64` throughout — `bucket_size` alone can reach
-/// `u32::MAX` under [`MAX_TIER`], so `tile_span`/`tile_start` can still
-/// overflow `u64` for a large enough `tile_index`/`column_count`; every
-/// multiplication here is `saturating_mul`, matching [`decimate_channel`]
-/// and `SessionHandle::decimate_tile` — an out-of-range result saturates to
-/// `u64::MAX` (clamped to `samples.len()`/`t_us.len()` by the caller) rather
-/// than panicking or wrapping (CLAUDE.md §5, "never a crash on bad data").
+/// bucket_size(tier) .. + TILE_SIZE_BUCKETS * bucket_size(tier)`, divided into
+/// `column_count` equal-width slices (C3 §3.5). Shared by [`column_stats`] and
+/// [`column_times_us`] so their bucket boundaries can never diverge. `u64`
+/// throughout — `bucket_size` alone can reach `u32::MAX` under [`MAX_TIER`],
+/// so `tile_span`/`tile_start` can still overflow `u64` for a large enough
+/// `tile_index`/`column_count`; every multiplication here is `saturating_mul`,
+/// matching [`decimate_channel`] and `SessionHandle::decimate_tile` — an
+/// out-of-range result saturates to `u64::MAX` (clamped to
+/// `samples.len()`/`t_us.len()` by the caller) rather than panicking or
+/// wrapping ("never a crash on bad data").
 fn column_sample_range(tier: u32, tile_index: u32, column_count: u32, j: u32) -> (u64, u64) {
     let bucket_size = TIER_BASE.checked_pow(tier).unwrap_or(u32::MAX) as u64;
     let tile_span = (TILE_SIZE_BUCKETS as u64).saturating_mul(bucket_size);

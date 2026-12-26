@@ -18,8 +18,8 @@ use crate::session_source::session_dir;
 pub struct CursorReadout {
     /// Echoes the request, µs on the session's `t` axis (C1 §3.1).
     pub t_us: i64,
-    /// channel_id → nearest recorded sample, `null` outside that channel's
-    /// own recorded span (ledger R31).
+    /// channel_id → nearest recorded sample, `null` outside that channel's own
+    /// recorded span.
     pub values: HashMap<String, Option<f64>>,
 }
 
@@ -28,14 +28,14 @@ pub struct CursorReadout {
 ///
 /// Existence-checks every id in `channels` against `session.channels`
 /// **before** reading any value — the first id not found rejects the whole
-/// call with [`IpcErrorKind::InvalidArgument`] and `detail.channel` naming
-/// it, never a partial readout (C3 §3.7, spec 746-750: this command's
-/// answer is one atomic instant, not per-cell math-tolerant like
-/// `eval_workbook_v2`). Requested channels are then materialized
+/// call with [`IpcErrorKind::InvalidArgument`] and `detail.channel` naming it,
+/// never a partial readout (C3 §3.7, spec 746-750: this command's answer is
+/// one atomic instant, not per-cell math-tolerant like `eval_workbook_v2`).
+/// Requested channels are then materialized
 /// (`Channel::materialize`/`Channel::t_us`) in request order and handed to
 /// [`crate::cursor::cursor_readout`], which owns the nearest-sample/`null`-
-/// outside-span rule (ledger R31) — this function does not re-derive or
-/// second-guess it, only folds the `(id, value)` pairs into C3's map.
+/// outside-span rule — this function does not re-derive or second-guess it,
+/// only folds the `(id, value)` pairs into C3's map.
 pub fn cursor_readout_via(
     cache: &SessionCache,
     data_dir: &Path,
@@ -59,10 +59,10 @@ pub fn cursor_readout_via(
     // `.unwrap()` on the "it was already checked above" invariant; a typed
     // error here needs no such invariant to hold).
     //
-    // Each id is read as its own column and cached (rulings R203.1/R203.2)
-    // rather than every id sharing one whole-file decode: a cursor readout
-    // names a handful of channels, and this is the settle path of the same
-    // pan `fetch_tile` serves, so the columns are usually already resident.
+    // Each id is read as its own column and cached rather than every id
+    // sharing one whole-file decode: a cursor readout names a handful of
+    // channels, and this is the settle path of the same pan `fetch_tile`
+    // serves, so the columns are usually already resident.
     let mut resolved = Vec::with_capacity(channels.len());
     for id in channels {
         let channel = cache.channel(&dir, session_id, id).map_err(|e| {

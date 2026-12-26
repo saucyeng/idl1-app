@@ -3,11 +3,11 @@
 //! offers to share them. Nothing leaves the device unless the user shares it.
 //! A dismissed report moves to `crash/seen/`; nothing is deleted.
 //!
-//! A panic hook cannot see an allocation-failure abort or a kill by the OS,
-//! so [`install`] also keeps a run marker (`crash/running-<pid>.json`, the process
-//! id and start time): written at startup, removed by [`mark_clean_exit`], and
-//! found still in place, naming a dead process, by the next launch, which
-//! reports it once as an abnormal exit (evaluation-memory spec §4.2.H).
+//! A panic hook cannot see an allocation-failure abort or a kill by the OS, so
+//! [`install`] also keeps a run marker (`crash/running-<pid>.json`, the process id
+//! and start time): written at startup, removed by [`mark_clean_exit`], and found
+//! still in place, naming a dead process, by the next launch, which reports it
+//! once as an abnormal exit.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
@@ -63,13 +63,13 @@ pub struct CrashReport {
 /// Set once the app has begun a deliberate exit ([`note_exiting`]).
 static EXITING: AtomicBool = AtomicBool::new(false);
 
-/// Records that the app is exiting on purpose: an update's installer is
-/// about to replace it, or the event loop has ended (`RunEvent::Exit`). A
-/// panic after this is shutdown noise, not a crash the person should be
-/// shown: on Windows the updater tears the windows down and calls
-/// `std::process::exit` while tao's event loop still runs, and tao panics
-/// ("cannot move state from Destroyed", build 154 to 155, 2026-11-14). Its
-/// report is still written, into `crash/seen/` ([`report_dir`]).
+/// Records that the app is exiting on purpose: an update's installer is about
+/// to replace it, or the event loop has ended (`RunEvent::Exit`). A panic
+/// after this is shutdown noise, not a crash the person should be shown: on
+/// Windows the updater tears the windows down and calls `std::process::exit`
+/// while tao's event loop still runs, and tao panics ("cannot move state from
+/// Destroyed", build 154 to 155). Its report is still written, into
+/// `crash/seen/` ([`report_dir`]).
 pub fn note_exiting() {
     EXITING.store(true, Ordering::Relaxed);
 }
@@ -146,7 +146,7 @@ pub fn install(dir: PathBuf, version: String) {
     }));
 }
 
-// ── the allocation breadcrumb (evaluation-memory spec §4.2.H) ────────────
+// ── the allocation breadcrumb ────────────
 
 /// Prefix of the file the allocator writes when an allocation fails
 /// (`alloc-<pid>.log`). Not a report name (`<kind>-<ms>.txt`), so [`pending`]
@@ -162,7 +162,7 @@ static LIVE_HEAP_BYTES: AtomicI64 = AtomicI64::new(0);
 /// thread's counter; the shared one is touched once per MiB. A shared atomic
 /// on every allocation cost +49 % on a four-thread small-allocation
 /// microbenchmark (release build); this costs +0.2 %, and the evaluator-shaped
-/// benchmark moves within run-to-run noise (2026-10-28, see spec §6.1).
+/// benchmark moves within run-to-run noise (see spec §6.1).
 const FLUSH_BYTES: i64 = 1 << 20;
 
 thread_local! {
@@ -483,8 +483,8 @@ pub fn dismiss(dir: &Path, ids: &[String]) -> Result<(), IpcError> {
     Ok(())
 }
 
-/// C3 §3.13 `crash_reports()` (added 2026-10-21): pending reports, newest
-/// first. On Android the last run's exit reasons are collected first.
+/// C3 §3.13 `crash_reports()`: pending reports, newest first. On Android the
+/// last run's exit reasons are collected first.
 #[tauri::command(async)]
 pub async fn crash_reports(dir: tauri::State<'_, CrashDir>) -> Result<Vec<CrashReport>, IpcError> {
     #[cfg(target_os = "android")]
@@ -492,24 +492,24 @@ pub async fn crash_reports(dir: tauri::State<'_, CrashDir>) -> Result<Vec<CrashR
     pending(&dir.0).map_err(|e| IpcError::new(IpcErrorKind::Io, format!("reading {}: {e}", dir.0.display())))
 }
 
-/// C3 §3.13 `dismiss_crash_reports(ids)` (added 2026-10-21): moves those
-/// reports to `crash/seen/`.
+/// C3 §3.13 `dismiss_crash_reports(ids)`: moves those reports to
+/// `crash/seen/`.
 #[tauri::command(async)]
 pub async fn dismiss_crash_reports(dir: tauri::State<'_, CrashDir>, ids: Vec<String>) -> Result<(), IpcError> {
     dismiss(&dir.0, &ids)
 }
 
-/// C3 §3.13 `note_app_exiting()` (added 2026-12-20): the app is about to
-/// exit on purpose (an update's install), so a panic from here on is filed
-/// in `crash/seen/` instead of being shown at the next launch
-/// ([`note_exiting`]). Touches no file.
+/// C3 §3.13 `note_app_exiting()`: the app is about to exit on purpose (an
+/// update's install), so a panic from here on is filed in `crash/seen/`
+/// instead of being shown at the next launch ([`note_exiting`]). Touches no
+/// file.
 #[tauri::command]
 pub fn note_app_exiting() {
     note_exiting();
 }
 
-/// C3 §3.13 `share_crash_report(text)` (added 2026-10-21): Android's share
-/// sheet with `text`; `unsupported_platform` elsewhere.
+/// C3 §3.13 `share_crash_report(text)`: Android's share sheet with `text`;
+/// `unsupported_platform` elsewhere.
 #[tauri::command(async)]
 pub async fn share_crash_report(text: String) -> Result<(), IpcError> {
     #[cfg(target_os = "android")]

@@ -1,9 +1,8 @@
 //! Build-time guards over two things the engine must not do by accident:
-//! delete a user's data (ruling R196), and decode a whole session at once
-//! (ruling R211.1). Test-only: both scan `core/src`, `transport/src` and
-//! `tauri/src` as *text* for a set of calls outside `#[cfg(test)]`/`#[test]`
-//! code and assert the resulting set of `(file, function)` pairs is exactly
-//! an allowlist.
+//! delete a user's data, and decode a whole session at once. Test-only: both
+//! scan `core/src`, `transport/src` and `tauri/src` as *text* for a set of
+//! calls outside `#[cfg(test)]`/`#[test]` code and assert the resulting set of
+//! `(file, function)` pairs is exactly an allowlist.
 //!
 //! The delete guard's allowlist is [`tests::ALLOWLIST`], audited in
 //! `runs/2026-09-10/DELETE-AUDIT.md`; the whole-session-decode guard's is
@@ -44,12 +43,11 @@ mod tests {
     /// `(path relative to the idl-rs workspace root, enclosing function)`.
     /// One comment per entry says what it deletes and why that is safe.
     const ALLOWLIST: &[(&str, &str)] = &[
-        // `cancel_overlay_export` (C3 §3.17, 2026-11-23): removes the
-        // half-written `.mp4` of an export the person cancelled. The path is
-        // the one this job created for its own output (`ExportRequest.out_path`,
-        // under Videos\idl1 with a timestamp), never inside the data
-        // directory, never a blob or a source clip; the clip is read by ffmpeg
-        // and never opened for writing.
+        // `cancel_overlay_export` (C3 §3.17): removes the half-written `.mp4` of
+        // an export the person cancelled. The path is the one this job created
+        // for its own output (`ExportRequest.out_path`, under Videos\idl1 with a
+        // timestamp), never inside the data directory, never a blob or a source
+        // clip; the clip is read by ffmpeg and never opened for writing.
         ("crates/idl1-bridge/src/commands/export.rs", "cancel_overlay_export"),
         // (a) tmp/ scratch — staging, never a final path.
         // `write_atomic`: drops its own `tmp/<uuid>` scratch file when a
@@ -63,17 +61,17 @@ mod tests {
         // Workbook merge install: removes the *old*-named `.idl1wb` only when
         // a peer's `workbook_id` wins the rename (C4 §6).
         ("rust/library/src/sync/apply.rs", "install_workbook"),
-        // `save_bike_photo` (2026-11-19, Simulate tab): the user setting a
-        // new photo for a bike removes that bike's previous photo when it had
-        // another extension (`bikes/<id>.photo.{jpg,png,webp}`), only after
-        // the new one is written. A replace the user asked for; never a ride,
-        // a session or another bike's file.
+        // `save_bike_photo` (Simulate tab): the user setting a new photo for a
+        // bike removes that bike's previous photo when it had another
+        // extension (`bikes/<id>.photo.{jpg,png,webp}`), only after the new
+        // one is written. A replace the user asked for; never a ride, a
+        // session or another bike's file.
         ("rust/library/src/bikelog.rs", "save_bike_photo"),
         // `download_with`: removes/renames only its `tmp/download-*.part`
         // file on its way into `blobs/`.
         ("crates/idl1-bridge/src/commands/device.rs", "download_with"),
         // Resumable download `.part` files under `tmp/`, dropped on a cap
-        // breach and again once the bytes are complete (R102).
+        // breach and again once the bytes are complete.
         ("crates/idl1-transport/src/sync/client.rs", "download_to_part"),
         ("crates/idl1-transport/src/sync/client.rs", "pull_and_install"),
         // `PartFile`: the file under `tmp/` that the sync server streams one
@@ -91,10 +89,10 @@ mod tests {
         // immediately before rewriting it (C1 §4.3).
         ("rust/library/src/import.rs", "finish_import"),
         // (c) the inbox: removes the dropped file only *after* a successful
-        // import (R191); a failed import renames it into `inbox/failed/`.
+        // import; a failed import renames it into `inbox/failed/`.
         ("crates/idl1-bridge/src/inbox.rs", "import_one"),
         // An inbox `.mp4` is removed only after it linked to exactly one
-        // session, its bytes then being in `blobs/` (C4 §2, 2026-10-16).
+        // session, its bytes then being in `blobs/` (C4 §2).
         ("crates/idl1-bridge/src/inbox.rs", "link_one_video"),
         // (d) catalog.sqlite and its -wal/-shm sidecars — a rebuildable
         // index, never `blobs/` or `sessions/`.
@@ -102,19 +100,19 @@ mod tests {
         // (g) an explicit single-profile delete, no-op if absent.
         ("rust/library/src/profile.rs", "delete"),
         // `remove_if_present`: one track file, `tracks/<id>.idl1t` or the
-        // legacy `.idl0t`, path-validated first. Called by `delete_track`
-        // (the explicit "delete track" action; added to the audit on
-        // 2026-09-10, this scan is what found it missing) and by
-        // `write_track`, which removes a same-id `.idl0t` only after the
-        // `.idl1t` replacing it is written (2026-11-05).
+        // legacy `.idl0t`, path-validated first. Called by `delete_track` (the
+        // explicit "delete track" action; added to the audit on 2026-09-10,
+        // this scan is what found it missing) and by `write_track`, which
+        // removes a same-id `.idl0t` only after the `.idl1t` replacing it is
+        // written.
         ("rust/core/src/track_artifact/write.rs", "remove_if_present"),
-        // (h) `move_data_dir` (C3 §3.10 as amended by R197: move, not copy).
-        // `copy_verify_delete` removes a source file only after its copy has
-        // verified at the destination; `move_data_dir_with` removes a source
-        // whose destination copy already verifies, resuming an interrupted
-        // run; `prune_emptied_dirs` uses `remove_dir`, which fails on a
-        // non-empty directory by construction, so it can only remove what the
-        // move itself emptied.
+        // (h) `move_data_dir` (C3 §3.10: move, not copy). `copy_verify_delete`
+        // removes a source file only after its copy has verified at the
+        // destination; `move_data_dir_with` removes a source whose destination
+        // copy already verifies, resuming an interrupted run;
+        // `prune_emptied_dirs` uses `remove_dir`, which fails on a non-empty
+        // directory by construction, so it can only remove what the move
+        // itself emptied.
         ("crates/idl1-bridge/src/commands/app.rs", "copy_verify_delete"),
         ("crates/idl1-bridge/src/commands/app.rs", "move_data_dir_with"),
         ("crates/idl1-bridge/src/commands/app.rs", "prune_emptied_dirs"),
@@ -133,31 +131,31 @@ mod tests {
         // `copy_into_blobs`: its own `tmp/video-<uuid>.part` on a failed or
         // cancelled copy, or when the blob turns out to exist already.
         ("rust/library/src/video.rs", "copy_into_blobs"),
-        // Camera IMU (2026-11-23): `write_camera_channels` removes the same
-        // video's older `derived/<hash>.parquet` files of kind `camera` (an
-        // older offset or parser) after writing the current ones;
-        // `remove_camera_channels` removes one video's camera files on
-        // unlink. Derived files only, never a blob or `data.parquet`; they
-        // are rebuilt from the linked video whenever the ride opens.
+        // Camera IMU: `write_camera_channels` removes the same video's older
+        // `derived/<hash>.parquet` files of kind `camera` (an older offset or
+        // parser) after writing the current ones; `remove_camera_channels`
+        // removes one video's camera files on unlink. Derived files only,
+        // never a blob or `data.parquet`; they are rebuilt from the linked
+        // video whenever the ride opens.
         ("rust/library/src/camera.rs", "write_camera_channels"),
         ("rust/library/src/camera.rs", "remove_camera_channels"),
-        // `export_sessions_fit_via` (C3 §3.2, 2026-11-05): its own
-        // `<chosen>.fit.part` beside a user-chosen export path, outside
-        // `<data>`, when the rename onto the chosen name fails. Never the
-        // chosen file itself, never anything in the library.
+        // `export_sessions_fit_via` (C3 §3.2): its own `<chosen>.fit.part`
+        // beside a user-chosen export path, outside `<data>`, when the rename
+        // onto the chosen name fails. Never the chosen file itself, never
+        // anything in the library.
         ("crates/idl1-bridge/src/commands/catalog.rs", "export_sessions_fit_via"),
-        // (f) crash markers, outside `<data>` (app data dir `crash/`,
-        // evaluation memory spec Phase 1, 2026-10-27). `begin_run`: removes
-        // its own `running-<pid>.json.tmp` after a failed rename, and stale
-        // `running-<pid>.json` markers once reported or recognised as an
-        // update. `mark_clean_exit`: this process's own marker on a clean
-        // exit. Never touches a crash report or anything in the library.
+        // (f) crash markers, outside `<data>` (app data dir `crash/`).
+        // `begin_run`: removes its own `running-<pid>.json.tmp` after a failed
+        // rename, and stale `running-<pid>.json` markers once reported or
+        // recognised as an update. `mark_clean_exit`: this process's own
+        // marker on a clean exit. Never touches a crash report or anything in
+        // the library.
         ("crates/idl1-bridge/src/crash.rs", "begin_run"),
         ("crates/idl1-bridge/src/crash.rs", "mark_clean_exit"),
-        // `sweep_orphan_breadcrumbs` (memory phase 3, 2026-10-28): only
-        // `alloc-<pid>.log` allocation breadcrumbs in the same `crash/` dir,
-        // only for a pid that is not this process, is not alive, and has no
-        // run marker left to report it. Never a crash report, never `<data>`.
+        // `sweep_orphan_breadcrumbs`: only `alloc-<pid>.log` allocation
+        // breadcrumbs in the same `crash/` dir, only for a pid that is not
+        // this process, is not alive, and has no run marker left to report it.
+        // Never a crash report, never `<data>`.
         ("crates/idl1-bridge/src/crash.rs", "sweep_orphan_breadcrumbs"),
     ];
 
@@ -212,8 +210,8 @@ mod tests {
         line.contains("remove_dir_all") || line.contains("remove_dir(") || line.contains("remove_file(")
     }
 
-    /// `true` when the line decodes a whole session at once — every channel
-    /// of a `data.parquet`, f64, in one allocation (ruling R211.1).
+    /// `true` when the line decodes a whole session at once — every channel of
+    /// a `data.parquet`, f64, in one allocation.
     ///
     /// [`idl_rs::store::parquet::read_session_parquet`] is the decode
     /// itself; `load_session` was `idl1-bridge`'s wrapper around it and is
@@ -394,9 +392,8 @@ mod tests {
         );
     }
 
-    /// The only non-test places a whole session may be decoded at once
-    /// (ruling R211.1), as `(path relative to the idl-rs workspace root,
-    /// enclosing function)`.
+    /// The only non-test places a whole session may be decoded at once, as
+    /// `(path relative to the idl-rs workspace root, enclosing function)`.
     ///
     /// R211.1 names three purposes, and only three: **import verification**,
     /// **export**, and **rebuild** — the jobs that genuinely need every

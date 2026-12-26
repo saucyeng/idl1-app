@@ -67,10 +67,10 @@ pub(crate) fn finite_bounds(values: &[f64]) -> (f64, f64) {
 /// `n - 1` is `t = 1.0`. Each stop is opaque RGBA8 (`a = 255`) — the ramp's
 /// transparent non-finite case (`turbo_rgba8(NaN)`) is never a stop.
 ///
-/// This is the one place a *legend* may learn what the ramp looks like
-/// (C3 §3.6 `RasterMeta.ramp_stops`, ruling R177): the app builds its colour
-/// bar from stops it was given and never reimplements Turbo in TypeScript,
-/// so the bar cannot drift from the pixels it describes.
+/// This is the one place a *legend* may learn what the ramp looks like (C3
+/// §3.6 `RasterMeta.ramp_stops`): the app builds its colour bar from stops it
+/// was given and never reimplements Turbo in TypeScript, so the bar cannot
+/// drift from the pixels it describes.
 ///
 /// `n < 2` (0 or 1) cannot express "evenly spaced including both endpoints",
 /// so it returns exactly the two endpoint stops — a two-stop ramp is still a
@@ -83,16 +83,16 @@ pub fn turbo_stops(n: usize) -> Vec<[u8; 4]> {
     (0..n).map(|i| turbo_rgba8(i as f64 / (n - 1) as f64)).collect()
 }
 
-// TODO(idl0): linear min-max only — log/percentile scaling for heavily-skewed
-// density counts (G11.8) is a deferred L6 display decision, not implemented here.
+// TODO: linear min-max only — log/percentile scaling for heavily-skewed density
+// counts (G11.8) is a deferred L6 display decision, not implemented here.
 /// Linearly normalises `values` to Turbo RGBA8 colours against
 /// caller-supplied `(lo, hi)` bounds (usually [`finite_bounds`] of the
 /// source data).
 ///
 /// For a raster builder that rebins a larger source grid onto fewer output
-/// pixels (`raster.rs`'s spectrogram path, ledger R38), the bounds must come
-/// from the **full, un-rebinned** source data — nearest-cell rebinning is a
-/// subset selection, not an average, so scanning only the rebinned pixels can
+/// pixels (`raster.rs`'s spectrogram path), the bounds must come from the
+/// **full, un-rebinned** source data — nearest-cell rebinning is a subset
+/// selection, not an average, so scanning only the rebinned pixels can
 /// silently drop the true extreme value and produce a colour scale that
 /// disagrees with `*_raster_meta`'s reported `vmin`/`vmax`. This function is
 /// the shared mapping step both the meta function and the byte builder can

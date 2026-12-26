@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn preferred_addr_link_local_ipv6_listed_first_the_lan_ipv4_wins() {
-        // Arrange -- the order Windows saw an Ubuntu peer in (2026-10-27).
+        // Arrange -- the order Windows saw an Ubuntu peer in.
         let addrs: Vec<SocketAddr> =
             vec!["[fe80::3041:a8ff:fe74:b1ad%4]:40431".parse().unwrap(), "192.168.68.70:40431".parse().unwrap()];
 

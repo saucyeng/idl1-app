@@ -1,5 +1,4 @@
-//! Shared, single-flight workbook evaluations (evaluation-memory spec §4.2.A,
-//! Phase 1).
+//! Shared, single-flight workbook evaluations (Phase 1).
 //!
 //! Before this, every `fetch_host_channel_v2` re-parsed the workbook and re-ran
 //! `eval_cells` over every definition to return one of them, so a notebook with

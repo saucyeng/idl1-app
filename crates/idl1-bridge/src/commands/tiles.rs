@@ -1,5 +1,5 @@
 //! Chart tile command (C3 §3.5): `fetch_tile` over L3's
-//! `crate::tile::build_tile_bytes` v2 encoder (ledger R25, R43).
+//! `crate::tile::build_tile_bytes` v2 encoder.
 //!
 //! Same idiom as `commands/rasters.rs`: the `#[tauri::command]` is a
 //! one-line wrapper over a `_via`-suffixed plain function taking
@@ -17,7 +17,7 @@ use crate::session_cache::SessionCache;
 use crate::session_source::session_dir;
 use crate::state::DataDir;
 
-/// Largest `column_count` a caller may request (C3 §3.5, ruling R43).
+/// Largest `column_count` a caller may request (C3 §3.5).
 const MAX_COLUMN_COUNT: u32 = 4096;
 
 /// Transport-agnostic core of `fetch_tile`. Every validation happens
@@ -54,17 +54,17 @@ pub fn fetch_tile_via(
         ));
     }
 
-    // One channel's column, not the whole `data.parquet` (ruling R203.1),
-    // and decoded at most once while the cache holds it (R203.2) — this is
-    // the pan/zoom path, called dozens of times a minute.
+    // One channel's column, not the whole `data.parquet`, and decoded at most
+    // once while the cache holds it — this is the pan/zoom path, called dozens
+    // of times a minute.
     let ch = cache.channel(&session_dir(data_dir, session_id), session_id, channel)?;
 
     let samples = ch.materialize();
     Ok(build_tile_bytes(&samples, &ch.t_us, tier, tile_index, column_count))
 }
 
-/// Fetches and encodes one chart tile (C3 §3.5, v2 layout). `column_count`
-/// is the caller's own chart width in pixel columns (ruling R43).
+/// Fetches and encodes one chart tile (C3 §3.5, v2 layout). `column_count` is
+/// the caller's own chart width in pixel columns.
 #[tauri::command(async)]
 pub fn fetch_tile(
     session_id: String,

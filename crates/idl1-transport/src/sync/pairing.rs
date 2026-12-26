@@ -1,15 +1,15 @@
-//! Pairing: the 6-digit code, its lifetime, and the per-peer token store
-//! (C3 §3.9, PLAN §3, §8 Q2/Q3/Q7).
+//! Pairing: the 6-digit code, its lifetime, and the per-peer token store (C3
+//! §3.9, §8 Q2/Q3/Q7).
 //!
-//! The peer file lives outside `<data>` (PLAN §8 Q7), so this module takes
-//! its path as a parameter rather than resolving one itself — this crate
-//! never depends on Tauri for a path (CLAUDE.md §2). Its own atomic write
-//! (tmp sibling -> fsync -> rename) is a simpler recipe than `idl-rs`'s
-//! `store::atomic::write_atomic`: that primitive's optimistic-concurrency
-//! check is built for content-addressed files under `<data>` and requires
-//! the caller to track the target's last-read hash across calls, which does
-//! not fit a small local peer list with no such caller-tracked state. This
-//! avoids taking a dependency on `idl-rs` for a mismatched fit.
+//! The peer file lives outside `<data>`, so this module takes its path as a
+//! parameter rather than resolving one itself — this crate never depends on
+//! Tauri for a path. Its own atomic write (tmp sibling -> fsync -> rename) is
+//! a simpler recipe than `idl-rs`'s `store::atomic::write_atomic`: that
+//! primitive's optimistic-concurrency check is built for content-addressed
+//! files under `<data>` and requires the caller to track the target's
+//! last-read hash across calls, which does not fit a small local peer list
+//! with no such caller-tracked state. This avoids taking a dependency on
+//! `idl-rs` for a mismatched fit.
 
 use std::io::Write;
 use std::path::Path;
@@ -20,12 +20,10 @@ use crate::error::{TransportError, TransportErrorKind};
 
 use super::wire::{PairRequest, PairingOffer, Peer, PROTOCOL_VERSION};
 
-/// How long a minted pairing code stays redeemable, milliseconds
-/// (PLAN §8 Q3).
+/// How long a minted pairing code stays redeemable, milliseconds.
 pub const PAIRING_TTL_MS: i64 = 120_000;
 
-/// Failed redemption attempts against one offer before it is burnt
-/// (PLAN §8 Q3).
+/// Failed redemption attempts against one offer before it is burnt.
 pub const MAX_ATTEMPTS: u32 = 5;
 
 /// The live pairing state of one app instance. Holds at most one open offer
@@ -147,21 +145,20 @@ pub fn load_peers(peers_path: &Path) -> Result<Vec<Peer>, TransportError> {
     })
 }
 
-/// Writes `peers` to `peers_path` atomically (PLAN §8 Q7). `peers_path` is
-/// passed in by the caller (never resolved from a Tauri app handle here)
-/// and lives outside `<data>` so its contents never sync. Thin wrapper over
+/// Writes `peers` to `peers_path` atomically. `peers_path` is passed in by the
+/// caller (never resolved from a Tauri app handle here) and lives outside
+/// `<data>` so its contents never sync. Thin wrapper over
 /// [`write_json_atomic`], the primitive `sync::identity::save`/`set_name`
-/// reuse for `identity.json` (ruling R105: "the same helper the peer file
-/// uses").
+/// reuse for `identity.json` ("the same helper the peer file uses").
 pub fn save_peers(peers_path: &Path, peers: &[Peer]) -> Result<(), TransportError> {
     write_json_atomic(peers_path, &peers)
 }
 
 /// Atomically writes `value` as pretty JSON to `path`: a `tmp` sibling is
-/// written and fsynced, then renamed into place, and the parent directory
-/// is created first if missing. Shared by every small local JSON file this
-/// crate persists outside `<data>` (PLAN §8 Q7) — currently `peers.json`
-/// ([`save_peers`]) and `identity.json` (`sync::identity`, ruling R105).
+/// written and fsynced, then renamed into place, and the parent directory is
+/// created first if missing. Shared by every small local JSON file this crate
+/// persists outside `<data>` — currently `peers.json` ([`save_peers`]) and
+/// `identity.json` (`sync::identity`).
 pub(crate) fn write_json_atomic<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), TransportError> {
     let bytes = serde_json::to_vec_pretty(value)
         .map_err(|e| TransportError::new(TransportErrorKind::Sync, format!("encoding {}: {e}", path.display())))?;

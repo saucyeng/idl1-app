@@ -1,9 +1,9 @@
 //! `wire-golden --out <dir>` — regenerates the cross-language wire golden
-//! fixtures (ruling R236): one `<format>-v<n>.bin` / `.json` pair per binary
-//! IPC format, built by [`idl1_bridge::wire_golden::build_wire_fixtures`].
-//! CI runs it and then `git diff --exit-code` over the output directory, so
-//! the output has to be byte-stable: the JSON is pretty-printed with `\n`
-//! line endings only and a trailing newline.
+//! fixtures: one `<format>-v<n>.bin` / `.json` pair per binary IPC format,
+//! built by [`idl1_bridge::wire_golden::build_wire_fixtures`]. CI runs it and
+//! then `git diff --exit-code` over the output directory, so the output has to
+//! be byte-stable: the JSON is pretty-printed with `\n` line endings only and
+//! a trailing newline.
 
 use std::fmt;
 use std::path::{Path, PathBuf};

@@ -1,7 +1,7 @@
-//! Cross-language wire golden fixtures (ruling R236): one small deterministic
-//! fixture per binary format a Tauri command emits over IPC (`IDLH`, `IDLT`,
-//! `IDLS`, `IDLG`, `IDLR`, `IDLM`), each paired with the JSON a TypeScript decoder
-//! test deep-equals against.
+//! Cross-language wire golden fixtures: one small deterministic fixture per binary
+//! format a Tauri command emits over IPC (`IDLH`, `IDLT`, `IDLS`, `IDLG`, `IDLR`,
+//! `IDLM`), each paired with the JSON a TypeScript decoder test deep-equals
+//! against.
 //!
 //! Every fixture is built from fixed, hand-written inputs — no RNG, no
 //! timestamps — through the real wire encoders (`host_channel_wire::
@@ -36,8 +36,8 @@ pub struct WireFixture {
     pub json: Value,
 }
 
-/// Builds every wire golden fixture (ruling R236). Same output on every run
-/// and every platform: every input is a fixed literal, every encoder writes
+/// Builds every wire golden fixture. Same output on every run and every
+/// platform: every input is a fixed literal, every encoder writes
 /// little-endian regardless of host, and nothing here reads the clock.
 pub fn build_wire_fixtures() -> Vec<WireFixture> {
     vec![idlh_time(), idlh_lap(), idlt_v2(), idls_v1(), idlg_v1(), idlr_v1(), idlm_v1()]

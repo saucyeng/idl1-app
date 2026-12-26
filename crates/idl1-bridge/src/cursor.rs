@@ -1,7 +1,7 @@
-//! Cursor readout (C3 §3.7, ledger R31): the value of a set of channels at
-//! one instant, for the hover/scrub crosshair. JSON, not a heavy-array
-//! binary path (design §3's listing is superseded by the signed C3 §3.7 —
-//! one line stating this so it is not re-opened at review, G12.6).
+//! Cursor readout (C3 §3.7): the value of a set of channels at one instant,
+//! for the hover/scrub crosshair. JSON, not a heavy-array binary path (design
+//! §3's listing is superseded by the signed C3 §3.7 — one line stating this so
+//! it is not re-opened at review, G12.6).
 
 use idl_rs::session::handle::nearest_at_t_us;
 
@@ -15,14 +15,14 @@ use idl_rs::session::handle::nearest_at_t_us;
 /// channel and returns no error of its own.
 ///
 /// Per channel: `None` when the channel has no samples or no time axis
-/// (`t_us.len().min(samples.len()) == 0` — an axis-less result, e.g. a
-/// scalar definition, has `t_us` empty and `samples` non-empty, L3-R12) or
-/// when `t_us` falls outside the channel's own recorded span, i.e.
-/// `t_us < first || t_us > last` (R31 — a channel that ends early must read
-/// `null` past its last sample, not freeze at that value). Inside the span,
-/// the nearest recorded sample is returned exactly, ties resolving to the
-/// earlier sample (delegated to [`nearest_at_t_us`] — one nearest-sample
-/// rule in the crate, not re-derived here).
+/// (`t_us.len().min(samples.len()) == 0` — an axis-less result, e.g. a scalar
+/// definition, has `t_us` empty and `samples` non-empty) or when `t_us` falls
+/// outside the channel's own recorded span, i.e. `t_us < first || t_us > last`
+/// (R31 — a channel that ends early must read `null` past its last sample, not
+/// freeze at that value). Inside the span, the nearest recorded sample is
+/// returned exactly, ties resolving to the earlier sample (delegated to
+/// [`nearest_at_t_us`] — one nearest-sample rule in the crate, not re-derived
+/// here).
 pub fn cursor_readout(
     channels: &[(&str, &[i64], &[f64])],
     t_us: i64,
@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn cursor_readout_t_us_before_first_sample_is_none() {
-        // Arrange — R31: outside the recorded span is null, not clamped.
+        // Arrange — outside the recorded span is null, not clamped.
         let t_us = [1_000_000_i64, 2_000_000];
         let samples = [1.0, 2.0];
         let channels = [("ch", &t_us[..], &samples[..])];
@@ -91,8 +91,8 @@ mod tests {
 
     #[test]
     fn cursor_readout_t_us_after_last_sample_is_none() {
-        // Arrange — R31: a channel that ends early reads null past its end,
-        // not a frozen last value.
+        // Arrange — a channel that ends early reads null past its end, not a
+        // frozen last value.
         let t_us = [0_i64, 1_000_000];
         let samples = [1.0, 2.0];
         let channels = [("ch", &t_us[..], &samples[..])];
@@ -139,9 +139,9 @@ mod tests {
 
     #[test]
     fn cursor_readout_axis_less_channel_is_none() {
-        // Arrange — L3-R12: a scalar/rate-0 result has an empty t_us with
-        // non-empty values; emptiness is decided by min(t_us.len(),
-        // v.len()) == 0, never by is_nan() (G12.3).
+        // Arrange — a scalar/rate-0 result has an empty t_us with non-empty
+        // values; emptiness is decided by min(t_us.len(), v.len()) == 0, never
+        // by is_nan() (G12.3).
         let t_us: [i64; 0] = [];
         let samples = [1.0, 2.0, 3.0];
         let channels = [("ch", &t_us[..], &samples[..])];

@@ -176,9 +176,9 @@ mod tests {
         // Act — our own write first, via the production temp-file + rename
         // pattern with the hash pre-registered before the rename. A negative
         // "no callback within N ms" assertion can never be deterministic
-        // (CLAUDE.md §4 spirit, brief R rulings), so instead: if suppression
-        // failed, the self-write's callback would be the FIRST one received
-        // below, ahead of the external edit's.
+        // (brief R rulings), so instead: if suppression failed, the
+        // self-write's callback would be the FIRST one received below, ahead
+        // of the external edit's.
         write_self(root.path(), &target, self_content, &hashes, None);
         std::fs::write(&target, external_content).unwrap();
 
