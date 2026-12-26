@@ -60,7 +60,7 @@ export default function CursorReadout({ state }: CursorReadoutProps) {
           key={row.channel}
           className="chart-cell-cursor-readout-row rounded-[var(--radius-structural)] border border-rule bg-surface-2 px-2 py-0.5 font-mono text-label-2 tabular-nums text-fg"
         >
-          {`${row.label}: ${row.value === null ? "no data" : row.value}`}
+          {`${row.channel}: ${row.value === null ? "no data" : row.value}`}
         </span>
       ))}
     </div>

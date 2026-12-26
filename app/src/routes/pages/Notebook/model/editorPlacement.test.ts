@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { resolveLayout } from "../../../../shell/layout";
-import { editorPlacement, outputIsReadOnly } from "./editorPlacement";
+import { editorPlacement } from "./editorPlacement";
 
 describe("editorPlacement", () => {
   it("editorPlacement — 400 px — sheet", () => {
@@ -24,16 +24,5 @@ describe("editorPlacement", () => {
     expect(at1200).toBe(resolveLayout(1200) === "wide" ? "panes" : resolveLayout(1200) === "medium" ? "inline" : "sheet");
     expect(at600).toBe("inline");
     expect(at1200).toBe("panes");
-  });
-});
-
-describe("outputIsReadOnly", () => {
-  it("outputIsReadOnly — sheet — true", () => {
-    expect(outputIsReadOnly("sheet")).toBe(true);
-  });
-
-  it("outputIsReadOnly — panes and inline — false", () => {
-    expect(outputIsReadOnly("panes")).toBe(false);
-    expect(outputIsReadOnly("inline")).toBe(false);
   });
 });

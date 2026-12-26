@@ -89,6 +89,31 @@ export function DocumentBanners({ notebook: { workbooks, document, selection, se
   );
 }
 
+/** What the workbook list is doing: the first look, a rebuild, or a failure. */
+export function WorkbookNotices({ notebook: { workbooks } }: { notebook: Notebook }) {
+  const { entry, error, lastRebuild, rescanning } = workbooks;
+  const looking = entry === null;
+  const empty = entry !== null && entry.kind === "empty";
+  if (!looking && !empty && error === null && lastRebuild === null) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-[var(--space-4)] border-b border-rule bg-surface-2 px-2 py-1 font-mono text-[length:var(--nb-text-label)] text-fg-dim">
+      {looking && <span>{rescanning ? "Rebuilding the catalog…" : "Looking for workbooks…"}</span>}
+      {empty && <span>No workbooks yet. Name one and select Create.</span>}
+      {lastRebuild !== null && (
+        <span>
+          Rescan found {lastRebuild.workbooks_indexed} workbook(s) in {lastRebuild.duration_ms} ms. The whole catalog was rebuilt, not only workbooks.
+        </span>
+      )}
+      {error !== null && (
+        <span role="alert" className="text-accent">
+          {error.message}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** The running engine's version; null until it answers. */
 function useEngineVersion(): string | null {
   const [version, setVersion] = useState<string | null>(null);

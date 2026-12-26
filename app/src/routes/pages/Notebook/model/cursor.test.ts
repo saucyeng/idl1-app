@@ -33,56 +33,18 @@ describe("cursorRequestFor", () => {
 });
 
 describe("formatReadout", () => {
-  it("formatReadout — a channel whose value is null — renders as \"no data\", not as 0 (R31)", () => {
+  it("formatReadout — a channel past its recorded end — stays null, never 0", () => {
     // Arrange
-    // R31: null here means "past this channel's recorded span" (or no
-    // samples/no time axis) — the assertion below checks that the row's
-    // `value` field is exactly `null`, not a rendered string; turning that
-    // `null` into the text "no data" is CursorReadout.tsx's job, untested here.
-    const readout: CursorReadout = { t_us: 2_000_000, values: { "front-fork": null } };
-    const labels = { "front-fork": "Front fork" };
+    const readout: CursorReadout = { t_us: 2_000_000, values: { "front-fork": null, "rear-shock": 42.5 } };
 
     // Act
-    const rows = formatReadout(readout, labels);
+    const rows = formatReadout(readout);
 
     // Assert
-    expect(rows).toEqual([{ channel: "front-fork", label: "Front fork", value: null }]);
-  });
-
-  it("formatReadout — a channel with a value — renders the number with its channel label", () => {
-    // Arrange
-    const readout: CursorReadout = { t_us: 2_000_000, values: { "front-fork": 42.5 } };
-    const labels = { "front-fork": "Front fork" };
-
-    // Act
-    const rows = formatReadout(readout, labels);
-
-    // Assert
-    expect(rows).toEqual([{ channel: "front-fork", label: "Front fork", value: 42.5 }]);
-  });
-
-  it("formatReadout — a channel absent from the readout entirely — is omitted rather than rendered blank", () => {
-    // Arrange
-    const readout: CursorReadout = { t_us: 2_000_000, values: { "front-fork": 1 } };
-    const labels = { "front-fork": "Front fork", "rear-shock": "Rear shock" };
-
-    // Act
-    const rows = formatReadout(readout, labels);
-
-    // Assert
-    expect(rows).toEqual([{ channel: "front-fork", label: "Front fork", value: 1 }]);
-  });
-
-  it("formatReadout — channel with no label — falls back to the channel id", () => {
-    // Arrange
-    const readout: CursorReadout = { t_us: 2_000_000, values: { "front-fork": 1 } };
-    const labels = {};
-
-    // Act
-    const rows = formatReadout(readout, labels);
-
-    // Assert
-    expect(rows).toEqual([{ channel: "front-fork", label: "front-fork", value: 1 }]);
+    expect(rows).toEqual([
+      { channel: "front-fork", value: null },
+      { channel: "rear-shock", value: 42.5 },
+    ]);
   });
 });
 

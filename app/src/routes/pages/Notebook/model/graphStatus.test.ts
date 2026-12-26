@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionDetail } from "../../../../ipc/catalog";
 import type { CellDefResult, CellOutput, Window as SelectedWindow } from "../../../../ipc/workbook";
-import { bannerWindows, computeNodeStatuses, type GraphStatusInputs } from "./graphStatus";
+import { computeNodeStatuses, type GraphStatusInputs } from "./graphStatus";
 import type { GraphEdge, GraphModel, GraphNode } from "./graphModel";
 import { wireWindowKey, type WindowEvalState } from "./workbookState";
 
@@ -198,22 +198,6 @@ describe("computeNodeStatuses", () => {
 
     // Assert — the failed window contributes no per-window entry at all, so the node reads as a clean ok, not a mixed split
     expect(statuses.get("def:x")).toEqual({ status: "ok", split: null });
-  });
-
-  it("bannerWindows — names the selected windows whose whole evaluation call failed", () => {
-    // Arrange
-    const w1 = window("s1");
-    const w2 = window("s2");
-    const windows = new Map<string, WindowEvalState>([
-      [wireWindowKey(w1), okWindow([])],
-      [wireWindowKey(w2), { kind: "error", error: { kind: "InternalError", message: "eval crashed" }, generation: 0 }],
-    ]);
-
-    // Act
-    const banner = bannerWindows({ selectedWindows: [w1, w2], windows });
-
-    // Assert
-    expect(banner).toEqual([w2]);
   });
 });
 

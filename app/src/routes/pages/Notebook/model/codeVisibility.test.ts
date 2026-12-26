@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isCodeVisible, toggleCode } from "./codeVisibility";
+import { toggleCode } from "./codeVisibility";
 
 describe("toggleCode", () => {
   it("toggleCode — an unrevealed cell — revealed, and the input set is unchanged", () => {
@@ -27,19 +27,5 @@ describe("toggleCode", () => {
 
     expect(next.has("cell-a")).toBe(false);
     expect(next.has("cell-b")).toBe(true);
-  });
-});
-
-describe("isCodeVisible", () => {
-  it("isCodeVisible — an unknown id — false", () => {
-    const visible = isCodeVisible(new Set(["cell-a"]), "cell-z");
-
-    expect(visible).toBe(false);
-  });
-
-  it("isCodeVisible — a revealed id — true", () => {
-    const visible = isCodeVisible(new Set(["cell-a"]), "cell-a");
-
-    expect(visible).toBe(true);
   });
 });

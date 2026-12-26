@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SessionVideo } from "../../../../ipc/video";
 import type { ScannedCell } from "../model/cells";
 import type { VideoAtTime } from "../model/videoSpan";
-import { clockSourceFor, cursorSessionUs, masterVideoCellId, mediaTimeToSessionUs, seekFor, sessionUsToS } from "./videoClock";
+import { clockSourceFor, masterVideoCellId, mediaTimeToSessionUs, seekFor, sessionUsToS } from "./videoClock";
 
 function cell(kind: ScannedCell["kind"], id: string | null): ScannedCell {
   return { id, idRaw: id, kind, infoLine: kind, bodyRange: [0, 0], proseBeforeRange: null, proseAfterRange: null };
@@ -124,17 +124,6 @@ describe("time conversions", () => {
 
     // Assert
     expect(results).toEqual([15.5, 0.25]);
-  });
-
-  it("cursorSessionUs — a window-elapsed offset in a lap starting at 120 s — session µs; null without cursor or window", () => {
-    // Arrange
-    const lap = { startUs: 120_000_000, endUs: 180_000_000 };
-
-    // Act
-    const results = [cursorSessionUs(5_000_000, lap), cursorSessionUs(null, lap), cursorSessionUs(5_000_000, null), cursorSessionUs(70_000_000, lap)];
-
-    // Assert
-    expect(results).toEqual([125_000_000, null, null, null]);
   });
 });
 

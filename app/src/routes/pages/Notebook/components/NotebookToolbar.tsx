@@ -34,12 +34,8 @@ import { denseMode } from "../model/denseMode";
 import { notebookPrefs, updateNotebookPrefs } from "../model/notebookPrefs";
 import { X_MODE_OPTIONS } from "../model/xMode";
 import { NO_SELECTION_TEXT, windowChipGroups } from "../model/windowChip";
-import { RegisterSwitch } from "./WorkbookBar";
 import { RibbonBigButton, RibbonMenuItem, RibbonMenuSeparator, RibbonSmallButton, RibbonSplitButton, RibbonSubmenu } from "./RibbonButton";
 
-/** Each group's label in the "⋯" overflow menu — R212 item 4: the menu
- *  "lists them with their labels", so a collapsed group is named, never a
- *  bare cluster of icons in a popover. */
 const GROUP_LABELS: Record<ToolbarGroupId, string> = {
   panels: "Panels",
   file: "Workbook",
@@ -61,17 +57,8 @@ export interface NotebookToolbarProps {
   followingWindowLabel: string | null;
 }
 
-/** The measured inner width of `ref`'s element, via a `ResizeObserver` on
- *  the row itself (R212 item 4: "measure with a ResizeObserver on the row,
- *  not window width"). `0` until the first observation, and `0` forever in
- *  an environment with no `ResizeObserver` (jsdom) — `toolbarLayout`'s own
- *  doc comment defines that as the tightest layout, never a blank row.
- *
- * The `setWidth` is deferred to `requestAnimationFrame` (already this
- * file's neighbours' pattern in `ChartCell.tsx`/`JsCellFrame.tsx`) to keep
- * the re-render out of the observer's own callback stack, which was enough
- * to trip the browser's "ResizeObserver loop completed with undelivered
- * notifications" notice under rapid resizes. */
+/** The row's own width, CSS px; 0 until measured. Set in the next frame, or the observer reports
+ *  that it is being fed its own changes. */
 function useRowWidth(ref: React.RefObject<HTMLDivElement | null>): number {
   const [width, setWidth] = useState(0);
 
@@ -96,25 +83,8 @@ function useRowWidth(ref: React.RefObject<HTMLDivElement | null>): number {
   return width;
 }
 
-/**
- * The measured width of every ribbon group the row has rendered so far, by
- * id and label state (ruling R216 item 4).
- *
- * Returns the map and the callback ref each group's wrapper attaches. One
- * `ResizeObserver` watches every registered group rather than one instance
- * per group: the number of groups varies with `columnsToggleAvailable` and
- * with what has collapsed, so a hook per group would be a conditional hook.
- *
- * `setState` is deferred to `requestAnimationFrame` for the same reason
- * {@link useRowWidth} defers its own, and batched: one frame absorbs every
- * group that changed in it.
- *
- * Measurements only ever accumulate. A group that has collapsed into the
- * "⋯" menu is no longer rendered on the row, so it can no longer be
- * measured; keeping its last known width is what stops the row oscillating
- * between "it fits at its nominal width" and "it does not fit at its real
- * one".
- */
+/** Every group's width as last drawn, CSS px. A group that has moved to the "⋯" menu keeps its last
+ *  width, or the row would swing between fitting and not fitting. */
 function useGroupWidths(): {
   measured: ReadonlyMap<ToolbarGroupId, MeasuredGroupWidth>;
   groupRef: (id: ToolbarGroupId, labelled: boolean) => (node: HTMLDivElement | null) => void;
@@ -125,9 +95,7 @@ function useGroupWidths(): {
   const pending = useRef(new Map<ToolbarGroupId, { width: number; labelled: boolean }>());
   const frame = useRef(0);
   const observer = useRef<ResizeObserver | null>(null);
-  // Which label state each group was last rendered in. Recorded by the
-  // callback ref at render time and read in the `ResizeObserver` callback,
-  // where the box being measured is the box that render produced.
+  // Whether each group was last drawn with labels, for the observer to file its width under.
   const labelStates = useRef(new Map<ToolbarGroupId, boolean>());
 
   const groupRef = (id: ToolbarGroupId, labelled: boolean) => (node: HTMLDivElement | null) => {
@@ -136,11 +104,8 @@ function useGroupWidths(): {
     else nodes.current.set(id, node);
   };
 
-  // Reconcile after every render rather than on a dependency list: which
-  // groups are on the row is itself derived from these measurements, so
-  // there is no key that is known before the render it describes. The
-  // observer instance is kept — recreating it each pass would re-deliver
-  // every box and re-enter this effect forever.
+  // After every render, because which groups are on the row depends on these widths. The observer
+  // is kept: a new one would report every group again, without end.
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
 
@@ -160,8 +125,7 @@ function useGroupWidths(): {
             next.set(id, { ...before, [field]: width });
             changed = true;
           }
-          // Same map back when nothing moved: this is what terminates the
-          // measure → re-layout → measure cycle.
+          // The same map when nothing changed, which ends the measuring.
           return changed ? next : previous;
         });
       };
@@ -170,10 +134,7 @@ function useGroupWidths(): {
         for (const entry of entries) {
           const id = observed.current.get(entry.target);
           if (id === undefined) continue;
-          // The border box is what the row's flex packing consumes. A zero
-          // — a hidden row, or the frame before first layout — is dropped:
-          // a zero-width group would make every layout "fit" and bring the
-          // overlap straight back.
+          // Zero, for a hidden row, would make every layout seem to fit.
           const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
           if (width <= 0) continue;
           pending.current.set(id, { width, labelled: labelStates.current.get(id) === true });
@@ -208,58 +169,26 @@ function useGroupWidths(): {
   return { measured, groupRef };
 }
 
-/** A hairline between two groups — the row's only structural device, and
- *  the thing that makes "these controls belong together" readable without a
- *  label (UI-DIRECTION decision 23: depth is a hairline, never a shadow). */
 function GroupDivider() {
   return <span aria-hidden className="h-[var(--space-5)] w-px shrink-0 bg-rule" />;
 }
 
-/** What the ribbon knows about one command beyond the tier table: whether
- *  it can run now, whether it is currently on, and what to do about it. */
+/** What the row knows of a command beyond the table of commands. */
 interface CommandState {
   run: () => void;
   enabled: boolean;
-  /** `undefined` for an action with no on/off state. */
+  /** Undefined for a command that is not a switch. */
   checked?: boolean;
-  /** Overrides the table's label — "Saving…" while a save is in flight. */
+  /** Instead of the table's. */
   label?: string;
-  /** Why the command will not respond, when that is worth saying. */
+  /** Why it can't run. */
   title?: string;
 }
 
-/**
- * The Notebook's ribbon (ruling R225). Isaac, 2026-09-11: "the save,
- * export, new, create, rescan, mouse, time/distance buttons all overlap; a
- * CAD-style deal where they can be both big buttons and dropdowns that
- * extend to other big buttons, small buttons and nested dropdowns".
- *
- * What it is, and why each part is the way it is:
- *
- * - **One row, 40 px, `flex-nowrap` and `overflow-hidden`.** Not
- *   `overflow-x-auto`: a toolbar that scrolls hides its own controls with
- *   no sign that they exist, which is the behaviour R212 deleted.
- * - **Three tiers, one table.** `shell/commandTiers.ts` says which commands
- *   are big buttons (core), which live behind a chevron (occasional) and
- *   which are nested one level further in (rare). A first run sees the core
- *   tier and nothing else; the Settings switch promotes the occasional tier
- *   to small buttons for a reader who wants everything on screen.
- * - **The overlap is fixed at its root.** Every group container is
- *   `flex-nowrap` and every control inside it is `shrink-0`, so no button's
- *   box can compress below its own text and paint over its neighbour.
- *   `shell/toolbarLayout.ts`'s `packedSpans` models that and its test is
- *   the guard, at both levels: between groups (R216 item 4) and between
- *   sibling buttons (R225 item 3).
- * - **Groups still collapse whole, right to left, into one "⋯" menu**,
- *   decided by `shell/toolbarLayout.ts` from the row's own measured width.
- *   Labels drop before any group does.
- * - **The window chip and the transport never collapse**, and the transport
- *   carries `mx-auto` so it centres in whatever space the groups around it
- *   leave.
- *
- * Layer order (ruling R221.1): this row states no z-index of its own. It is
- * portaled into the shell's toolbar band, which carries `shell-chrome`.
- */
+/** The notebook's ribbon: one row that never wraps, scrolls or overlaps. `shell/commandTiers.ts`
+ *  says which commands are buttons and which are behind them. Groups that don't fit lose their
+ *  labels, then move whole into a "⋯" menu, last first; the window chip and the playback controls
+ *  always stay. */
 export default function NotebookToolbar({ notebook, report, register, onRegisterChange, hasPanels, followingWindowLabel }: NotebookToolbarProps) {
   const rowRef = useRef<HTMLDivElement | null>(null);
   const width = useRowWidth(rowRef);
@@ -275,12 +204,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
   const dirty = dirtyCellIds.size > 0 || frontMatterDirty;
   const commandGlyph = usesCommandGlyph(typeof navigator === "undefined" ? "" : navigator.userAgent);
 
-  // The groups that exist at all for this row, at their real widths.
-  // `panels` is absent at paper/narrow widths (decision 29), and reserving
-  // its nominal width for a group that never renders is the same class of
-  // error R216 item 4 fixed, just in the safe direction. `file` and
-  // `library` are absent there too: the phone's Workbook and Data menus
-  // hold their commands (`shell/menuModel.ts`'s `PHONE_SCREENS`).
+  // A phone has only some groups, and room is kept only for those that exist.
   const specs = useMemo(() => {
     const present = NOTEBOOK_TOOLBAR_GROUPS.filter((spec) => hasPanels || !["panels", "file", "library"].includes(spec.id));
     return withMeasuredGroupWidths(measured, present);
@@ -336,9 +260,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     },
   };
 
-  /** One command's live state: the local map first, then the registry
-   *  (R220 item 1 — an id nothing has registered is disabled, never
-   *  hidden). */
+  /** A command nothing has registered is disabled, not hidden. */
   function stateOf(entry: TieredCommand): CommandState {
     const own = local[entry.id];
     if (own !== undefined) return own;
@@ -351,7 +273,6 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     };
   }
 
-  /** One command as a dropdown entry, at whatever depth it sits. */
   function menuItem(entry: TieredCommand): ReactNode {
     const state = stateOf(entry);
     return (
@@ -368,9 +289,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     );
   }
 
-  /** The pointer-mode presets, which come from `interaction/inputMap.ts` at
-   *  runtime and so cannot be rows in a static table (R137: "a few presets
-   *  for me to try at runtime"). */
+  /** The gesture presets, which the table of commands can't list. */
   function pointerModeSubmenu(entry: TieredCommand): ReactNode {
     return (
       <RibbonSubmenu key={entry.id} label={entry.label} icon={entry.icon}>
@@ -388,8 +307,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     );
   }
 
-  /** Everything behind one core command's chevron: its occasional block,
-   *  then its rare block nested one level further in (R225 item 2). */
+  /** What is behind a command's chevron. */
   function dropdownFor(parent: CommandId): ReactNode {
     const occasional = childrenOf(parent, "occasional");
     const rare = childrenOf(parent, "rare");
@@ -408,8 +326,6 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     );
   }
 
-  /** One core command as its big button — split when anything hangs behind
-   *  it, plain when nothing does. */
   function coreButton(entry: TieredCommand): ReactNode {
     const state = stateOf(entry);
     const label = state.label ?? entry.label;
@@ -447,10 +363,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     );
   }
 
-  /** The occasional commands of `group` promoted onto the row as small
-   *  buttons (R225 item 4). Only plain actions are promoted: a choice
-   *  between two axes and a list of pointer presets are not buttons, and
-   *  stay where they read correctly, inside the View dropdown. */
+  /** The commands of `group` that a setting puts on the row as small buttons. */
   function promoted(group: RibbonGroupId): ReactNode {
     if (!occasionalShown) return null;
     const entries = coreCommands(group).flatMap((core) =>
@@ -470,9 +383,6 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     });
   }
 
-  /** The open workbook's name. Not a command, so not in the tier table: it
-   *  is the answer to "which document am I in", which the file group would
-   *  otherwise not state anywhere. */
   function workbookChip(): ReactNode {
     const { entry } = workbooks;
     if (entry === null || entry.kind === "empty") return null;
@@ -490,9 +400,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
     );
   }
 
-  /** One group's contents. The same element renders inline on the row and,
-   *  when the group has collapsed, inside the "⋯" menu — so a control
-   *  never gains or loses behaviour by moving between the two. */
+  /** The same on the row and in the "⋯" menu. */
   function group(id: ToolbarGroupId, labelled: boolean): ReactNode {
     switch (id) {
       case "panels":
@@ -524,14 +432,8 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
           <div className="flex flex-nowrap items-center gap-[var(--nb-gap)]">
             {coreCommands("view").map((entry) => coreButton(entry))}
             <RegisterSwitch register={register} onRegisterChange={onRegisterChange} labelled={labelled} />
-            {/* R225 item 5: Paper/Studio and R213's preset picker stay here
-                untouched until R227 replaces presets. Single-select, and a
-                `"custom"` state selects nothing — `ToggleGroup`'s
-                `type="single"` reports `""` when the pressed item is
-                pressed again, which `isLayoutPresetId` drops, so a preset
-                can be re-applied but never un-applied into a state with no
-                name. */}
-            {/* Presets arrange columns, and paper widths have none. */}
+            {/* Pressing the active layout again reports "", which is ignored. */}
+            {/* A phone has no columns to arrange. */}
             {hasPanels && (
               <ToggleGroup
                 type="single"
@@ -557,7 +459,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
       case "window":
         return (
           <div className="flex min-w-0 flex-nowrap items-center gap-[var(--nb-gap)] font-mono text-[length:var(--nb-text-label)]" aria-label="Selected windows">
-            {/* the file group carries the name, and a phone has no file group */}
+            {/* A phone has no file group to carry the name. */}
             {!hasPanels && workbookChip()}
             {chipGroups.length === 0 ? (
               <span className="truncate text-fg-faint">{NO_SELECTION_TEXT}</span>
@@ -568,10 +470,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
                   className="flex min-w-0 shrink-0 items-center gap-[var(--nb-pad)] rounded-[var(--radius-structural)] border border-rule bg-control px-[var(--nb-pad)] py-px"
                   title={`${chip.sessionText} — ${chip.spans.map((s) => s.text).join(", ")}`}
                 >
-                  {/* Bounded, because the group no longer shrinks (R216
-                      item 4): a long session name would otherwise set the
-                      group's measured width and push everything else into
-                      the overflow menu. */}
+                  {/* Bounded, or a long name would push every other group into the menu. */}
                   <span className="max-w-[14ch] truncate text-fg">{chip.sessionText}</span>
                   {chip.spans.map((span) => (
                     <span key={span.key} className="flex shrink-0 items-center gap-px text-fg-dim">
@@ -613,15 +512,8 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
       aria-label="Notebook"
     >
       {inline.map((id, index) => (
-        /* `shrink-0`, not `shrink` (ruling R216 item 4). A shrinking group
-           box compresses below its contents' natural width and the contents
-           paint over the next group — the reported overlap. Fitting the row
-           is `toolbarLayout`'s job now that it is fed real measurements, so
-           the boxes keep their size and the row's own `overflow-hidden`
-           clips rather than overlaps if a measurement is ever stale.
-           The divider is a sibling of the measured box, not inside it, so a
-           group's recorded width is the group's and not the group's plus a
-           hairline it only carries when it is not first on the row. */
+        /* `shrink-0`: a group that shrank would draw over the next one. The divider is outside the
+           measured box. */
         <div key={id} className={`flex shrink-0 flex-nowrap items-center gap-[var(--nb-gap)] ${id === "transport" ? "mx-auto" : ""}`}>
           {index > 0 && <GroupDivider />}
           <div ref={groupRef(id, labelled)} className="flex min-w-0 shrink-0 flex-nowrap items-center gap-[var(--nb-gap)]">
@@ -642,9 +534,7 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
               </Button>
             )}
           </PopoverTrigger>
-          {/* The menu lists each collapsed group under its own label
-              (R212), so a control is found by the name of the group it
-              belongs to rather than by hunting a flat list. */}
+          {}
           <PopoverContent align="end" className="idl-dense flex w-auto flex-col gap-[var(--space-3)] p-[var(--space-3)]">
             {layout.overflow.map((id) => {
               const contents = group(id, true);
@@ -660,5 +550,25 @@ export default function NotebookToolbar({ notebook, report, register, onRegister
         </Popover>
       )}
     </div>
+  );
+}
+
+/** Paper or studio. */
+function RegisterSwitch({ register, onRegisterChange, labelled }: { register: OutputRegister; onRegisterChange: (register: OutputRegister) => void; labelled: boolean }) {
+  return (
+    <ToggleGroup
+      type="single"
+      density="tight"
+      value={register}
+      onValueChange={(v) => v && onRegisterChange(v as OutputRegister)}
+      aria-label="Output register"
+    >
+      <ToggleGroupItem value="paper" title="Paper">
+        {labelled ? "Paper" : "P"}
+      </ToggleGroupItem>
+      <ToggleGroupItem value="studio" title="Studio">
+        {labelled ? "Studio" : "S"}
+      </ToggleGroupItem>
+    </ToggleGroup>
   );
 }

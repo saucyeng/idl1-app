@@ -11,7 +11,7 @@ import { windowKey } from "../../../state/selection";
 import { resolveRegister } from "../../../state/theme";
 import { windowWidth } from "../../../state/windowWidth";
 import EditorPanes from "./components/EditorPanes";
-import { DocumentBanners, NotebookErrors } from "./components/NotebookNotices";
+import { DocumentBanners, NotebookErrors, WorkbookNotices } from "./components/NotebookNotices";
 import NotebookSidebar from "./components/NotebookSidebar";
 import NotebookToolbar from "./components/NotebookToolbar";
 import { OverlayCanvas } from "./components/OverlayCanvas";
@@ -19,7 +19,6 @@ import PaperView from "./components/PaperView";
 import ReportView from "./components/ReportView";
 import { SolveBar } from "./components/SolveBar";
 import TimelineStrip from "./components/TimelineStrip";
-import { WorkbookNotices } from "./components/WorkbookBar";
 import { NewWorkbookDialog, OpenWorkbookDialog } from "./components/WorkbookMenuDialogs";
 import { Worksheet } from "./components/Worksheet";
 import { displayNameFor } from "./graph/cellDisplayName";
@@ -82,7 +81,7 @@ export default function NotebookPage() {
         hasPanels={!isPhone}
         followingWindowLabel={windowNote}
       />
-      <WorkbookNotices entry={workbooks.entry} error={workbooks.error} lastRebuild={workbooks.lastRebuild} rescanning={workbooks.rescanning} />
+      <WorkbookNotices notebook={notebook} />
       {document.saveError !== null && (
         <p role="alert" className="border-b border-rule bg-surface-2 px-2 py-1 font-mono text-[length:var(--nb-text-label)] text-accent">
           {document.saveNote}

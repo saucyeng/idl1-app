@@ -55,38 +55,13 @@ export function cursorRequestFor(viewport: Viewport, pixelX: number, channels: s
 export interface ReadoutRow {
   /** The channel id, as sent in the `cursorReadout` request. */
   channel: string;
-  /** Display label for `channel` (`labels[channel]`, or `channel` itself
-   *  when absent from the map — see {@link formatReadout}'s doc comment). */
-  label: string;
   /** The nearest recorded sample at the readout's `t_us`, or `null` (R31). */
   value: number | null;
 }
 
-/**
- * Builds display rows from a `cursorReadout` response.
- *
- * Iterates `Object.keys(readout.values)` — the channels **present** in the
- * response — so a channel the caller requested but that is entirely absent
- * from `readout.values` (e.g. an unknown channel, distinct from R31's
- * "known channel, no data here" `null`) never appears as a row, rather than
- * rendering blank; per the plan's own test list this "absent entirely" case
- * is simply omitted, not distinguished from any other omission in the
- * `ReadoutRow` shape itself.
- *
- * Each row's `label` is `labels[channel]`; when `channel` is missing from
- * `labels`, the raw channel id is used as a fallback instead of throwing —
- * document this at any call site that expects every plotted channel to have
- * a label.
- *
- * @param readout The `cursorReadout` response to format.
- * @param labels Channel id → display label map.
- */
-export function formatReadout(readout: CursorReadout, labels: Record<string, string>): ReadoutRow[] {
-  return Object.keys(readout.values).map((channel) => ({
-    channel,
-    label: labels[channel] ?? channel,
-    value: readout.values[channel],
-  }));
+/** The channels in the answer. One the engine doesn't know is absent, not null. */
+export function formatReadout(readout: CursorReadout): ReadoutRow[] {
+  return Object.entries(readout.values).map(([channel, value]) => ({ channel, value }));
 }
 
 /** The shape a rejected `cursorReadout` promise carries when it's a typed

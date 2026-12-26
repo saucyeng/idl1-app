@@ -66,7 +66,7 @@ describe("makeCursorReadoutDriver", () => {
     const [, , tUsRequested] = fetchCursorReadout.mock.calls[0];
     expect(tUsRequested).toBe(750_000); // pixelX 600 of 800 → 0.75 of the 1_000_000us span
     expect(onState).toHaveBeenCalledTimes(1);
-    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", label: "front-fork", value: 1 }] });
+    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", value: 1 }] });
   });
 
   it("makeCursorReadoutDriver — notify during a gesture — maps pixelX against the live (panned) viewport passed in, not a stale one", async () => {
@@ -120,7 +120,7 @@ describe("makeCursorReadoutDriver", () => {
 
     // Assert
     expect(fetchCursorReadout).toHaveBeenCalledTimes(1);
-    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", label: "front-fork", value: 2 }] });
+    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", value: 2 }] });
   });
 
   it("makeCursorReadoutDriver — dispatchNow with pixelX null — clears the panel without fetching", () => {
@@ -230,7 +230,7 @@ describe("makeCursorReadoutDriver", () => {
 
     // Assert
     expect(onState).toHaveBeenCalledTimes(1);
-    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", label: "front-fork", value: 5 }] });
+    expect(onState).toHaveBeenCalledWith({ kind: "rows", rows: [{ channel: "front-fork", value: 5 }] });
   });
 
   it("makeCursorReadoutDriver — cancel — stops a pending debounce timer from notify", () => {
