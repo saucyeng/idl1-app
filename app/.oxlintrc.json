@@ -128,7 +128,6 @@
       "files": [
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
         "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
-        "src/shell/ImportStatusChip.tsx",
         "src/shell/deviceLink.ts",
         "src/shell/links.ts",
         "src/shell/loggerLink.ts",

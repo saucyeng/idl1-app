@@ -1,6 +1,6 @@
 import { plural } from "../../../state/format";
 import type { RescanReport } from "../../../ipc/catalog";
-import type { RebuildRunSummary } from "../../../ipc/rebuild_job";
+import type { RebuildRunSummary } from "../../../ipc/library_jobs";
 import { describeLibraryError } from "../../../state/libraryErrors";
 
 /** The toolbar's overflow menu runs one long-running maintenance action at
@@ -96,8 +96,7 @@ export function startMaintenanceAction(
     .catch((error: unknown) => dispatch({ type: "FAILED", action: actionName, error: describeMaintenanceError(error) }));
 }
 
-/** Structurally matches `ipc/rebuild_job.ts`'s `startRebuildJob` and
- *  `whenRebuildFinishes` — injected so [[startMaintenanceAction]]'s tests
+/** `ipc/library_jobs.ts`'s `rebuildJob.start` and `whenRebuildFinishes`, injected so [[startMaintenanceAction]]'s tests
  *  don't need a real Tauri IPC round-trip. */
 export type StartRebuildJobFn = () => Promise<boolean>;
 export type WhenRebuildFinishesFn = () => Promise<RebuildRunSummary | null>;

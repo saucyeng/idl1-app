@@ -32,6 +32,7 @@ pub mod eval_registry;
 /// `unsupported_platform`.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod inbox;
+pub mod job;
 pub mod link;
 pub mod memory;
 #[cfg(target_os = "android")]

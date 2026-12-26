@@ -1,8 +1,6 @@
 import type { ImportOutcome, Progress } from "../../../ipc/import";
 import type { ImportItem, ImportQueueAction, ImportQueueState } from "../../../state/ImportQueue";
 
-export { isDrained } from "../../../state/ImportQueue";
-
 /** `importFile` from `ipc/import.ts`, passed in so a test can stand in for it. */
 export type ImportFileFn = (
   path: string,

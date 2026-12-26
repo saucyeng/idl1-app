@@ -28,6 +28,7 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 | A command an agent or a person can run | one row in `rust/cli/src/table.rs` (help, docs and the app read it) |
 | Bikes, setup sheets and changes | `rust/library/src/bikelog.rs` |
 | The Bluetooth link to a logger | `crates/idl1-bridge/src/link.rs` |
+| Work over the whole library in the background | `crates/idl1-bridge/src/job.rs` |
 | Syncing with another device | `crates/idl1-bridge/src/sync.rs` |
 | Which files two devices exchange, and merging them | `rust/library/src/sync` |
 | Sending those files | `crates/idl1-transport/src/sync` |

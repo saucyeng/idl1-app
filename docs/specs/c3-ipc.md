@@ -716,78 +716,63 @@ Errors (`resolve_quarantine`): `not_found` (unknown `entry_id`),
 `invalid_argument` (`"restore"` whose `original_path` is occupied, or an
 `action` that is neither `"restore"` nor `"discard"`), `io`, `internal`.
 
-**`start_index_job() -> boolean`** /
-**`index_status() -> IndexStatus`** /
-**`cancel_index_job() -> boolean`** (removed 2026-11-13: nothing called it) and the **`index_progress`** event.
+**Background jobs.** Indexing and the catalog rebuild work over the whole
+library, so no command waits for them. Each runs at most once at a time and has
+the same three parts:
 
+| | Start | Read | Event |
+|---|---|---|---|
+| Indexing | `start_index_job() -> boolean` | `index_status()` | `index_progress` |
+| Catalog rebuild | `start_rebuild_job() -> boolean` | `rebuild_status()` | `rebuild_progress` |
+
+Start returns at once: `true` when it started a run, `false` when one was in
+flight. Read returns the status, and the event carries the same status after
+every step and once when the run has ended:
 
 ```ts
-type IndexPhase = "tracks" | "laps";
-
-interface IndexProgressEvent {   // the `index_progress` event payload
-  done: number;                  // sessions finished before this one
-  total: number;                 // sessions this run is working through
-  current_session_id: string;    // "" on the terminal observation
-  phase: IndexPhase;
+interface JobStatus<Run> {
+  running: boolean;                  // false in the event that ends a run
+  done: number;                      // items finished in this phase
+  total: number;                     // items this phase has to get through
+  phase: string | null;              // null when idle
+  current_session_id: string | null; // the session being worked on (indexing)
+  last_run: Run | null;              // the last run that finished, since launch
+  last_error: IpcError | null;       // why the last run failed
 }
-
-interface IndexRunSummary {
+interface IndexRunSummary {          // indexing's Run, in sessions
   indexed: number;
   skipped_up_to_date: number;
-  failed: number;
-  cancelled: boolean;
+  failed: number;                    // could not be indexed; the run went on
 }
-
-interface IndexStatus {
-  running: boolean;
-  done: number;
-  total: number;
-  current_session_id: string | null;   // null when idle
-  phase: IndexPhase | null;            // null when idle
-  last_run: IndexRunSummary | null;    // null before the first run
-  last_error: IpcError | null;         // null when the last run started
+interface RebuildRunSummary {        // the rebuild's Run
+  sessions_indexed: number;          // u32
+  workbooks_indexed: number;         // u32
+  tracks_indexed: number;            // u32
+  blobs_carried: number;             // u32, taken from the previous catalog unread
+  blobs_hashed: number;              // u32, read and hashed
+  duration_ms: number;               // u64
 }
 ```
+`done === total` ends a phase, not the run. None of these commands rejects: a
+run that fails says why in `last_error`: `io` (part of `<data>` unreadable) or
+`internal` (the catalog will not open, or a crash).
 
-Library-wide lap/track indexing — detecting every session's track visits
-and laps and refreshing its `laps`/`lap_summary` rows — is a **background
-job**, never something a command that opens a workbook or a session waits
-on. Opening one session needs only that session's
-index: `list_laps` indexes that one session first when its stamps are
-stale, which is a `session.json` read in the common case.
+*Indexing* detects every session's track visits and laps (phase `"tracks"`) and
+refreshes its `laps`/`lap_summary` rows (`"laps"`). The app starts it on launch,
+and a rebuild starts it when it ends. It runs on `physical cores − 1` workers
+that share one memory budget with every other decode; a worker waits for memory
+rather than failing. Each session is committed as it finishes and one whose
+stamps are current is skipped, so a run that is cut short is resumed by the
+next. Opening one session does not need the job: `list_laps` indexes that
+session first when its stamps are stale.
 
-`start_index_job` starts the job and returns immediately: `true` when it
-started, `false` when a run was already in flight (a second call is a no-op,
-not an error). It **never rejects** — the job outlives the call, so a
-failure it hits later has no promise left to reject. The app calls it on
-launch; `rebuild_catalog` calls it
-itself after a successful rebuild, since a freshly rebuilt catalog has no
-laps to copy until the job has run. The job runs on a pool of
-`physical cores − 1` workers, each reserving its decode's bytes against the
-same process-wide budget every other command's decode reserves against, so N workers can never exceed one ceiling; a worker
-**waits** for memory rather than failing.
-
-Progress arrives as `index_progress` as each session enters each phase —
-`"tracks"` (detect visits and laps, write `session.json`) then `"laps"`
-(write that session's catalog rows). `done` counts sessions *finished*, so
-`done + 1` is the one being worked on. A terminal observation with
-`done === total` and an empty `current_session_id` marks the run over.
-`index_status()` reports the same state on demand, so a UI mounting
-mid-run sees the run already in progress.
-
-Each session commits its own work as it finishes (C4 §5), so
-`cancel_index_job` — which sets a flag the job polls between sessions —
-loses nothing already done, and the next run resumes by skipping every
-session whose stamps are current.
-
-Errors: none of these three commands rejects. A run that could not start at
-all — `io` (`<data>/sessions/` or `<data>/tracks/` unreadable) or `internal`
-(`catalog.sqlite` will not open) — surfaces as `IndexStatus.last_error`,
-which is where the status chip reads it; a background job has no promise to
-reject, and silence on a broken data root is the one outcome this must not
-produce (CLAUDE.md §5). A *per-session* failure is not that: it is counted
-in `IndexRunSummary.failed` and the run continues.
-`index_status` and `cancel_index_job` read managed state only.
+*The rebuild* scans the files (C4 §5) in the phases `"blobs"`, `"tracks"`,
+`"sessions"`, `"laps"`, `"workbooks"`, then swaps the new `catalog.sqlite` in.
+Until then readers keep the old catalog, so the app shows what it has and lists
+again on `catalog_changed`. A blob whose path, size and modification time match
+its row in the previous catalog is not read again; reading every blob is
+`verify_data_dir`'s job (§3.10). `rebuild_catalog()` above is the form that
+waits, for the CLI and tests.
 
 **The `decode_progress` event.**
 
@@ -834,89 +819,6 @@ stream describes work, not requests.
 
 Errors: none. This is an event, and a failure to deliver it (a webview that
 has gone away) is not a decode failure.
-
-**`start_rebuild_job() -> boolean`** /
-**`rebuild_status() -> RebuildStatus`** and the **`rebuild_progress`** event.
-
-
-```ts
-type RebuildPhase = "blobs" | "tracks" | "sessions" | "laps" | "workbooks";
-
-interface RebuildProgressEvent {  // the `rebuild_progress` event payload
-  done: number;                   // entities finished in this phase
-  total: number;                  // entities this phase has to get through
-  phase: RebuildPhase;
-  finished: boolean;              // true on the post-swap observation, and on nothing else
-}
-
-interface RebuildRunSummary {
-  sessions_indexed: number;       // u32
-  workbooks_indexed: number;      // u32
-  tracks_indexed: number;         // u32
-  blobs_carried: number;          // u32 — carried from the previous catalog, not re-hashed
-  blobs_hashed: number;           // u32 — actually read and hashed this run
-  duration_ms: number;            // u64, wall-clock time the run took
-}
-
-interface RebuildStatus {
-  running: boolean;
-  done: number;
-  total: number;
-  phase: RebuildPhase | null;          // null when idle
-  last_run: RebuildRunSummary | null;  // null before the first run
-  last_error: IpcError | null;         // null when the last run finished
-}
-```
-
-Rebuilding `catalog.sqlite` is a **background job**, never something a route
-waits on. The rebuild's only commit is its final atomic
-swap (C4 §5), so every reader keeps seeing the old catalog until the new one
-lands — which is exactly why nothing has to wait: the notebook's
-empty-state trigger, the Data tab's maintenance panel and the rescan
-button all **start** a rebuild, render whatever the catalog already has, and
-re-list when the run's completion event arrives.
-
-`start_rebuild_job` starts it and returns immediately: `true` when it
-started, `false` when a run was already in flight (a second call is a no-op,
-not an error). It **never rejects** — the job outlives the call, so a failure
-it hits later has no promise left to reject. A successful run starts the
-library-wide index job itself afterwards, for the same reason
-`rebuild_catalog` does: a freshly rebuilt catalog has no laps to copy until
-that job has run.
-
-Progress arrives as `rebuild_progress` as each entity in each C4 §5 phase is
-finished, in scan order — `blobs`, `tracks`, `sessions`, then a single
-`laps` observation carrying the lap count (laps are inserted inside the
-per-session body and have no walk of their own), then `workbooks`. `done`
-counts entities *finished*, so `done + 1` is the one being worked on.
-
-Every phase ends at `done === total`, including the last workbook of the
-last phase — which is reached **before** the staged database swaps in — so
-that shape cannot mean "the run is over". The one terminal observation is
-the one carrying `finished: true`: emitted once, after the swap and after
-`rebuild_status()` has been updated, so a listener that acts on it reads
-this run's own `last_run` rather than the previous run's. Every other
-observation carries `finished: false`. `rebuild_status()` reports the same
-state on demand, so a UI mounting mid-run sees the run already in progress.
-
-`blobs_carried`/`blobs_hashed` are C4 §5 step 1's incremental split: a blob whose `(sha256, size_bytes, mtime_ms)` still match its
-row in the previous catalog is carried across without re-reading its bytes.
-A second rebuild with nothing changed therefore reports `blobs_hashed: 0`.
-Re-hashing every blob is `verify_data_dir`'s job (§3.10, C4 §7 #1), not the
-rebuild's.
-
-There is no cancel: the index job commits per session, so stopping it keeps
-what it has, whereas stopping a rebuild would throw away the whole run.
-
-Errors: neither command rejects. A run that failed outright — `io` (an
-unreadable `<data>`) or `internal` (a staging database that will not open) —
-surfaces as `RebuildStatus.last_error`, where the status chip reads it; a
-background job has no promise to reject, and silence on a broken data root
-is the one outcome this must not produce (CLAUDE.md §5).
-
-`rebuild_catalog()` above remains the synchronous form, unchanged in shape
-and now incremental in step 1 like every other caller. It is what the CLI
-and the tests use; no UI route calls it.
 
 **The `catalog_changed` event.**
 Payload: `null`.

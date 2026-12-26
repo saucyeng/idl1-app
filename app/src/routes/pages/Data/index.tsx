@@ -12,7 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../co
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { deleteSession, listSessions, rescanTracks, type SessionSummary } from "../../../ipc/catalog";
-import { startRebuildJob, whenRebuildFinishes } from "../../../ipc/rebuild_job";
+import { rebuildJob, whenRebuildFinishes } from "../../../ipc/library_jobs";
 import { useAppState } from "../../../state/AppState";
 import type { SelectionWindow } from "../../../state/selection";
 import { windowWidth } from "../../../state/windowWidth";
@@ -113,7 +113,7 @@ export default function Data() {
   const closeDetail = () => setFocusedSessionId(null);
 
   const handleRebuildCatalog = () => {
-    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(startRebuildJob, whenRebuildFinishes), maintenanceDispatch);
+    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(rebuildJob.start, whenRebuildFinishes), maintenanceDispatch);
   };
 
   /** Runs `action` on the open session, then `after` if it went through. */
