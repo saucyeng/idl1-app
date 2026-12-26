@@ -126,15 +126,6 @@
     },
     {
       "files": [
-        "src/routes/pages/Simulate/BikeTree.tsx",
-        "src/routes/pages/Simulate/index.tsx"
-      ],
-      "rules": {
-        "no-restricted-globals": "off"
-      }
-    },
-    {
-      "files": [
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
         "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
         "src/shell/ImportStatusChip.tsx",

@@ -14,14 +14,14 @@ export interface SavedValue<T> {
 
 /** Declares a {@link SavedValue} under `key` (`idl1.<area>.<thing>.v<n>`).
  *  `parse` turns whatever JSON was stored into a usable value, or `undefined`
- *  to fall back; it sees hand-edited and older documents. A stored string that
- *  isn't JSON reaches it as that string. */
-export function savedValue<T>(key: string, fallback: T, parse: (raw: unknown) => T | undefined): SavedValue<T> {
+ *  to fall back; it sees hand-edited and older documents. Text that isn't JSON
+ *  reaches it as that text; the stored text itself is its second argument. */
+export function savedValue<T>(key: string, fallback: T, parse: (raw: unknown, stored: string) => T | undefined): SavedValue<T> {
   return {
     read: () => {
       try {
         const text = window.localStorage.getItem(key);
-        return text === null ? fallback : (parse(fromJson(text)) ?? fallback);
+        return text === null ? fallback : (parse(fromJson(text), text) ?? fallback);
       } catch {
         return fallback;
       }
@@ -61,6 +61,12 @@ function fromJson(text: string): unknown {
 /** `raw` as a plain JSON object, or `undefined` for anything else. */
 export function asRecord(raw: unknown): Record<string, unknown> | undefined {
   return raw !== null && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
+}
+
+/** For a text setting that older builds stored without quotes, where `12` or
+ *  `true` would parse as something else. */
+export function asText(raw: unknown, stored: string): string {
+  return typeof raw === "string" ? raw : stored;
 }
 
 /** `raw` if it is a boolean; for a {@link savedValue} switch. */

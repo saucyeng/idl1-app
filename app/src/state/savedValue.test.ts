@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asBoolean, asRecord, savedStore, savedValue } from "./savedValue";
+import { asBoolean, asRecord, asText, savedStore, savedValue } from "./savedValue";
 
 function storage(seed: Record<string, string> = {}) {
   const items = new Map(Object.entries(seed));
@@ -35,6 +35,14 @@ describe("savedValue", () => {
     const id = savedValue<string | null>("id", null, (raw) => (typeof raw === "string" ? raw : undefined)).read();
 
     expect(id).toBe("AA:BB");
+  });
+
+  it("asText — text stored without quotes that reads as a number or a boolean — the text as stored; quoted text — unquoted", () => {
+    storage({ digits: "1e5", word: "true", plain: "IA", quoted: '"12"' });
+
+    const read = ["digits", "word", "plain", "quoted"].map((key) => savedValue(key, "", asText).read());
+
+    expect(read).toEqual(["1e5", "true", "IA", "12"]);
   });
 
   it("read and write — the webview refuses storage — fall back without throwing", () => {

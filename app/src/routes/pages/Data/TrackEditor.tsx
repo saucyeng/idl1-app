@@ -293,7 +293,8 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
   }, [state.start, state.finish, state.outLap, state.inLap, state.sectors, state.placing, trace]);
 
   // What the gates catch on the ride.
-  const timing = lapTimingOf(state);
+  const { start, finish, outLap, inLap } = state;
+  const timing = useMemo(() => lapTimingOf({ start, finish, outLap, inLap }), [start, finish, outLap, inLap]);
   useEffect(() => {
     if (sessionId === null || state.placing !== null) return;
     let cancelled = false;
@@ -311,9 +312,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
       cancelled = true;
       clearTimeout(id);
     };
-    // `timing` is derived from the start, finish, out-lap and in-lap gates, listed instead.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, state.start, state.finish, state.outLap, state.inLap, state.sectors, state.placing]);
+  }, [sessionId, timing, state.sectors, state.placing]);
 
   const previewPending = sessionId !== null && preview === null && previewError === null && timing !== null;
   const blocker = previewPending ? "Checking the gates against the ride…" : saveBlocker(state, sessionId === null || timing === null ? null : (preview?.runs.length ?? null));
