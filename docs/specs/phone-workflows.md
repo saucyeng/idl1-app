@@ -1,8 +1,6 @@
-# DRAFT: phone workflows and where each one lives
+# Phone workflows and where each one lives
 
-**Status:** Isaac agreed the layout 2026-12-23. Built on branch `phone-tabs`: the tabs, one menu per
-screen, Data, the ride, Bikes. Not built: Chat, the Device screen's changes, and §5. The mockup shows it:
-https://claude.ai/artifact/PNUnyqXmGdqoe5m47nsFZA
+**Status:** partly built. Tabs, one menu per screen, Data, the ride and Bikes are in the app; Chat, the Device screen changes and §5 are not. [Mockup](https://claude.ai/artifact/PNUnyqXmGdqoe5m47nsFZA).
 
 The method: list every job a rider does, then give every function the app has
 today exactly one home on the phone. A function with no home would later be

@@ -1,8 +1,6 @@
 # C1 — Session schema
 
-**Status:** signed (lead) 2026-09-02 · **Date:** 2026-09-03 · **Owner:** lead
-
----
+**Status:** contract, in force. Changes need Isaac's yes.
 
 ## 1. Scope
 
@@ -47,7 +45,7 @@ L1 should read this list as the full set of call sites the struct change touches
 - **`Session.config_checksum: String`** (today: same empty-string sentinel) **becomes
   `Option<String>`**, same reasoning — `None` for FIT/GPX/CSV.
 - **`Session` gains two fields that do not exist today:** `source_format: SourceFormat` and
-  `blob_sha256: String` — non-device provenance the design doc (§5) assigns this contract to add
+  `blob_sha256: String` — non-device provenance
   ("formalise the metadata the model needs for non-device sources").
 - **`Channel` gains one field that does not exist today:** `source_kind: String` — which
   `<source>_t_recorded_us` column (§3.2) a channel's `t_us` was derived from, and whether §3.3's
@@ -65,7 +63,7 @@ pub struct Session {
     /// value and no GPS fix to back-fill from — see §3.1). Same sentinel convention as the
     /// existing `.idl0` header field (SPEC §5.1).
     pub timestamp_utc_ms: i64,
-    /// Where `timestamp_utc_ms` came from (added 2026-09-10, ruling R194): `Header`
+    /// Where `timestamp_utc_ms` came from: `Header`
     /// (`.idl0` header `Session start UTC`), `GpsBackfill` (§3.1's first-fix formula),
     /// `SourceFile` (FIT/GPX/CSV earliest converted instant), or `User`
     /// (`set_session_start`, C3 §3.3). Set by each importer; carried in `session.json`
@@ -80,7 +78,7 @@ pub struct Session {
     /// file-metadata `source_format` string (§4.3) verbatim (lowercase).
     pub source_format: SourceFormat,
     /// SHA-256 of the raw source file bytes exactly as imported (the CAS blob this session's
-    /// `data.parquet` is a function of — design doc §5). 64 lowercase hex chars.
+    /// `data.parquet` is a function of). 64 lowercase hex chars.
     pub blob_sha256: String,
     /// Parsed channel data, one entry per channel present in this session.
     pub channels: Vec<Channel>,
@@ -108,14 +106,13 @@ pub struct Channel {
     pub source_kind: String,
     /// Synthesized-sample runs from drop reconciliation, in this channel's own compact
     /// sample-index coordinates (post-null-drop — see §4.5's read rule). Unchanged semantics
-    /// from today (SPEC §15.2): empty for every channel with no drops.
+    /// from today (§3.3): empty for every channel with no drops.
     pub gaps: Vec<GapSpan>,
     /// Verbatim recorded time — the same values §3.2's `<source>_t_recorded_us` column stores,
     /// kept in-memory so a burst-corrected channel's verbatim stamps survive to the Parquet
     /// writer. `None` when `t_recorded_us` would be identical to `t_us` (every non-burst source,
     /// §3.3 — no correction ever applies), so the common case costs nothing; `Some` only for a
-    /// burst source whose correction actually diverged the two. **Added post-sign (2026-09-03,
-    /// lead ruling R5, wave-1 L1):** §2's original listing omitted this field; §4.1 already
+    /// burst source whose correction actually diverged the two. * :** §2's original listing omitted this field; §4.1 already
     /// required both `t` and `<source>_t_recorded_us` as independently-readable Parquet columns,
     /// which is unrecoverable at write time without an in-memory home for the verbatim value once
     /// burst correction (§3.3) diverges it from `t_us`. Dense (same length as `t_us`) when
@@ -124,8 +121,7 @@ pub struct Channel {
     /// discretion, C1 §1).
     pub t_recorded_us: Option<Vec<i64>>,
     /// This channel's physical unit, e.g. `"g"`, `"km/h"`, `"deg"` — written verbatim into the
-    /// Parquet column's `unit` metadata (§4.2, always required). **Added post-sign (2026-09-03,
-    /// lead ruling R5, wave-1 L1):** §2's original listing omitted this field even though §4.2
+    /// Parquet column's `unit` metadata (§4.2, always required). * :** §2's original listing omitted this field even though §4.2
     /// mandates the column value unconditionally; the channel registry's existing `units` field
     /// is the only source for it and was previously discarded after parse.
     pub unit: String,
@@ -140,7 +136,7 @@ pub enum SourceFormat {
     Fit,
     /// Garmin Connect/Strava-style `.gpx` track.
     Gpx,
-    /// Generic `.csv` import (low priority — design doc D4).
+    /// Generic `.csv` import (low priority).
     Csv,
 }
 ```
@@ -154,7 +150,7 @@ pub enum SourceFormat {
 | `I32 { data, scale, offset }` | **Yes, bit-exact.** | Arrow `Int32`; today only `GPS_SpeedKmh` (`scale=0.01, offset=0.0`) uses this. |
 | `F32 { data, scale, offset }` | **Yes, bit-exact.** | Arrow `Float32`; no channel populates this today (registry `data_type=6`, reserved for future f32 sensors). |
 | `F64(data)` | **Yes, bit-exact,** including `-0.0` and `NaN` (Arrow `Float64` preserves the IEEE bit pattern; no `×1.0+0.0` is ever applied on read or write). | Every GPS_FIX-derived channel except `GPS_SpeedKmh`, and every generic `CHANNEL_SAMPLE` channel (`WheelFront`, `WheelRear`, `PressureFront`, `PressureRear`, `HR_BPM`, `HR_RR`) — see §4.1 for which of these are raw-wire-verbatim vs. already-physical. |
-| `Ramp { len, rate }` (synthesized `Time`) | **No — never written.** | Zero-storage by design (design doc §5). A reader regenerates it: `Time[i]_seconds = t[i] / 1_000_000.0` for the requested axis. Not a column in §4.1's list. |
+| `Ramp { len, rate }` (synthesized `Time`) | **No — never written.** | Zero-storage by design. A reader regenerates it: `Time[i]_seconds = t[i] / 1_000_000.0` for the requested axis. Not a column in §4.1's list. |
 | `Interp { base, base_rate, out_rate, len }` (synthesized `Distance`) | **No — never written.** | A reader regenerates it by re-running the existing clamped-lerp formula (`rust/core/src/session/column.rs::interp_value`) over cumulative distance integrated from `GPS_SpeedKmh`, resampled onto the requested time axis. Not a column in §4.1's list. |
 
 ---
@@ -170,7 +166,7 @@ burst-seam correction for burst sources, verbatim for all others) — i.e. `t0_u
 **minimum corrected timestamp across every channel of every source** in the session. Every
 channel's `t_us[i] = corrected_timestamp_us[i] − t0_us`.
 
-This differs subtly from the existing SPEC §15.2 definition ("session t=0... the earliest record
+This differs subtly from idl0's definition ("session t=0... the earliest record
 `timestamp_us`", i.e. the earliest *raw recorded* stamp): burst-seam correction (§3.3) can move a
 burst's earliest sample earlier *or* later than its own naive recorded value, so anchoring on the
 raw minimum could make some corrected `t_us` values negative. Anchoring on the corrected minimum
@@ -189,7 +185,7 @@ millisecond instant corresponding to `t=0`:
   `timestamp_utc_ms = gps_epoch_ms − round((device_timestamp_us − t0_us) / 1000.0)`, rounding
   half away from zero. If the session has no such fix, `timestamp_utc_ms = 0` ("unknown"; same
   sentinel the header already uses).
-- **User-supplied start (amended 2026-09-10, ruling R191).** A session whose
+- **User-supplied start.** A session whose
   importer left `timestamp_utc_ms = 0` may be given a start by the user through
   `set_session_start` (C3 §3.3). The value is written to `session.json` only:
   `data.parquet` is a function of (blob, importer version) and never carries a
@@ -217,7 +213,7 @@ share `imu0_t_recorded_us`. Likewise every `GPS_*` channel shares `gps_t_recorde
 `device_timestamp_us`, SPEC §5.6 — **not** `gps_epoch_ms`, which is a different clock domain used
 only for the `timestamp_utc_ms` anchor in §3.1).
 
-**Synthesized slots (amended 2026-09-20, ruling R240).** A burst source's rows are a
+**Synthesized slots.** A burst source's rows are a
 reconciliation grid (§3.3), and some of its slots hold no recorded sample at all: the leading
 pad, each interior drop fill, and (until R241 removed it) any trailing pad — exactly the slots
 the channel's `GapSpan` list covers. Those slots have no recorded stamp to write, so
@@ -225,7 +221,7 @@ the channel's `GapSpan` list covers. Those slots have no recorded stamp to write
 establishes which rows are synthesized from the gap list, never from the content**: a
 placeholder is a plausible timestamp, not a sentinel, and nothing distinguishes it by value.
 
-**Why this column is not a copy of `t` (amended 2026-09-20, ruling R240).** Between the first
+**Why this column is not a copy of `t`.** Between the first
 corrected-stamp import and R240 the importer wrote the *seam-corrected* stamp into this column,
 making it bit-identical to `t` for every IMU channel and leaving no pre-correction stamp
 anywhere but the immutable blob. That is a contract violation of this section's own "verbatim"
@@ -235,7 +231,7 @@ one per sample. The importer now carries each IMU's raw stamp sequence alongside
 one and writes the raw value at every real slot — the two columns mean different things again,
 and C3 §3.5's `fetch_seams` has a real input.
 
-**A recorded stamp may be negative (amended 2026-09-20, ruling R248).** `t = 0` is the
+**A recorded stamp may be negative.** `t = 0` is the
 minimum **corrected** stamp across every source (§3.1), and this column is the **raw** stamp
 against that same origin. Burst-seam correction re-spaces burst 0 backward from its own read
 instant at the *measured* period, so an IMU running faster than its configured ODR has a
@@ -247,7 +243,7 @@ minimum instead put negative values in `t`.)
 
 **`.idl1` IMU sources (amended 2026-10-16, Isaac).** An `.idl1` IMU records no
 per-sample stamp: the chip writes a timestamp word every 32 samples and the
-ESP32 notes its own time once per FIFO read (`.idl1` DRAFT spec §4.4). Each
+ESP32 notes its own time once per FIFO read ([idl1-file-format.md](idl1-file-format.md) §4.4). Each
 sample's `t` comes from the chip-to-ESP32 clock fit (`parse::idl1_timing`),
 and §3.3's burst-seam correction does not apply. `imuN_t_recorded_us` for these
 sources therefore repeats `t` row for row, the same as the non-burst sources;
@@ -255,7 +251,7 @@ the raw timestamp words stay in the immutable blob, from which `t` can always be
 re-derived. Lost-sample slots are marked by the channel's gap list, as above.
 
 `<source>_t_recorded_us` is **not guaranteed sorted** — a burst source's recorded stamps can
-regress slightly at a seam when the true ODR is slower than nominal (design doc: "locally
+regress slightly at a seam when the true ODR is slower than nominal ("locally
 non-monotonic time"). Do not `DELTA_BINARY_PACKED`-encode these columns (§4.4); only `t` is
 guaranteed sorted.
 
@@ -370,7 +366,7 @@ this is also the session's `t0_us`) gives this channel's final `t_us`:
 `0, 1200, 2400, 3600, 4800, 6000, 7200, 8400, 9600, 10800, 12000, 13200, 14400, 15600, 16800,
 18000`.
 
-**The grid is shared at its start, not at its end (amended 2026-09-20, ruling R241).**
+**The grid is shared at its start, not at its end.**
 Reconciliation gives each burst source a slot grid anchored at the session `t0`, so the three
 IMUs stay index-aligned from the front — an IMU that started one FIFO drain later carries that
 many leading pad slots, marked in `gaps`. It does **not** give them a common *length*. Each
@@ -392,7 +388,7 @@ is what the index alignment above rests on. Both pads remain `GapSpan`-marked, s
 rule changes: a synthesized slot is still one the gap list covers.
 
 **Gaps (`GapSpan`) — ordering, ruled.** Drop reconciliation (rebuilding a channel onto an
-equal-length, time-aligned grid across an IMU's drops — SPEC §15.2,
+equal-length, time-aligned grid across an IMU's drops,
 `rust/core/src/parse/records.rs` `ImuGridPlan::build`/`reconcile`) runs **after** burst-seam
 correction, on the corrected time axis, using `effective_period_us` (or a burst's
 `local_period_us` fallback) as the
@@ -404,7 +400,7 @@ period, not the nominal one.
 first would misread a true ODR offset as a stream of phantom drops. Direct simulation against
 the §3.3 worked example's own recorded stamps (nominal 1250 µs, true 1200 µs, `N=4`/burst,
 `t0 = 96250`, `ImuGridPlan::build`'s absolute rule `slot = round((ts − t0)/nominal_period_us)`,
-SPEC §15.2) — the first 20 samples:
+) — the first 20 samples:
 
 | idx | recorded `ts` (µs) | `Δ = ts − t0` (µs) | `Δ/1250` | `slot` | kept? |
 |---|---|---|---|---|---|
@@ -430,7 +426,7 @@ SPEC §15.2) — the first 20 samples:
 | 19 | 119200 | 22950 | 18.36 | 18 | kept |
 
 Sample 16 — the first sample of the 5th burst — lands on the same slot (15) as sample 15 and,
-per SPEC §15.2's own rule ("an out-of-order sample whose slot does not advance past the previous
+per idl0's own rule ("an out-of-order sample whose slot does not advance past the previous
 kept one … is dropped"), is discarded: a genuine device sample misread as a duplicate.
 
 **Deriving why sample 16, not some other index.** Within one burst, consecutive recorded deltas
@@ -451,7 +447,7 @@ sample of burst `m`, 0-based). Here: `burst_drift_us = 4 × (1250 − 1200) = 20
 table exactly.
 
 Because `ImuGridPlan::build`'s slot is always the *absolute* `round(Δ/nominal_period_us)` from
-`t0` (SPEC §15.2: "never by accumulating per-step advances"), drift keeps accumulating linearly
+`t0` ("never by accumulating per-step advances"), drift keeps accumulating linearly
 from `t0` rather than resetting after a drop, so further collisions recur — re-simulating the same
 example to sample 44 confirms a second dropped sample at index 40 (24 samples after the first),
 consistent with the derivation: over a long window this converges to the aliasing rate between
@@ -530,7 +526,7 @@ One wide file per session, `<data>/sessions/<session_id>/data.parquet` (path roo
 | `imu0_t_recorded_us`, `imu1_t_recorded_us`, `imu2_t_recorded_us` | `Int64` | Yes | Present only for IMUs enabled this session. Not sorted (§3.2). |
 | `gps_t_recorded_us` | `Int64` | Yes | Present iff GPS is enabled. |
 | `wheel_front_t_recorded_us`, `wheel_rear_t_recorded_us`, `pressure_front_t_recorded_us`, `pressure_rear_t_recorded_us`, `hr_bpm_t_recorded_us`, `hr_rr_t_recorded_us` | `Int64` | Yes | Present iff that registry channel is enabled. Bit-identical to `t` row-for-row for these sources (§3.3 — no burst correction applies), kept for schema uniformity. |
-| `fit_t_recorded_us` / `gpx_t_recorded_us` | `Int64` | Yes | FIT/GPX sessions only; one or the other, never both. Bit-identical to `t` (§3.4). **Union-of-channels construction, amended post-sign (2026-09-04, lead ruling R23, wave-1 L2):** for a source whose channels do not all share one `t_us` (e.g. a FIT session with GPS present on only a subset of records), this column is built from the **union** of that source's channels' `t_us`, not any single channel's, so it stays bit-identical to `t` on every row (L2-R10). |
+| `fit_t_recorded_us` / `gpx_t_recorded_us` | `Int64` | Yes | FIT/GPX sessions only; one or the other, never both. Bit-identical to `t` (§3.4). **Union-of-channels construction, amended post-sign:** for a source whose channels do not all share one `t_us` (e.g. a FIT session with GPS present on only a subset of records), this column is built from the **union** of that source's channels' `t_us`, not any single channel's, so it stays bit-identical to `t` on every row (L2-R10). |
 | `IMU{0,1,2}_{AccelX,AccelY,AccelZ,GyroX,GyroY,GyroZ}` | `Int16` | Yes | Raw LSB counts. `scale`/`offset` in column metadata (§4.2); `scale = accel_range_g/32768` or `gyro_range_dps/32768`, `offset = 0.0`. `unit`: `g` / `dps`. |
 | `GPS_SpeedKmh` | `Int32` | Yes | Raw wire value (km/h × 100) with `scale=0.01, offset=0.0` — `materialize()` yields **physical km/h** (the one SPEC §5.7 exception). `unit`: `km/h`. |
 | `GPS_EpochMs` | `Float64` | Yes | Verbatim raw `i64` UTC ms from the receiver, stored as f64, no scale/offset. `unit`: `ms_raw`. |
@@ -543,7 +539,7 @@ One wide file per session, `<data>/sessions/<session_id>/data.parquet` (path roo
 | `PressureFront`, `PressureRear` | `Float64` | Yes | Already-physical, same baked-in convention. `unit`: `bar`. |
 | `HR_BPM` | `Float64` | Yes | Already-physical. `unit`: `bpm`. |
 | `HR_RR` | `Float64` | Yes | Already-physical (scale `1000/1024` baked in, converting 1/1024 s ticks to ms). `unit`: `ms`. |
-| *(FIT/GPX-derived channels)* | `Float64` | Yes | `GPS_Latitude`/`GPS_Longitude`/`GPS_Altitude`/`GPS_EpochMs`/`GPS_SpeedKmh`/`GPS_Heading`/`HR_BPM`/`Cadence_RPM`/`Power_W` as applicable — always-physical values (no raw/scale distinction; these formats deliver physical units natively), `unit` set accordingly (`deg`, `m`, `ms_raw`, `km/h`, `deg`, `bpm`, `rpm`, `W`). **`GPS_SpeedKmh`/`GPS_Heading` added post-sign (2026-09-03, lead ruling R7, wave-1 L2):** the original list omitted them, but lap timing and lap-distance normalisation (L1's own scope, design §10) depend on `GPS_SpeedKmh` the same way they do for `.idl0` sessions — FIT's `speed`/`enhanced_speed` fields (m/s, ×3.6 for km/h) and GPX's `<speed>`/`<course>` elements (or the ported `gpx_parser.dart` derive-when-absent fallback) are the source values. **`GPS_Latitude`/`GPS_Longitude` unit corrected from `deg` to `deg_e7`, amended post-sign (2026-09-04, lead ruling R23, wave-1 L2):** `.idl0` fills these same two columns at `deg_e7` (this table's `.idl0`-sourced `GPS_Latitude`, `GPS_Longitude` row, above) and every landed consumer — `gps.rs`, `laps::*`, `tracks::*` — assumes that scale throughout (R17); leaving FIT/GPX's lat/lon under this row's own "always-physical" principle at plain `deg` would silently disagree with every reader. `deg_e7` is the one named exception to the always-physical-units principle stated above: a 1e-7° integer grid is the receiver's own native resolution, and the lap/track stack works in it end to end, so FIT/GPX importers convert their native decimal-degree values ×1e7 at import time rather than leaving two different units under one column name. **R23's `deg_e7` decision is SUPERSEDED by ruling R27 (2026-09-04, Isaac): `GPS_Latitude`/`GPS_Longitude` are physical decimal degrees, `unit: deg`, for every source — FIT/GPX importers store their native decimal values unchanged, `.idl0` parse bakes `× 1e-7`. The paragraph above is kept only to explain why the column was briefly `deg_e7`.** **`GPS_EpochMs` population stated explicitly, amended post-sign (2026-09-04, lead ruling R23, wave-1 L2):** FIT populates it from `record.timestamp` on rows carrying a position (`GPS_EpochMs = (fit_timestamp_s + 631_065_600) * 1000`, `i64` UTC ms — §3.4's own FIT-epoch formula); GPX populates it from `<time>`. |
+| *(FIT/GPX-derived channels)* | `Float64` | Yes | `GPS_Latitude`/`GPS_Longitude`/`GPS_Altitude`/`GPS_EpochMs`/`GPS_SpeedKmh`/`GPS_Heading`/`HR_BPM`/`Cadence_RPM`/`Power_W` as applicable — always-physical values (no raw/scale distinction; these formats deliver physical units natively), `unit` set accordingly (`deg`, `m`, `ms_raw`, `km/h`, `deg`, `bpm`, `rpm`, `W`). `GPS_Latitude`/`GPS_Longitude` are decimal degrees (`unit: deg`) for every source; the `.idl0` parser bakes in `× 1e-7`. `GPS_SpeedKmh` and `GPS_Heading` come from FIT's `speed`/`enhanced_speed` (m/s, ×3.6) and GPX's `<speed>`/`<course>`, or are derived when absent. `GPS_EpochMs`: FIT populates it from `record.timestamp` on rows carrying a position (`GPS_EpochMs = (fit_timestamp_s + 631_065_600) * 1000`, `i64` UTC ms — §3.4's own FIT-epoch formula); GPX populates it from `<time>`. |
 
 `Time` and `Distance` (`RawColumn::Ramp`/`Interp`) are **not** columns here (§2) — regenerated on
 read.
@@ -559,7 +555,7 @@ column metadata beyond their Arrow type):
 | `offset` | `f64`, same encoding | Only on `Int16`/`Int32`/`Float32` columns |
 | `nominal_rate_hz` | `f64`, Hz, same encoding | Always. `0.0` for event-driven. |
 | `unit` | string | Always. See §4.1's table for values. |
-| `source_kind` | string, one of: `imu0`, `imu1`, `imu2`, `gps`, `wheel_front`, `wheel_rear`, `pressure_front`, `pressure_rear`, `hr_bpm`, `hr_rr`, `fit`, `gpx`, `csv` (new sensors get a new lower-`snake_case` token without a schema change, per SPEC §5.2's forward-compatibility philosophy) | Always. Also present (as the sole metadata key) on `<source>_t_recorded_us` columns, identifying which source they belong to. **`csv` added post-sign (2026-09-04, lead ruling R23, wave-1 L2):** CSV is event-driven (`channel_kind: event`, `nominal_rate_hz: 0.0`) under this row's own "new sources get a new token without a schema change" clause; its `unit` (the `unit` row above) is the empty string when the CSV header supplies no unit — the `unit` key is still always present, just empty, same as any other source with nothing to put there. The corresponding `csv_t_recorded_us` column (§4.1) follows the same convention as `fit_t_recorded_us`/`gpx_t_recorded_us`: bit-identical to `t` row for row (§3.4's no-burst-structure reasoning applies to CSV the same way it applies to FIT/GPX). |
+| `source_kind` | string, one of: `imu0`, `imu1`, `imu2`, `gps`, `wheel_front`, `wheel_rear`, `pressure_front`, `pressure_rear`, `hr_bpm`, `hr_rr`, `fit`, `gpx`, `csv` (new sensors get a new lower-`snake_case` token without a schema change, per SPEC §5.2's forward-compatibility philosophy) | Always. Also present (as the sole metadata key) on `<source>_t_recorded_us` columns, identifying which source they belong to. **`csv` added post-sign:** CSV is event-driven (`channel_kind: event`, `nominal_rate_hz: 0.0`) under this row's own "new sources get a new token without a schema change" clause; its `unit` (the `unit` row above) is the empty string when the CSV header supplies no unit — the `unit` key is still always present, just empty, same as any other source with nothing to put there. The corresponding `csv_t_recorded_us` column (§4.1) follows the same convention as `fit_t_recorded_us`/`gpx_t_recorded_us`: bit-identical to `t` row for row (§3.4's no-burst-structure reasoning applies to CSV the same way it applies to FIT/GPX). |
 | `channel_kind` | string, `fixed-rate` \| `event` | Always. `event` iff `nominal_rate_hz == 0.0`. |
 | `gaps` | JSON array string, e.g. `[{"start":120,"len":3}]` — `start`/`len` are indices into this channel's own compact (post-null-drop, §4.5) sample sequence, same semantics as today's `GapSpan` (§2) | Only when non-empty. Omitted (not an empty-array string) when the channel has no gaps — keeps metadata diffs clean, matches the existing `.idl0w` convention of omitting empty collections. |
 
@@ -584,7 +580,7 @@ string.
 | `seam_correction_version` | string, e.g. `v1` | Always (even for non-IMU-only sources, for uniformity) — §3.3's algorithm version |
 
 **Regeneration rule.** `data.parquet` is a pure function of `(blob, importer_version,
-seam_correction_version)` (design doc §5). On session open/catalog scan, if either metadata value
+seam_correction_version)`. On session open/catalog scan, if either metadata value
 differs from the currently-running build's, the file is deleted and rewritten from the immutable
 blob before use. `engine_version` mismatch alone does not trigger this.
 
@@ -603,8 +599,7 @@ other column should also carry statistics (cheap; recommended, not required by t
 
 Standard Arrow/Parquet nullable-column encoding: a validity bitmap in Arrow, definition levels
 (max definition level 1 for these flat primitive columns) in Parquet, RLE-encoded by default —
-this is exactly what makes "a 10 Hz GPS column in an 800 Hz table cost nothing measurable" true
-(design doc §5) without any special-casing; no column needs a non-default encoding for this beyond
+this is exactly what makes "a 10 Hz GPS column in an 800 Hz table cost nothing measurable" true without any special-casing; no column needs a non-default encoding for this beyond
 `t`'s `DELTA_BINARY_PACKED` (§4.4).
 
 **Read rule.** To reconstruct one channel's compact `Channel` (its own `t_us` + `RawColumn`) from
@@ -677,7 +672,7 @@ filename_hex = lowercase_hex(hash_bytes)   # 64 chars
 ```
 
 File: `derived/<filename_hex>.parquet`. If the file already exists at that path, its bytes are
-authoritative and a new computation is skipped (content-addressed — design doc §5's "sync keeps
+authoritative and a new computation is skipped (content-addressed — "sync keeps
 whichever it has" applies here too: two engines may compute bitwise-different, equivalent files
 under one key due to last-ulp CPU differences, and either is valid).
 
@@ -686,7 +681,7 @@ under one key due to last-ulp CPU differences, and either is valid).
 ## 6. `session.json`
 
 `<data>/sessions/<session_id>/session.json` — replaces `.idl0w`. Ports the fields the inventory
-(§2) and design doc (§5) name — laps, track visits, lap flags, rider, bike profile snapshot — from
+(§2) names — laps, track visits, lap flags, rider, bike profile snapshot — from
 `app/lib/data/workspace.dart` / `session_model.dart` / `bike_profile.dart`.
 
 ```jsonc
@@ -722,11 +717,11 @@ under one key due to last-ulp CPU differences, and either is valid).
   // keyed by the two cache-key stamps at the bottom of this document:
   // "track_visits_library_hash" and "lap_detector_version". Either stamp
   // differing from the value freshly computed at import/rescan time marks
-  // the cache stale and triggers a re-index (IDL0_SPEC §17.4).
+  // the cache stale and triggers a re-index .
   "laps": [
     {
       "lap_number": 1,                   // int, 1-based
-      "kind": "out",                     // "normal" | "out" | "in" | "long" — additive (2026-11-13): omitted
+      "kind": "out",                     // "normal" | "out" | "in" | "long" — additive: omitted
                                           //   for a normal lap, absent reads as "normal". "out" runs
                                           //   from the track's out-lap gate (pit exit) to the next
                                           //   start/finish; "in" from start/finish to the in-lap gate
@@ -781,7 +776,7 @@ under one key due to last-ulp CPU differences, and either is valid).
                                           // ruling R194, additive: omitted = legacy file, read as the
                                           // importer's source with the parquet value; only "user" makes
                                           // a reader prefer this file. Does not bump schema_version.
-  "lap_detector_version": null           // string | omitted — L2b Task 2, ruling R83 Q2, additive:
+  "lap_detector_version": null           // string | omitted — L2b Task 2, additive:
                                           // stamps `store::lap_index::LAP_DETECTOR_VERSION`; a
                                           // mismatch against the running build's constant (including
                                           // an omitted value) is stale exactly like a changed
@@ -815,25 +810,24 @@ under one key due to last-ulp CPU differences, and either is valid).
 }
 ```
 
-**`videos` (added 2026-10-16, video spec `2026-10-16-idl1-video-DRAFT.md`
-§3).** Supersedes the "dropped, not migrated" note below for idl1-linked
+**`videos`.** Supersedes the "dropped, not migrated" note below for idl1-linked
 videos only: idl0's `.idl0w` `videos[]` are still not migrated (they hold
 absolute paths, not blobs). Sync merges this field by entry, not as one
 value (C4 §6). A `blob_sha256` with no file under `blobs/` is a normal
 state, not damage: the file was deleted on this device, or is a video a
 mobile device does not hold (C4 §6). The player says "not on this device".
 
-**What is dropped from `.idl0w`** (design doc §5's migration note, verbatim): `workbook_layout`
+**What is dropped from `.idl0w`**: `workbook_layout`
 (dead since workspace_version 6 — math channels and chart layout now live on the `.idl1wb`
 workbook, C2's domain), `videos[]` (video linking is sidelined with D9 — dropped, not migrated;
-may return when reels return, per design doc §8), and any UI cursor/selection state (never lived
+may return when reels return), and any UI cursor/selection state (never lived
 in `Workspace` — it was always UI-state-only per the inventory, so there is nothing to drop from
 *this* file).
 
 Units: all `*_timestamp_ms`/`*_time_ms` fields are `i64` UTC milliseconds since the Unix epoch;
 `*_time_secs` fields are `f64` seconds, recording-time (`t=0`-anchored, matching `t_us / 1e6` for
 the corresponding instant); `lat*_deg`/`lon*_deg` are `f64` **decimal degrees** — a deliberate
-choice, confirmed and ruled 2026-09-03 (lead ruling R8, see §8 item 4): idl0's `LapGate` really
+choice, confirmed and ruled 2026-09-03: idl0's `LapGate` really
 does store `×1e7` on purpose (`lap_detector.dart`'s class doc comment, and
 `track_editor_modal.dart`'s explicit `* _coordScale`/`/ _coordScale` at every UI boundary, are
 both correct — not a copy-paste artifact, contrary to this contract's original draft text). It
@@ -852,9 +846,9 @@ gate/track scaled `×1e7`).
 
 ### 6.1 Time windows
 
-*Added post-sign (2026-09-07, S1 selection lane, ruling R117).* A **time
+A **time
 window** names a contiguous span of one session's recorded samples. It is
-the unit of selection (C3 §3.4, ruling R115) and has exactly one
+the unit of selection (C3 §3.4) and has exactly one
 representation regardless of how the user picked it:
 
 ```
@@ -883,12 +877,12 @@ clamps, which is legitimate. A range that does **not overlap at all** is
 `detail: { session_id, t0_us, t1_us, session_span_us }`, **not** a
 zero-width window: a resolved span is a `(t0, t1)` pair and the engine's
 slicing is inclusive at `t1`, so `(T, T)` selects one sample rather than
-none (ruling R119). Under per-window evaluation it fails only that window,
+none. Under per-window evaluation it fails only that window,
 and §D's error presentation applies.
 
 **Ordering and duplicates.** Windows are an *ordered list*. Two windows over
 the same `session_id` with different spans are legal and are the normal
-case — that is lap-to-lap comparison (R115, ruling R117 item 2); nothing may
+case — that is lap-to-lap comparison; nothing may
 treat a repeated `session_id` as a duplicate to collapse, and uniqueness is
 on the whole window, never on `session_id` alone. Two windows that resolve
 to the same span are also legal; they are not deduplicated, because the
@@ -901,14 +895,14 @@ literal — the app resolves it through `Notebook/theme/series.ts`'s
 
 **Deletion.** When a window's `session_id` no longer exists (a deleted
 session), the window is dropped — but not silently: the Data tab states
-once that a selected session was deleted (ruling R117 item 5).
+once that a selected session was deleted.
 
 Nothing about a window is written to `session.json` or to a workbook. A
-window is UI selection state (ledger R41), lives only in memory, and does
+window is UI selection state, lives only in memory, and does
 not survive a restart (decision 48).
 
 `session.json` itself is **unchanged**: `laps[]`, `main_lap_number` and the
-`lap_detector_version` stamp (R83) all keep their current meaning. `Span`'s
+`lap_detector_version` stamp all keep their current meaning. `Span`'s
 `lap` arm reads them; it does not add to them.
 
 ---
@@ -939,77 +933,19 @@ L1's tests must prove, on real `.idl0` sessions (parse → write `data.parquet` 
 
 ---
 
-## 8. Open questions
-
-Every item below has a stated default already adopted in the body text above (nothing here blocks
-implementation) — each still needs the assigned party's confirmation before or during L1, except
-item 1, which is now ruled.
-
-1. **Ruled — see §3.3.** Gap reconciliation runs on the burst-corrected grid, not the nominal
-   grid (§3.3's "Gaps — ordering, ruled" paragraph): burst-seam correction first, then
-   `ImuGridPlan::build`/`reconcile` (`rust/core/src/parse/records.rs`) with the corrected period
-   in place of the nominal one. This changes that existing tested function's *inputs* — per
-   CLAUDE.md §2 that needed explicit sign-off before implementation, and it has been given: §3.3
-   now carries the phantom-drop argument for why the alternative ordering (reconcile on the
-   nominal grid, then correct) is wrong, not just asserted. No longer open.
-2. **`lap_gates`/`sector_gates` inclusion in `session.json`.** The design doc's field list for
-   this contract names only "laps, track visits, lap flags, rider, bike profile snapshot" — I
-   included gate geometry anyway (§6) because dropping user-placed gates would lose data no other
-   file stores, but the outline's list may have deliberately excluded them (e.g. if ad hoc
-   per-session gates are meant to be superseded entirely by the Track entity model, §16).
-   **Assigned: Isaac (lead).**
-3. **Top-level `laps[]` in `session.json` is a cache**, mirroring the existing `TrackVisit.laps`
-   caching pattern (workspace_version 7) rather than always being live-recomputed from
-   `lap_gates` on load. **Assigned: L1.**
-4. **RULED (2026-09-03, lead ruling R8) — decimal degrees, confirmed with Isaac.** Verified
-   directly against `lap_detector.dart`, `track_editor_modal.dart`, `rust/core/src/gps.rs`, and
-   `rust/core/src/laps/geometry.rs`: idl0's `×1e7` convention is real and deliberate, not a
-   copy-paste bug — this contract's original suspicion was wrong. `session.json` keeps §6's
-   decimal degrees anyway, since `find_crossings`'s geometry is scale-invariant (no correctness
-   cost) and decimal degrees is more legible in a human-inspectable file; L1 converts at the
-   `session.json` ⇄ `Gate`/`GpsFix` boundary. Full reasoning: §6's units paragraph, and
-   `runs/2026-09-03/decisions.md` ruling R8.
-5. **Naming collision risk: `t` (this contract, µs `Int64`, the Parquet storage axis) vs. the math
-   language's `t` variable** (seconds, `f64`, the synthesized `Time` channel used in the design
-   doc's own worked example, `deriv(fork_travel, t)`). These are two representations of the same
-   instant at different units under the same short name — C1 fixes only the storage layer; C2
-   must state explicitly that the math-cell `t` is `Time` (seconds), not this column, to avoid an
-   implementer wiring the raw µs axis into a seconds-denominated expression. **Assigned: L3 / C2.**
-6. **`<source>_t_recorded_us` redundancy for non-burst sources.** For `wheel_front`,
-   `wheel_rear`, `pressure_front`, `pressure_rear`, `hr_bpm`, `hr_rr` this column is bit-identical
-   to `t` on every non-null row (§3.3 — no correction ever applies to these). I kept it for
-   schema uniformity (§4.1); if the extra ~8 bytes/sample × up to six always-redundant columns
-   is judged not worth it at scale, these could be dropped and their `source_kind` reads `t`
-   directly. **Assigned: L1**, at implementation time, informed by measured file size.
-7. **Firmware explicit burst-boundary stamping** (carried forward from design doc §16's open
-   items) would make §3.3 exact rather than a statistical estimate — a future `.idl0` schema
-   version could have the firmware mark each burst's boundary explicitly, eliminating the need
-   for the ±1 µs delta-detection heuristic entirely. Out of scope for this contract (no format
-   change is being proposed here) but worth tracking. **Assigned: Isaac (lead) / firmware lane.**
-8. **§3.3 validation against a real session with a known ODR offset.** Design doc §16 assigns C1
-   this explicitly: "the burst-seam correction algorithm (validated against a session with a
-   known ODR offset)." §3.3's worked example (this document) is synthetic — arithmetically
-   verified but not evidence the algorithm recovers a *real* IMU's true ODR. Before L1 ships this
-   correction: validate §3.3 on a real `.idl0` session whose true ODR is measured independently
-   (GPS-anchored recording duration ÷ IMU sample count gives an independent true-rate estimate to
-   compare `effective_period_us` against). **Assigned: L1** — Isaac supplies the session.
-
----
-
 ## 9. Synthetic sessions
 
-**Status:** added 2026-09-13 by the synthetic lane (roadmap "Firmware", M6.3 precondition,
-ruling R187). Spec-first: this section was written before the code.
+**Status:** added 2026-09-13 by the synthetic lane (roadmap "Firmware", M6.3 precondition). Spec-first: this section was written before the code.
 
 ### 9.1 Why, and what it is not
 
-M6.3's rigid-body calibration (`2026-09-10-idl1-rigid-body-calibration-DRAFT.md` §5) needs a
+M6.3's rigid-body calibration (`rigid-body-calibration.md` §5) needs a
 recording whose extrinsics are *known*, and lap detection needs a recording whose lap count is
 *known*. No such recording exists: the hardware that would produce one is not built. A synthetic
 generator supplies both, and supplies them before the bench does.
 
 It produces **a real `.idl0` file** — schema-3 bytes valid for `parse::parse` exactly as §5 of
-`docs/IDL0_SPEC.md` defines them — and not a `data.parquet` shortcut. That is the point: a
+`docs/LOGGER_SPEC.md` defines them — and not a `data.parquet` shortcut. That is the point: a
 synthetic session enters through `import`, gets a CAS blob, a catalog row, a parquet cache, laps
 and charts, on the same code path a device recording would take. Every layer is exercised, and
 nothing in the engine knows the session was generated.
@@ -1024,7 +960,7 @@ those is not testable against it, and a test that pretends otherwise is wrong.
                          [--gps-hz G] [--seed S] [--noise SCALE] [--imu-count N]
 
 `synth` is a new verb in R230's closed vocabulary. C6 §1.2's ruling requirement is satisfied by
-the synthetic lane's brief (ruling R187 line), which grants it; it is recorded in
+the synthetic lane's brief, which grants it; it is recorded in
 `commands::table::VERBS_RULED` as `("synth", "R187")`.
 
 The command writes two files:
@@ -1034,7 +970,7 @@ The command writes two files:
 | `<out>` | The `.idl0` log. |
 | `<out>` with its extension replaced by `.truth.json` | The ground truth, §9.6. |
 
-`--dry-run` reports both paths and their byte counts and writes neither (R230 item 3). The
+`--dry-run` reports both paths and their byte counts and writes neither. The
 command takes no `--data-dir`: it writes a log file, it does not touch a data directory. A
 generated file is imported afterwards with `session import`, like any other log.
 
@@ -1272,7 +1208,7 @@ byte equality with the committed file; that test failing means either the genera
 ### 9.9 The calibration protocol
 
 `--protocol calibration` generates the manoeuvre the rigid-body calibration spec
-(`docs/superpowers/specs/2026-09-10-idl1-rigid-body-calibration.md` §5.1) is written
+(`docs/specs/rigid-body-calibration.md` §5.1) is written
 against, in place of §9.3's loop. `--laps` and `--lap-length-m` are ignored: the duration is
 fixed at 10 s of stationary hold, 33 s of tumble and 12 s of bar turn, 55 s in all, and the
 lap table in the truth file is **empty** rather than fictional. Every GPS fix sits on the
@@ -1280,7 +1216,7 @@ projection origin at zero speed — the machine is held in the air and goes nowh
 records are still written, because a real recording would have them and an importer that only
 ever saw GPS-free synthetic logs would be untested.
 
-**Two bodies.** `IMU1` (the fork sensor, `IDL0_SPEC.md` §3.2) rides body **F**; every other
+**Two bodies.** `IMU1` (the fork sensor, `LOGGER_SPEC.md` §3.2) rides body **F**; every other
 sensor rides body **R**. They are joined by a steering hinge whose axis is the reference bike's
 63.5° head angle. Body R's attitude is a sum of two incommensurate sinusoids per Euler axis,
 ramped in from the hold by a `C²` smoothstep, giving a median `‖ω_R‖` near 3 rad/s and a rate

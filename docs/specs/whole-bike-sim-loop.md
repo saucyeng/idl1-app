@@ -1,12 +1,8 @@
-# DRAFT — The whole-bike loop: estimate, identify, simulate, ride, compare
+# The whole-bike loop: estimate, identify, simulate, ride, compare
 
-Status: draft r1, 2026-11-19. Architecture: needs Isaac's yes on every decision in §10
-before anything here is built. Written for Claude; Isaac gets the decisions as an in-chat
-walkthrough. Sits above `2026-11-19-idl1-drivetrain-sim-DRAFT.md` (the chain becomes one
-component of this) and `rust/ml/README.md` / `core::estimate::physics` (the physics
-estimator becomes the inverse half of this).
+**Status:** partly built. The bike file, mass and geometry tables, springs and sag, the tyre and ride replay exist; identification, terrain, the rider model and 3-D do not. The decisions in §10 are settled.
 
-## 1. What Isaac asked for (2026-11-19)
+## 1. What Isaac asked for
 
 - A whole-bike simulator, "kind of like Ansys": the drivetrain is one component of it.
 - All the suspension dynamics: spring, damper, tyres, a whole mass table with an automatic
@@ -184,7 +180,7 @@ The chain sim (drivetrain spec) stays as it is, with two changes:
 
 ### 5.2 Inverse: the estimator's dynamics layer
 
-Detailed in `2026-11-25-idl1-force-model-DRAFT.md` (2026-11-25), which gives each wheel its own
+Detailed in `force-model.md`, which gives each wheel its own
 ground (the front and rear can take different lines) in place of the one shared profile below.
 
 The estimator's objective today: pod residuals, kinematic priors, smoothness. Proposed
@@ -342,7 +338,7 @@ mechanism kinematics and loop closure, multibody dynamics and integrators, syste
 identification and input estimation, MTB-specific tyres at low pressure, standing-rider
 biomechanics. Before any of those drives a number, add a book or cite the web and say so.
 
-## 12. Bike files, variants and identity (Isaac, 2026-11-20)
+## 12. Bike files, variants and identity
 
 No new file type: a bike file (`bikes/<id>.json`, library `bikelog`) is the
 whole description of one bike, physical or imagined.

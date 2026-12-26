@@ -1,10 +1,6 @@
-# Force model: Newton per body in the physics solver (DRAFT)
+# Force model: Newton per body in the physics solver
 
-Status: DRAFT, 2026-11-25, revised the same day after Isaac's answers (§11). Spec-first. Direction
-approved by Isaac 2026-11-25 ("force model sounds good"): A (force balance per body), B (ground as an
-unknown), C (rider: torso + head). Revisions: the rider is 3-D (roll and yaw matter most), one ground
-shared by both wheels with a Huber tie, parameters drift with heat through a ride, Rust only.
-Builds on the whole-bike sim spec §5.2 (the estimator's dynamics layer). Nothing here is built.
+**Status:** partly built, experimental, off by default. Phases F0, F1, F2 and F4a exist; F3 (flex) and F5 (drift with heat) do not. Low-speed fork damping still collapses on real rides, and the numbers need a calibration session.
 
 ## 1. Why
 
@@ -54,7 +50,7 @@ The lower legs are lumped into the frame (they move with the pedals).
 
 ### 3.1 The rider: one body on a 6-axis spring, plus a wrench he applies
 
-Isaac (2026-11-25): the rider moves in 3-D, most importantly in roll and yaw, so two 1-D springs are not
+Isaac: the rider moves in 3-D, most importantly in roll and yaw, so two 1-D springs are not
 enough; a single force vector and moment on the frame would almost do. Proposal: keep that wrench, and
 put a body behind it.
 
@@ -119,7 +115,7 @@ front's ground. Identifiability is checked on exact synthetic data first (as
 
 ## 5. Parameters, and their drift with heat
 
-Isaac (2026-11-25): air springs get stiffer and damping (suspension and tyres) gets weaker toward the
+Isaac: air springs get stiffer and damping (suspension and tyres) gets weaker toward the
 bottom of a run and through the day. It is subtle but very noticeable riding, and it is something he
 wants to model. So the temperature-sensitive parameters are not constants per ride.
 
@@ -154,7 +150,7 @@ directly. Optional.
 
 ## 6. One ground, a Huber tie
 
-Isaac (2026-11-25): assume the ground is the same for both wheels, with Huber so it doesn't hurt where
+Isaac: assume the ground is the same for both wheels, with Huber so it doesn't hurt where
 it differs. Adopted in place of the per-wheel profiles of the first draft.
 
 - **The ground** is one height profile along the distance travelled, h(s). The front wheel defines it:
@@ -261,7 +257,7 @@ model misses something there (the rider, most likely: his rows carry the largest
 identification on more windows spread through whole rides, the sag check of the shock, then F2
 (the helmet) for the rider.
 
-Whole rides (2026-11-26): Beacon 884 s and 11/21 `d1f49dac` 859 s of riding, 6 identification
+Whole rides: Beacon 884 s and 11/21 `d1f49dac` 859 s of riding, 6 identification
 windows of 6 s spread through each (60 iterations, the cap, the loss still falling), then all 96 /
 95 windows solved with the parameters frozen (0 failed; 69 / 66 min on 9 threads each). Sigma from
 the reduced Hessian at the fit (`solve::globals_sigma`, printed with `IDL_FORCE_DEBUG`):
@@ -427,7 +423,7 @@ closer (1.08 / 0.93), Beacon's shock chamber 59x -> 12x. The shock's curve now a
 from the positive chamber to the negative, which changes the curve's shape between days, not only
 its size; the sag check at a gauge pressure would tell.
 
-The rider (2026-11-27). Isaac: keep the one 6-DoF rider; what matters is how far and how fast he can
+The rider. Isaac: keep the one 6-DoF rider; what matters is how far and how fast he can
 actuate ("my .33 m actuators ... assume they are working"), he works the bars through his wrists up
 to about 5 Hz, shifts back (and a little down) under braking, and his limbs sit between body and
 frame. Laps of both rides, friction held; whole-system misfit by axis first (fwd / lat / up):
@@ -501,7 +497,7 @@ on 11/21's laps inside its clips, the camera rows' misfit near their sigmas, and
 parameters and the limbs' share moving toward one answer between the clips' laps with the dampers
 staying put (the test F2 exists for).
 
-Built (2026-11-27): `forces::Head`, latents `HEAD` and `NECK_ACT`, rows 32..47, parameters
+Built: `forces::Head`, latents `HEAD` and `NECK_ACT`, rows 32..47, parameters
 `P_NECK_K`, `P_NECK_C`, `P_MOUNT`, `P_CAM_BIAS` (additive, printed as values), the head on by
 default in force runs (`force_setup`: 6.94 % of the rider plus 1.1 kg); `pipeline::camera_on_grid`
 (each camera sample to its nearest grid sample, never two; the mount by Kabsch on 1 s averages of
@@ -529,7 +525,7 @@ lowers its misfit by taking mass off the frame and the dampers follow. Next: tes
 (the system rows with the frame's mass split between the pod's position and its centre of mass;
 the frame pod's misfit by axis), which points at F3 (flex) rather than more rider.
 
-Isaac (2026-11-27): the frame pod is rigid and near the frame's centre of mass, and the frame is
+Isaac: the frame pod is rigid and near the frame's centre of mass, and the frame is
 light against the rider; take the frame's mass as given. The limbs' share frozen at 7 % from here.
 Two other causes:
 
@@ -581,7 +577,7 @@ for it, since it needs the ground's shape.
 
 ### F4: one ground under both tyres (design, 2026-11-27)
 
-Isaac (2026-11-27): the shared ground map (both tyres sit on it, it is redrawn from both), "just
+Isaac: the shared ground map (both tyres sit on it, it is redrawn from both), "just
 remember that the must is soft, say if loose rock moves" (Huber, as below); heights from a
 navigation solve first; 5 mm and a cross-slope of 0.2 as starting values; two steps, the tie
 (F4a) measured before the tyre force's tilt (F4b).
@@ -775,7 +771,7 @@ solve is slow: the force model runs on the desktop first, and the phone's path i
 Every law is smooth, fixed-shape and f32-safe (softplus contact, tanh friction, smooth knee): no
 branches on data inside a window.
 
-## 11. Rulings (Isaac, 2026-11-25)
+## 11. Rulings
 
 1. Force tolerance: no view ("i have no idea"). Use §7's starting values, tuned on simulated truth.
 2. Parameters: per ride for bike parts and per stretch for the rider, yes, but bike parts drift with

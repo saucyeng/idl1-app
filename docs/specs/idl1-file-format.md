@@ -1,8 +1,6 @@
-# DRAFT — The `.idl1` session file format and IMU timing
+# The `.idl1` session file format and IMU timing
 
-**Status:** draft for Isaac's review, 2026-10-15. Nothing here is built.
-Each section says what is **decided** (Isaac said so), what is **proposed**
-(mine, needs a yes), and what is **open**.
+**Status:** built (`rust/core/src/parse/idl1.rs`, `idl1_timing.rs`). Changes need Isaac's yes. The bench check in §7 has not been run on hardware.
 
 ## 1. Decided
 
@@ -18,19 +16,18 @@ Each section says what is **decided** (Isaac said so), what is **proposed**
 - Logging efficiency is rule one: the firmware does as little per sample as
   possible, so sample rates can go as high as the hardware allows.
 - Any subset of an IMU's axes can be recorded; all six is the default, the
-  realistic case (Isaac, 2026-10-15).
+  realistic case.
 - Low-g and high-g are the same data type; the registry only says which
-  path a channel is, so the importer can merge them (Isaac, 2026-10-15).
+  path a channel is, so the importer can merge them.
 - The channel-id ranges of §4.2 (Isaac, 2026-10-15: "gotta pick
   something").
 - Logger diagnostics go inside each `.idl1` file, written as issues happen
   (Isaac, 2026-10-15: "willing to sacrifice a little logging effort to
   accurately capture issues, which should hopefully be rare"). This relaxes
   the firmware's "raw capture only" rule for these records. See §4.3.
-- GPS_FIX carries HDOP (Isaac, 2026-10-15).
+- GPS_FIX carries HDOP.
 - Slow channels (wheel pulses, HR, analog, markers) keep their per-sample
-  timestamps in CHANNEL_SAMPLE: they are real measurements (Isaac,
-  2026-10-15).
+  timestamps in CHANNEL_SAMPLE: they are real measurements.
 
 ## 2. Why: what limits `.idl0` timing today
 
@@ -54,7 +51,7 @@ remain:
 The per-sample timestamps in `IMU_SAMPLE` are not measurements: all but the
 newest in each burst are computed. They cost 8 of every 24 bytes written.
 
-## 3. Proposed: timing model
+## 3. Timing model
 
 **Clocks.** Each LSM6DSV320X has one oscillator that drives both its sample
 rate and its timestamp counter. ST's driver confirms it: `INTERNAL_FREQ_FINE`
@@ -124,7 +121,7 @@ board; drops counted exactly; drift followed; no sawtooth.
 | Timestamp words, `DEC_32` | 15/s | ~1.6 % |
 | Timestamp register read per drain | 50 × 4 bytes/s | < 1 % |
 
-## 4. Proposed: file layout
+## 4. File layout
 
 All integers little-endian. The `[type:u8][len:u16][payload]` record framing
 is kept from `.idl0`: unknown record types are skipped by length, so the
@@ -308,31 +305,6 @@ Three IMUs at 480 Hz, both pods' high-g at 960 Hz:
 | High-g (2 pods) | ~81 KB/s as currently designed (0x03 per axis) | ~12 KB/s |
 | Timing | (computed timestamps) | ~0.4 KB/s (block headers' clock fields + `DEC_32` words) |
 
-## 6. What changes where
-
-- **Firmware:**
-  - enable FIFO timestamp batching (`DEC_32`) and the timestamp counter;
-  - read `FREQ_FINE` at init and the TIMESTAMP register per drain;
-  - write IMU_BLOCK;
-  - new header and registry writer;
-  - session files named `….idl1`;
-  - WiFi listing and BLE recent-files serve both extensions.
-- **idl-rs core:**
-  - a new `parse::idl1` module, separate from the `.idl0` readers;
-  - import detection by magic;
-  - the timing model of §3 as pure, tested functions.
-
-  Output is the same C1 `Channel` model.
-- **idl-rs transport and app:** file listing and download accept `.idl1`.
-- **Contracts:**
-  - SPEC: a new `.idl1` section beside §5;
-  - C1: a timing section for `.idl1` sources (what `t_recorded_us` means
-    when times come from the chip);
-  - C4: `.idl1` blobs.
-- **Order:** the app's parser ships before any firmware writes `.idl1`. An
-  older app sees an unknown file type and ignores it; it never misreads
-  one.
-
 ## 7. Bench validation (new logger)
 
 1. Rigid-block tap test: all three IMUs on one block. Cross-correlate the
@@ -342,13 +314,3 @@ Three IMUs at 480 Hz, both pods' high-g at 960 Hz:
    also the samples/s limit for the load meter.
 3. Warm-up run (heat gun or a hot day): the clock map follows the drift.
 4. The timing audit script, run on `.idl1` logs.
-
-## 8. Open questions for Isaac
-
-None left: every question so far is answered (§1). Still Isaac's to read
-and approve before anything is built: the proposed header fields (§4.1),
-the registry entry layout (§4.2), IMU_BLOCK (§4.4) and the diagnostics rate
-limit (§4.3).
-
-**Claude's checks:** done (§3), from ST's driver. The nominal timestamp tick
-stays unconfirmed; nothing depends on it.

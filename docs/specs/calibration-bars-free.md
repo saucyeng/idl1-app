@@ -1,14 +1,10 @@
-# Rigid-body calibration, amendment: bars free during the tumble (DRAFT)
+# Rigid-body calibration with the bars free during the tumble
 
-Status: **spec-first draft**, 2026-09-15. Amends
-`2026-09-10-idl1-rigid-body-calibration.md` ("the base spec"); equation and
-section numbers below are the base spec's unless marked (A-n). Consumed by
-`2026-09-15-idl1-kinematic-chain-estimator-DRAFT.md`, which reads the record
-in either form.
+**Status:** not built. Amends [rigid-body-calibration.md](rigid-body-calibration.md) ("the base spec"); numbers below are its own unless marked (A-n).
 
 ## 1. Why
 
-Isaac (2026-09-15): turn the bars through the figure-8s as well, so every
+Isaac: turn the bars through the figure-8s as well, so every
 combination of body rate and steer is excited, instead of the base spec's
 separate bar-turn segment after a bars-straight tumble. The base protocol
 works, but it puts the steer information in a short segment and relies on the
@@ -100,16 +96,3 @@ fails `steer_richness` rather than returning a wrong `R₁`.
 `MODEL_VERSION = 2`. `source` adds `rigid_body_bars_free`. `quality` gains
 `steer_richness`, `bars_straight_rest_deg`. Shape otherwise unchanged, so the
 estimator's `ChainGeometry::from_records` reads both versions.
-
-## 8. Plan (one lane, serial, after or beside the estimator lane)
-
-| # | Task | Gate filter |
-|---|---|---|
-| A1 | Lift this spec from DRAFT; fold into the base spec as §2.7/§5.1b or supersede it (lead decides at merge) | docs |
-| A2 | Synth `--bars free`; truth `hinge.psi[]`; byte-identity test for the default | `synth::` |
-| A3 | Segmentation to two segments; (A-2)/(A-3) solver path; `R₁` init from rest gravity; LM parameterisation | `calibration::rigid` |
-| A4 | Gates §5; record v2; CLI `session calibrate` prints the new quality fields; `docs cli` regenerated | `calibration::`, `session_calibrate` |
-| A5 | Acceptance §6 on both protocols; CHANGELOG `[docs]` | full lane gate |
-
-Estimated at one Sonnet implementer day plus review; no new crate, no app
-change.

@@ -1,40 +1,8 @@
 # C2 — Workbook v3 (`.idl1wb`)
 
-**Status:** signed (lead) 2026-09-02 · **Date:** 2026-09-03 · **Owner:** lead
+**Status:** contract, in force. Changes need Isaac's yes.
 
-**Revisions:**
-- 2026-09-11: **chart tier B** (ruling R217, spec-first) — §5.3 gains three
-  chart kinds (`map`, `lap`, `spectrogram`) with their productions, rules and
-  parameter tables; §5.1 gains the `gps(...)` and `trackGeometry` host
-  variables; §4 gains `TableModel.rowSource` and `mainRowId`, renames
-  `RowContext.lapIndex` to a 1-based `lapNumber` (old key still read), and
-  states the lap table as this cell kind rather than a chart kind; §3.3 gains
-  `lap_number`, `lap_time` and `sector_time` (the last two shape-polymorphic);
-  §6 migrates all four idl0 types — `gpsMap`, `lapTable`, `lapProgression`
-  and `spectrogram` — that it previously dropped. Nothing landed changes on
-  disk: every addition is optional or a new alternative.
-- 2026-09-08: **§3.7 added — the maths graph view's file mapping** (ruling
-  R135, wave-3 lane M, spec-first). A new optional front-matter `graph` key
-  stores node canvas positions; §1's front-matter table and its round-trip
-  rule, §2.4's cell-level display name, and §7.1's merge rule are amended to
-  match. Along the way, a pre-existing conformance defect is fixed
-  independently in `core` (not a spec change): `render_front_matter` dropped
-  every top-level key it did not itself define, which already broke this
-  section's own `_migrate_charts`/`_migrate_math` round-trip requirement.
-- 2026-09-07: **§3.6 added — value shapes / n-dimensional math values**
-  (ruling R110, wave-3 W3.1, spec-first). Math values gain a shape; the
-  builtin catalog gains axis-aware reductions, `argmax`/`argmin`, slicing and
-  `align`; `spectrogram` is *specified* to yield `[t,f]` (still NotImplemented — R158); charts
-  bind by axis kind and the rank-2 case reuses C3's existing raster path.
-  `version` stays `3` and no migration pass is needed — §3.6.8.
-- 2026-09-06: §5.3 widened with an FFT chart production — `marks_array` splits
-  into `time_marks`/`fft_marks`, a `spectrum_call`/`fft_params` grammar, the
-  FFT Properties panel, and the FFT custom-code cases (rulings R78, L6
-  Task 19 Q1–Q2; R79, L6 Task 20 open questions Q1–Q7).
-
-Consumed by: L3 (`idl-rs` core `workbook` module — parser, math-cell evaluator
-extension, `migrate-workbook`), L6 (notebook editor — CodeMirror, Properties ↔
-Code, `plotForm`), L11 (LAN sync per-cell merge). Grammars are EBNF
+Grammars are EBNF
 (`::=`, `|`, `?` zero-or-one, `*` zero-or-more, `+` one-or-more, literal
 strings in `"…"`, `/…/` for a regex terminal).
 
@@ -66,10 +34,13 @@ segment       ::= prose_span | cell
 | `units` | `"si"` \| `"imperial"` | no (default `"si"`) | Workbook-level unit-system *preference*. Consumed only by the editor UI (L6) when it suggests an axis label / number format from a channel's C1 column `unit` metadata (e.g. defaulting a new mark's `y.label`). It has **no effect on parsing, evaluation, or the `plotForm` grammar** — no v3 construct performs unit conversion. This is a deliberate narrowing from idl0, where `MathQuantity.defaultUnit` picked a per-channel display unit (§3.4 records the same table for L6 to reuse); v3 has no per-math-definition unit field to apply it to (§3.1). |
 | `version` | integer | no (default `3`) | Fixed at `3` for this contract; **omitting the key defaults to `3`**, mirroring idl0's own rule ("Omitting `workbook_version` defaults to 1, the current max" — `docs/legacy/idl0-workbook_format.md` §3). A parser encountering an explicit `version` ≠ `3` refuses the file (`UnsupportedWorkbookVersionException`) rather than guessing at compatibility; only *absence* defaults, a wrong value never does. |
 | `graph` | mapping, optional `nodes`/`cells` sub-keys | no (default absent) | Maths graph view canvas positions — §3.7. Advisory only: never read by the parser, the evaluator, or `[Name]`/`# label:` resolution; nothing in it can change a value, a wire, or an error. |
-| `sessions` | list of groups `{ group?: string, members: { id: string, label?: string }[] }`, or a list of bare members | no (default absent) | *New 2026-10-28 (session-sets spec, phase 1; ruling Q1).* The workbook's **session set**: ordered, named groups of whole sessions ("Day 1", "Day 2"). Part of the file, independent of the selection, so a table over it is a function of the file and the library only. A list of bare members is one unnamed group. Group names are unique (`workbook_invalid_session_set` otherwise); a session id appears at most once in the whole set (`workbook_duplicate_set_member`). Both are front-matter-scoped structural errors: they never stop the per-session cells, and `eval_session_set` (C3 §3.4) rejects with them. `label` defaults to `session.json`'s `event_session` when non-empty, else the id's first 8 hex digits. One set per workbook. Read by `rowSource: "sessions"` tables (§4); merged per §7.1. Older builds preserve it untouched (R135). |
-| `opens_on` | `{ session: string, lap?: integer }` | no (default absent) | *New 2026-11-24 (Isaac: a workbook written for one ride "should already have the correct data in it").* The ride (32-hex session id), and optionally the 1-based lap (`session.json` `laps[].lap_number`), the workbook was written for. A viewer selects it when the workbook is opened, once per open; a selection made afterwards replaces it. It is a starting point, not a binding: evaluation still runs over the viewer's selection (this narrows, not reverses, C3's R41 note that the active session is a UI selection). Ignored, never an error, when malformed, when the library has no such ride, or when the ride has no such lap: the viewer keeps its own selection. Read by `core::workbook::v3::opens_on`; `open_workbook` returns it (C3 §3.4). Older builds preserve it untouched (R135). |
+| `sessions` | list of groups `{ group?: string, members: { id: string, label?: string }[] }`, or a list of bare members | no (default absent) | *New 2026-10-28 (session-sets spec, phase 1; ruling Q1).* The workbook's **session set**: ordered, named groups of whole sessions ("Day 1", "Day 2"). Part of the file, independent of the selection, so a table over it is a function of the file and the library only. A list of bare members is one unnamed group. Group names are unique (`workbook_invalid_session_set` otherwise); a session id appears at most once in the whole set (`workbook_duplicate_set_member`). Both are front-matter-scoped structural errors: they never stop the per-session cells, and `eval_session_set` (C3 §3.4) rejects with them. `label` defaults to `session.json`'s `event_session` when non-empty, else the id's first 8 hex digits. One set per workbook. Read by `rowSource: "sessions"` tables (§4); merged per §7.1. Older builds preserve it untouched. |
+| `opens_on` | `{ session: string, lap?: integer }` | no (default absent) | *New 2026-11-24 (Isaac: a workbook written for one ride "should already have the correct data in it").* The ride (32-hex session id), and optionally the 1-based lap (`session.json` `laps[].lap_number`), the workbook was written for. A viewer selects it when the workbook is opened, once per open; a selection made afterwards replaces it. It is a starting point, not a binding: evaluation still runs over the viewer's selection (this narrows, not reverses, C3's R41 note that the active session is a UI selection). Ignored, never an error, when malformed, when the library has no such ride, or when the ride has no such lap: the viewer keeps its own selection. Read by `core::workbook::v3::opens_on`; `open_workbook` returns it (C3 §3.4). Older builds preserve it untouched. |
 
-No other top-level front-matter keys are defined by this contract. §6 defines two **transient, migration-only** keys (`_migrate_charts`, `_migrate_math` — *the latter added post-sign, 2026-09-04, lead ruling R25, wave-1 L3*) that a v3 parser must tolerate (round-trip them unmodified) but never itself produces except via `migrate-workbook`. This is one case of a general rule (ruling R135, 2026-09-08): **a v3 parser preserves every top-level front-matter key it does not itself define**, round-tripping it unmodified on render — including a key a future contract adds, opened by this build, and `graph` itself, opened by a build predating §3.7. An unrecognised key is inert: parsed as opaque YAML, never interpreted, never dropped. (Before this ruling, `render_front_matter` emitted only the five keys above and silently deleted everything else on save — a workbook written by a newer build, or synced from a peer running one, lost data when an older build opened and re-saved it. That was already a violation of this section's own requirement for `_migrate_charts`/`_migrate_math`; §3.7's Task 2 is the fix, and it is a `core` durability fix independent of the graph feature.)
+No other top-level front-matter keys are defined by this contract. A parser
+**preserves every top-level key it does not itself define**, round-tripping it
+unmodified on render, so a workbook written by a newer build survives an older
+one. An unrecognised key is inert: never interpreted, never dropped.
 
 ---
 
@@ -82,8 +53,7 @@ Four kinds: **prose** (plain Markdown, no fence, no id — §2.4), **math**
 fenced block (math/table/js); prose is a *span*, not a cell — see §2.4 for
 why and how it still participates in merge.
 
-**`video` (added 2026-10-16, video spec `2026-10-16-idl1-video-DRAFT.md`
-§5, §10 item 8).** A fifth fenced kind. It shows the video linked to the
+**`video`.** A fifth fenced kind. It shows the video linked to the
 primary window's session (C1 `videos`) at the shared cursor, and while
 playing it drives the cursor. Body: one JSON object, `{}` in this version.
 No keys are defined yet, and unknown keys are preserved and ignored
@@ -153,7 +123,7 @@ included) and the JS Runtime's initial DOM insertion order. It governs
   file.
 - JS cells depend on host variables (§5.1) by name; `@observablehq/runtime`
   schedules them by its own topological dependency order, independent of
-  document position (design §4, "Reactive DAG across two runtimes").
+  document position.
 - Front matter always precedes the first segment; there is no "front-matter
   cell." §7 gives its own (non-cell) merge rule.
 - **Cell-level display name.** A `math` cell's first non-blank line, when it
@@ -175,38 +145,14 @@ cell — trailing prose after the *last* fenced cell — belongs to that last
 cell as `prose_after` (a field only the final cell in a document can carry).
 Rationale for "belongs to the next cell" over the alternative ("belongs to
 the previous cell"): prose in this format is overwhelmingly *introducing*
-the cell below it (see the worked example in design §5 — "# Fork tuning…"
+the cell below it (in §2.5, "# Fork tuning…"
 precedes the `math` cell it describes), so attaching it forward keeps a
 cell's caption travelling with a rename/reorder of that cell, matching how
 an author actually edits. A document with **zero** fenced cells (pure prose,
 e.g. a written-only note) is legal; §7 gives its merge rule as plain
 three-way text merge, since there is no cell to attach it to.
 
-### 2.5 The design §5 worked example, restated literally
-
-*This subsection is not part of the brief's Step-1 outline. It restates
-design §5's worked example so checklist item (a) is checkable, and is
-added here, beyond the outline, with lead approval (review round 1,
-Important finding 3).*
-
-Design §5's worked example is illustrative shorthand — its own `id: 9f3c…`
-is visibly elided — not literal v3 syntax. Restated here so it
-demonstrably parses under §§2–5 exactly as written (checklist item (a)),
-with every departure from the design doc's prose form named and justified.
-
-**`g` removed from the example's `constants`, amended post-sign
-(2026-09-04, lead ruling R37).** The design doc's prose form declared
-`g: 9.80665` in front matter. That cannot parse: `g` is one of the four
-universal math constants in `RESERVED_NAMES` (§3.5.A, extended by R20),
-so `merge_constants` refuses it as a `ReservedName` — which made this
-subsection's own claim ("demonstrably parses under §§2-5 exactly as
-written") false, and left `workbook::v3::tests::
-parse_workbook_c2_5_worked_example_parses_id_version_and_both_cells`
-failing from the moment Task 4 landed the check. The reserved-name rule
-is the correct half and stands: `[g]` must always mean standard gravity.
-The declaration was redundant anyway: `g` resolves in any expression
-without being declared, so dropping it from `constants` costs the
-example nothing.
+### 2.5 A worked example
 
 ```
 ---
@@ -228,38 +174,11 @@ Plot.plot({ marks: [Plot.lineY(channel("fork_velocity"), { x: "t", y: "v" })] })
 Bottom-outs this lap: ${fork_bottom_out.v.filter(Boolean).length}
 ```
 
-Departures from the design doc's prose, and why each is required:
+Channel references are always bracketed (`[fork_travel]`; unbracketed is a
+`Parse` error), every fence has an `id`, `version` defaults to `3`, `g` needs
+no declaration (§3.5), and `count()` exists only inside `math` cells (§3.3), so
+the inline span reduces the bound object's `v` in JS.
 
-- **`id` given as a real UUIDv4.** The design doc's `9f3c…` is visibly
-  truncated for page width, not a literal value (§1 requires a well-formed
-  UUIDv4 — `MissingFrontMatterId`, §3.5).
-- **`version` omitted, not defaulted explicitly.** Now legal as written —
-  §1 defaults an absent `version` to `3`.
-- **`deriv(fork_travel, t)` → `differentiate([fork_travel])`.** `deriv` is
-  not in §3.3's catalog (the catalog is `call_function`'s dispatch table
-  verbatim — no aliasing is introduced by this contract, since the
-  expression grammar is fixed to be *exactly* the existing evaluator's,
-  §3.2). `differentiate(ch)` is the one-argument function that computes
-  this. Channel references are always bracketed (`parse.rs`'s own error
-  for a bare identifier: `"did you mean [fork_travel]?"`) — `fork_travel`
-  unbracketed is a `Parse` error, not valid v3.
-- **`fork_travel > 195` → `[fork_travel] > 195`.** Same bracket rule.
-- **Both fences gain `id=` attributes.** Required for anything past a
-  first save (§2.2); the design doc's example predates id assignment.
-- **`count(fork_bottom_out)` → `fork_bottom_out.v.filter(Boolean).length`.**
-  `count` is not a bound host global (§5.1's table has no bare `count`) —
-  `math::aggregate::count` exists only inside `math`-cell expressions
-  (§3.3), and §5.2 already states `${…}` cannot reach it. The design
-  doc's inline example is shorthand for "however the author reduces it in
-  JS"; the literal rewrite reduces the bound `{length,t,v}` object's `v`
-  column directly.
-
-With these corrections, the document parses cleanly under §§2–5: front
-matter supplies a valid `id`/`name`/`constants` and defaults `version`;
-the `math` cell's two `def_line`s both match §3.1's grammar and reference
-only §3.3 catalog functions; the `js` cell matches §5.3's `plotForm`
-grammar exactly (it is Example 1 of §5.3, restated); the inline `${…}`
-matches §5.2.
 
 ---
 
@@ -277,7 +196,7 @@ def_line      ::= /[ \t]*/ identifier /[ \t]*/ "=" /[ \t]*/ expression trailing_
 identifier    ::= /[A-Za-z_][A-Za-z0-9_]*/
 trailing_comment ::= /[ \t]+#[^\n]*/
 expression    ::= (* crate::math::parse::parse — see §3.2 *)
-number        ::= "-"? (* crate::math::token's Number literal — int/float, optional exponent; the optional leading minus was added post-sign (2026-09-04, lead ruling R24): front matter's `"<number> <unit>"` form already accepted `-?`, and a `const offset = -1.5` line being an error while `constants: {offset: -1.5}` is not was an asymmetry with no expression-level escape hatch. Tokenizer shape `[Minus, Number, Eof]`, value negated. *)
+number        ::= "-"? (* crate::math::token's Number literal — int/float, optional exponent; the optional leading minus was added post-sign: front matter's `"<number> <unit>"` form already accepted `-?`, and a `const offset = -1.5` line being an error while `constants: {offset: -1.5}` is not was an asymmetry with no expression-level escape hatch. Tokenizer shape `[Minus, Number, Eof]`, value negated. *)
 ```
 
 **`identifier` is new and load-bearing.** idl0's `MathChannel.name` was free
@@ -355,7 +274,7 @@ or a string `"<number> <unit>"` matched by
 the usable scalar, the unit-string group is **display metadata only** — it
 is never dimensionally checked or converted, matching idl0's existing
 `constants` semantics ("changing a stored value does not update existing
-expressions that used it," SPEC §19). Example: `rider_mass_kg: "82 kg"` is
+expressions that used it"). Example: `rider_mass_kg: "82 kg"` is
 equivalent in evaluated value to `rider_mass_kg: 82`; the `"kg"` is for a
 future constants-panel display only.
 
@@ -458,7 +377,7 @@ accepts which keyword.
 
 Every function `crate::math::eval::call_function` dispatches, by reference
 to that match statement (`rust/core/src/math/eval.rs`) — the source of
-truth — cross-checked against SPEC §19's table and idl0's Dart
+truth — cross-checked against idl0's Dart
 `MathChannelValidator.knownFunctions` (`app/lib/data/math_channel.dart`).
 **Status** is `Implemented` unless the function's own match arm returns
 `MathEvalErrorKind::NotImplemented` (it still parses and validates — the
@@ -470,7 +389,7 @@ function are omissions in that allowlist the engine already implemented —
 carried forward here as ordinary catalog entries, not new.
 **Unit rule** formalises the prose in **Output units** into the rule
 vocabulary of §3.3.1, so the engine's inference table is a transcription of
-this contract rather than a second source of truth (R162). Where the two
+this contract rather than a second source of truth. Where the two
 columns could ever disagree, the rule column is the normative one.
 
 | Function | Signature | Category | Output units | Unit rule (§3.3.1) | Status | In idl0 `knownFunctions`? |
@@ -479,9 +398,9 @@ columns could ever disagree, the rule column is the normative one.
 | `sosfilt` | `sosfilt(sos, ch)` | Filter | same units as `ch` | `SameAsArg(1)` — the channel is the **second** argument; `sos` coefficients are `Dimensionless` | NotImplemented | yes |
 | `declip` | `declip(ch)` | Reconstruction | same units as `ch` (designed for ±32 g-clipped accel, g) | `SameAsArg(0)` | Implemented | yes |
 | `cumulative_trapezoid` | `cumulative_trapezoid(ch)` | Time-domain | `[ch]·s` | `Product(SameAsArg(0), Fixed(s))` | Implemented (retired from `integrate` — gratuitous rename, matches `scipy.integrate.cumulative_trapezoid`'s name, R143/R151 item 6) | yes |
-| `cumtrapz` | `cumtrapz(ch)` | Time-domain | `[ch]·s` | `Product(SameAsArg(0), Fixed(s))` | Implemented — a permanent second spelling of `cumulative_trapezoid`, not a deprecated one; scipy itself carries both (R151 item 6) | **no** |
-| `differentiate` | `differentiate(ch)` | Time-domain | `[ch]/s` | `Quotient(SameAsArg(0), Fixed(s))` | Implemented — a backward difference, `result[0] = 0` (`rust/core/src/statistics.rs`); **deliberately not** `numpy.gradient`'s central difference — see `gradient`'s own row (R151 item 3) | yes |
-| `gradient` | `gradient(ch)` | Time-domain | `[ch]/s` | `Quotient(SameAsArg(0), Fixed(s))` | Implemented — `numpy.gradient`'s own central-difference formula, added alongside `differentiate` rather than replacing it, since the two compute different values (R151 item 3) | **no** |
+| `cumtrapz` | `cumtrapz(ch)` | Time-domain | `[ch]·s` | `Product(SameAsArg(0), Fixed(s))` | Implemented — a permanent second spelling of `cumulative_trapezoid`, not a deprecated one; scipy itself carries both | **no** |
+| `differentiate` | `differentiate(ch)` | Time-domain | `[ch]/s` | `Quotient(SameAsArg(0), Fixed(s))` | Implemented — a backward difference, `result[0] = 0` (`rust/core/src/statistics.rs`); **deliberately not** `numpy.gradient`'s central difference — see `gradient`'s own row | yes |
+| `gradient` | `gradient(ch)` | Time-domain | `[ch]/s` | `Quotient(SameAsArg(0), Fixed(s))` | Implemented — `numpy.gradient`'s own central-difference formula, added alongside `differentiate` rather than replacing it, since the two compute different values | **no** |
 | `detrend` | `detrend(ch)` \| `detrend(ch, "linear"\|"constant"\|"mean"\|"none")` | Time-domain | same units as `ch` | `SameAsArg(0)` | Implemented | **no** |
 | `rms` | `rms(ch)` → scalar \| `rms(ch, w)` → rolling channel, `w` window in samples | Time-domain / aggregate | same units as `ch` | `SameAsArg(0)` — `w` is a window in samples, `Dimensionless` | Implemented | yes |
 | `mean` | `mean(ch)` → scalar \| `mean(ch, w)` → rolling channel | Time-domain / aggregate | same units as `ch` | `SameAsArg(0)` — `w` is a window in samples, `Dimensionless` | Implemented | yes |
@@ -516,16 +435,16 @@ columns could ever disagree, the rule column is the normative one.
 | `correlate` | `correlate(a, b)` | Correlation | `[a]·[b]` | `Product(0, 1)` | NotImplemented | yes |
 | `convolve` | `convolve(ch, kernel)` | Correlation | `[ch]·[kernel]` | `Product(0, 1)` | NotImplemented | yes |
 | `resample` | `resample(x, onto)` | Resampling | same units as `x` | `SameAsArg(0)` — `onto` contributes its time axis, never its values, so its own unit is unconstrained | Implemented *(2026-09-20, R242)* — linear interpolation of `x` onto `onto`'s per-sample recorded times; the result carries `onto`'s `t_us`, rate and length. An `onto` time outside `[first, last]` of `x`'s axis is `NaN`, never extrapolated. `[t]` only: a `[lap]` operand is the §3.6.2 shape error. **Superseded signature:** `resample(ch, num)`, the `scipy.signal.resample` target-sample-count form (a rate until 2026-09-09, a count until 2026-09-20, §3.8) — never implemented; a scalar second argument is now a typed `NotImplemented` naming that form. **Known limitation:** samples of `onto` inside a `GapSpan` of `x` interpolate like any other; gaps are not on the math value path (§3.6 has no gap concept) and masking them needs its own ruling, since "a gap is `NaN`" would change every builtin, not just this one. | yes |
-| `deglitch_pulses` | `deglitch_pulses(pulses, max_fraction=0.35)` | Resampling | same units as `pulses` | `SameAsArg(0)` | Implemented *(2026-11-05)* — a wheel-pulse event channel with the extra edges a marginal sensor adds removed: a pulse is dropped when the gap ending at it is under `max_fraction` of both the gap before and the gap after. Both sides, so the first pulses after a locked wheel spins up and the growing gaps of hard braking are kept. Result: the kept pulses at their recorded times, renumbered from the first. An argument that is not an event channel is a typed runtime error (§3.6.10). | yes |
-| `keep` | `keep(x, cond)` | Logic | same units as `x` | `SameAsArg(0)` | Implemented *(2026-11-05)* — only the samples of `x` where `cond` is non-zero (and not NaN), at `x`'s own recorded coordinates, as an event channel (rate 0): an event list (pulse gaps over a threshold, stops) comes out of the engine as a short series, exact whatever a chart decimates. `cond` pairs with `x` sample for sample (same length, same axis per §3.6.10; otherwise a typed runtime error naming `resample`); a scalar keeps all or nothing. `x` must carry its coordinates. Nothing kept is an empty channel. Over a `[lap]` value it keeps laps. | yes |
+| `deglitch_pulses` | `deglitch_pulses(pulses, max_fraction=0.35)` | Resampling | same units as `pulses` | `SameAsArg(0)` | Implemented ** — a wheel-pulse event channel with the extra edges a marginal sensor adds removed: a pulse is dropped when the gap ending at it is under `max_fraction` of both the gap before and the gap after. Both sides, so the first pulses after a locked wheel spins up and the growing gaps of hard braking are kept. Result: the kept pulses at their recorded times, renumbered from the first. An argument that is not an event channel is a typed runtime error (§3.6.10). | yes |
+| `keep` | `keep(x, cond)` | Logic | same units as `x` | `SameAsArg(0)` | Implemented ** — only the samples of `x` where `cond` is non-zero (and not NaN), at `x`'s own recorded coordinates, as an event channel (rate 0): an event list (pulse gaps over a threshold, stops) comes out of the engine as a short series, exact whatever a chart decimates. `cond` pairs with `x` sample for sample (same length, same axis per §3.6.10; otherwise a typed runtime error naming `resample`); a scalar keeps all or nothing. `x` must carry its coordinates. Nothing kept is an empty channel. Over a `[lap]` value it keeps laps. | yes |
 | `where` | `where(cond, t, f)` | Logic | units of `t`/`f` branches (must match) | `AllMatch(1, 2)` — `cond` is a truthiness test and is unconstrained | Implemented (retired from `if` — gratuitous rename, matches `numpy.where`'s name, R143, plan §1 task 10; `cond` now also accepts a scalar, selecting a whole branch — additive, every existing per-sample channel `cond` call is unaffected) | yes |
 | `current_lap` | `current_lap()` | Lap | 1-based lap number, `0` outside any lap (dimensionless) | `Dimensionless` | Implemented | yes |
 | `lap_start_time` | `lap_start_time(n)` | Lap | s, `NaN` if `n` out of range | `Fixed(s)` — `n` is a lap number, `Dimensionless` | Implemented | yes |
 | `lap_start_distance` | `lap_start_distance(n)` | Lap | m, `NaN` if `n` out of range or no `[Distance]` in session | `Fixed(m)` — `n` is a lap number, `Dimensionless` | Implemented | yes |
 | `sector_number` | `sector_number()` | Lap | 0-based sector index, `NaN` outside any sector (dimensionless) | `Dimensionless` | Implemented | yes |
-| `lap_number` | `lap_number()` | Lap (row context / `[lap]`) | the row's own 1-based lap number in a §4 row context, a rank-1 `[lap]` series of the window's lap numbers in a `math` cell — **shape-polymorphic** like the two below (revised 2026-09-13, ruling R233: it was "`NaN` outside a row context", which left the lap axis with no way to name itself) | `Dimensionless` | Implemented (added 2026-09-11, ruling R217 item 2; **landed 2026-09-13**) | **no** |
-| `lap_time` | `lap_time()` | Lap (row context / `[lap]`) | s — **shape-polymorphic** (R217 item 3): the row's own lap time in a §4 row context, a rank-1 `[lap]` series over the window's laps in a `math` cell. The value is `LapSummary.lap_time_ms` converted, **not** the lap's end minus its start: a neutral-zone visit is already subtracted from the recorded time, and the two agree on every lap without one | `Fixed(s)` | Implemented (added 2026-09-11, ruling R217 items 2–3; **landed 2026-09-13**) | **no** |
-| `sector_time` | `sector_time(i)` | Lap (row context / `[lap]`) | s, `NaN` when sector `i` (0-based, counted **within each lap**) does not exist — same shape polymorphism as `lap_time`. A negative or non-finite `i` is a `Runtime` error, not `NaN`: a missing sector is data, a nonsense index is a mistake | `Fixed(s)` — `i` is `Dimensionless` | Implemented (added 2026-09-11, ruling R217 item 2; **landed 2026-09-13**) | **no** |
+| `lap_number` | `lap_number()` | Lap (row context / `[lap]`) | the row's own 1-based lap number in a §4 row context, a rank-1 `[lap]` series of the window's lap numbers in a `math` cell — **shape-polymorphic** like the two below (revised 2026-09-13, ruling R233: it was "`NaN` outside a row context", which left the lap axis with no way to name itself) | `Dimensionless` | Implemented | **no** |
+| `lap_time` | `lap_time()` | Lap (row context / `[lap]`) | s — **shape-polymorphic**: the row's own lap time in a §4 row context, a rank-1 `[lap]` series over the window's laps in a `math` cell. The value is `LapSummary.lap_time_ms` converted, **not** the lap's end minus its start: a neutral-zone visit is already subtracted from the recorded time, and the two agree on every lap without one | `Fixed(s)` | Implemented | **no** |
+| `sector_time` | `sector_time(i)` | Lap (row context / `[lap]`) | s, `NaN` when sector `i` (0-based, counted **within each lap**) does not exist — same shape polymorphism as `lap_time`. A negative or non-finite `i` is a `Runtime` error, not `NaN`: a missing sector is data, a nonsense index is a mistake | `Fixed(s)` — `i` is `Dimensionless` | Implemented | **no** |
 
 All three need a lap context: with no detected laps at all they are
 `NoLapContext` (§3.5.B), never an empty series — a chart of no laps and a
@@ -566,7 +485,7 @@ further names — `argmax`, `argmin`, `argmax_index`, `argmin_index`,
 `at`, `nearest`, `slice`, `axes`, `broadcast`, `align` — documented there
 rather than restated here, taking the grand total to 82.
 
-*Revised 2026-09-11 (ruling R217 item 2, chart tier B).* Three lap-row
+*Revised 2026-09-11.* Three lap-row
 scalars are added — `lap_number`, `lap_time`, `sector_time` — taking the
 table to **75 named functions** and the grand total to **85**. They are
 listed in the table above beside the lap functions they sit with rather
@@ -662,8 +581,7 @@ the positional arguments** of the signature in §3.3.
 **Checks are diagnostics, never coercions.** A rule may carry a trailing
 `check Expect(n, u)` or `check SameUnit(n, m)`. These constrain what an
 argument *should* be — `sin`'s argument in `rad`, `atan2`'s two operands in
-the same unit — and a violation raises a **non-fatal diagnostic on the cell**
-(R154 item 1). It never converts the value, never changes the output unit,
+the same unit — and a violation raises a **non-fatal diagnostic on the cell**. It never converts the value, never changes the output unit,
 and never fails the evaluation. `deg` and `rad` are different atoms, so
 `sin([angle_deg])` is caught by this check and not by the algebra.
 
@@ -678,7 +596,7 @@ never crosses the wire — a top-level scalar result reports `dimensionless`.
 **Two entries worth reading twice.**
 
 - **`periodogram` / `welch`** have *three* output units, chosen by the
-  `scaling=` keyword argument (R151 item 1). `"density"` is `[ch]²/Hz`,
+  `scaling=` keyword argument. `"density"` is `[ch]²/Hz`,
   `"spectrum"` is `[ch]²`, and `"raw_magnitude"` is `[ch]` un-normalised.
   Because `scaling=` is a string literal at the call site, the rule is
   statically readable — that is exactly what `SelectByLiteral` exists for.
@@ -709,7 +627,7 @@ algebraic: a dimensionless base raised to any exponent is dimensionless.
 
 **Open — not settled from the engine or a ruling.**
 
-1. **`spectrogram`'s scalings.** Its row is `NotImplemented` (R158), so the
+1. **`spectrogram`'s scalings.** Its row is `NotImplemented`, so the
    engine offers no evidence for what `scaling` will accept. Its rule is
    recorded as `periodogram`'s and marked contingent. *Recommendation:* when
    §3.6.3's `[t,f]` value lands, give it `periodogram`'s three scalings
@@ -785,12 +703,12 @@ expression):
 | `DuplicateDefinition` | Same identifier defined twice (any `math` cell, any line) | `"'<name>' is defined more than once"` |
 | `DuplicateConstant` | Same constant name in front matter and/or two `const` lines | `"Constant '<name>' is declared more than once"` |
 | `InvalidIdentifier` | A `def_line`/`const_line` name doesn't match `identifier` (§3.1) | `"'<name>' is not a valid definition name — use letters, digits, underscore, and don't start with a digit"` |
-| `ReservedName` | A definition or constant is named `const`, one of the four universal constants (`pi`/`tau`/`e`/`g`), a host-var name (`Plot`/`d3`/`Inputs`/`html`/`laps`/`session`/`constants`/`channel`), or — *added post-sign 2026-09-04, lead ruling R20 (`runs/2026-09-03/decisions.md`)* — one of the two engine-synthesized channel names (`Time`/`Distance`): a definition named `Time` would otherwise shadow the session's time axis document-wide, silently, which C1's "time is recorded, not assumed" exists to prevent | `"'<name>' is reserved and can't be used as a definition or constant name"` |
-| `InvalidFrontMatter` | *Added post-sign (2026-09-04, lead ruling R21)* — the front-matter YAML block itself fails to parse (a scanning/mapping error before any key, including `id`, can be read) | `"Workbook front matter is not valid YAML: <parser error>"` |
-| `MissingFrontMatterId` | Front matter **parses as valid YAML** but lacks a well-formed UUIDv4 `id` (key absent, empty, or not a UUIDv4) — *narrowed post-sign (2026-09-04, lead ruling R21): a front-matter block that isn't valid YAML at all is `InvalidFrontMatter` above, not this kind. Withdraws Task 1's interim collapse of both failure modes into this one kind (`runs/2026-09-03/decisions.md`, "Tracked: L3 Task 1 landed")* | `"Workbook front matter is missing a valid 'id'"` |
+| `ReservedName` | A definition or constant is named `const`, one of the four universal constants (`pi`/`tau`/`e`/`g`), a host-var name (`Plot`/`d3`/`Inputs`/`html`/`laps`/`session`/`constants`/`channel`), or — one of the two engine-synthesized channel names (`Time`/`Distance`): a definition named `Time` would otherwise shadow the session's time axis document-wide, silently, which C1's "time is recorded, not assumed" exists to prevent | `"'<name>' is reserved and can't be used as a definition or constant name"` |
+| `InvalidFrontMatter` | — the front-matter YAML block itself fails to parse (a scanning/mapping error before any key, including `id`, can be read) | `"Workbook front matter is not valid YAML: <parser error>"` |
+| `MissingFrontMatterId` | Front matter **parses as valid YAML** but lacks a well-formed UUIDv4 `id` (key absent, empty, or not a UUIDv4) — *narrowed post-sign: a front-matter block that isn't valid YAML at all is `InvalidFrontMatter` above, not this kind. ) | `"Workbook front matter is missing a valid 'id'"` |
 | `UnsupportedWorkbookVersion` | `version` ∉ {`3`, `4`} | `"Workbook version <n> is not supported (expected 3 or 4)"` |
-| `InvalidCellId` | *Added post-sign (2026-09-04, lead ruling R21)* — a fence's `id=` attribute is present but its value does not match `hex8` (§2.2, `/[0-9a-f]{8}/`: exactly 8 lowercase hex characters). Withdraws Task 1's interim behaviour of silently treating a malformed `id=` as absent and generating a fresh replacement id (`runs/2026-09-03/decisions.md`, "Tracked: L3 Task 1 landed") — a typo'd id can no longer be lost silently on save | `"Cell id '<id>' is not a valid identifier — must be 8 lowercase hex characters"` (`<id>` is the fence's literal, malformed `id=` value) |
-| `InvalidTableJson` | *Added post-sign (2026-09-04, lead ruling R21)* — a `table` cell's fence body does not deserialize as `TableModel` (§4) | `"Table cell JSON is malformed: <serde_json error text>"` |
+| `InvalidCellId` | — a fence's `id=` attribute is present but its value does not match `hex8` (§2.2, `/[0-9a-f]{8}/`: exactly 8 lowercase hex characters). Withdraws Task 1's interim behaviour of silently treating a malformed `id=` as absent and generating a fresh replacement id (`runs/2026-09-03/decisions.md`, "Tracked: L3 Task 1 landed") — a typo'd id can no longer be lost silently on save | `"Cell id '<id>' is not a valid identifier — must be 8 lowercase hex characters"` (`<id>` is the fence's literal, malformed `id=` value) |
+| `InvalidTableJson` | — a `table` cell's fence body does not deserialize as `TableModel` (§4) | `"Table cell JSON is malformed: <serde_json error text>"` |
 
 **B. Evaluation-time** (per definition, lazy — reuses
 `MathEvalErrorKind` verbatim from `rust/core/src/math/error.rs`: `Parse`,
@@ -802,7 +720,7 @@ channels") extends verbatim to workbook v3: the JS host variable for a
 failing definition surfaces as an error marker (§5.1), every other
 definition still evaluates.
 
-*Extended 2026-09-07 (R110):* §3.6.4 adds two parse-time kinds
+*Extended 2026-09-07:* §3.6.4 adds two parse-time kinds
 (`InvalidShapeAnnotation`, `UnknownAxisSymbol`) to list A and three
 `MathEvalErrorKind` variants (`ShapeMismatch`, `UnknownAxis`,
 `ShapeAnnotationMismatch`) to list B. The sibling rule above governs them
@@ -813,7 +731,7 @@ another definition.
 
 ### 3.6 Value shapes — n-dimensional math values
 
-*Added post-sign (2026-09-07, lead ruling R110, wave-3 W3.1), spec-first: no
+ , spec-first: no
 maths-graph UI is built against this until it is merged. It settles
 UI-DIRECTION-2 decision 45c ("node outputs are typed arrays of any dimension …
 every kind can feed further maths") and closes that document's Open item
@@ -821,13 +739,13 @@ every kind can feed further maths") and closes that document's Open item
 
 Until this section, every math definition evaluated to a 1-D channel or a
 scalar, and 2-D results (spectrogram, 2-D histogram) existed only as
-chart-side raster endpoints (design §4; C3 §3.6). This section gives every
+chart-side raster endpoints (C3 §3.6). This section gives every
 math value a **shape**, says which operators accept which shapes, how a shape
 is written and checked in a definition, and how a chart draws a value that is
 not 1-D. §3.6.8 states exactly what changes for workbooks written before it
 and why no version bump or migration pass is needed.
 
-**Implementation status, 2026-09-13 (ruling R233): a minimal subset is
+**Implementation status, 2026-09-13: a minimal subset is
 live.** The engine now carries an axis kind on every value, and `[lap]` values
 exist and can be reduced. Everything else in this section is still contract
 text with no code behind it. Precisely what landed:
@@ -890,7 +808,7 @@ Axis  ::= { kind, len, unit, coords, origin }
 | `time` | `t` | seconds from the session origin (C1 `t_us`) | every session channel, every elementwise result over one, every STFT frame axis |
 | `freq` | `f` | Hz | `periodogram`, `welch`, `transfer`, `transfer_phase`, `coherence`, `spectrogram`. *Produced since 2026-11-24* (`ValueAxis::Frequency`, coordinates in µHz on the value's axis vector, sent as hertz with C3 `axis_kind` 2; host records are `{f, v, w}`). Before that, a spectrum's bins crossed with no axis and could not be charted against frequency |
 | `lap` | `lap` | lap number (1-based, C1 `laps[]`) | a reduction grouped by lap (§3.6.3) |
-| `window` | `win` | index into the selection's window list (R115) | a reduction grouped by window (§3.6.3) |
+| `window` | `win` | index into the selection's window list | a reduction grouped by window (§3.6.3) |
 | `component` | `c<n>` or `c{a,b,c}` | component index, or its name when named | `vec`-valued and state-vector producers; a fixed-width axis such as an iEKF state |
 | `index` | `i` | positional index, no physical meaning | `periodogram`/`welch` bin index before a frequency axis is attached, rolling-window outputs, anything explicitly de-labelled |
 
@@ -917,7 +835,7 @@ scalar participates in every elementwise operation with every shape (§3.6.2)
 
 **Two axes are compatible** iff `kind`, `len` and `origin` are all equal.
 `origin` is compared as a token, never by scanning `coords`: a time axis's
-origin is `(session_id, window, resampling)` — the selected window (R115) and
+origin is `(session_id, window, resampling)` — the selected window and
 the identity of any resampling applied — and a frequency axis's is its STFT
 parameters plus that time origin. Equal tokens mean identical coordinates by
 construction; unequal tokens mean the implementer must not assume alignment
@@ -984,7 +902,7 @@ and every §3.3 row whose Category is Elementwise/Trig, plus `where`, `clip`,
 | `mean(x)` | any shape | `[]` — reduces **every** axis. Unchanged 1-D behaviour: `mean` of a `[t]` series is still a scalar. |
 | `mean(x, "f")` | any shape carrying exactly one axis written `f` | that shape with the `f` axis removed. `[t,f] → [t]`. |
 | `mean(x, "t:lap")` | a shape whose last axis is `time` | that shape with the `time` axis **replaced** by a `lap` axis: one entry per lap of the selected window. `[t] → [lap]`. |
-| `mean(x, "t:win")` | as above | `time` replaced by a `window` axis: one entry per selected window (R115). `[t] → [win]`. |
+| `mean(x, "t:win")` | as above | `time` replaced by a `window` axis: one entry per selected window. `[t] → [win]`. |
 | `mean(x, w)` — `w` a **number** | last axis `time` | rolling window of `w` samples; shape unchanged. Distinguished from the axis form by argument type, not by arity. |
 | `p(x, 90, "f")` | as the axis form | quantile along `f`. The axis string is always the **last** argument. |
 
@@ -1067,7 +985,7 @@ to end of line, §3.1). Each key runs until the next recognised annotation key
 or end of line, so `unit:` adds no new lexical machinery and reads the way an
 author already knows.
 
-**`unit:` is authoritative, not a fallback** (ruling R164). A declared unit
+**`unit:` is authoritative, not a fallback**. A declared unit
 **wins** over the inferred one: the author knows what a CSV column holds and
 the engine, having only C1's empty `unit` string to go on, cannot. A
 fallback-only rule would let an author fill a blank but never *correct* a
@@ -1139,14 +1057,14 @@ dimension makes sense for the mark" (decision 45c) is a rule, not a judgement:
 | any other rank ≥ 2 | none | the cell renders decision 58's empty slot: `"peak_freq_2d is [t,c9] — reduce it to a series before charting"`, with the Fix button opening the definition |
 
 **The rank-2 raster case does not duplicate the raster path.** Density is a
-Rust raster under Plot axes (design §4) and stays so. A `[t,f]` definition
+Rust raster under Plot axes and stays so. A `[t,f]` definition
 whose expression is exactly a `spectrogram(ch, …)` call over a session channel
 is recognised by the host — the same `parse`-based recognition that binds
 `channel(...)` and `spectrum(...)` today, not a code scan — and drawn by
 calling the **existing** `fetch_raster(kind: "spectrogram")` /
 `fetch_raster_meta` (C3 §3.6) with the six parameters read off the definition
 line, keyed by a `rasterKey(channelId, params)` built the same way
-`spectrumKey` is (R79 Q2). The math value itself never crosses IPC as pixels
+`spectrumKey` is. The math value itself never crosses IPC as pixels
 and the sandbox never rasterises.
 
 A `[t,f]` value that is *not* such a call (a filtered, sliced or
@@ -1279,7 +1197,7 @@ The specific claims:
 All five items below were ruled on in `runs/2026-09-03/decisions.md` R118.
 Two answers changed the contract and are already reflected above:
 
-- **Item 3 is settled, not open.** Evaluation is **per window** (R117.4):
+- **Item 3 is settled, not open.** Evaluation is **per window**:
   one evaluation sees exactly one window, so `"t:lap"` always means the laps
   within the window being evaluated and needs no multi-window error case.
   **`"t:win"` is deliberately NOT specified** — reducing across windows is
@@ -1301,7 +1219,7 @@ The original wording of all five, with the recommendations that were made:
    *Recommendation:* keep it through wave 3, list it in `CHANGELOG.md` as
    deprecated, and drop it at the next `version` bump — not before, because
    nothing forces a bump today.
-3. **`"t:lap"` when the selection holds several windows** (R115): is the `lap`
+3. **`"t:lap"` when the selection holds several windows**: is the `lap`
    axis within one window, or concatenated across all of them?
    *Recommendation:* `"t:lap"` is legal only when the selection is a single
    window and is a `ShapeMismatch` otherwise; `"t:win"` is the multi-window
@@ -1318,7 +1236,7 @@ The original wording of all five, with the recommendations that were made:
    when it is specified, as `c{…}`; `at(x, "c", i)` works either way, so
    nothing here blocks on it.
 
-#### 3.6.10 How samples are spaced in time (added 2026-11-05)
+#### 3.6.10 How samples are spaced in time
 
 A `[t]` value is spaced one of three ways, decided by its rate and its
 recorded times (`ChannelValue::spacing`):
@@ -1335,7 +1253,7 @@ Every builtin that steps through time follows it:
   by the recorded times. An untimed value is a typed error ("has no time
   axis"). Before this, all three stepped by the rate alone, so on an event
   channel they returned zeros.
-- The selected lap or time window (R115) narrows a uniform channel by its
+- The selected lap or time window narrows a uniform channel by its
   rate and an event channel by its recorded times, so a lap-scoped
   `mean([GPS_SpeedKmh])` is the lap's mean. Before, an event channel was read
   whole whatever the window.
@@ -1355,7 +1273,7 @@ one-sample untimed form: `max([m])` is `m`, and `differentiate([m])` is the
 
 ### 3.7 The maths graph view's file mapping
 
-Ruling R135 (2026-09-08). This section fixes the graph view's four file-level
+Ruling R135. This section fixes the graph view's four file-level
 questions (decision 45b): where a node's canvas position lives, how it
 merges, what names a subgraph, and how a port shows a shape it doesn't itself
 compute. Nothing here is read by the parser or the evaluator — see §3.7.1's
@@ -1372,7 +1290,7 @@ channels_key   ::= "  channels:" "\n" position_entry*
 position_entry ::= "    " (identifier | hex8) ": [" int "," int "]" "\n"
 ```
 
-**`channels` (Isaac, 2026-11-04).** `channels` maps a session **channel id**
+**`channels`.** `channels` maps a session **channel id**
 to the canvas position of that channel's source node. An entry does two
 things: it places the node, and it puts the node on the canvas even when no
 definition or chart references the channel yet. That is how a workbook is
@@ -1491,7 +1409,7 @@ window has evaluated this definition yet, or `core` has not yet implemented
 the shape being asked for (§3.6.9 records that `spectrogram` and the rest of
 §3.6 are landing incrementally) — the port shows **unknown**, never a
 guessed shape: a wrong shape rendered with the same confidence as a right
-one is worse than an honest blank (ruling R135, Open question 1).
+one is worse than an honest blank.
 
 ---
 
@@ -1503,17 +1421,17 @@ authoritative list is `rust/core/src/math/alias.rs`'s
 
 | Retired | Replacement | Why |
 |---|---|---|
-| `variance_time` | `lap_delta_time` | It never computed a variance (σ²). It computes a lap's delta against an overlay lap, time-matched. "Variance" has one meaning in every statistics library, so the old name was a false friend (R143, R146): a reader — or a language model — would reason about σ² and be wrong. |
+| `variance_time` | `lap_delta_time` | It never computed a variance (σ²). It computes a lap's delta against an overlay lap, time-matched. "Variance" has one meaning in every statistics library, so the old name was a false friend: a reader — or a language model — would reason about σ² and be wrong. |
 | `variance_dist` | `lap_delta_dist` | The same, arc-length-matched. |
-| `hilbert` | `envelope` | scipy's `hilbert` returns the **analytic signal** — a complex sequence. This language has no complex type, so the function was only ever going to return an envelope (a magnitude). The scipy name was a false friend *before a line of it existed* (R146), and renaming it while it is still `NotImplemented` costs **zero migration** — rename what has no users before it has users (R151 item 8). |
+| `hilbert` | `envelope` | scipy's `hilbert` returns the **analytic signal** — a complex sequence. This language has no complex type, so the function was only ever going to return an envelope (a magnitude). The scipy name was a false friend *before a line of it existed*, and renaming it while it is still `NotImplemented` costs **zero migration** — rename what has no users before it has users. |
 | `resample(ch, hz)` | `resample(ch, num)` | Not a rename but a **parameter** correction, and the same class of trap: scipy's `resample` takes a target **sample count**, ours took a **rate**. Same name, same shape, different meaning — the parameter-level false friend R146 identified. Corrected while `NotImplemented`, so no workbook is affected. |
-| `resample(ch, num)` | `resample(x, onto)` | Superseded 2026-09-20 (R242) before either count form existed in the engine, so again zero migration. The count form answers "how many samples", which is not the question a session ever asks; after C1 §3.1's corrected IMU stamps the real question is "put this channel on that channel's clock", and the second argument became the channel to land on. A scalar second argument is a typed `NotImplemented` naming the count form rather than an argument-type error. |
-| `fft` | `periodogram` (this migration's target; `welch` is the split's other half — see below) | `fft(ch, window)` was one un-normalised windowed magnitude spectrum, no segmentation, no averaging — not the Welch spectrum the charts already computed under the same word (R146: "the notebook and the charts compute *different* spectra"). Split into `periodogram` (this shape, scipy-named and scipy-scaled) and `welch` (segmented/averaged, what the charts already compute); `fft` itself is retired and reserved for a true complex DFT. The migration is a **rewrite**, not a bare rename — every migrated call is pinned to `scaling="raw_magnitude"` so no existing workbook's spectrum moves under cover of the rename (R151 item 1); a `version: 4` document's `fft(...)` error names both `periodogram` and `welch`, not `periodogram` alone. |
-| `angle` | `angle_between` | `numpy.angle` is complex phase, not the angle between two vectors — a false friend (R143/R151 item 4). |
+| `resample(ch, num)` | `resample(x, onto)` | Superseded 2026-09-20 before either count form existed in the engine, so again zero migration. The count form answers "how many samples", which is not the question a session ever asks; after C1 §3.1's corrected IMU stamps the real question is "put this channel on that channel's clock", and the second argument became the channel to land on. A scalar second argument is a typed `NotImplemented` naming the count form rather than an argument-type error. |
+| `fft` | `periodogram` (this migration's target; `welch` is the split's other half — see below) | `fft(ch, window)` was one un-normalised windowed magnitude spectrum, no segmentation, no averaging — not the Welch spectrum the charts already computed under the same word (R146: "the notebook and the charts compute *different* spectra"). Split into `periodogram` (this shape, scipy-named and scipy-scaled) and `welch` (segmented/averaged, what the charts already compute); `fft` itself is retired and reserved for a true complex DFT. The migration is a **rewrite**, not a bare rename — every migrated call is pinned to `scaling="raw_magnitude"` so no existing workbook's spectrum moves under cover of the rename; a `version: 4` document's `fft(...)` error names both `periodogram` and `welch`, not `periodogram` alone. |
+| `angle` | `angle_between` | `numpy.angle` is complex phase, not the angle between two vectors — a false friend. |
 | `p` | `percentile` | Gratuitous rename — matches `numpy.percentile`'s name, no behaviour change (R143, plan §1 task 10). |
 | `clamp` | `clip` | Gratuitous rename — matches `numpy.clip`'s name. Landed alongside a real bug fix, not renamed over it: `lo > hi` or either being NaN previously panicked (`f64::clamp`'s own precondition); both are now a typed `Runtime` error (plan §4 task 1). |
 | `if` | `where` | Gratuitous rename — matches `numpy.where`'s name. `cond` also widened to accept a scalar (selecting a whole branch) alongside the existing per-sample channel form — additive, not a migration concern, since every existing call's `cond` was already a channel. |
-| `integrate` | `cumulative_trapezoid` | Gratuitous rename — matches `scipy.integrate.cumulative_trapezoid`'s name. `cumtrapz` is *not* in this table: it is a **permanent** second spelling of `cumulative_trapezoid`, not a retired one — scipy itself carries both names, so a document already spelling it `cumtrapz` needs no migration (R151 item 6). |
+| `integrate` | `cumulative_trapezoid` | Gratuitous rename — matches `scipy.integrate.cumulative_trapezoid`'s name. `cumtrapz` is *not* in this table: it is a **permanent** second spelling of `cumulative_trapezoid`, not a retired one — scipy itself carries both names, so a document already spelling it `cumtrapz` needs no migration. |
 
 **How a retired name is handled.** A `version: 3` workbook may still use one:
 it is migrated on read, rewritten **on save only** (opening a workbook is
@@ -1524,9 +1442,9 @@ first sync after a rename would conflict an entire document.
 
 A retired name in a **`version: 4`** workbook is a typed error naming its
 replacement — never silently accepted. That is what ends a deprecation
-rather than extending it forever (R151 item 10).
+rather than extending it forever.
 
-**Known false friends deferred, not retired (R151 item 8).** `butter`
+**Known false friends deferred, not retired.** `butter`
 (designs *and* applies the filter, zero-phase — scipy's `butter`/`sosfilt`
 split design from application) and `round` (half-away-from-zero, not
 `numpy.round`'s banker's rounding) are confirmed false friends the
@@ -1536,7 +1454,7 @@ documented in its own §3.3 row rather than fixed. Recorded here so the next
 reader does not re-derive the finding — neither is a promise either name
 changes soon.
 
-**The naming policy this table serves** (R143): where a function is
+**The naming policy this table serves**: where a function is
 semantically equivalent to a scipy/numpy one it takes that name; where it is
 **not** equivalent it takes a deliberately different name. A familiar name
 with unfamiliar behaviour is worse than an invented one, because an invented
@@ -1557,10 +1475,10 @@ table_body ::= json_object    (* TableModel — see schema below *)
 |---|---|---|
 | `columns` | `Column[]` | `{ id: string, name?: string, template?: string }`. `name` is the `{name}`/`{name[]}` reference target; `template` is a formula applied to every cell in the column lacking its own `formula`. |
 | `rows` | `Row[]` | `{ id: string, context?: RowContext }`. Ignored under `rowSource: "windowLaps"` (below). |
-| `context` | `RowContext?` | `{ sessionId: string, lapNumber?: number }` — binds the row to a lap window so its `[name]` refs resolve there. `lapNumber` is absent on a whole-session row (`rowSource: "sessions"`, 2026-10-28) and on an authored row bound to no lap. **`lapNumber` is 1-based** (revised 2026-09-11, ruling R217 item 2 — see below). |
+| `context` | `RowContext?` | `{ sessionId: string, lapNumber?: number }` — binds the row to a lap window so its `[name]` refs resolve there. `lapNumber` is absent on a whole-session row (`rowSource: "sessions"`, 2026-10-28) and on an authored row bound to no lap. **`lapNumber` is 1-based**. |
 | `cells` | `Cell[][]` | `cells[r][c]`: `{ formula?: string, literal?: number, name?: string }`. `literal` short-circuits evaluation; else `formula` (or the column `template`) evaluates in the row's context; `name` makes the cell a `{name}` target. |
-| `rowSource` | `"authored" \| "windowLaps" \| "sessions"?` | *New 2026-09-11 (ruling R217 item 2).* Where the row set comes from. Default `"authored"` — the rows in `rows`, exactly as before. Under `"windowLaps"` the rows are **derived** from the current selection and `rows` is ignored. |
-| `mainRowId` | `string \| null?` | *New 2026-09-11 (ruling R217 item 2).* Names the table's Main row — the row `main({col[]})` compares against (`MathLapContext::baseline_row`). `null` or absent leaves it unset and `main(...)` is `NaN`, exactly as today. The literal `"fastest"` is **reserved** and legal only under `rowSource: "windowLaps"`. |
+| `rowSource` | `"authored" \| "windowLaps" \| "sessions"?` | *New 2026-09-11.* Where the row set comes from. Default `"authored"` — the rows in `rows`, exactly as before. Under `"windowLaps"` the rows are **derived** from the current selection and `rows` is ignored. |
+| `mainRowId` | `string \| null?` | *New 2026-09-11.* Names the table's Main row — the row `main({col[]})` compares against (`MathLapContext::baseline_row`). `null` or absent leaves it unset and `main(...)` is `NaN`, exactly as today. The literal `"fastest"` is **reserved** and legal only under `rowSource: "windowLaps"`. |
 | `rowGroup` | `string?` | *New 2026-10-28 (session-sets spec §5.1).* Under `rowSource: "sessions"`, the name of the one `sessions` group whose members are the rows; absent means every member. A name matching no group plans no rows. Ignored under the other row sources. |
 
 Cell formulas use the §3.2 expression grammar plus `{cellName}` /
@@ -1589,8 +1507,7 @@ example:
 (Empty `{}` cells fall back to column `c1`'s `template`, evaluated in each
 row's lap context.)
 
-**The lap table is this cell kind, not a chart kind** (added 2026-09-11,
-ruling R217 item 2). idl0's per-session lap × sector table
+**The lap table is this cell kind, not a chart kind**. idl0's per-session lap × sector table
 (`chart_workspace.dart:632-633`) needs **no new chart type and no new cell
 kind**: the model above is already rows × columns of §3.2 expressions,
 `Row.context` already says "this row is a lap", a column `template` like
@@ -1628,7 +1545,7 @@ among the derived rows, which is idl0's own default Main. `"fastest"` under
 baseline: an authored table's rows are named, so a magic id there would
 shadow a real row id.
 
-**Implementation status, 2026-09-13 (ruling R233): both fields are now
+**Implementation status, 2026-09-13: both fields are now
 honoured.** `plan_rows` applies the `rowSource` rule and returns the table as
 evaluated plus one binding per row; `resolve_baseline_row` resolves
 `mainRowId` — including the reserved `"fastest"`, the smallest recorded
@@ -1647,11 +1564,11 @@ Two things landed alongside, which this section previously assumed. Each row
 is now evaluated **in its own lap window** — wave 1 passed no window at all,
 so an authored row bound to lap 3 aggregated the whole session — and a row
 bound to a lap makes `lap_time()`/`lap_number()`/`sector_time(i)` scalars for
-that row (R217 item 3). The caller declares the row scope; it is never
+that row. The caller declares the row scope; it is never
 inferred from how many laps the context happens to carry, because a one-lap
 session is not a row context.
 
-**A row reads the ride it names (2026-12-22).** Until this date the evaluator
+**A row reads the ride it names.** Until this date the evaluator
 matched an authored row on `lapNumber` alone and ignored `sessionId`, so a row
 naming another ride silently showed the open ride's numbers. Now:
 
@@ -1676,7 +1593,7 @@ what the evaluator does.
 needs an `n` a row cannot name. The three §3.3 builtins read the row's own
 context and return `NaN` outside one, sourced from C3 `list_laps`
 (`LapSummary.lap_time_ms`, ms → s). `lap_time()` and `sector_time(i)` are
-**shape-polymorphic** (R217 item 3): a scalar in a row context, a rank-1
+**shape-polymorphic**: a scalar in a row context, a rank-1
 `[lap]` value in a `math` cell (§3.6), which is what §5.3's lap chart
 draws. `mean` is already shape-dependent on its argument, and a second
 name for one quantity is worse than one name with two shapes.
@@ -1695,7 +1612,7 @@ needs. **Cost, stated rather than assumed:** `windowLaps` is the O(laps ×
 session length) evaluation shape ruling R125 named when it deferred a
 per-session evaluation cache keyed `(session_id, definition, workbook
 revision)`. **That cache does not exist yet** (verified 2026-09-11 against
-`rust/tauri/src/session_cache.rs`, which is R203/R211's byte-budgeted
+`crates/idl1-bridge/src/session_cache.rs`, which is R203/R211's byte-budgeted
 *column decode* cache — a different thing). Until it lands, a 30-lap
 five-column derived table re-evaluates its definitions 150 times over the
 session. This paragraph records the cost where the feature is defined; it
@@ -1726,13 +1643,13 @@ window by its recorded times (inclusive bounds, as a channel is); a reduced or
 `[lap]` definition reads as it is. A definition that **failed** still
 shadows the channel: a cell reading it is that definition's error
 (`[name] failed: …`), never the raw channel. A name defined twice resolves to
-its first definition in document order whatever that one's outcome (R49).
+its first definition in document order whatever that one's outcome.
 *This was the original design and was
 lost:* idl0 evaluated every math channel into the session's math store
 (`SessionHandle::store_math`) before a table read the same handle, so tables
 saw math channels as channels. v3 resolves definitions in their own overlay
 and never writes them to the handle, and the first v3 table wiring
-(`idl-rs-tauri` `table_cell_value`, 2026-09-04, rust `8d737fe`) evaluated
+(`idl1-bridge` `table_cell_value`, 2026-09-04, rust `8d737fe`) evaluated
 tables against the bare handle. This section kept idl0's "`[Channel]` refs"
 wording, which read as channels-only from then on. Restored by
 `workbook::v3::table_value` (app and CLI share it).
@@ -1744,7 +1661,7 @@ wording, which read as channels-only from then on. Restored by
 ### 5.1 Runtime and host variables
 
 `js` cells are standard Observable Runtime cells (`@observablehq/runtime`
-6.0.0) executed inside the sandboxed iframe (design §6). The host injects
+6.0.0) executed inside the sandboxed iframe. The host injects
 these variables into the Runtime's module scope before any cell runs —
 none of them cross Tauri IPC directly from cell code (design's "no IPC on
 the interaction path" principle: the host resolves them ahead of time and
@@ -1753,9 +1670,9 @@ feeds results in via `postMessage`):
 | Variable | Shape | Source |
 |---|---|---|
 | one per `math` definition, by name (§3.1) | `{ length: number, t: Float64Array, v: Float64Array }` for a `[t]` definition — **§3.6.5 extends this by rank**: a rank-0 value binds a bare number, a rank-1 value on a non-time axis binds that axis's key instead of `t`, and a rank ≥ 2 value binds `{ shape, axes, v }`. A **column-oriented** (SoA) table matching Observable Plot's tabular-data protocol, so `Plot.lineY(fork_velocity, {x:"t", y:"v"})` addresses columns by name with zero-copy from the transferred `ArrayBuffer` (design's IPC data path: bytes → `Float32Array`/`Float64Array` view). | The host evaluates the definition (Rust), decimates to the current tile budget, and binds the result under its identifier. |
-| `channel(name, {lap?: number, session?: string})` | `{length, t, v, w}` (**amended 2026-09-08, ruling R127**: gains `w`) plus a `windows: {sessionId, span, colour, label}[]` descriptor, `windows[w[i]]` naming sample `i`'s window — see the note below the table | General lookup — any raw/session/synthesized/math-defined channel by name, optionally windowed to one lap and/or a non-active session (cross-session compare, e.g. an overlay). Definitions already bound as bare identifiers are also reachable this way; `channel` is required when the id needed isn't a valid bare identifier caller-side (rare) or when lap/session scoping is needed. |
-| `gps(colourBy)` | `{length, x, y, c, t, w}` plus a `windows` descriptor | *New 2026-09-11 (ruling R217 item 1).* The selected windows' GPS trace, **already projected in `core`** into one local ENU frame: `x`/`y` are metres east/north of the frame's origin (`f64`), `t` is seconds session-relative, `c` is the colour-by channel resampled onto the fix times (`NaN` where absent) and `w` is R127's window index. The argument is the colour-by channel name or `null`. Geometry's unit is always `m`; `.unit`/`.unitState` describe `c`. Served by C3 §3.5's `fetch_gps_trace_v2`. |
-| `trackGeometry` | `{ origin: {lat, lon}, polyline: {x,y}[], gates: {name, kind, x1, y1, x2, y2}[] }` | *New 2026-09-11 (ruling R217 item 1).* The underlay for a map cell — the track's reference polyline and its gates, **in the same frame and origin** as every `gps(...)` payload in that cell. Resolved once per selection, never per frame, from C3 §3.5's `fetch_gps_trace_meta`. `null` when the selection's session has no track. |
+| `channel(name, {lap?: number, session?: string})` | `{length, t, v, w}` (**amended 2026-09-08**: gains `w`) plus a `windows: {sessionId, span, colour, label}[]` descriptor, `windows[w[i]]` naming sample `i`'s window — see the note below the table | General lookup — any raw/session/synthesized/math-defined channel by name, optionally windowed to one lap and/or a non-active session (cross-session compare, e.g. an overlay). Definitions already bound as bare identifiers are also reachable this way; `channel` is required when the id needed isn't a valid bare identifier caller-side (rare) or when lap/session scoping is needed. |
+| `gps(colourBy)` | `{length, x, y, c, t, w}` plus a `windows` descriptor | *New 2026-09-11.* The selected windows' GPS trace, **already projected in `core`** into one local ENU frame: `x`/`y` are metres east/north of the frame's origin (`f64`), `t` is seconds session-relative, `c` is the colour-by channel resampled onto the fix times (`NaN` where absent) and `w` is R127's window index. The argument is the colour-by channel name or `null`. Geometry's unit is always `m`; `.unit`/`.unitState` describe `c`. Served by C3 §3.5's `fetch_gps_trace_v2`. |
+| `trackGeometry` | `{ origin: {lat, lon}, polyline: {x,y}[], gates: {name, kind, x1, y1, x2, y2}[] }` | *New 2026-09-11.* The underlay for a map cell — the track's reference polyline and its gates, **in the same frame and origin** as every `gps(...)` payload in that cell. Resolved once per selection, never per frame, from C3 §3.5's `fetch_gps_trace_meta`. `null` when the selection's session has no track. |
 | `laps` | `{ number: number, startT: number, endT: number }[]` | Active session's lap table. |
 | `session` | `{ id: string, name?: string, timestampUtcMs: number }` | Active session metadata (C1). |
 | `constants` | `{ [name: string]: number }` | Flattened §3.1 constants (front matter + all `const` lines). Keys may contain spaces (`constants["rider mass"]`); no per-name identifier restriction (§3.1). |
@@ -1766,13 +1683,13 @@ feeds results in via `postMessage`):
 | `Inputs` | module namespace | `@observablehq/inputs` 0.12.0 (bundled). |
 | `html` | tagged-template function | Observable Framework's standard `html` helper. **Open question §8-4**: the exact package (`htl`) is not yet in T1's pinned ecosystem list — flagged, not assumed. |
 
-**Amended 2026-09-08 (ruling R127) — the `w` column and `windows`
-descriptor.** Selection is a list of *windows* (C1 §6.1, ruling R117), and
+**Amended 2026-09-08 — the `w` column and `windows`
+descriptor.** Selection is a list of *windows* (C1 §6.1), and
 two windows over the same channel are the ordinary case (lap-to-lap
 comparison, R117 item 2) — a host variable is keyed by the definition
 alone, never by which windows are selected (R127 item 1: qualifying the
 name would make a cell's code depend on the current selection and break
-**Unit properties (added 2026-09-09, rulings R154/R164/R165).** A
+**Unit properties.** A
 `channel(...)` result also carries its unit, as **two non-enumerable
 properties** on the returned record array — the same projection pattern
 `windows` already uses, so neither appears in a `for...of` over the samples
@@ -1794,10 +1711,9 @@ static exponent).
 
 The unit comes from whichever source resolved the value — a definition's
 `CellDefResult.unit`, or a raw channel's C1 unit — and **never** from
-`fetch_host_channel`'s IDLH bytes, which carry samples and framing only
-(R165).
+`fetch_host_channel`'s IDLH bytes, which carry samples and framing only.
 
-**A prose `${…}` does not auto-append the unit** (R154 item 5). The span is
+**A prose `${…}` does not auto-append the unit**. The span is
 an arbitrary JS expression whose value may not be the quantity the unit
 describes; appending would produce a confident mislabel, which is precisely
 what this model exists to prevent. The author writes
@@ -1809,7 +1725,7 @@ window. `t`/`v` are the concatenation of each selected window's own
 samples, in window order; `w[i]` is the index into `windows` naming which
 window produced sample `i`; `windows[j]` is that window's
 `{sessionId, span, colour, label}` — `colour` (a `--chart-1`…`--chart-8`
-token, ruling R117 item 6) is how a chart's per-window colour is meant to
+token) is how a chart's per-window colour is meant to
 reach it, e.g. `Plot.lineY(channel("front_travel"), {x:"t", y:"v",
 stroke:"w"})` with a colour `range` built from `windows[*].colour`.
 **A single selected window is byte-identical to before this amendment**:
@@ -1847,7 +1763,7 @@ as a `js` cell (all of §5.1's variables in scope); the result is coerced to
 a string (template-literal semantics, i.e. `String(value)`) and spliced
 into the rendered prose. Re-evaluated whenever the Runtime re-runs any
 cell the expression's free variables depend on (same reactive scheduling
-as a `js` cell). Example from design §5: `` Bottom-outs this lap:
+as a `js` cell). Example: `` Bottom-outs this lap:
 ${count(fork_bottom_out)} `` — `fork_bottom_out` is a bare host variable
 per §5.1's first row; `count` is `@observablehq/plot`/user JS, **not**
 `math::aggregate::count` (that Rust function only exists inside `math`
@@ -2017,7 +1933,7 @@ gg_opts       ::= "{" "limit" ":" js_number "," "rings" ":" js_number "," "tail_
 css_color     ::= js_string                (* any valid CSS color literal *)
 ```
 
-**Channel scope (added 2026-11-05).** A `channel_call` without a scope follows
+**Channel scope.** A `channel_call` without a scope follows
 the chart: its data covers the cell's viewport (the selected window, then
 whatever pan/zoom the user commits) and is decimated for the chart's width,
 tiles for a session channel and the view-sliced host channel for a definition
@@ -2046,8 +1962,7 @@ chooses which part of the result is sent. A definition that reads data outside
 the scoped range (a calibration window elsewhere in the ride, say) is
 unaffected.
 
-**Rules that carry the same weight as the EBNF** (added 2026-09-06, ruling
-R78 L6 Task 19 Q1–Q2 / R79 L6 Task 20 Q1–Q7):
+**Rules that carry the same weight as the EBNF**:
 
 - **A cell is exactly one chart kind, never two** (R78 Q2, widened to every
   chart kind by ruling R215, and to all seven by R217). `marks_array` is
@@ -2063,10 +1978,10 @@ R78 L6 Task 19 Q1–Q2 / R79 L6 Task 20 Q1–Q7):
   A map cell is the one kind whose array may hold more than one *kind* of
   mark, and its extra marks bind `trackGeometry`, not a data call — see the
   map cell's own rules below.
-- **An FFT cell has exactly one mark** in v1 (R79 Q7). `fetch_fft` returns
+- **An FFT cell has exactly one mark** in v1. `fetch_fft` returns
   one spectrum and the host's `fftDriver` keys its `spectrum` action by
   `cellId`, so one cell resolves one spectrum. idl0's overlay of up to ten
-  spectra is a stated parity gap (SPEC §26.6), not silently dropped.
+  spectra is a stated parity gap, not silently dropped.
 - **All six `fft_params` keys are required**, in the order given. With every
   key mandatory there is no parameter of the picture that lives in host
   state or in a default the document does not state (CLAUDE.md §3). A
@@ -2082,10 +1997,10 @@ R78 L6 Task 19 Q1–Q2 / R79 L6 Task 20 Q1–Q7):
 - **`lap` is not expressible on `spectrum_call`.** C3 §3.6 requires
   `lap: null` until lap indexing at import lands; a grammar slot for it
   would be a promise the engine cannot keep.
-- **`"all"` (`window_size`/`hop_size`) means the whole record** (R79 Q1):
+- **`"all"` (`window_size`/`hop_size`) means the whole record**:
   the host resolves it to the channel's `ChannelSummary.sample_count` at
   fetch time — exactly the single-segment sizing `averaging: "none"`
-  requires (ruling R76). A literal sample count in the document would be
+  requires. A literal sample count in the document would be
   wrong the moment the workbook is opened against another session.
 
 **The spectrum host variable.** `spectrum(name, params)` is the one
@@ -2096,7 +2011,7 @@ fetch, never DSP, returning `{ f, m, w }[]` records (`f` Hz, `m` magnitude,
 pushed anything. The lookup key is derived from the request, not the bare
 channel name — two cells on the same channel with different `fft_params`
 are different spectra — via one shared pure function,
-**`spectrumKey(channelId, fftParams)`** (R79 Q2): the channel id plus the
+**`spectrumKey(channelId, fftParams)`**: the channel id plus the
 six `fft_params` values joined in the grammar's fixed order, computed
 identically on both sides so the host and the sandbox cannot drift. The
 host recognises an FFT cell through `parse`, not a scan — an `fft` binding
@@ -2108,7 +2023,7 @@ those parameters before the fetch, and the argument exists so the
 document, not the host, states them (CLAUDE.md §3), and so a hand edit to
 a parameter changes the code the parser reads.
 
-**Amended 2026-09-08 (ruling R129, amending R127 item 5) — `spectrumKey`
+**Amended 2026-09-08 — `spectrumKey`
 never varies by window; the payload carries the window dimension
 instead.** R127 item 5 originally had `spectrumKey` take a `windowIndex`
 so *n* selected windows would publish *n* distinct spectra under *n*
@@ -2129,8 +2044,7 @@ grammar change: a cell writes `spectrum("x", {...})` and groups by `w`,
 precisely as it does for `channel("x")` — there is nothing left to
 address, because there is no longer a second key to address.
 
-**The chart-type picker offers the FFT cell** (added 2026-09-11, ruling
-R215 item 1). The graph card's picker (`Notebook/graph/
+**The chart-type picker offers the FFT cell**. The graph card's picker (`Notebook/graph/
 chartTypeCatalog.ts`) previously listed only the five `mark_name`s, so a
 chart type this grammar had a full production for — and the engine a full
 command for (`fetch_fft_v2`, C3 §3.6) — could be reached only by hand-editing
@@ -2164,7 +2078,7 @@ chart names itself in the same object that states the rest of its picture:
   (`model/chartTitle.ts` owns that one rule, so the notebook, the graph
   card and the report cannot disagree). Nothing that had a title loses one.
 
-**The zero line** (added 2026-09-11, ruling R215 item 5). idl0's zero-line
+**The zero line**. idl0's zero-line
 toggle (`worksheet.dart`), expressed as a real `Plot.ruleY([0])` at the
 **head** of a time cell's `marks` array rather than as a plot option:
 
@@ -2182,7 +2096,7 @@ toggle (`worksheet.dart`), expressed as a real `Plot.ruleY([0])` at the
   scatter's zero line is the friction circle's centre, which `equalAspect`
   already frames.
 
-**The signed y scales** (added 2026-09-11, ruling R215 item 5). idl0's
+**The signed y scales**. idl0's
 `sqrtSigned` and `squareSigned` (`worksheet.dart`), expressed as Plot's
 `pow` scale with an `exponent` of `0.5` or `2`. Plot's `"pow"` is d3's
 power scale, which is **symmetric about zero**: it compresses or expands
@@ -2218,7 +2132,7 @@ without an exponent. The two signed scales are offered only on an axis
 whose values can be negative — a channel's own value — never on a count, a
 fraction, or a spectrum magnitude.
 
-**The lap-relative time axis** (added 2026-09-11, ruling R215 items 4-5).
+**The lap-relative time axis**.
 A time mark's `x` binds one of two time columns, and the choice is in the
 document:
 
@@ -2250,7 +2164,7 @@ and reports `"tr"` only when *every* mark binds it. The grammar has no
 plot-level slot for it, and adding one would put the same fact in two
 places that could disagree.
 
-**There is no distance binding, by design** (ruling R136). Wheel/GPS
+**There is no distance binding, by design**. Wheel/GPS
 distance on X is offered in the control, **disabled, with its reason**
 (`model/xMode.ts`'s `DISTANCE_X_MODE_DISABLED_REASON`) — a naive cumulative
 distance axis misaligns two laps that took different lines through the same
@@ -2258,8 +2172,7 @@ corner, so it would look correct and mislead. It has no `x_field_binding`
 spelling at all: a grammar slot would be a promise the engine cannot keep,
 the same rule that keeps `lap` off `spectrum_call`.
 
-**The lap variance trace is a preset over the time cell, not a chart kind**
-(ruling R215 item 4). `lap_delta_time(...)` (§3.8's current name for what
+**The lap variance trace is a preset over the time cell, not a chart kind**. `lap_delta_time(...)` (§3.8's current name for what
 R73 shipped as `variance_time`) already evaluates as an ordinary `math`
 definition with a time axis, and a definition is already fetched per
 selected window through C3 §3.4's `fetch_host_channel_v2`. A variance trace
@@ -2267,7 +2180,7 @@ is therefore exactly a time cell charting that definition on the
 lap-relative axis — no new engine command, no new grammar production, and
 no second code path to drift from the one every other definition chart
 uses. The **overlay is the window selection**: one series per selected
-window, combined under one host variable (R127 item 1), so selecting three
+window, combined under one host variable, so selecting three
 laps draws three traces from one mark. `MarkProps.lap` is deliberately not
 seeded — it is plumbed but not applied to narrow a fetch, so setting it
 would promise a narrowing that does not happen. The graph card's picker
@@ -2276,7 +2189,7 @@ the Properties pane's chart-type control does not list it, because such a
 cell's `PlotProps.chart` says `"time"` and a control that disagreed with the
 document would be a lie.
 
-**The histogram cell** (added 2026-09-11, ruling R215 item 2). idl0's
+**The histogram cell**. idl0's
 value-distribution chart (`chart_workspace.dart:600-606`), ported onto the
 engine's existing binner through a new command, `fetch_histogram` (C3 §3.6).
 Rules that carry the same weight as the EBNF above:
@@ -2338,10 +2251,10 @@ segment to break, and a break row would only be one more bar to discard.
 | `normalise` | `histogram.normalise` | `"counts" \| "fraction"` | `"fraction"` (what makes two windows of different lengths comparable) | `params.normalise` |
 | `fill` | `HistogramMarkProps.fill` | CSS colour literal | omitted | none |
 | `fillOpacity` | `HistogramMarkProps.fillOpacity` | number, `0..1` | omitted | none |
-| `x.label` | `XAxisProps.label` | string | seeded from the channel's own unit (R65) | none |
+| `x.label` | `XAxisProps.label` | string | seeded from the channel's own unit | none |
 | `y.label` | `YAxisProps.label` | string | omitted | none |
 
-**The scatter cell** (added 2026-09-11, ruling R215 item 3). idl0's G-G
+**The scatter cell**. idl0's G-G
 diagram (`scatter_chart.dart`), ported onto the engine's existing
 `core/src/scatter.rs` through a new command, `fetch_scatter` (C3 §3.5).
 Rules that carry the same weight as the EBNF above:
@@ -2402,14 +2315,14 @@ which defeats the point of overlaying them.
 | `equalAspect` | `scatter.equalAspect` | boolean | `true` (idl0's G-G default) | nothing on the wire; selects the published `domain` |
 | `fill` | `ScatterMarkProps.fill` | CSS colour literal | omitted | none |
 | `r` | `ScatterMarkProps.r` | number, CSS px | omitted | none |
-| `x.label` / `y.label` | `XAxisProps.label` / `YAxisProps.label` | string | each seeded from its own channel's unit (R65) | none |
+| `x.label` / `y.label` | `XAxisProps.label` / `YAxisProps.label` | string | each seeded from its own channel's unit | none |
 
 *Parity gap, stated rather than inferred:* idl0's scatter chart also had a
 **density** mode and an optional **colour-by-third-channel**.
 `core/src/scatter.rs` implements both; neither has a slot in
 `scatter_params`, because C3 §3.5 does not yet expose either.
 
-**The map cell** (added 2026-09-11, ruling R217 item 1). idl0's `gpsMap`
+**The map cell**. idl0's `gpsMap`
 (`chart_workspace.dart:607-615`), ported as **a projected 2-D path, not a
 tile layer**: no basemap, no CDN (design's offline-first rule), one local
 ENU frame per cell. Rules that carry the same weight as the EBNF above:
@@ -2450,7 +2363,7 @@ same `windows` descriptor, and `.unit`/`.unitState` describing **`c`** (the
 geometry's own unit is always `m` and needs no property to say so). The
 lookup key is **`gpsKey(colourBy)`**, tagged `"gps"` and never
 window-qualified, exactly as `histogramKey` and `scatterKey` are. **Per
-window (R127):** one payload covers every selected window, `w` names each
+window:** one payload covers every selected window, `w` names each
 point's window, and **one `NaN` break row separates adjacent windows** — a
 path is a connected mark, so a cell that ignores `w` draws *n* separate
 paths rather than one leaping from one lap's last fix to the next lap's
@@ -2485,7 +2398,7 @@ basemap and offered a start/finish marker; neither is here. A basemap needs
 a network tile source, which design's offline-first rule forbids outright,
 and a marker is a mark this grammar has no production for yet.
 
-**The lap-progression cell** (added 2026-09-11, ruling R217 item 3). idl0's
+**The lap-progression cell**. idl0's
 lap-time-per-lap line (`chart_workspace.dart:634-638`), generalised: **any**
 per-lap scalar against lap number, not only lap time. §3.6 already types
 this — a rank-1 value on a `lap` axis — and §3.6.6 already gives the mark.
@@ -2519,7 +2432,7 @@ Rules:
 | `lap_mark`'s mark name | `LapMarkProps.mark` | `"barY" \| "dot" \| "lineY"` | `"lineY"` | none (Plot mark) |
 | `z`/`stroke` | `LapMarkProps.seriesBy` | `"w"`, or absent | `"w"` | none |
 | `x.label` | `XAxisProps.label` | string | `"Lap"` | none |
-| `y.label` | `YAxisProps.label` | string | seeded from the definition's own unit (R65) | none |
+| `y.label` | `YAxisProps.label` | string | seeded from the definition's own unit | none |
 
 **No new wire for a lap cell.** One evaluation per window already happens
 (C3 §3.4), and the value travels as `IDLH` bytes like every other
@@ -2527,7 +2440,7 @@ definition — **version 2**, whose `axis_kind` says the payload's axis is
 ordinal lap numbers rather than seconds (C3 §3.4). A layout bump, not a new
 command.
 
-**The spectrogram cell** (added 2026-09-11, ruling R217 item 4). idl0's
+**The spectrogram cell**. idl0's
 time × frequency heatmap (`chart_workspace.dart:639-645`), drawn through
 the **existing raster path** — §3.6.6 already rules that a `[t,f]`
 definition whose expression is exactly a `spectrogram(ch, …)` call is
@@ -2549,13 +2462,13 @@ makes it picker-seedable rather than hand-written code. Rules:
   work. (Correcting the survey: `core::spectrogram::spectrogram` exists and
   `raster.rs` already calls it — what R158 left is the math-eval binding,
   not the DSP.)
-- **The colour legend is built from `RasterMeta.ramp_stops`** (R177), never
+- **The colour legend is built from `RasterMeta.ramp_stops`**, never
   reimplemented in the sandbox. `color.domain` is the `vmin`/`vmax` the
   document states, so a two-window spectrogram pair is comparable.
 - **`y.type` is `"linear"` or `"log"`** — a frequency axis, the same choice
   an FFT cell's x axis has.
 
-**Per window (R127): one raster per window, faceted.** A raster has no `w`
+**Per window: one raster per window, faceted.** A raster has no `w`
 *column* — pixels cannot interleave, and a `NaN` break row between two images
 is meaningless — but each raster record carries a `w` *field*: the index of
 the window that produced it. So a spectrogram cell fetches **one raster per
@@ -2597,7 +2510,7 @@ density rule.
 *Parity gap:* `averaging` has no slot, because a spectrogram keeps every
 frame — averaging them is what makes an FFT cell instead.
 
-**Parameter table — type, default, C3 field** (added 2026-09-06):
+**Parameter table — type, default, C3 field**:
 
 | Grammar slot | Props field | Type | Default | Maps to |
 |---|---|---|---|---|
@@ -2620,7 +2533,7 @@ frame — averaging them is what makes an FFT cell instead.
 | `x.label` | `XAxisProps.label` | string | `"Frequency (Hz)"` | none |
 | `y.type` | `YAxisProps.type` | `"linear" \| "log" \| "sqrt" \| "pow"` | `"linear"` | none |
 | `y.label` | `YAxisProps.label` | string | `"Magnitude (<unit>)"` (`raw_magnitude`/`magnitude`) / `"PSD (<unit>²/Hz)"` (`density`) / `"Power (<unit>²)"` (`spectrum`) per scaling | none |
-| — no bin/point budget grammar token (R79 Q4) — | — | — | — | a host-side `bin_count` cap; above it the cell shows a note and does not fetch |
+| — no bin/point budget grammar token — | — | — | — | a host-side `bin_count` cap; above it the cell shows a note and does not fetch |
 
 **`PlotProps` shape** (illustrative — L6 Task 20 owns the code):
 
@@ -2651,7 +2564,7 @@ export interface ScatterMarkProps {
   fill?: string;
   r?: number;                  // px
 }
-// added 2026-09-11, ruling R217
+
 export interface MapPlotProps { chart: "map"; marks: MapMarkProps[]; trackUnderlay?: true; x?: XAxisProps; y?: YAxisProps; color?: ColorProps }
 export interface MapMarkProps {
   colourBy: string | null;     // always present — `null` is an uncoloured trace, not an absent key
@@ -2730,7 +2643,7 @@ That happens for **any** of:
   because the host binds through `parse`, it gets **no spectrum host
   variable**: `spectrum(...)` returns `[]` and the cell renders an empty
   plot.
-- **(added 2026-09-11, ruling R217)** A map cell missing `aspectRatio: 1`,
+- **** A map cell missing `aspectRatio: 1`,
   carrying an `aspectRatio` other than the literal `1`, binding `stroke:
   "c"` on a `gps(null)` trace, placing a `track_mark` after a `trace_mark`,
   or carrying no `trace_mark` at all; an `aspectRatio` on any other chart
@@ -2745,7 +2658,7 @@ That happens for **any** of:
   renders empty.
 
 There is no partial match: a cell either parses fully into `props` or is
-entirely custom. This mirrors design §6's stated rule — "Code outside it
+entirely custom. The rule: "Code outside it
 … greys the pane to custom code" — literally: greying is binary per cell.
 
 **Four worked examples** (props shown as the Properties-pane's internal
@@ -2860,7 +2773,7 @@ Plot.plot({
   ]
 })
 ```
-Whole-record single-segment form (ruling R76), log-magnitude axis, explicit
+Whole-record single-segment form, log-magnitude axis, explicit
 colour:
 ```js
 Plot.plot({
@@ -2876,14 +2789,13 @@ indent, `Plot.plot({` at column 0, each option at column 2, the mark at
 column 4, no trailing newline); the `fft_params` object stays on one line,
 like `mark_options` does today.
 
-**FFT chart Properties panel controls** (added 2026-09-06, ruling R79). The
+**FFT chart Properties panel controls**. The
 pane keeps its current structure (chart-type control at the top, then
 type-specific sections); nothing about the custom-code branch changes:
 
 1. **Chart type** — segmented control, `Time` / `FFT`. Switching regenerates
    from that type's defaults, preserving the channel selection. Switching
-   away from FFT discards the FFT parameters with no confirmation dialog
-   (R79 Q6) — a one-click undo by switching back, unlike custom code, which
+   away from FFT discards the FFT parameters with no confirmation dialog — a one-click undo by switching back, unlike custom code, which
    is unrecoverable.
 2. **Channel** — the existing channel `<select>`, single-select for an FFT
    cell.
@@ -2894,7 +2806,7 @@ type-specific sections); nothing about the custom-code branch changes:
    in the document that is not in the list (opening the dialog never
    silently changes a stored non-standard value). `Whole record` emits
    `"all"`.
-6. **Hop size (samples)** — numeric entry, samples, C3's own unit (R79 Q3);
+6. **Hop size (samples)** — numeric entry, samples, C3's own unit;
    the form may display a derived overlap percentage, but the document and
    the grammar keep `hopSize` in samples.
 7. **Detrend** — `None` / `Mean` / `Linear`.
@@ -2916,167 +2828,9 @@ the document does not carry.
 
 ---
 
-## 6. Migration from `.idl0wb` v2
-
-Two-stage, split by what each side can compute (Rust vs. `plotForm`
-TypeScript):
-
-**Stage 1 — CLI `idl-rs migrate-workbook` (Rust, pure JSON/text
-transforms):**
-
-*Invocation (added post-sign, 2026-09-04, lead ruling R25, wave-1 L3):*
-`idl-rs migrate-workbook <INPUT> --output <OUTPUT>` — a positional input
-path (the pattern every other subcommand uses) and a **required**
-`-o`/`--output` (unlike `export`/`math`, where stdout is a legal sink; a
-`.idl1wb` document on stdout would interleave with the migration report
-below). The report is written to stdout; a failure uses the CLI's
-existing error envelope on stderr.
-
-| v2 field | v3 destination | Rule |
-|---|---|---|
-| `workbook_id` | front matter `id` | *Amended post-sign (2026-09-04, lead ruling R25, wave-1 L3).* Copied verbatim only when it parses as a UUID; otherwise a fresh `Uuid::new_v4()` is minted and the substitution is recorded in the migration report — a hand-authored v2 file's `workbook_id` is free text (`docs/legacy/idl0-workbook_format.md`), while C2 §1 requires a UUIDv4 `id`. |
-| `name` | front matter `name` | Verbatim. |
-| `workbook_version` (absent, 1, or 2) | front matter `version: 3` | *Amended post-sign (2026-09-04, lead ruling R25, wave-1 L3).* Accepted range is `1..=workbook::SUPPORTED_WORKBOOK_VERSION` (the constant, `rust/core/src/workbook/model.rs`, currently `2`) — an absent `workbook_version` defaults to `1`, matching the landed v2 reader's own default, not the legacy doc's stale "current max is 1, a value > 1 throws." A value outside that range refuses migration with an error, not a guess. |
-| `created_at_ms`, `updated_at_ms` | *dropped* | No v3 front-matter equivalent; the filesystem mtime and (if the repo is versioned) commit history supersede an in-file timestamp. |
-| `math_channels[]` | **one** `math` cell containing every definition as a `name = expression` line | All v2 channels collapse into a single cell (per design §5's stated migration rule), positioned as the first cell in the body. A name not matching v3's `identifier` grammar (§3.1) is sanitised per the exact algorithm in §6.1, which also preserves the original name as a `# label:` comment (§3.1) and rewrites every `[OldName]` reference in the migrated expression set to the new identifier. The CLI prints one warning line per renamed definition (`"<old>" → "<new>"`) to its migration report. |
-| `math_channels[].quantity`, `.units`, `.decimal_places`, `.sample_rate_hz` | *dropped* | No v3 per-definition equivalent (§3.1 carries no display metadata — a raw/session channel's `unit` now lives in C1's Parquet column metadata instead; a math-derived channel has no engine-tracked unit, matching how the engine already ignored these fields, `channel_def.rs`). |
-| `math_channels[].id`, `.color` | front matter transient key `_migrate_math` | *Added post-sign (2026-09-04, lead ruling R25, wave-1 L3).* Written as `_migrate_math: { "<v2 math_channel id>": { "identifier": "<v3 name>", "color": "<v2 color, or null>" } }`, one entry per v2 `math_channels[]` definition, keyed by its v2 `id` (defaulting to `name` when absent — the legacy format's own convention, `docs/legacy/idl0-workbook_format.md`). `identifier` is the migrated v3 identifier a `ChartSlot.mathChannelIds` entry in `_migrate_charts` (below) resolves against in Stage 2; `color` is the same **fallback** stroke source Stage 2's `channelColors` table (below) already describes — neither previously had a defined destination. Deleted by the app in the same Stage-2 pass that deletes `_migrate_charts` (idempotence rule unchanged, below). |
-| `constants[]` | front matter `constants` map | `{name: value}`; `id` (defaulting to `name`) is dropped — v3 constants have no separate id, only a name (§1). A name colliding with a universal constant (`pi`/`tau`/`e`/`g`) is refused (`ReservedName`, §3.5) rather than silently shadowed. |
-| `worksheets[].blocks[].content.kind == "table"` | one `table` cell per `TableModel` | The JSON is already the v3 shape (§4) — copied verbatim into a fence. *Corrected post-sign (2026-09-04, lead ruling R25, wave-1 L3): struck "and legacy `worksheets[].tables[]` if present" — no such array exists; the only legacy flat array is `charts` (migrated by the row below), and a table's content lives only at `blocks[].content.table` (`docs/legacy/idl0-workbook_format.md`).* |
-| `worksheets[].charts[]` / `.blocks[].content.kind == "chart"` (`ChartSlot[]`) | staged for Stage 2 | Written into a **transient** front-matter key `_migrate_charts: [ <ChartSlot JSON>, … ]` (flattened across every worksheet, worksheet name/order dropped — see below) for the app to consume on first open. The CLI does not attempt Plot-code generation itself: `plotForm.generate` is TypeScript, and the CLI is Rust-only (this is the literal "CLI vs. app split" the outline asks for). |
-| `worksheets[].name`, `.xAxisMode`, `.kind` (`sessionSheet`'s pinned `gpsMap`/`lapTable`/`lapProgression`) | *dropped* (worksheet structure only) | **Revised 2026-09-11 (ruling R217 item 6).** No v3 worksheet concept at all (a `.idl1wb` is one flat cell sequence), so worksheet name, order and `kind` are still dropped. **The three pinned chart slots are no longer dropped**: §5.3 now has a production for each, and they migrate by the four rows below. `xAxisMode` (`wheelDistance`/`gpsDistance`) has no v3 analogue — ruling R136 refuses a distance x binding outright, so an author wanting one writes custom `js` code by hand post-migration. |
-| `ChartSlot(gpsMap)` | a `chart: "map"` `js` cell | *Added 2026-09-11 (ruling R217 items 1, 6).* `gps("<colourChannel>")` when the slot names a colour-by channel, `gps(null)` when it does not; `color.domain` from the slot's own colour min/max; `aspectRatio: 1`; and the two `trackGeometry` underlay marks ahead of the trace when the session has a track. idl0's basemap tiles and start/finish marker are dropped, with a report line each. |
-| `ChartSlot(lapTable)` | a `table` cell (§4) | *Added 2026-09-11 (ruling R217 items 2, 6); sector rule corrected 2026-09-11 against real files, below.* Replaces the "no v3 chart type covers `lapTable`" row this section previously carried: `rowSource: "windowLaps"`, `mainRowId: "fastest"`, a `lap_time()` column, and the slot's own `title` as the cell's title. Not a chart cell — idl0's lap table was a chart type; in v3 it is what §4 always was. |
-| `ChartSlot(lapProgression)` | a `chart: "lap"` `js` cell | *Added 2026-09-11 (ruling R217 items 3, 6).* A `math` cell defining `lap_time_s = lap_time()` is emitted alongside it, and the chart is `Plot.lineY(lap_time_s, {x: "lap", y: "v", stroke: "w"})`. idl0's one-line-per-session becomes one line per selected window, which is the same picture through R127's descriptor. |
-| `ChartSlot(spectrogram)` | a `chart: "spectrogram"` `js` cell | *Added 2026-09-11 (ruling R217 items 4, 6).* Previously not convertible at all. The six `fft_params` are read off the v2 slot's `SpectralParams`; `fx: "w"`; `color.domain` left to the app's first render, since the v2 slot carried no colour range. `averaging` is dropped — a spectrogram keeps every frame — with a report line. |
-| `overlay_layouts[]` | *dropped* | D9 — no CLI or app handling, not even transiently. |
-
-**Migration report and refusal policy** *(added post-sign, 2026-09-04,
-lead ruling R25, wave-1 L3).* Beyond the one-line-per-rename warning
-already named above, the CLI's migration report additionally lists: every
-`mathChannelIds` entry across `_migrate_charts` that has no matching key
-in `_migrate_math` (an unresolved chart reference — the migration does not
-refuse for this, it tells the truth about what it could not carry); every
-dropped `WorksheetBlock` field (`id`, `placement`, `overlayTargetId`,
-`overlayOpacity`); and every table block whose `rowSource ==
-"lapSelection"` — *revised 2026-09-11 (ruling R217 item 2)*: now migrated
-to `rowSource: "windowLaps"` (§4), which is v3's own live-row rule (not
-yet honoured by the evaluator — see §4's implementation status), rather
-than to an authored snapshot with a warning that it was lost. The report
-line stays, because the row set it produces follows the reader's own
-selection rather than the laps the v2 file happened to list.
-None of these three report categories ever refuses the migration —
-refusal is reserved for the rules already stated above (an unrecognised
-`workbook_version`, a migrated constant colliding with `pi`/`tau`/`e`/`g`);
-every other irregularity is reported and migrated through.
-
-**`lapTable` slots carry no track, so sector columns cannot be migrated**
-(verified 2026-09-11 against the three real `.idl0wb` files under
-`IDL0/app/dev`). This section first said the migration writes "one
-`sector_time(i)` column per sector gate of the slot's track". A real
-`lapTable` slot is:
-
-```json
-{"slotId": "slot-session-laptable", "chartType": "lapTable",
- "channelIds": [], "mathChannelIds": [], "yScaleMode": "auto",
- "heightFactor": 1.0, "channelColors": {}, "scope": "auto",
- "title": "Lap times"}
-```
-
-— identical in all three files. It names no track, carries no sector count
-and lists no columns at all; `scope: "auto"` means "whatever session is
-being viewed". So the gate count is a **reader-time** fact about the
-session in front of you, not a migration-time fact about the file, and a
-migration that guessed a column count would write a number the file never
-stated. The migration therefore writes the `lap_time()` column only, and a
-sector column is something the reader adds — which is also the honest
-reading of `scope: "auto"`. The empty `channelIds`/`mathChannelIds`,
-`yScaleMode`, `heightFactor` and `channelColors` are dropped with a report
-line, like every other unused slot field.
-
-### 6.1 Identifier derivation for migrated definition names
-
-*Added in review round 1 (controller ruling R22) — a load-bearing detail
-of the `math_channels[]` row above, broken out because §3.1's
-JS-identifier constraint means it applies to essentially every idl0
-built-in and to any author-given name with a space or punctuation, and
-the migration must be exact and reproducible, not "sanitised" left
-undefined.*
-
-**Algorithm**, applied to a v2 `MathChannel.name` that does not already
-match v3's `identifier` grammar (§3.1):
-
-1. Lowercase the whole name.
-2. Replace every maximal run of characters outside `[a-z0-9]` with a
-   single `_`.
-3. Trim leading and trailing `_`.
-4. If the result starts with a digit, prefix `_`.
-5. If the result collides with another already-derived identifier in the
-   same document, append `_2`, `_3`, … (first collision gets `_2`) in
-   source order.
-
-The **original name is never discarded**: it is written back as a
-`# label: <original name>` trailing comment on the `def_line` (§3.1's
-display-name annotation), so the UI shows `Roll (deg)` even though the
-code and every reference to it now read `roll_deg`. Every `[OldName]`
-reference elsewhere in the migrated expression set is rewritten to the
-new identifier in the same rename pass (unchanged from the row above);
-this includes references inside a **migrated `js` chart cell** (Stage 2,
-below) — a `channel("Roll (deg)")` call from a v2-derived chart becomes
-`channel("roll_deg")`, since `channel()`'s string argument names a v3
-definition by its identifier, not its display name.
-
-**Worked conversions:**
-
-| v2 name | Step 2 (runs → `_`) | Step 3 (trim) | Step 4 (digit prefix) | Result | `# label:` comment |
-|---|---|---|---|---|---|
-| `Roll (deg)` | `roll_deg_` (lowercased: `roll (deg)` → non-alnum runs ` (`, `)` each collapse to one `_`) | `roll_deg` | n/a (doesn't start with a digit) | `roll_deg` | `# label: Roll (deg)` |
-| `Fork travel [mm]` | `fork_travel_mm_` (lowercased: `fork travel [mm]` → runs ` `, ` [`, `]` each collapse to one `_`) | `fork_travel_mm` | n/a | `fork_travel_mm` | `# label: Fork travel [mm]` |
-
-Rendered as migrated `def_line`s:
-```
-roll_deg = ...                              # label: Roll (deg)
-fork_travel_mm = ...                        # label: Fork travel [mm]
-```
-
-If both `"Roll (deg)"` and `"Roll [deg]"` existed in the same v2 workbook
-(both derive to `roll_deg` at step 3), the second processed (source order)
-becomes `roll_deg_2`, per step 5, with its own correct `# label:` comment
-distinguishing it from the first.
-
-**Stage 2 — app, on first open of a migrated file (TypeScript
-`plotForm.generate`):**
-
-The app recognises a freshly migrated file by the presence of
-`_migrate_charts`. For each `ChartSlot` in that array:
-
-| `ChartSlot` field | `plotForm` prop | Rule |
-|---|---|---|
-| `chartType == "timeSeries"` | (selects conversion at all) | Any other `chartType` (`fft`, `spectrogram`, `histogram`, `varianceTrace`, `gpsMap`, `lapTable`, `lapProgression`) is **not convertible** — dropped with a console warning; no cell is emitted for it. |
-| `channelIds[]` + `mathChannelIds[]` | one `marks[]` entry per id, `mark: "lineY"` | Each id becomes `Plot.lineY(channel("<id>"), {...})`; a `mathChannelIds` entry uses the (possibly sanitised, per Stage 1) migrated identifier. |
-| `channelColors[channelId]` (ARGB int) | that mark's `stroke` | Converted `argb → "rgba(r,g,b,a)"` (`r=(argb>>16)&0xFF`, `g=(argb>>8)&0xFF`, `b=argb&0xFF`, `a=((argb>>>24)&0xFF)/255`). |
-| *(absent from `channelColors`)* → `math_channels[].color` (Stage 1's carried-forward fallback, hex `#AARRGGBB`) | that mark's `stroke` | Same `rgba()` conversion, components read from the hex string instead of an int. |
-| *(both absent)* | *(no `stroke` key)* | Plot's auto-palette applies — matches v2's own fallback behaviour. |
-| `yScaleMode == "manual"`, `yMin`, `yMax` | `y.domain: [yMin, yMax]` | — |
-| `yScaleMode == "auto"` | *(no `y.domain`)* | — |
-| `yScale` ∈ {`linear`, `log`} | `y.type` | Direct mapping. |
-| `yScale` ∈ {`sqrtSigned`, `squareSigned`} | *dropped, falls back to `linear`* | No `plotForm` grammar slot for a signed sqrt/square transform (§5.3's `y.type` enum is `linear`\|`log`\|`sqrt`, and even plain `sqrt` is not what v2's *signed* variant means) — warning logged, chart still converts with plain linear y. |
-| `title` | *dropped* | No `plotForm` grammar slot for a title (§5.3). The app may insert the old title as a Markdown heading in the new cell's `prose_before` (§2.4) — a UI nicety, not part of this grammar. |
-| `showZeroLine`, `heightFactor`, `scope` | *dropped* | No v3 analogue; a zero-reference line is expressible as hand-written custom code (`Plot.ruleY([0])`) but is not derived automatically (would require a literal-array mark source, which `plotForm`'s `channel()`-only `channel_call` grammar does not admit, §5.3). |
-
-Each successfully converted `ChartSlot` becomes one new `js` cell
-(`generate()`'s output), appended after the migrated `math` cell, in the
-`_migrate_charts` array's order. When every entry has been processed
-(converted or dropped-with-warning), the app deletes `_migrate_charts`
-from front matter and writes the file — idempotent (a file without the key
-is never touched by this step again) and one-time per file.
-
----
-
 ## 7. Merge semantics (for L11)
 
-**Scope.** Applies to `.idl1wb` files only, over the LAN-sync protocol
-(design §7). Pure function: `merge(local: Doc, peer: Doc, base: Doc) →
+**Scope.** Applies to `.idl1wb` files only, over the LAN-sync protocol. Pure function: `merge(local: Doc, peer: Doc, base: Doc) →
 MergedDoc`, tested standalone (design's L11 "pure function over two parsed
 workbooks + last-synced base"). `base` is the last document both sides
 successfully synced; the app caches it at
@@ -3192,33 +2946,3 @@ changed-on-both is a conflict rendered as the local text followed by a
 `<!-- conflict from <peer> -->` marker and the peer's full text appended.
 
 ---
-
-## 8. Open questions
-
-1. **`htl`/`html` package pin.** §5.1's `html` host variable presumes
-   Observable's `htl` tagged-template package (or Framework's re-export of
-   it); T1's ecosystem report does not list `htl` or pin a version.
-   Assigned: whoever finalises L5's `package.json` — confirm the exact
-   package and add it to the ecosystem/pin record before L6 ships the
-   sandbox bundle.
-2. **`x.type` beyond `"linear"`.** §5.3 reserves the key but defines no
-   non-time x-axis use yet. Assigned: whoever designs the (currently
-   unplanned) distance-indexed or event-indexed chart type — a widening of
-   this grammar is a contract change, not an L6-local decision.
-3. **`channel()`/named-definition return shape, concretely.** §5.1 flags
-   its `{length, t, v}` SoA proposal as provisional pending verification
-   against `@observablehq/plot` 0.6.17's actual tabular-data acceptance
-   (unlike T1's arrow/parquet/tauri claims, this was not independently
-   verified against the library). Assigned: L6, first task — write a
-   throwaway `Plot.lineY({length,t,v}, {x:"t",y:"v"})` render against the
-   real bundled 0.6.17 build before committing to the shape; if it fails,
-   the fallback (`{t,v}[]` array-of-records) does not change §5.3's
-   grammar, only the internal data shape.
-4. **CodeMirror math-mode tokenizer.** Design §16 lists this as an open C2
-   item; this contract fixes the *grammar* (§3.1/§3.2) a CodeMirror mode
-   must tokenize but not the mode's own implementation (highlighting
-   categories, bracket matching UX). Assigned: L6.
-
-None of the four block L3's parser, L6's Properties↔Code editor shape, or
-L11's merge algorithm — all four are implementation-detail follow-ups
-within the grammar this contract already fixes.

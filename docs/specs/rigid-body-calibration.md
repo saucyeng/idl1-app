@@ -1,17 +1,10 @@
-# Rigid-body IMU calibration (M6 task 3, R192)
+# Rigid-body IMU calibration
 
-Layer: `rust/core` (`idl-rs`), pure maths, no I/O, no new crates (`nalgebra`
-0.33 is already a dependency). Implemented in `core/src/calibration/rigid.rs`;
-the gravity-only helpers of the old `core/src/calibration.rs` are absorbed into
-`core/src/calibration/mod.rs` unchanged and remain the rest-only path's way of
-tying a body to the world.
+**Status:** built in `rust/core/src/calibration/rigid.rs`, which cites these equations by number.
 
-This document supersedes the M6 draft of 2026-09-10. Seven recommendations of
-that draft were adopted by R192; §7 below records how each was settled, and §8
-records the seven places where writing the solver proved the draft's own
-equations wrong. Where this text and the draft disagree, this text wins.
+Pure maths, no I/O. The gravity-only path in `calibration/mod.rs` still ties a body to the world.
 
-**Hardware, as stated.** `IDL0_SPEC.md` §3.2 lists **three** IMUs: `IMU0`
+**Hardware, as stated.** `LOGGER_SPEC.md` §3.2 lists **three** IMUs: `IMU0`
 sprung (PCB, frame), `IMU1` front unsprung (fork), `IMU2` rear unsprung
 (swingarm, absent on hardtails). A **handlebar IMU is not stated anywhere in
 the spec** — the model admits N sensors so one drops in, but none is in the
@@ -304,7 +297,7 @@ not free user parameters (§7.1), serialised as JSON:
 | `steer_datum` | `C₀`, the F→R rotation at `δ = 0`, as a quaternion `(w,x,y,z)`. Always the identity gauge of §1.2a, present so a future multi-sensor front body can carry a fitted value without changing the record's shape |
 | `quality.*`, `quality.shortfalls[]` | the §3 metrics in their own units; the named failures |
 
-Every optional field is **absent** when unobserved, never zero (R190). `mount` +
+Every optional field is **absent** when unobserved, never zero. `mount` +
 `lever` map one-to-one onto the existing `ImuPose`, and `steer_axis` onto
 `BikeGeometry::steer_axis` (both in `rust/core/src/estimate/geometry.rs`): this
 record is the *measured* replacement for those authored constants. The two
@@ -331,7 +324,7 @@ tell a fitted rotation from a declared one.
    the R-body gyro residual stays under threshold — what (4) catches, reported
    as `quality.rear_body_residual_rad_s`.
 7. **A bar IMU is not in the wire contract.** The model stays N-sensor; no bar
-   sensor is specified until `IDL0_SPEC.md` §3.2 lists one.
+   sensor is specified until `LOGGER_SPEC.md` §3.2 lists one.
 
 ## 8. Where the draft was wrong
 

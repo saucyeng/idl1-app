@@ -1,16 +1,6 @@
-# idl1 library tiers: selective sync, roles and the where-is log (DRAFT)
+# Library tiers: selective sync, roles and the where-is log
 
-**Status:** DRAFT for Isaac's review, 2026-10-27. Spec-first: nothing here is
-built. It changes the sync contract (C4 §6, IDL0_SPEC §28a) and adds one
-synced source (the where-is log), so it needs a yes before code
-(architecture changes need Isaac).
-
-**Why now.** One full season of rides (a 14 GB library on one laptop, a
-second machine with 1 GB, a phone on the way) showed that all-or-nothing
-two-way sync doesn't scale: a sync started by pairing tried to copy 14 GB to
-a laptop that only wanted one day, and the laptop that owned everything had
-0.5 GB free. A pull of just the missing day, done by hand over the same API,
-moved 0.96 GB at ~10 MB/s; the app's own sync ran at ~1 MB/s.
+**Status:** phase 1 is built (browse a peer, pull or push a selection, a per-peer automatic rule). Library ids, roles, the where-is log and the Field window (§1, §3) are not.
 
 ## 1. Model
 
@@ -21,7 +11,7 @@ present it: the library always looks complete, and data is where you need it.
 - **Library, not app.** Each library folder has its own ID
   (`<data>/library.json`: `library_id`, `name`, `role`, `created_at_ms`).
   An external drive is a library like any other. Today's sync identity
-  (`identity.json`, per app install, IDL0_SPEC §28a) names the *device* that
+  (`identity.json`, per app install) names the *device* that
   serves; the library ID names the *collection*. A device serves the library
   it has open.
 - **Metadata everywhere, content where wanted.** Small sources travel to
@@ -64,7 +54,7 @@ present it: the library always looks complete, and data is where you need it.
 - **Sync tab:** per paired device, its library as a list with the Data
   tab's filters, each row marked here / not here / differs, and **Pull** for
   the ticked rows. Workbooks are a separate category in the same view;
-  sessions and workbooks are independent (Isaac 2026-10-27), so neither
+  sessions and workbooks are independent, so neither
   drags the other along: sending them as a pair is ticking both in one
   pull or push. A pulled session brings its raw log and its processed data
   by default; "processed data only" is an option on the pull.
@@ -100,7 +90,7 @@ user removal with the safety rule, backup drives, `min_main_copies`.
 **Later, fits without redesign:** per-rider preferred content (a rider's
 phone keeps only their rides), cloud storage as another Main library.
 
-## 4. Contract changes (C4 §6, IDL0_SPEC §28a)
+## 4. Contract changes (C4 §6)
 
 - **Selective pull and push need no wire change.** The client filters the
   existing `plan_sync` actions to the selected items' closure (session →
@@ -138,7 +128,7 @@ the selection, they move in the run's direction(s) under today's rules.
 older peer's manifest still parses (field absent → that session's blob is
 not part of its closure; logged).
 
-**Selection (transport, `idl_transport::sync`).**
+**Selection (transport, `idl1_transport::sync`).**
 
 ```rust
 pub enum SyncDirection { Both, Pull, Push }
@@ -186,7 +176,7 @@ default). `should_auto_sync` fires only for `send_new` (selection
 `{Push, None, None, absent_only: true}`) and `mirror`
 (`SyncSelection::everything()`).
 
-**C3 §3.9 commands (idl-rs-tauri, all `async`, progress on a `Channel`):**
+**C3 §3.9 commands (idl1-bridge, all `async`, progress on a `Channel`):**
 
 - `peer_library(peer_id) -> PeerLibraryDto`: the endpoint above, plus
   per-row `here: "absent" | "same" | "differs"` against the local
@@ -218,7 +208,7 @@ buffers each item whole in memory (`download_item` returns `Vec<u8>`), the
 server's `serve_file` chunk size, per-item serial requests with no
 pipelining, or the Windows server side. Measure each direction first.
 
-## 6. Decisions (Isaac, 2026-10-27)
+## 6. Decisions
 
 1. Working keeps everything until the user removes it (no window). Field
    keeps a window: default 60 days, adjustable.

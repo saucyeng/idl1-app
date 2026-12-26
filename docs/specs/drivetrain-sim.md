@@ -1,20 +1,8 @@
-# DRAFT — Drivetrain simulation: chain growth and chain slap
+# Drivetrain simulation: chain growth and chain slap
 
-Status: approved by Isaac 2026-11-19 (§10 Q5: "yes"); S0 and the synthetic-input
-half of S1/S2 built the same day (§12). Adds a
-module to idl-rs core, a `drivetrain` section to the bike file, a derived
-kind to the derived store, and a top-level **Simulate** tab after Notebook.
+**Status:** built (`core::sim`, the Simulate tab, replay of recorded rides). Open: the measurements in §11, CLI verbs, and a check against video.
 
-Long-term frame: a full-bike simulator ("how does this theoretical setup
-ride a known track"). This draft is the drivetrain, and sets the bike model
-and replay plumbing the later parts reuse.
-
-Builds on idl-rs branch `physics-estimator` (not yet on `main`): the linkage
-photo tool (`ml/tools/linkage.html`), `calibration::linkage::{Linkage,
-LinkagePoints}`, the 4-bar solver `estimate::physics::fourbar`, the bike
-file's `linkage` section, and the physics estimator's derived channels.
-
-## 1. What Isaac asked for, and his answers (2026-11-19)
+## 1. What Isaac asked for, and his answers
 
 - A chain and derailleur physics simulator: how the chain slaps over bumps,
   and chain growth through travel. It lives in a **Simulate** tab after
@@ -31,7 +19,7 @@ file's `linkage` section, and the physics estimator's derived channels.
   test theoretical suspension response" (see §6 for what replay can and
   can't answer).
 
-Second round (2026-11-19):
+Second round:
 
 - Cranks while coasting: **locked** (the rider holds them).
 - **2-D.** The primary output is a **video-like playback** of the simulated
@@ -129,8 +117,7 @@ The non-linearities that make it worth simulating, not just evaluating:
   lifts off when its contact force would go negative. Engagement and
   departure points emerge from that; they are not prescribed.
 - **Rotating DOFs**, each with its inertia:
-  - crank + chainring: **locked to the front triangle** while coasting
-    (Isaac, 2026-11-19), so kickback shows up as a top-span tension and a
+  - crank + chainring: **locked to the front triangle** while coasting, so kickback shows up as a top-span tension and a
     pedal-force spike, not as a crank angle. The DOF stays in the model for
     pedalling later;
   - cassette + freehub body, coupled to the wheel by the ratchet and its
@@ -148,7 +135,7 @@ The non-linearities that make it worth simulating, not just evaluating:
   frame, so the inertial terms (specific force, Euler and centrifugal from
   pitch rate, Coriolis) act on each node. Chainstay and seatstay motion
   comes in through the 4-bar at the given travel.
-- **Planar** (Isaac, 2026-11-19).
+- **Planar**.
 - **Step**: fixed at 0.05–0.1 ms (transverse waves at ≤ 20 m/s across a
   12.7 mm link need < 0.6 ms). 126 nodes × 10–20 k steps/s is cheap: a
   60 s lap should run in seconds on one core.
@@ -191,7 +178,7 @@ played side by side, with these numbers as a table.
 
 ## 3. Layers
 
-Physics of the bike → `core`; a CLI user wants it (Isaac, 2026-11-19).
+Physics of the bike → `core`; a CLI user wants it.
 
 ```
 rust/core/src/calibration/linkage.rs   + pub 4-bar pose: travel -> chainstay angle,
@@ -243,8 +230,7 @@ metres, topped out), and each point is tagged with the body it rides on.
 }
 ```
 
-Points are clicked on the side photo **in the Simulate tab** (Isaac,
-2026-11-19): the linkage points the photo tool takes today, plus BB,
+Points are clicked on the side photo **in the Simulate tab**: the linkage points the photo tool takes today, plus BB,
 B-knuckle, roller centres, and the protector's top edge as a polyline.
 Masses, torques and teeth are typed. The tab writes both `linkage` and
 `drivetrain`, so it takes over from `ml/tools/linkage.html` (§10 Q3).
@@ -261,7 +247,7 @@ All on recorded time:
   its grid rate, for its own reasons.)
 - **Rear travel `s(t)`**: `Physics rear travel (mm)` from the physics
   derived file, the estimator's best channel for fast hits.
-- **Wheel speed**: GPS speed / rolling radius (Isaac, 2026-11-19).
+- **Wheel speed**: GPS speed / rolling radius.
 - **Synthetic**: step, sine sweep, or a bump train at a speed, as a
   frequency response and a common input to compare setups.
 
@@ -292,7 +278,7 @@ the physics to fill it for suspension is a later spec.
 ## 7. Simulate tab
 
 The **primary output is playback**: the simulated bike, side-on, moving
-like a video (Isaac, 2026-11-19).
+like a video.
 
 - **Stage** (most of the tab): the side photo with the linkage and the
   whole chain loop drawn over it as vectors. In playback, the 4-bar moves
@@ -347,7 +333,7 @@ Answered 2026-11-19: crank locked; 2-D; GPS wheel speed; IMU0 good to
 100 Hz; rollers on any body at runtime; placement in the tab; idl-rs work
 on `physics-estimator`.
 
-Third round (2026-11-19):
+Third round:
 
 1. The pivot roller guides the **top** span, toothed (about 16T, to be
    checked), concentric with the main pivot.
@@ -375,7 +361,7 @@ Third round (2026-11-19):
 | Chain-to-protector gap at sag | Feeler / ruler in 3 gears | checks the clearance output |
 | Video (later) | Phone at 240 fps, mounted on the frame looking at the lower span: about 8–16 frames per slap cycle at 15–30 Hz | S3 |
 
-## 12. What was built (2026-11-19)
+## 12. What was built
 
 - **Engine** (`rust/core/src/sim/`): `bike` (the 4-bar and drivetrain
   placed at a travel, gear and cage angle; the parallelogram moves the cage
@@ -476,4 +462,3 @@ chain, not sliding. The test therefore allows a move round the ring only
 after a lift of more than a tooth's height (4 mm); the capped grip fails it,
 the no-slip hold passes. A "chain lift off the chainring" output would show
 this risk directly (not built).
-

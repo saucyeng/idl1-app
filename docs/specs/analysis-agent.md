@@ -1,7 +1,6 @@
-# DRAFT — How the analysis agent works
+# How the analysis agent works
 
-Status: reviewed by Isaac, 2026-10-16 (decisions in §9). It turns the ride-analysis draft (2026-10-14, §2–7) into the
-agent's working rules, now that the ride form and the bike log exist.
+**Status:** open. The primer and the `idl-rs` commands exist, so an agent on a computer can already work this way; the agent inside the app does not.
 
 ## 1. The role in one line
 
@@ -81,7 +80,7 @@ record of both.
 2. Then the same primer wired into the app on the desktop.
 3. Then the phone, with an API key.
 
-## 9. Decisions (Isaac, 2026-10-16)
+## 9. Decisions
 
 1. **History:** the same bike, and other bikes at the same track.
 2. **Gaps list:** the agent's own to-do list for the engine, not where

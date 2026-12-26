@@ -1,112 +1,17 @@
 # C3 — IPC surface
 
-**Status:** signed (lead) 2026-09-02 · **Date:** 2026-09-03 · **Owner:** lead
-
-**Revisions:**
-- 2026-12-05: §3.2 adds the `catalog_changed` event (every committed
-  change to the live catalog, debounced); `save_session_metadata` re-indexes
-  the session's catalog rows instead of leaving them to `rebuild_catalog`;
-  §3.14 adds `suggest_venue(lat_deg, lon_deg, exclude_track_id)`.
-- 2026-11-15: video overlay step 2 (spec-first) — §3.7.1 adds
-  `open_readout`, `read_readout`, `close_readout` (prepared per-frame
-  readouts); §4's principle reworded to "nothing on the interaction path
-  waits on IPC". No existing command changes shape.
-- 2026-09-05: wave-2 write amendment (lead ruling R59) — 17 commands added
-  (Catalog: `save_session_metadata`, `delete_session`; Workbook: `read_workbook`,
-  `create_workbook`, `fetch_host_channel`; Rasters and DSP: `fetch_fft`;
-  Device: `connect_device`, `disconnect_device`, `device_status`,
-  `device_control`, `pull_config`, `preview_channel_registry`; new §3.10 App
-  group: `get_settings`, `set_settings`, `get_data_dir`, `set_data_dir`,
-  `list_profiles`, `save_profile`, `delete_profile`); `eval_workbook` (§3.4)
-  amended with a `lap_context` argument; new §2 cross-cutting kind
-  `device_rejected`; one clarifying sentence added to §3.5's tile entry.
-  Quarantine commands, `save_track`/`delete_track`, `rescan_track_visits`,
-  `fetch_histogram` and `fetch_scatter_points` considered and deferred to
-  wave 3 — see §6. Also (lead ruling R60): `import_file` (§3.3) now
-  resolves with `ImportOutcome { session, warnings }` instead of a bare
-  `SessionSummary`; new §2 kind `import_collision`.
-- 2026-09-06: `rescan_tracks(session_id)` added to §3.2 (L2b Task 8, PLAN Q8)
-  — the engine gap the wave-2 amendment's deferred `rescan_track_visits`
-  named (§6) is now landed (`store::lap_index`, L2b Tasks 1–2), so this is
-  the read-only "re-run visit/lap detection" half of that deferred item;
-  `save_track`/`delete_track` (track *writes*) remain deferred to wave 3.
-  New `not_found`/`io` rows in §2.
-- 2026-09-06: L8x — `save_track`, `delete_track`, `list_quarantine`,
-  `resolve_quarantine`, `verify_data_dir` added; §6's `TrackDetail` open
-  question 10 closed and the four `unknown` fields typed; §6's quarantine
-  and track-write deferrals struck.
-- 2026-09-06: `list_math_builtins` added to §3.4 (lead-added L8w Task 12b,
-  spec-during, lead ruling R64.2) — a thin catalog dump for the notebook
-  editor's function reference to verify itself against at startup. No
-  `unit_rule` field: R64.2 drops it (no source defines its vocabulary);
-  `status` is `"implemented" | "not_implemented"` instead.
-- 2026-09-06: L11 Task 1 (spec-first, lead ruling R88) — §3.9 gains
-  `start_pairing()` and `unpair_peer(peer_id)`; `PeerStatus` gains
-  `protocol_version`/`paired_at_ms`; a `peer_appeared` event is added;
-  `sync_now`'s `phase` union is stated explicitly. New §2 rows: `sync`
-  gains `start_pairing`/`unpair_peer`, `not_found` gains `unpair_peer`.
-- 2026-09-07: L11 Task 10 review (lead ruling R102) — §3.9's `SyncResult`
-  gains `sessions_updated`, `tracks_updated`, `profiles_updated`, matching
-  the transport-internal `SyncRunResult` shape the client already returned;
-  a sync run that only moved a session or a track was reporting "0 blobs,
-  0 workbooks" under the old three-field shape. Task 12 applies this.
-- 2026-09-07: L11 Task 13 (spec-during, lead ruling R105 item 1) — §3.9
-  gains `set_sync_device_name(name)`. This device's own `peer_id`/`name`
-  now persist in `identity.json` (`app_config_dir()`, beside `peers.json`,
-  never under `<data>`), minted once on first read; a corrupt or unreadable
-  `identity.json` is a typed `sync` error, never a silently re-minted id
-  (which would orphan every existing pairing).
-- 2026-09-07: S1 selection lane (ruling R117) — §3.4 gains
-  `eval_workbook_v2(id, windows)` and `fetch_host_channel_v2(workbook_id,
-  window, def_name, budget)`; §3.6 gains `fetch_fft_v2(window, channel,
-  params, averaging)`. All three take C1 §6.1's `Window` (`{ session_id,
-  span, colour }`) in place of a `session_id`/`lap`/`lap_context` pair.
-  `eval_workbook`, `fetch_host_channel`, `fetch_fft`, `fetch_raster` and
-  `fetch_raster_meta` were deprecated then and removed on 2026-11-13 (§5);
-  `fetch_tile`, `cursor_readout` and the session-entity CRUD commands are
-  unchanged.
-- 2026-09-11: chart tier B lane (ruling R217, spec-first) — §3.5 gains
-  `fetch_gps_trace_v2` (new `IDLG` v1 binary layout) and
-  `fetch_gps_trace_meta`; §3.6 gains `fetch_raster_v2` and
-  `fetch_raster_meta_v2`, deprecating the two `session_id` forms (removal in
-  the next revision); §3.4's `IDLH` layout goes to **version 2**, adding
-  `axis_kind: u16` in two of version 1's reserved bytes — the header length
-  and every payload offset are unchanged, and no command signature moves.
-  `list_math_builtins`' stated catalog size moves from 72 to 75 (69
-  implemented, 6 not) for C2 §3.3's three new lap-row scalars.
-- 2026-09-10: async-cmds lane (ruling R201, spec-during) — §1 gains the
-  "nothing blocks the main thread" rule and every command that touches the
-  filesystem beyond a stat or computes over a session is now
-  `#[tauri::command(async)]`; §3.3's `scan_folder` no longer hashes, so
-  `ScanEntry.already_imported` becomes `boolean | null` and is always `null`
-  from this command. Neither is a wire-shape change for any other command.
-- 2026-09-09: scipy-alignment lane (ledger R151 item 9, R157) — `WorkbookSource`
-  (`read_workbook`) gains `pending_migrations: RenamedFunction[]`; `SaveResult`
-  (`save_workbook`) gains `migrations: RenamedFunction[]`; `MathBuiltinDto`
-  (`list_math_builtins`) gains `renamed_from: string[]` and the catalog's
-  stated size moves from 69 (63 implemented, 6 not) to 72 (66 implemented, 6
-  not). All three are additive — no existing field changes shape.
-
-Consumes: design doc §4 (IPC, data path for a chart, the reactive DAG), §6
-(interaction rules), §9 row C3, §10 (lanes); Task 5's M0 smoke commands
-(`engine_version`, `smoke_tile` — both superseded here); `TransportError` /
-`TransportErrorKind` (`rust/transport/src/error.rs`); core error enums under
-`rust/core/src` (`ParseError`, `MathEvalErrorKind`, `ConfigErrorKind`,
-`ExportError`, `FitExportError`); the existing tile decimation
-(`rust/core/src/chart_decimation.rs`).
-
----
+**Status:** contract, in force. Changes need Isaac's yes; a command change updates `app/src/ipc/` and this file in the same commit.
 
 ## 1. Conventions
 
 **Naming.** Every command is a `snake_case` verb-first name registered in
-`idl-rs-tauri`'s `handler()` (`rust/tauri/src/lib.rs`), e.g. `fetch_tile`,
+`idl1-bridge`'s `handler()` (`crates/idl1-bridge/src/lib.rs`), e.g. `fetch_tile`,
 `list_sessions`, `push_config`. Arguments are passed as named Tauri command
 parameters (Rust `fn foo(a: A, b: B) -> ...`), not one wrapped object — this
 is the pattern Task 5 already shipped (`engine_version()`, `smoke_tile(n:
 u32)`) and this contract keeps it.
 
-**Nothing blocks the main thread (ruling R201).** Tauri v2 runs a
+**Nothing blocks the main thread.** Tauri v2 runs a
 non-`async` `#[tauri::command]` on the main thread, where its whole duration
 is a frozen webview. Every command that touches the filesystem beyond a
 `stat`, talks to a device or the network, or computes over a session is
@@ -140,7 +45,7 @@ caller wait in silence.
   backend calls `channel.send(payload)` zero or more times before the
   command's own `Result` resolves once, at the end.
 
-**Wire goldens (ruling R236).** Every binary format has a committed golden
+**Wire goldens.** Every binary format has a committed golden
 fixture generated by the engine and decoded in the app's tests
 (`app/src/ipc/golden/`, `core/src/wire_golden.rs`, `idl-rs docs wire`) — a
 cross-language check that the Rust encoder and the TS decoder still agree on
@@ -163,7 +68,7 @@ interface Progress {
 **JSON field naming.** All JSON payload fields (requests, responses,
 `IpcError`) are `snake_case`, matching the Rust struct field names verbatim —
 no camelCase rename layer. This is the precedent `TransportError` already
-set (`{"kind":"wifi","message":"timeout"}`, `rust/transport/src/error.rs`
+set (`{"kind":"wifi","message":"timeout"}`, `crates/idl1-transport/src/error.rs`
 tests); TS interfaces below use the same keys so there is nothing to
 translate at the boundary.
 
@@ -173,7 +78,7 @@ translate at the boundary.
 `invoke()` (and `Channel` construction where relevant) behind the typed
 function signatures in §3. These modules are the *only* place in `app/src`
 allowed to import `@tauri-apps/api/core` (CLAUDE.md's "the frontend never
-imports anything that isn't `idl-rs-tauri` commands or bundled JS libraries"
+imports anything that isn't `idl1-bridge` commands or bundled JS libraries"
 — the wrapper is how that rule is enforced in one place).
 
 ---
@@ -231,7 +136,7 @@ is applied uniformly, not case-by-case:
 - The four **cross-cutting kinds** (`not_found`, `invalid_argument`, `io`,
   `internal`) are unprefixed by design: they are not sourced from any one
   enum, so there is no domain to prefix with.
-- **`conflict`** — *added post-sign (2026-09-04, lead ruling R44).* A fifth
+- **`conflict`** — A fifth
   cross-cutting kind, raised when an optimistic concurrency check fails:
   `store::atomic`'s `RenameConflict`, i.e. the file on disk is no longer the
   version the caller based its edit on. It is deliberately not folded into
@@ -239,7 +144,7 @@ is applied uniformly, not case-by-case:
   conflict is neither the caller's fault nor a bug, it is a recoverable
   condition the UI must present differently ("this file changed elsewhere —
   reload?" rather than an error toast). `detail` carries `{ expected, found }`.
-- **`unsupported_platform`** — *added 2026-09-10, ruling R183.* A sixth
+- **`unsupported_platform`** — *added 2026-09-10.* A sixth
   cross-cutting kind: the command exists in the contract but this build
   has no implementation of it on the platform it is running on. First
   use: every BLE command on Android until the Kotlin BLE plugin lands
@@ -247,7 +152,7 @@ is applied uniformly, not case-by-case:
   `invalid_argument` (the caller did nothing wrong): the UI presents it
   by greying the feature out, never as a failure toast. `detail` carries
   `{ platform: "android" | "ios" | "linux" | "macos" | "windows" }`.
-- **`resource_exhausted`** — *added 2026-09-10, ruling R203.* A seventh
+- **`resource_exhausted`** — *added 2026-09-10.* A seventh
   cross-cutting kind: the command was refused before allocating because the
   work would not fit the app's memory budget (a session too large to
   decode, a raster too large to render). Not `internal`: nothing failed, the
@@ -265,8 +170,7 @@ is applied uniformly, not case-by-case:
   (`cursor_readout`); Raster (`fetch_raster`, `fetch_raster_meta`,
   `fetch_fft`, `fetch_fft_v2`); and every command that loads a whole
   session, including Workbook (`eval_workbook`, `save_workbook`).
-- **`device_rejected`** — *added post-sign (2026-09-05, lead ruling R59,
-  wave-2 write lane).* A sixth cross-cutting kind, raised when a device
+- **`device_rejected`** — A sixth cross-cutting kind, raised when a device
   refuses a control transition (SPEC §7.2 `AckCode` non-success value)
   rather than the transport itself failing. Deliberately not folded into
   `config` (which means a config document was rejected or malformed on the
@@ -285,7 +189,7 @@ is applied uniformly, not case-by-case:
 | `sync` | `TransportErrorKind::Sync` | Sync: `sync_status`, `sync_now`, `pair_peer`, `start_pairing`, `unpair_peer`, `set_sync_device_name` |
 | `parse_invalid_magic_bytes` | `ParseError::InvalidMagicBytes` | Import: `import_file` (`.idl0` source) |
 | `parse_unsupported_schema_version` | `ParseError::UnsupportedSchemaVersion` | Import: `import_file` (`.idl0` source) |
-| `parse_truncated_record` | `ParseError::TruncatedRecord` | Import: `import_file` (`.idl0` source, corrupt/incomplete file — recover what's readable per CLAUDE.md §5, surface as a warning in the returned `SessionSummary` rather than always rejecting; see open question 6.2) |
+| `parse_truncated_record` | `ParseError::TruncatedRecord` | Import: `import_file` (`.idl0` source, corrupt/incomplete file — recover what's readable per CLAUDE.md §5, surface as a warning in the returned `SessionSummary` rather than always rejecting) |
 | `import_fit_malformed` | `ImporterError::FitMalformed` | Import: `import_file` (`.fit` source — CRC failure, no usable `record` messages, or `fitparser` rejected the stream) |
 | `import_gpx_malformed_xml` | `ImporterError::GpxMalformedXml` | Import: `import_file` (`.gpx` source, not well-formed XML) |
 | `import_gpx_no_trackpoints` | `ImporterError::GpxNoTrackpoints` | Import: `import_file` (`.gpx` source, no `<trkpt>` elements) |
@@ -299,8 +203,8 @@ is applied uniformly, not case-by-case:
 | `workbook_invalid_front_matter` | `WorkbookErrorKind::InvalidFrontMatter` | Workbook: `open_workbook`, `eval_workbook` (fatal — the front-matter block is not valid YAML, C2 §3.5.A) |
 | `workbook_invalid_cell_id` | `WorkbookErrorKind::InvalidCellId` | Workbook: `open_workbook`, `eval_workbook` (fatal — a fence's `id=` value doesn't match `hex8`, C2 §2.2/§3.5.A) |
 | `workbook_invalid_table_json` | `WorkbookErrorKind::InvalidTableJson` | Workbook: `eval_workbook` — surfaced **per cell** in `CellOutput.error`, not as the command's own rejection (same per-cell rule as `math_*` above, C2 §3.5.A) |
-| `workbook_duplicate_set_member` | `WorkbookErrorKind::DuplicateSetMember` | Workbook: `eval_session_set` — a session listed twice in the front-matter `sessions` set (C2 §1). *Added 2026-10-28.* |
-| `workbook_invalid_session_set` | `WorkbookErrorKind::InvalidSessionSet` | Workbook: `eval_session_set` — a malformed `sessions` key (C2 §1). *Added 2026-10-28.* |
+| `workbook_duplicate_set_member` | `WorkbookErrorKind::DuplicateSetMember` | Workbook: `eval_session_set` — a session listed twice in the front-matter `sessions` set (C2 §1). |
+| `workbook_invalid_session_set` | `WorkbookErrorKind::InvalidSessionSet` | Workbook: `eval_session_set` — a malformed `sessions` key (C2 §1). |
 | `workbook_duplicate_cell_id`, `workbook_duplicate_definition`, `workbook_duplicate_constant`, `workbook_invalid_identifier`, `workbook_reserved_name` | `WorkbookErrorKind::{DuplicateCellId, DuplicateDefinition, DuplicateConstant, InvalidIdentifier, ReservedName}` | Workbook: `eval_workbook` — **per cell only**, in `CellOutput.errors`; never a command rejection (C2 §3.5.A, R7/R22) |
 | `math_parse` | `MathEvalErrorKind::Parse` | Workbook: `eval_workbook` — surfaced **per cell** in `CellOutput.error`, not as the command's own rejection (CLAUDE.md §5: "missing math channel reference → inline validation error, don't block other channels") |
 | `math_unknown_function` | `MathEvalErrorKind::UnknownFunction` | Workbook: `eval_workbook` (per cell) |
@@ -313,15 +217,15 @@ is applied uniformly, not case-by-case:
 | `math_runtime` | `MathEvalErrorKind::Runtime` | Workbook: `eval_workbook` (per cell) |
 | `config_parse` | `ConfigErrorKind::Parse` | Device: `push_config` (local validation of the config JSON before transmission) |
 | `config_unsupported_version` | `ConfigErrorKind::UnsupportedVersion` | Device: `push_config` |
-| `export_unknown_channel` | `ExportError::UnknownChannel` | none in C3 v1 — see open question 6.1 |
-| `export_no_gps_data` | `FitExportError::NoGpsData` | none in C3 v1 — see open question 6.1 |
+| `export_unknown_channel` | `ExportError::UnknownChannel` | none in C3 v1 — no command raises it |
+| `export_no_gps_data` | `FitExportError::NoGpsData` | none in C3 v1 — no command raises it |
 | `not_found` | cross-cutting | Catalog: `get_session`, `list_laps`, `rescan_tracks`, `save_track` (a string `track_id` naming no existing track), `delete_track`, `resolve_quarantine` (unknown `entry_id`); Workbook: `open_workbook`, `eval_workbook`, `save_workbook`, `watch_workbook`; Tiles: `fetch_tile`; Rasters: `fetch_raster`; Cursor: `cursor_readout`; Device: `download_file`; Sync: `sync_now`, `pair_peer`, `unpair_peer` (unknown `peer_id`); Import: `import_file` (source path missing) |
 | `invalid_argument` | cross-cutting | Import: `import_file` (unknown `importer_id`); Workbook: `save_workbook` (malformed markdown/front matter); Tiles: `fetch_tile` (`tier` outside the engine's configured tier set); Rasters: `fetch_raster` (bad `width`/`height`/`kind`); Cursor: `cursor_readout` (unknown channel in the list); Sync: `pair_peer` (malformed code), `set_sync_device_name` (blank/whitespace-only name); Catalog: `save_track` (failed draft validation — empty name, non-finite/out-of-range gate coordinate, empty sector/neutral-zone name, or a zero-length gate), `resolve_quarantine` (`"restore"` whose `original_path` is occupied, or an `action` that is neither `"restore"` nor `"discard"`) |
 | `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_file`, Sync: `sync_status`, App: `verify_data_dir` |
 | `internal` | cross-cutting (also folds `ExportError::Json`, `LapIndexErrorKind::Track` — currently unreached, see the variant's own doc comment) | any command — unexpected/programmer-error conditions that are not the caller's fault |
 | `device_rejected` | cross-cutting | Device: `device_control` (a refused control transition — see the R59 note above) |
 
-**Added post-sign (2026-09-03, lead ruling R7, wave-1 L2).** The seven
+* * The seven
 `import_*` rows above are new: `ImporterError` (`rust/core/src/import/error.rs`,
 L2) is a new core error enum for the FIT/GPX/CSV importers, prefixed
 `import_*` per this section's own naming rule — matching the `import_file`
@@ -329,7 +233,7 @@ command group's name (§3.3), distinct from `parse_*` (`ParseError`,
 `.idl0`-only, unchanged). §2's original table had no rows for these variants
 because L2 hadn't been drafted when C3 was signed.
 
-**Added post-sign (2026-09-05, lead ruling R60).** `import_collision`
+* * `import_collision`
 (`ImporterError::Collision`) is a new `import_*` row: a re-import of a
 different blob under a session id the catalog already holds. It is kept
 distinct from the cross-cutting `conflict` kind rather than folded into it —
@@ -339,7 +243,7 @@ optimistic-concurrency failure on a file write, and folding the two would
 make `conflict` mean two unrelated things the UI cannot tell apart without
 reading `message` (§2 forbids that).
 
-**Added post-sign (2026-09-04, lead ruling R21, wave-1 L3).** The five
+* * The five
 `workbook_*` rows above are new: `WorkbookErrorKind`
 (`rust/core/src/workbook/v3/error.rs`, C2 §3.5.A) is workbook v3's
 parse-time/structural error enum, prefixed `workbook_*` per this section's
@@ -353,11 +257,11 @@ The other five (`DuplicateCellId`, `DuplicateDefinition`,
 `DuplicateConstant`, `InvalidIdentifier`, `ReservedName`) have
 `IpcErrorKind` variants too (one row above) so a per-cell
 `CellOutput.errors` entry is always a real serializable kind; they are
-never a command-level rejection (R22).
+never a command-level rejection.
 
 `VideoErrorKind` (`rust/core/src/video/mod.rs`) is **excluded** from this
 vocabulary: `core/src/video/` and `core/src/overlay/` are deleted on the
-idl1 line (design doc D9, M0 Task 2 Step 4) and no command in §3 exposes
+idl1 line and no command in §3 exposes
 video/overlay functionality. If reels return (D9's "later"), that work adds
 its own command group and its own contract revision (§5); it does not
 resurrect this kind silently.
@@ -379,7 +283,7 @@ Args: none.
 Return: `SessionSummary[]` — mirrors the catalog `sessions` table (C4 §5)
 column for column; nullable columns are `T | null`. Two fields the previous
 draft carried (`duration_s`, `channel_count`) had no catalog column to
-source them from and are dropped here — see §6 item 3's resolution note.
+source them from and are dropped here.
 ```ts
 interface SessionSummary {
   session_id: string;
@@ -461,7 +365,7 @@ interface SessionDetail {
  *  file-native lap shape, distinct from `LapSummary`'s catalog shape. */
 interface LapDetail {
   lap_number: number;              // int, 1-based (C1 §6 laps[].lap_number)
-  kind: "normal" | "out" | "in";   // C1 §6 laps[].kind (2026-11-13); always present here, "normal"
+  kind: "normal" | "out" | "in";   // C1 §6 laps[].kind; always present here, "normal"
                                     // when session.json omits it. Out/in laps: listed, never "fastest"
   start_timestamp_ms: number;      // i64, UTC ms
   end_timestamp_ms: number;        // i64, UTC ms
@@ -469,12 +373,11 @@ interface LapDetail {
   lap_time_ms: number;             // i64, ms — raw_elapsed_ms minus neutral-zone time
   start_time_secs: number;         // f64, seconds, recording-time (t=0-anchored)
   end_time_secs: number;           // f64, seconds
-  sectors: LapSector[];              // present when sector_gates is non-empty — pinned (§6 item 11,
-                                      // closed): the landed session_json::SectorJson shape, not
-                                      // IDL0_SPEC §15.2's illustrative sector_name/sector_time_ms
-  neutral_zone_visits: LapNeutralZoneVisit[];   // pinned (§6 item 11, closed)
+  sectors: LapSector[];              // present when sector_gates is non-empty — pinned: the landed session_json::SectorJson shape, not
+                                      // idl0's sector_name/sector_time_ms
+  neutral_zone_visits: LapNeutralZoneVisit[];   // pinned
 }
-/** `LapDetail.sectors` element — C1 §6 `laps[].sectors[]` (§6 item 11). */
+/** `LapDetail.sectors` element — C1 §6 `laps[].sectors[]`. */
 interface LapSector {
   name: string;
   start_ms: number;                // i64, UTC ms
@@ -483,7 +386,7 @@ interface LapSector {
   end_time_secs: number;           // f64, seconds
 }
 /** `LapDetail.neutral_zone_visits` element — C1 §6 `laps[].neutral_zone_visits[]`
- *  (§6 item 11). */
+ *. */
 interface LapNeutralZoneVisit {
   name: string;
   enter_ms: number;                // i64, UTC ms
@@ -534,7 +437,7 @@ interface LapSummary {
   track_id: string | null;         // C4 §5 laps.track_id — null if this lap isn't attributed to a track
   channel_stats: LapChannelStat[]; // C4 §5 lap_summary rows for this (session, lap) — NEW; replaces
                                     // the previous draft's `start_t_us`/`end_t_us`/`distance_m`, none
-                                    // of which the catalog stores (see §6 item 3's resolution note)
+                                    // of which the catalog stores
 }
 interface LapChannelStat {
   channel_id: string;              // materialised channel name (C4 §5 lap_summary.channel_id)
@@ -559,7 +462,7 @@ interface RebuildReport {
 ```
 Errors: `io`, `internal`.
 
-*Amended 2026-09-11 (ruling R219).* Step 1 of the scan is now incremental
+*Amended 2026-09-11.* Step 1 of the scan is now incremental
 (C4 §5), so this command no longer re-hashes the whole blob store. No UI
 route calls it any more: a rebuild the user can see is
 `start_rebuild_job`/`rebuild_status` (§3.2 below), which nothing waits on.
@@ -589,12 +492,9 @@ Errors: `io`, `internal`.
 **`list_tracks()`**
 Args: none.
 Return: `TrackSummary[]` — the catalog `tracks` table's (C4 §5) scalar
-columns only, excluding `full_json` (§6 item 7: a list command does not
-ship the full per-track artifact on every row; `get_track` below returns
-it). `length_m` (the previous draft's only field beyond `track_id`/`name`)
-is **dropped**: no Track field (IDL0_SPEC §16.2) or catalog column stores a
-track length, so it had no source to reconcile against — see §6 item 3's
-resolution note.
+columns only, excluding `full_json`. `length_m` (the previous draft's only field beyond `track_id`/`name`)
+is **dropped**: no Track field or catalog column stores a
+track length, so it had no source to reconcile against.
 ```ts
 interface TrackSummary {
   track_id: string;
@@ -610,13 +510,12 @@ Errors: `io`, `internal`.
 Return: `TrackDetail` — the full `.idl0t` artifact content, the engine's
 `track_artifact::model::Track` (`idl-rs` core) serialised. Never on a hot
 path (§4) — called on explicit track-detail open, settle-bound like
-`get_session`. **REVISED (2026-09-06, L8x, ruling R86)** — §6 open question
-10's four `unknown`/`unknown[]` fields are now typed; see `TrackDetail`
+`get_session`. `TrackDetail` is
 below `rescan_tracks`, shared with `save_track`/`delete_track`.
 Errors: `not_found`, `io`, `internal`.
 
 **`save_session_metadata(session_id: string, metadata: SessionMetadataPatch)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).* Satisfies
+Satisfies
 wave-2 need L7-1.
 
 ```ts
@@ -652,7 +551,7 @@ Errors: `not_found` (unknown `session_id`), `invalid_argument` (a field that
 is not a string), `io`, `internal`.
 
 **`delete_session(session_id: string, delete_blob: boolean)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).* Satisfies
+Satisfies
 wave-2 need L7-3.
 
 Return: `void`.
@@ -667,34 +566,8 @@ and shared by construction (C4 §3).
 Errors: `not_found` (unknown `session_id`), `io`, `internal`.
 
 **`rescan_tracks(session_id: string)`**
-*Added post-sign (2026-09-06, L2b Task 8, PLAN Q8).* The read-only half of
-the wave-2 amendment's deferred `rescan_track_visits` (§6) — at the time
-this command landed, track *write* commands (`save_track`/`delete_track`)
-were still deferred to wave 3, but rescan only reads the existing track
-library, so it landed with lap indexing itself (`store::lap_index`, L2b
-Tasks 1–2) rather than waiting on that. **`save_track`/`delete_track` have
-since landed too (2026-09-06, L8x, below)** — this command remains the
-UI's own trigger; neither write command calls it (see below).
 
-```ts
-interface RescanReport {
-  session_id: string;
-  visits_indexed: number;
-  laps_indexed: number;
-  /** Lap-flag fields cleared because their lap number no longer exists
-   *  after renumbering (PLAN Q3): any of "main_lap_number",
-   *  "reference_lap_number", "starred_lap_number", "ignored_lap_numbers".
-   *  `overlay_lap_key` is never in this list — it names a lap in *another*
-   *  session, which this session's own renumbering cannot invalidate. The
-   *  UI warns the rider a starred/ignored lap was dropped. */
-  flags_cleared: string[];
-  warnings: string[];
-  elapsed_ms: number;
-}
-```
-Return: `RescanReport`.
-
-Is IDL0_SPEC §17.4's "Rescan Tracks": re-runs visit and lap detection for
+The app's "Rescan tracks": re-runs visit and lap detection for
 one session against the *current* track library
 (`idl_rs::store::lap_index::reindex_laps`, which always recomputes rather
 than trusting the cache stamp — the point of an explicit rescan is
@@ -718,16 +591,11 @@ Errors: `not_found` (unknown `session_id`), `io`, `internal` (see §2's
 
 **`save_track(track: TrackDraft) -> SaveTrackResult`** /
 **`delete_track(track_id: string) -> DeleteTrackReport`**
-*Added post-sign (2026-09-06, L8x, ruling R86).* Close the track-write half
-of the wave-2 amendment's deferral (§6's "Wave-2 amendment (R59)" block):
-`open_workbook`/§6 item 10's blocker — `track_artifact::model::Track` had
-no fixed serde shape — is closed by the types below, which pin
-`TrackDetail`'s four previously-`unknown` fields.
 
 ```ts
-/** Decimal degrees. The `.idl0t` file stores degrees x1e7 (SPEC §17b.1);
+/** Decimal degrees. The `.idl0t` file stores degrees x1e7 (C4 §2);
  *  that scaling is a wire detail of the file, never of the IPC surface —
- *  core's `laps::model::Gate` is already decimal degrees (R27). */
+ *  core's `laps::model::Gate` is already decimal degrees. */
 interface Gate { lat1: number; lon1: number; lat2: number; lon2: number; }
 interface SectorGate { name: string; gate: Gate; }
 interface NeutralZone { name: string; enter: Gate; exit: Gate; }
@@ -801,12 +669,7 @@ Errors (`delete_track`): `not_found` (unknown `track_id`), `io`, `internal`.
 
 **`list_quarantine() -> QuarantineEntry[]`** /
 **`resolve_quarantine(entry_id: string, action: "restore" | "discard") -> void`**
-*Added post-sign (2026-09-06, L8x, ruling R86 Q1/Q2).* Close the
-quarantine deferral (§6's "Wave-2 amendment (R59)" block, ruling R59 Q2(a)):
-the empty-command objection that deferral raised is resolved by
-`verify_data_dir` (§3.10) landing in the same lane as the C4 §7 repair
-producer that files entries here, so the pair is never permanently empty in
-a signed contract.
+
 
 ```ts
 interface QuarantineEntry {
@@ -826,7 +689,7 @@ reads the C4 §2 sidecar (`tmp/quarantine/<uuid>.json`) next to each payload
 for `original_path`/`reason`/`quarantined_at_ms`; a payload with no sidecar
 is still listed with `reason: "unknown (no sidecar)"`, and an orphaned
 sidecar with no payload is skipped. `resolve_quarantine` renamed the
-stub's `"retry"` action to **`"restore"`** (ruling R86 Q2): these are
+stub's `"retry"` action to **`"restore"`**: these are
 corrupt bytes already inside the store, not a rejected import, so there is
 nothing to re-run. `"restore"` moves the payload back to `original_path`
 when that path is free — occupied is `invalid_argument` — and `"discard"`
@@ -842,7 +705,7 @@ Errors (`resolve_quarantine`): `not_found` (unknown `entry_id`),
 **`start_index_job() -> boolean`** /
 **`index_status() -> IndexStatus`** /
 **`cancel_index_job() -> boolean`** (removed 2026-11-13: nothing called it) and the **`index_progress`** event.
-*Added post-sign (2026-09-11, rulings R207/R208 item 1).*
+
 
 ```ts
 type IndexPhase = "tracks" | "laps";
@@ -875,7 +738,7 @@ interface IndexStatus {
 Library-wide lap/track indexing — detecting every session's track visits
 and laps and refreshing its `laps`/`lap_summary` rows — is a **background
 job**, never something a command that opens a workbook or a session waits
-on (ruling R207 item 1). Opening one session needs only that session's
+on. Opening one session needs only that session's
 index: `list_laps` indexes that one session first when its stamps are
 stale, which is a `session.json` read in the common case.
 
@@ -887,8 +750,7 @@ launch; `rebuild_catalog` calls it
 itself after a successful rebuild, since a freshly rebuilt catalog has no
 laps to copy until the job has run. The job runs on a pool of
 `physical cores − 1` workers, each reserving its decode's bytes against the
-same process-wide budget every other command's decode reserves against
-(ruling R211.2), so N workers can never exceed one ceiling; a worker
+same process-wide budget every other command's decode reserves against, so N workers can never exceed one ceiling; a worker
 **waits** for memory rather than failing.
 
 Progress arrives as `index_progress` as each session enters each phase —
@@ -914,7 +776,7 @@ in `IndexRunSummary.failed` and the run continues.
 `index_status` and `cancel_index_job` read managed state only.
 
 **The `decode_progress` event.**
-*Added post-sign (2026-09-11, ruling R221 item 1).*
+
 
 ```ts
 interface DecodeProgressEvent {   // the `decode_progress` event payload
@@ -961,7 +823,7 @@ has gone away) is not a decode failure.
 
 **`start_rebuild_job() -> boolean`** /
 **`rebuild_status() -> RebuildStatus`** and the **`rebuild_progress`** event.
-*Added post-sign (2026-09-11, ruling R219).*
+
 
 ```ts
 type RebuildPhase = "blobs" | "tracks" | "sessions" | "laps" | "workbooks";
@@ -993,10 +855,10 @@ interface RebuildStatus {
 ```
 
 Rebuilding `catalog.sqlite` is a **background job**, never something a route
-waits on (ruling R219 item 3). The rebuild's only commit is its final atomic
+waits on. The rebuild's only commit is its final atomic
 swap (C4 §5), so every reader keeps seeing the old catalog until the new one
 lands — which is exactly why nothing has to wait: the notebook's
-empty-state trigger (R81), the Data tab's maintenance panel and the rescan
+empty-state trigger, the Data tab's maintenance panel and the rescan
 button all **start** a rebuild, render whatever the catalog already has, and
 re-list when the run's completion event arrives.
 
@@ -1023,8 +885,7 @@ this run's own `last_run` rather than the previous run's. Every other
 observation carries `finished: false`. `rebuild_status()` reports the same
 state on demand, so a UI mounting mid-run sees the run already in progress.
 
-`blobs_carried`/`blobs_hashed` are C4 §5 step 1's incremental split (ruling
-R219 item 1): a blob whose `(sha256, size_bytes, mtime_ms)` still match its
+`blobs_carried`/`blobs_hashed` are C4 §5 step 1's incremental split: a blob whose `(sha256, size_bytes, mtime_ms)` still match its
 row in the previous catalog is carried across without re-reading its bytes.
 A second rebuild with nothing changed therefore reports `blobs_hashed: 0`.
 Re-hashing every blob is `verify_data_dir`'s job (§3.10, C4 §7 #1), not the
@@ -1044,7 +905,7 @@ and now incremental in step 1 like every other caller. It is what the CLI
 and the tests use; no UI route calls it.
 
 **The `catalog_changed` event.**
-*Added 2026-12-05.* Payload: `null`.
+Payload: `null`.
 
 Fires when the library's index changed, whoever changed it: an import, a LAN
 sync install, the index job, a rebuild, a delete or forget, a metadata,
@@ -1068,7 +929,7 @@ another process (the `idl-rs` CLI) while the app is open are not seen.
 ids `list_importers` returns to force a specific importer.
 Streams `Progress` (`phase` values e.g. `"reading"`, `"decoding"`,
 `"materializing"`) then resolves with:
-Return: `ImportOutcome` — *changed post-sign (2026-09-05, lead ruling R60)*
+Return: `ImportOutcome` —
 from a bare `SessionSummary`:
 ```ts
 interface ImportOutcome {
@@ -1080,12 +941,12 @@ interface ImportOutcome {
 A catalog row (`SessionSummary`) must not carry per-import state, and
 dropping the importer's recovered warnings — including truncation — would
 violate CLAUDE.md §5's "recover what's readable, surface a warning." This
-resolves open question 6.2 below: `parse_truncated_record` recovery
+`parse_truncated_record` recovery
 surfaces here, on `warnings`, rather than as a command rejection.
 Errors: `not_found` (path missing), `invalid_argument` (unrecognised
 `importer_id`), `parse_invalid_magic_bytes`, `parse_unsupported_schema_version`,
 `parse_truncated_record` (`.idl0` sources only), `import_collision`
-(*added post-sign, 2026-09-05, lead ruling R60* — `ImporterError::Collision`,
+(*added post-sign, 2026-09-05* — `ImporterError::Collision`,
 re-import of a different blob under an existing session id, §2), `io`,
 `internal`.
 
@@ -1100,7 +961,7 @@ interface ImporterInfo {
 }
 ```
 
-**Library commands (added 2026-09-10, ruling R191).** Four commands and one
+**Library commands.** Four commands and one
 status query for the M4c library; none runs on the interaction path.
 
 **`set_session_start(session_id: string, timestamp_utc_ms: number): SessionDetail`**
@@ -1116,7 +977,7 @@ Lists importable files directly inside `path` (non-recursive), cheaply: no
 import runs, nothing is hashed, and no file body is read. It answers from
 directory metadata plus, for `.idl0` only, a 4 KiB header peek, so it
 returns effectively instantly however large the folder is (*changed
-post-sign, 2026-09-10, ruling R201 item 2* — the previous definition hashed
+post-sign, 2026-09-10* — the previous definition hashed
 every file to decide `already_imported`, which on a 6.9 GB folder was
 minutes of a frozen picker). Desktop only.
 ```ts
@@ -1160,7 +1021,7 @@ re-deriving the rest; `derived/` for the session is dropped, since its
 inputs changed. `Progress.phase` is `"sessions"`, `done` counts sessions.
 A session with a `session.json` but no `data.parquet` (an import that never
 finished) is rebuilt too: its blob is the logger blob whose header names the
-session (2026-12-20). An imported GPX, CSV or FIT session cannot be found that way
+session. An imported GPX, CSV or FIT session cannot be found that way
 and fails with `io`.
 ```ts
 interface ReimportReport { rebuilt: string[]; failed: { session_id: string; error: IpcError }[] }
@@ -1190,20 +1051,19 @@ interface WorkbookHandle {
   name: string;
   path: string;
   cell_count: number;   // u32
-  // C2 §1 `opens_on` (2026-11-24): only when this library has that ride
+  // C2 §1 `opens_on`: only when this library has that ride
   // (and that lap); null otherwise. lap_number null = the whole ride.
   opens_on: { session_id: string; lap_number: number | null } | null;
 }
 ```
 Errors: `not_found`, `io`, `internal`, `workbook_missing_front_matter_id`,
 `workbook_unsupported_version`, `workbook_invalid_front_matter`,
-`workbook_invalid_cell_id` — *added post-sign (2026-09-04, lead ruling
-R21)*: opening a document whose front matter or cell ids are malformed
+`workbook_invalid_cell_id` — : opening a document whose front matter or cell ids are malformed
 enough that no `WorkbookDoc` can be built now rejects with the specific
 `workbook_*` kind (§2) instead of failing some other, less informative way.
 
 **`read_workbook(id_or_path: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).* Satisfies
+Satisfies
 wave-2 need L6-N1 — closes the gap that made `save_workbook` unusable as
 specified: no command let the editor read the file it was about to save
 `based_on_hash` against.
@@ -1220,7 +1080,7 @@ interface WorkbookSource {
   markdown: string;   // the file's UTF-8 text, verbatim
   hash: string;       // sha256 of those bytes, hex — the `based_on_hash` a later save passes
   path: string;       // absolute, under <data>/workbooks/
-  pending_migrations: RenamedFunction[];  // added 2026-09-09, R151 item 9 — see below
+  pending_migrations: RenamedFunction[];  // see below
 }
 ```
 Return: `WorkbookSource`.
@@ -1230,8 +1090,7 @@ document-fatal `workbook_*` kinds: a document whose front matter is
 malformed must still be readable in order to be repaired in the editor.
 That separation from `open_workbook` is the entire point of the command.
 
-**`pending_migrations`** *(added 2026-09-09, scipy-alignment lane, ledger
-R151 item 9)*: retired math-builtin names (C2 §3.8) this document would be
+**`pending_migrations`**: retired math-builtin names (C2 §3.8) this document would be
 rewritten to on the next save — `[]` when `markdown` carries none,
 including every `version: 4` document. Computed by running
 `idl_rs::math::migrate_document` read-only (it never fails a malformed
@@ -1244,7 +1103,7 @@ strip; the actual rewrite happens only inside `save_workbook`, below.
 Errors: `not_found`, `io`, `internal`.
 
 **`create_workbook(name: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).* Satisfies
+Satisfies
 wave-2 need L6-N8.
 
 Return: `WorkbookHandle` (above).
@@ -1253,7 +1112,7 @@ Mints a UUIDv4 id, writes a minimal valid v3 document (front matter with
 `id`, `name` and `version: 3`; no cells), and returns the existing
 `WorkbookHandle`. The file name derives from `name`, filesystem-sanitised —
 not from the id. A `file_name` collision on create follows the
-`session_filename.dart` convention (SPEC §15.1) and appends `-2`, `-3`, …
+`session_filename.dart` convention and appends `-2`, `-3`, …
 (C4 §2) — not an error.
 
 Errors: `invalid_argument` (empty `name`, or a name that sanitises to an
@@ -1265,7 +1124,7 @@ defence against a future sanitiser change, per Task 10's implementer note.
 
 **`eval_workbook(id: string, session_id: string | null, lap_context: LapContext | null)`**
 *Removed 2026-11-13; use `eval_workbook_v2`.*
-*`session_id` added post-sign (2026-09-04, lead ruling R41).* `eval_cells`
+`eval_cells`
 requires a channel lookup and a lap context; the original signature supplied
 neither, and C2 deliberately has no front-matter session binding — the active
 session is a UI selection, not a property of the file ("the workbook is a file;
@@ -1275,8 +1134,7 @@ evaluates against an empty `SessionHandle` and `MathLapContext::empty()`, so
 the whole command failing. When a session IS bound, wave-1 lap context comes
 from that session's `session.json` `laps[]`.
 
-**`lap_context` added post-sign (2026-09-05, lead ruling R59, wave-2 write
-lane, ruling R52 Q5).**
+**`lap_context`.**
 ```ts
 interface LapContext {
   main_lap: number | null;    // 1-based, matching §3.2 LapSummary.lap_number
@@ -1288,7 +1146,7 @@ argument is additive and no existing caller changes. Six `Implemented`
 functions in C2 §3.3 read `MathLapContext` and are unreachable without it:
 `current_lap()`, `sector_number()`, `lap_start_time(n)`,
 `lap_start_distance(n)`, `variance_time(ch)` and `variance_dist(ch)`. The
-Main/Overlay designation is a UI selection, not a property of the file (R41)
+Main/Overlay designation is a UI selection, not a property of the file
 and is written by `state/AppState.tsx`'s `selection.lapContext = { mainLap,
 overlayLaps }` (R53 Data Q3), passed through unchanged.
 
@@ -1297,13 +1155,13 @@ absent, and whose `None` reproduces today's behaviour bit for bit, is not a
 breaking change under §5 — R41 (`session_id`) and R43 (`column_count`) set
 that precedent post-sign on this same contract.
 
-*Added post-sign (2026-09-05, lead ruling R64.1).* `overlay_laps` names laps
+`overlay_laps` names laps
 of `session_id`'s own session in wave 2 — `variance_time`/`variance_dist`
 compare the main lap against other laps of the same recorded session, not a
 different one; cross-session overlay is a wave-3 amendment carrying a
 `{ session_id, lap }[]` shape instead.
 
-*Amended post-sign (2026-09-06, R73 closed, L2b Task 7).* `overlay_laps`
+`overlay_laps`
 drives every one of its entries, not just the first: each named lap becomes
 one overlay window, and `variance_time(ch)`/`variance_dist(ch)` evaluate
 `ch` against every overlay lap independently, then take the elementwise
@@ -1317,41 +1175,40 @@ Return: `CellOutput[]`, one entry per cell, in document order.
 ```ts
 interface CellOutput {
   cell_id: string;                          // C2 fence-string id
-  kind: "math" | "table" | "js";             // "prose" removed — added post-sign (2026-09-04, lead ruling R21): prose has no fence id (C2 §2.1) and never gets its own CellOutput entry; it travels as prose_before/prose_after (C2 §2.4) on the fenced cell it's attached to
+  kind: "math" | "table" | "js";             // "prose" removed — added post-sign: prose has no fence id (C2 §2.1) and never gets its own CellOutput entry; it travels as prose_before/prose_after (C2 §2.4) on the fenced cell it's attached to
   value: unknown | null;                     // present when evaluation succeeded; shape depends on `kind` — see the `table` note below
-  defs: CellDefResult[];                     // added post-sign (2026-09-04, lead ruling R21) — math cells only: one entry per definition (C2 §5.1's "one JS host variable per math definition"), in def_line source order; empty for table/js cells
-  errors: IpcError[];                        // added post-sign (2026-09-04, lead ruling R22): plural — a cell may carry several structural problems (e.g. two duplicate definitions); empty on success; each kind is a structural (workbook_*) or evaluation (math_*) kind — see §2
-  prose_before_html: string | null;          // added post-sign (2026-09-05, lead ruling R70, R69 item 4) — rendered HTML of this cell's CellDoc.prose_before (C2 §2.4); null when there is none. This is the first time CellOutput has actually carried a prose field — closing a gap R21's own comment above claimed was already true but wasn't implemented: prose reached the frontend by a separate client-side re-scan of read_workbook's raw markdown until this task. ${...} spans (C2 §5.2) appear as <span data-span-id="{id}"></span> placeholders (see prose_spans below) for the sandbox (L6 Task 13b) to fill; raw HTML the author typed is escaped, never passed through (R69's sandbox security boundary)
+  defs: CellDefResult[];                     // math cells only: one entry per definition (C2 §5.1's "one JS host variable per math definition"), in def_line source order; empty for table/js cells
+  errors: IpcError[];                        // plural — a cell may carry several structural problems (e.g. two duplicate definitions); empty on success; each kind is a structural (workbook_*) or evaluation (math_*) kind — see §2
+  prose_before_html: string | null;          // rendered HTML of this cell's CellDoc.prose_before (C2 §2.4); null when there is none. This is the first time CellOutput has actually carried a prose field — closing a gap R21's own comment above claimed was already true but wasn't implemented: prose reached the frontend by a separate client-side re-scan of read_workbook's raw markdown until this task. ${...} spans (C2 §5.2) appear as <span data-span-id="{id}"></span> placeholders (see prose_spans below) for the sandbox (L6 Task 13b) to fill; raw HTML the author typed is escaped, never passed through (R69's sandbox security boundary)
   prose_after_html: string | null;           // same, CellDoc.prose_after — non-null only on the last cell in the document (C2 §2.4)
-  prose_spans: ProseSpan[];                  // added post-sign (2026-09-05, lead ruling R70) — every ${...} span across prose_before_html then prose_after_html, in document order, found by core's find_inline_exprs (the only ${...} scanner) — lets the sandbox consumer fill each placeholder without its own re-scan of the raw prose text
+  prose_spans: ProseSpan[];                  // every ${...} span across prose_before_html then prose_after_html, in document order, found by core's find_inline_exprs (the only ${...} scanner) — lets the sandbox consumer fill each placeholder without its own re-scan of the raw prose text
 }
 
-// Added post-sign (2026-09-05, lead ruling R70).
+//
 interface ProseSpan {
   id: string;    // matches a prose_before_html/prose_after_html placeholder's data-span-id attribute exactly, e.g. "{cell_id}-before:0"
   expr: string;  // the JavaScript expression text between ${ and }, verbatim (C2 §5.2)
 }
 
-// Added post-sign (2026-09-04, lead ruling R21).
+//
 interface CellDefResult {
   name: string;
   label: string | null;
-  value: HostChannelRef | null;   // added post-sign (2026-09-04, lead ruling R22): the light wire marker { length: number /* u32 */, has_t: boolean } — the full {length, t, v} HostChannel stays in-process (core); sample bytes cross via the binary command assigned to L5 in the host-channel byte-path note below §3.4
-  sample_rate_hz: number | null;  // added post-sign (2026-09-08, lead ruling R144, amended R152) — this definition's sample rate, Hz, on success; null means genuinely not applicable (a scalar reduction has no rate), never "unknown", and is also null on failure. R144 originally asked for a `unit` field alongside this one; ruling R152 drops that half — no unit is tracked anywhere in the engine's math value type today, C2 §3.3 states output units only for named functions (not for `+ - * /` between two differently-unitted channels), and shipping a partial/guessed unit would be worse than shipping none (a reader stops checking a labelled-but-wrong number). A `unit` field is deferred to its own spec-first task.
-  error: IpcError | null;      // math_* kind only — a structural problem on this definition (e.g. ReservedName) keeps it out of `defs` entirely and is reported, if anywhere, on the cell's own `error` above (R22)
+  value: HostChannelRef | null;   // the light wire marker { length: number /* u32 */, has_t: boolean } — the full {length, t, v} HostChannel stays in-process (core); sample bytes cross via the binary command assigned to L5 in the host-channel byte-path note below §3.4
+  sample_rate_hz: number | null;  // this definition's sample rate, Hz, on success; null means genuinely not applicable (a scalar reduction has no rate), never "unknown", and is also null on failure. R144 originally asked for a `unit` field alongside this one; ruling R152 drops that half — no unit is tracked anywhere in the engine's math value type today, C2 §3.3 states output units only for named functions (not for `+ - * /` between two differently-unitted channels), and shipping a partial/guessed unit would be worse than shipping none (a reader stops checking a labelled-but-wrong number). A `unit` field is deferred to its own spec-first task.
+  error: IpcError | null;      // math_* kind only — a structural problem on this definition (e.g. ReservedName) keeps it out of `defs` entirely and is reported, if anywhere, on the cell's own `error` above
 }
 interface HostChannelRef { length: number; has_t: boolean; axis_kind: 0 | 1 | 2 | 3; scalar?: number; }  // scalar: added 2026-10-28 (session-sets spec §5.2) — the value of a rank-0 definition, absent for every other shape; axis_kind: added 2026-12-20 — the recorded axis as the IDLH `axis_kind` code below (0 none, 1 seconds, 2 hertz, 3 lap), always 0 when has_t is false, so a math cell says "bins (f)" for a spectrum
 ```
 A `table` cell's `value` on success is
-`{ model: TableModel, results: CellResult[][] }` (added post-sign,
-2026-09-04, lead ruling R21) — `model` is the parsed `TableModel` (§4) and
+`{ model: TableModel, results: CellResult[][] }` — `model` is the parsed `TableModel` (§4) and
 `results` is `idl_rs::table::eval::evaluate_table`'s `Vec<Vec<CellResult>>`
 grid verbatim (`CellResult = { value: number | null, error: string | null
 }`), indexed `results[r][c]` exactly as C2 §4's `cells[r][c]`. This closes
 the gap where a successful table cell and a silently-skipped one
 serialized identically (`value: null` either way).
 
-*Amended 2026-09-13 (ruling R233), implemented.* Two things this note left
+*Amended 2026-09-13, implemented.* Two things this note left
 open are now settled.
 
 **`model` is the model as evaluated, not the model as written.** Under C2
@@ -1387,14 +1244,14 @@ to produce any `CellOutput` at all.
 Errors (command-level): `not_found`, `io`, `internal`,
 `workbook_missing_front_matter_id`, `workbook_unsupported_version`,
 `workbook_invalid_front_matter`, `workbook_invalid_cell_id`, and — *added
-post-sign (2026-09-05, lead ruling R59)* — `invalid_argument` when a named
+post-sign* — `invalid_argument` when a named
 lap in `lap_context` does not exist on `session_id`, with `detail { lap }`.
 
 **`eval_workbook_v2(id: string, windows: Window[])`**
-*Added post-sign (2026-09-07, S1 selection lane, ruling R117).* Replaces
+Replaces
 `session_id` + `lap_context` with an ordered list of `Window` (C1 §6.1) —
 R111 forbids selection having two live representations in the app, so this
-is a `_v2` rename rather than an additive argument (§5, ruling R117 item 3).
+is a `_v2` rename rather than an additive argument (§5).
 ```ts
 interface Window {
   session_id: string;
@@ -1411,7 +1268,7 @@ against no session — byte-identical to `eval_workbook(id, null, null)`, the
 not zero) so a caller always has a result array to render.
 
 Two windows over the same `session_id` with different spans are legal and
-are the normal case — lap-to-lap comparison (C1 §6.1, ruling R117 item 2);
+are the normal case — lap-to-lap comparison (C1 §6.1);
 uniqueness is on the whole window, never on `session_id`.
 
 Return: one entry per `windows` entry, same order, each entry **either**
@@ -1421,7 +1278,7 @@ that window's `CellOutput[]` **or** that window's error:
 WindowEval = { ok: CellOutput[] } | { error: IpcError }
 ```
 
-**Errors are split by attribution (ruling R121).** An error that is a
+**Errors are split by attribution.** An error that is a
 property of *one* window fails only that entry; the other windows still
 return their outputs:
 
@@ -1429,8 +1286,8 @@ return their outputs:
 |---|---|---|
 | Unresolvable `session_id` | `not_found` | that window's entry |
 | Unknown lap number | `invalid_argument`, `detail: { "lap": n }` | that window's entry |
-| Range with no overlap (R119) | `invalid_argument`, `detail: { session_id, t0_us, t1_us, session_span_us }` | that window's entry |
-| Range with `t0_us >= t1_us` (R120) | `invalid_argument`, same `detail` shape | that window's entry |
+| Range with no overlap | `invalid_argument`, `detail: { session_id, t0_us, t1_us, session_span_us }` | that window's entry |
+| Range with `t0_us >= t1_us` | `invalid_argument`, same `detail` shape | that window's entry |
 | Unknown or unparseable workbook `id` | `not_found` / `invalid_argument` | **the call** (`Err`) — no window has a meaningful answer |
 
 Each per-window error still names its index in `detail: { "window": i }`.
@@ -1447,7 +1304,7 @@ Per-cell evaluation errors keep their existing home in
 **`eval_workbook(id, session_id, lap_context)` was removed on 2026-11-13.**
 
 **`save_workbook(id: string, markdown: string, based_on_hash: string | null)`**
-*`based_on_hash` added post-sign (2026-09-04, lead ruling R44).* C4 §4 steps
+C4 §4 steps
 3-4 mandate an optimistic concurrency check on `workbooks/*.idl1wb`, and
 `store::atomic::write_atomic(data_root, target, bytes, based_on_hash)` already
 implements exactly it — the original signature gave the backend no `H0` to pass.
@@ -1461,14 +1318,13 @@ Return:
 interface SaveResult {
   hash: string;          // sha256 of the written bytes, hex
   saved_utc_ms: number;  // i64
-  migrations: RenamedFunction[];  // added 2026-09-09, R151 item 9 — see below
+  migrations: RenamedFunction[];  // see below
 }
 ```
 Errors: `not_found`, `invalid_argument` (front matter fails to parse, or a
 fence is malformed enough that cell ids cannot be assigned — C2), `io`, `internal`.
 
-**`migrations`** *(added 2026-09-09, scipy-alignment lane, ledger R151 item
-9, `RenamedFunction` shape above)*: every retired math-builtin name (C2
+**`migrations`**: every retired math-builtin name (C2
 §3.8) this save rewrote to its current spelling — `[]` when the document
 carried none. This is the **only** place a rewrite happens — `save_workbook`
 runs `idl_rs::math::migrate_document` on `markdown` before writing, hashing,
@@ -1479,13 +1335,13 @@ in this workbook"), reusing the same banner slot `ConflictBanner`/
 `VersionBanner` already occupy rather than a second mechanism.
 
 **`watch_workbook(id: string, channel: Channel<WorkbookEvent>)`**
-Subscribes to the file watcher (design §7) for one workbook; the command's
+Subscribes to the file watcher for one workbook; the command's
 own `Promise` resolves once subscription is established, then the channel
 carries events until `unwatch_workbook(id)` stops it.
 Return: `void` (the subscription's events are carried on `channel`, not on
 the resolved value).
 
-*Corrected 2026-09-09 (ruling R98).* This paragraph previously said
+*Corrected 2026-09-09.* This paragraph previously said
 unsubscribing was "closing the channel from the frontend side". **It is
 not** — Tauri v2 gives the Rust side no observable channel-close signal, so
 dropping the frontend callback left the OS file watch running for the life
@@ -1500,13 +1356,13 @@ interface WorkbookEvent {
   hash: string;         // sha256 of the file's bytes after this change, hex --
                          // equals SaveResult.hash when this event reflects
                          // the app's own successful save (added post-sign,
-                         // 2026-09-05, lead ruling R67)
+                         // 2026-09-05)
 }
 ```
 Errors (on the initial `Promise` only): `not_found`, `io`, `internal`.
 
 **`unwatch_workbook(id: string)`**
-*Added 2026-09-09 (ruling R98).* Stops the watch `watch_workbook` started
+Stops the watch `watch_workbook` started
 for `id`, releasing its OS file handle. Return: `void`.
 
 **No error case.** Unwatching an id that is not currently watched — never
@@ -1521,8 +1377,7 @@ error list is therefore deliberate, not an omission.
 
 **`fetch_host_channel(workbook_id: string, session_id: string | null, def_name: string, budget: number)`**
 *Removed 2026-11-13; use `fetch_host_channel_v2`.*
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane, ruling
-R52 Q6).* Satisfies wave-2 need L6-N3; closes the "host-channel byte path"
+Satisfies wave-2 need L6-N3; closes the "host-channel byte path"
 open item below, which R45 deferred to wave 2.
 
 `budget`: `u32`, max points, validated `1..=65536`. Returns raw bytes via
@@ -1534,15 +1389,14 @@ existence are validated before any byte is produced (§1).
 | Field | Type | Byte offset | Notes |
 |---|---|---|---|
 | `magic` | `[u8; 4]` | 0 | ASCII `"IDLH"` |
-| `version` | `u16` | 4 | `2` — was `1` until 2026-09-11 (ruling R217 item 5); see below |
+| `version` | `u16` | 4 | `2` — was `1` until 2026-09-11; see below |
 | `flags` | `u16` | 6 | bit 0 = `has_t`; all other bits reserved, zero |
 | `length` | `u32` | 8 | number of `f64` values in `v` |
 | `t_length` | `u32` | 12 | number of `f64` values in `t`; `0` when the source has no recorded axis |
 | `axis_kind` | `u16` | 16 | *New in version 2.* What the `t` array's values **are**: `0` none, `1` time (seconds), `2` frequency (Hz), `3` lap (ordinal lap number). `0` exactly when `t_length == 0`. |
 | `reserved` | `[u8; 6]` | 18 | zero-filled |
 
-**Version 2 — `axis_kind`** *(added 2026-09-11, ruling R217 item 5, chart
-tier B).* Version 1 carried only `flags` bit 0 = `has_t`, which says a
+**Version 2 — `axis_kind`** *.* Version 1 carried only `flags` bit 0 = `has_t`, which says a
 recorded axis exists but not what it measures. A `[lap]` definition's axis
 is ordinal lap numbers and C2 §5.1 binds it under the key `lap`, not `t`;
 a `[f]` definition's is Hz. A reader that cannot tell them apart binds
@@ -1558,7 +1412,7 @@ header set this precedent). A reader that needs the axis checks `version >=
 2` before trusting the field; on a version-1 payload it is absent, not
 zero-by-accident, because version 1 wrote zeros there.
 
-*Amended 2026-09-13 (ruling R233), engine side implemented.* The kind is no
+*Amended 2026-09-13, engine side implemented.* The kind is no
 longer chosen by the calling command: `HostChannel` carries the axis of the
 value it was built from, `encode_host_channel_idlh` reads it, and both
 `fetch_host_channel` call sites lose their `AxisKind::Time` argument — each
@@ -1575,7 +1429,7 @@ payload that does have one — the failure this field exists to prevent,
 arrived at from the other side.
 
 Header ends at byte offset **24**, padded so both payload arrays start on an
-8-byte boundary (ruling R59 Q3(a)). Then `t` as `t_length` × `f64` at offset
+8-byte boundary. Then `t` as `t_length` × `f64` at offset
 24 (in `axis_kind`'s own unit — seconds on a `time` axis, matching
 `to_host_channel`'s µs→s conversion, and 1-based lap numbers on a `lap` axis,
 which that function carries across without converting), then `v` as
@@ -1592,7 +1446,7 @@ Errors: `not_found` (unknown workbook or definition), `invalid_argument`
 fails to evaluate, `io`, `internal`.
 
 **`fetch_host_channel_v2(workbook_id: string, window: Window | null, def_name: string, budget: number)`**
-*Added post-sign (2026-09-07, S1 selection lane, ruling R117).* Replaces
+Replaces
 `session_id` with a single `Window | null` (§3.4's `eval_workbook_v2`
 shape, C1 §6.1); `null` reproduces today's session-less behaviour. Same
 binary layout, `budget` validation and error set as `fetch_host_channel`
@@ -1616,21 +1470,20 @@ This closes a live gap: `fetch_host_channel`'s backend
 (`fetch_host_channel_via`) passes `None` for the lap selection today, so a
 host channel is evaluated session-wide while the matching `eval_workbook`
 result is evaluated lap-aware — the two disagree whenever a lap is
-selected (ruling R117 item 7). `fetch_host_channel_v2` uses the same
+selected. `fetch_host_channel_v2` uses the same
 per-window resolution `eval_workbook_v2` uses, so the two always agree.
 
 **`fetch_host_channel(workbook_id, session_id, def_name, budget)` was
 removed on 2026-11-13.**
 
-**Host-channel byte path — open item, owner L5 (added post-sign,
-2026-09-04, lead ruling R21).** `CellDefResult.value` above and C2 §5.1's
+**Host-channel byte path — open item, owner L5.** `CellDefResult.value` above and C2 §5.1's
 per-definition JS host variables both carry a `HostChannel`
 (`{length, t, v}`, `idl_rs::workbook::v3::to_host_channel`, L3): **full,
 undecimated** arrays — `t` is `t_us[i] as f64 / 1e6` over the source's
 recorded axis, and is **empty** when the source has no recorded axis (a
 scalar or table-column result, C1's "time is recorded, not assumed").
 Decimating a `HostChannel` to the current tile budget before it reaches
-the sandboxed iframe is the **host's** job (L5/L6, design §6) — it is not
+the sandboxed iframe is the **host's** job (L5/L6) — it is not
 something `to_host_channel` does, and it is **not** represented in
 `CellOutput`'s JSON: `HostChannel`'s `t`/`v` arrays are exactly the heavy,
 per-sample data CLAUDE.md §2 requires to cross IPC as raw bytes, never
@@ -1645,8 +1498,7 @@ lengths) — a new contract revision (§5) when L5 writes it, not invented
 here.
 
 **`list_math_builtins()`**
-*Added post-sign (2026-09-06, lead-added L8w Task 12b, spec-during, lead
-ruling R64.2).* A thin catalog dump over `idl_rs::math::math_builtin_catalog()`
+A thin catalog dump over `idl_rs::math::math_builtin_catalog()`
 (`rust/core/src/math/catalog.rs`, hand transcribed from C2 §3.3's Builtin
 catalog table) so the notebook editor's `functionCatalog.ts` function
 reference can verify itself against the engine once at startup and log a
@@ -1662,10 +1514,10 @@ interface MathBuiltinDto {
                       // one entry when C2 §3.3's signature documents more
                       // than one call form, e.g. rms(ch) | rms(ch, w) -> [1, 2]
   status: "implemented" | "not_implemented";
-  renamed_from: string[];  // added 2026-09-09, R151 item 9 — see below
+  renamed_from: string[];  // see below
 }
 type MathBuiltins = MathBuiltinDto[];  // 75 entries (69 implemented, 6 not) — revised
-                                        // 2026-09-11, chart tier B lane (R217 item 2),
+                                        // 2026-09-11, chart tier B lane,
                                         // from 72: lap_number, lap_time, sector_time; was
                                         // 2026-09-09, scipy-alignment lane, from 69
                                         // (63 implemented, 6 not); see C2 §3.3's own
@@ -1673,8 +1525,7 @@ type MathBuiltins = MathBuiltinDto[];  // 75 entries (69 implemented, 6 not) —
                                         // recorded disagreement over the split
 ```
 
-**`renamed_from`** *(added 2026-09-09, scipy-alignment lane, ledger R151
-item 9)*: retired names that now migrate to this one (C2 §3.8), drawn from
+**`renamed_from`**: retired names that now migrate to this one (C2 §3.8), drawn from
 `idl_rs::math::math_name_migrations()` — e.g. `["variance_time"]` for
 `lap_delta_time`, `["p"]` for `percentile`. `[]` for every function nothing
 was ever renamed from. Lets the notebook's function reference and
@@ -1696,7 +1547,7 @@ transcription already made.
 Errors: none (see above).
 
 **`eval_session_set(workbook_id: string, on_progress: Channel<SetProgress>) -> SessionSetResult`**
-*Added 2026-10-28 (session-sets spec §5.2, phase 1).* Async. Evaluates the
+Async. Evaluates the
 workbook's front-matter `sessions` set (C2 §1): every `rowSource: "sessions"`
 table (C2 §4), each member **one at a time** in set order, each through its
 own channel source (never the session cache the per-window commands share, so
@@ -1745,7 +1596,7 @@ definition first (C2 §4 item 6).
 ### 3.5 Tiles (L3)
 
 **`fetch_tile(session_id: string, channel: string, tier: number, tile_index: number, column_count: number)`**
-*`column_count` added post-sign (2026-09-04, lead ruling R43).* The per-column
+The per-column
 region exists so hover never needs IPC at the chart's own pixel width, and only
 the frontend knows that width; the original signature had no argument to carry
 it, which would have pinned the column region to a constant that can never match
@@ -1759,8 +1610,7 @@ decoded frontend-side into the layout below.
 Errors: `not_found` (unknown `session_id` or `channel`), `invalid_argument`
 (`tier` outside the engine's configured range), `io`, `internal`.
 `MAX_TIER = 10` (`idl_rs::chart_decimation::MAX_TIER`, the largest tier
-`k` for which `TIER_BASE.pow(k)` fits `u32` — *added post-sign, 2026-09-04,
-lead ruling R25, wave-1 L3*) **is** "the engine's configured range" above:
+`k` for which `TIER_BASE.pow(k)` fits `u32` — *added post-sign, 2026-09-04, wave-1 L3*) **is** "the engine's configured range" above:
 L5 rejects `tier > MAX_TIER` with `invalid_argument` before producing any
 bytes. The request stays `u32`; the header's `tier` field below stays
 `u16` — narrowing is safe under that bound (`MAX_TIER = 10` fits a `u16`
@@ -1770,9 +1620,9 @@ with room to spare).
 32-byte header: a **sample region** (the existing bucket min/max pairs —
 `decimate_channel`'s output, made self-describing), a **column region**
 (coarser per-pixel-column `min, max, mean` stats, shipped so hover reads
-never need IPC — design §6, "Hover reads the per-pixel-column stats shipped
+never need IPC, "Hover reads the per-pixel-column stats shipped
 with each tile"), and a **column time region** (*added post-sign,
-2026-09-04, lead ruling R25, wave-1 L3* — see below; places each column on
+2026-09-04, wave-1 L3* — see below; places each column on
 the session's real time axis, C1 §2/§3.1: "time is recorded, not
 assumed").
 
@@ -1781,12 +1631,12 @@ assumed").
 | Field | Type | Byte offset | Notes |
 |---|---|---|---|
 | `magic` | `[u8; 4]` | 0 | ASCII `"IDLT"` |
-| `version` | `u16` | 4 | Layout version, `2` for this contract — *bumped post-sign, 2026-09-04, lead ruling R25, wave-1 L3, for the new column time region below.* Version 1 (index-space only, no column time region) was never shipped. |
+| `version` | `u16` | 4 | Layout version, `2` for this contract — *bumped post-sign, 2026-09-04, wave-1 L3, for the new column time region below.* Version 1 (index-space only, no column time region) was never shipped. |
 | `tier` | `u16` | 6 | Echoes the request |
 | `tile_index` | `u32` | 8 | Echoes the request |
 | `sample_count` | `u32` | 12 | Number of `(min, max)` bucket pairs that follow. Today `decimate_channel` always fills `TILE_SIZE_BUCKETS = 1024` (right-edge-padded with NaN); `sample_count` makes the tile self-describing so a shorter final tile or a future tile-size change never requires a layout bump. |
-| `column_count` | `u32` | 16 | Number of pixel columns in the stats table that follows, and in the column time region below (same count for both). Independent of `sample_count` — chosen by the caller/L3 to match the rendered chart width (design §6 point budget), not tied to the bucket grid. |
-| `flags` | `u32` | 20 | Reserved, `0` in this contract — see open question 6.5 |
+| `column_count` | `u32` | 16 | Number of pixel columns in the stats table that follows, and in the column time region below (same count for both). Independent of `sample_count` — chosen by the caller/L3 to match the rendered chart width , not tied to the bucket grid. |
+| `flags` | `u32` | 20 | Reserved, `0` in this contract —  |
 | `reserved` | `[u8; 8]` | 24 | Zero-filled, reserved |
 
 Header ends at byte offset **32**.
@@ -1803,8 +1653,7 @@ Header ends at byte offset **32**.
 - Column `j` (0-indexed, `0 <= j < column_count`): `min` at byte
   `(32 + sample_count*8) + j*12`, `max` at `+4`, `mean` at `+8`.
 
-*Column time region — offset formula (added post-sign, 2026-09-04, lead
-ruling R25, wave-1 L3):*
+*Column time region — offset formula (added post-sign, 2026-09-04, wave-1 L3):*
 - Start: `column_time_region_offset = 32 + sample_count*8 + column_count*12` (immediately after the column region).
 - Length: `column_time_region_len = column_count * 8` bytes (`i64` × 8 bytes per column).
 - Column `j` (0-indexed, `0 <= j < column_count`): `t_us` at byte
@@ -1819,11 +1668,9 @@ ruling R25, wave-1 L3):*
   coverage), the sentinel `i64::MIN` is written instead.
 
 *Total tile length:* `32 + sample_count*8 + column_count*12 + column_count*8`
-bytes (added post-sign, 2026-09-04, lead ruling R25, wave-1 L3 — was
-`32 + sample_count*8 + column_count*12`).
+bytes.
 
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write amendment,
-Q3).* Regions are not alignment-padded; decoders copy through a DataView,
+Regions are not alignment-padded; decoders copy through a DataView,
 they do not view the buffer in place. A zero-copy decoder is a
 layout-version bump.
 
@@ -1838,13 +1685,8 @@ total tile length:      32 + 4096 + 3072 + 2048 = 9248 bytes
 Check: `4128 = 32 + 4096` ✓. `7200 = 4128 + 3072` ✓. `9248 = 7200 + 2048` ✓.
 `9248 = 32 + 4096 + 3072 + 2048` ✓.
 
-*Deferred, not part of this contract (added post-sign, 2026-09-04, lead
-ruling R25, wave-1 L3):* design §4's L3 row lists a **tier cache**
-alongside these tile endpoints. No such cache exists yet — recorded here
-so this section is not read as claiming one.
-
 **`fetch_scatter(window: Window, x_channel: string, y_channel: string, point_budget: number)`**
-*Added post-sign (2026-09-11, chart-port lane, ruling R215 item 3.)* Two
+Two
 channels paired against each other over `window` — idl0's G-G diagram
 (`scatter_chart.dart`), ported onto the engine's existing
 `core/src/scatter.rs`. `point_budget`: `u32`, `1..=65536`, the caller's own
@@ -1877,16 +1719,16 @@ equal-aspect caller squares its axes from this one result and never makes a
 second call for bounds.
 
 **Decimation happens in the engine.** The sandbox draws the points it is
-given and computes nothing (design §4, CLAUDE.md §2). Pairing is by sample
+given and computes nothing . Pairing is by sample
 index over the two channels' common length after both are sliced to the
 window, and a pair with a non-finite `x` or `y` is dropped before the extent
 is taken.
 
-**Window resolution is `fetch_fft_v2`'s, unchanged** (rulings R85, R123):
+**Window resolution is `fetch_fft_v2`'s, unchanged**:
 the span resolves first, then both channels are sliced to it. A scatter
 consumes the time axis — it plots one channel against another, not against
 `t` — so the window is its slicing domain. Both channels are read one column
-at a time through the byte-budgeted session cache (R203.1, R211).
+at a time through the byte-budgeted session cache.
 
 **Both channel ids are validated before any pairing.** An absent channel
 would otherwise slice to nothing and pair to an empty cloud,
@@ -1908,7 +1750,7 @@ for either. Stated here as a parity gap rather than left to be inferred from
 the command's argument list.
 
 **`fetch_gps_trace_v2(workbook_id: string, window: Window, colour_by: string | null, budget: number)`**
-*Added 2026-09-11 (chart tier B lane, ruling R217 item 1.)* One window's GPS
+One window's GPS
 trace, **already projected in `core`** into a local ENU frame — idl0's
 `gpsMap` (`chart_workspace.dart:607-615`) without a tile basemap, which
 design's offline-first rule forbids. `budget`: `u32`, `1..=65536`, the
@@ -1972,7 +1814,7 @@ unresolvable window span, or a `budget` outside `1..=65536`),
 answer, not a failure.
 
 **`fetch_gps_trace_meta(session_id: string, track_id: string | null)`**
-*Added 2026-09-11 (chart tier B lane, ruling R217 item 1.)* The map cell's
+The map cell's
 underlay and axis domains — a sibling JSON command to the binary one above,
 the same split `fetch_raster_meta` makes, so a chart draws axes and a track
 outline without decoding pixel or sample bytes.
@@ -2004,7 +1846,7 @@ without a track; C2 §5.1's `trackGeometry` is `null` for such a cell.
 Errors: `not_found` (unknown `session_id` or `track_id`), `io`, `internal`.
 
 **`fetch_seams(session_id: string, channel: string)`**
-*Added post-sign (2026-09-14, seams lane, ruling R237).* One channel's
+One channel's
 burst-seam boundary spans (C1 §3.3): the correction re-spaces every burst
 onto a monotonic, uniformly-spaced axis and leaves no sentinel behind, so
 the app cannot tell where a seam fell without this command — the same gap
@@ -2055,8 +1897,8 @@ Errors: `not_found` (unknown `session_id` or `channel`), `io`, `internal`.
 *Removed 2026-11-13; use `fetch_raster_v2`.*
 `width`/`height`: `u16`, output pixel dimensions. `params` is one of the
 two typed shapes below, matching `kind` — *replaces the interim
-`Record<string, number>` bag, added post-sign 2026-09-04, lead ruling R25,
-wave-1 L3, closes open question 6.4*:
+`Record<string, number>` bag, added post-sign 2026-09-04,
+wave-1 L3*:
 ```ts
 interface SpectrogramParams {
   window_size: number;   // nperseg, samples
@@ -2066,7 +1908,7 @@ interface SpectrogramParams {
   scaling: "density" | "spectrum" | "raw_magnitude";  // idl_rs::fft::Scaling
                                                // "magnitude" is accepted as a
                                                // back-compat alias for
-                                               // "raw_magnitude" (R167)
+                                               // "raw_magnitude"
 }
 interface Histogram2dParams {
   y_channel: string;   // the second channel; `channel` above is the x channel
@@ -2074,7 +1916,7 @@ interface Histogram2dParams {
   y_bins: number;       // u32 — must equal `height` in wave 1, see below
 }
 ```
-*`x_bins`/`y_bins` constrained post-sign (2026-09-04, lead ruling R42).* The
+*`x_bins`/`y_bins` constrained post-sign.* The
 landed encoder (`core/src/raster.rs`, `build_histogram2d_raster_bytes`) builds
 exactly one bin per pixel — unlike the spectrogram path, it does not rebin,
 because rebinning counts would misrepresent them. So the two argument pairs
@@ -2088,7 +1930,7 @@ Errors: `not_found`, `invalid_argument` (bad `width`/`height`/`kind`/`params`), 
 
 **`fetch_raster_meta(session_id: string, channel: string, kind: "spectrogram" | "histogram2d", width: number, height: number, params: SpectrogramParams | Histogram2dParams)`**
 *Removed 2026-11-13; use `fetch_raster_meta_v2`.*
-*Added post-sign (2026-09-04, lead ruling R25, wave-1 L3).* Same arguments
+Same arguments
 as `fetch_raster` above — a sibling JSON command, not a variant of the
 binary path — so the chart can draw axes and a legend without decoding
 pixel bytes to find their extents.
@@ -2113,20 +1955,20 @@ interface RasterMeta {
    *  ramp at `t = i / (n - 1)`, and `n >= 16`. Each stop is opaque RGBA8
    *  `[r, g, b, a]`; the ramp's transparent-NaN case is not a stop (see
    *  `transparent_zero`). The app builds a legend gradient from these
-   *  stops and never reimplements the ramp (ruling R177): one Turbo, in
+   *  stops and never reimplements the ramp: one Turbo, in
    *  `core::colormap`, is the only definition. Carried per raster rather
    *  than by a one-time command so a legend can only ever describe the
    *  encoder that produced the pixels beside it. */
   ramp_stops: [number, number, number, number][];
 }
 ```
-**Colour-bar legend (amended 2026-09-10, ruling R177).** `scale.vmin`/
+**Colour-bar legend.** `scale.vmin`/
 `vmax` label the ends of a bar drawn from `ramp_stops`; `vmin` maps to
 stop 0 and `vmax` to the last stop, `kind: "linear"` in between.
 Sampling the ramp from a fetched raster's pixels is not an acceptable
 substitute: it makes the legend depend on whatever data is on screen.
 
-**Scaling names (amended 2026-09-09, ruling R167).** These are the same
+**Scaling names.** These are the same
 three the maths language uses — `density`, `spectrum`, `raw_magnitude` —
 because they name the same computations. The wire previously exposed only
 `"magnitude"` and `"density"`, which meant a chart offered a scaling the
@@ -2135,14 +1977,14 @@ counterpart. `"magnitude"` was never scipy's `spectrum`: it is
 un-normalised `sqrt(avg_power)` (`core/src/fft.rs`), i.e. `raw_magnitude`,
 so it is kept as a **serde alias** and every stored `js` cell naming it
 deserialises to the identical computation. No workbook's numbers or
-renderings change (R151).
+renderings change.
 
 Errors: `not_found`, `invalid_argument`, `io`, `internal` (same conditions
 as `fetch_raster` above).
 
 **`fetch_raster_v2(window: Window, channel: string, kind: "spectrogram" | "histogram2d", width: number, height: number, params: SpectrogramParams | Histogram2dParams)`**
 **`fetch_raster_meta_v2(window: Window, channel: string, kind: "spectrogram" | "histogram2d", width: number, height: number, params: SpectrogramParams | Histogram2dParams)`**
-*Added 2026-09-11 (chart tier B lane, ruling R217 item 4.)* Replace
+Replace
 `session_id` with a single `Window` (§3.4's `eval_workbook_v2` shape, C1
 §6.1) — the same gap ruling R117 closed for evaluation and R123 for the
 FFT, reaching the raster path last. Everything else is identical to the two
@@ -2154,7 +1996,7 @@ spectrogram cell fetches one raster per *selected window* and facets them;
 a `session_id` argument can only ever ask for the whole session, so two
 selected laps would draw the same whole-session heatmap twice.
 
-**Window resolution is `fetch_fft_v2`'s, unchanged** (rulings R85, R123):
+**Window resolution is `fetch_fft_v2`'s, unchanged**:
 the span resolves first — an unknown lap, or a range failing R119/R120, is
 `invalid_argument` before any sample is read — then the channel is sliced
 to it.
@@ -2194,16 +2036,14 @@ bytes → pixel region `[16, 8208)`, total raster length `16 + 8192 = 8208` byte
 
 **`fetch_fft(session_id: string, channel: string, lap: number | null, params: SpectrogramParams, averaging: "none" | "mean" | "max" | "median")`**
 *Removed 2026-11-13; use `fetch_fft_v2`.*
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane, ruling
-R52 Q7).* Satisfies wave-2 need L6-N5.
+Satisfies wave-2 need L6-N5.
 
 `params` reuses `SpectrogramParams` (above) verbatim — the same window, hop,
 detrend and scaling vocabulary over the same `idl_rs::fft` types.
-`averaging` is `idl_rs::fft::Averaging`, extended to all four wire tokens
-(ruling R63 (3), L8w Task 12) — `"none"`/`"mean"`/`"median"`/`"max"` each
+`averaging` is `idl_rs::fft::Averaging`, extended to all four wire tokens — `"none"`/`"mean"`/`"median"`/`"max"` each
 map directly to an `Averaging` variant, none rejected. Returns raw bytes via
 `tauri::ipc::Response`. `"none"` requires the request's segmentation to
-produce exactly one segment (ruling R76) — more is `invalid_argument` with
+produce exactly one segment — more is `invalid_argument` with
 `detail: { "segments": n }`, not a silent first-segment result.
 
 **Binary layout `IDLF`, version 1.** Little-endian throughout.
@@ -2214,10 +2054,10 @@ produce exactly one segment (ruling R76) — more is `invalid_argument` with
 | `version` | `u16` | 4 | `1` |
 | `reserved` | `[u8; 2]` | 6 | zero-filled |
 | `bin_count` | `u32` | 8 | number of `f32` magnitudes that follow |
-| `sample_rate_hz` | `f32` | 12 | the real rate derived from the request's own `t_us` axis: the whole channel's for `lap: null`, that lap's sliced window's for `lap: n` (ruling R85) |
+| `sample_rate_hz` | `f32` | 12 | the real rate derived from the request's own `t_us` axis: the whole channel's for `lap: null`, that lap's sliced window's for `lap: n` |
 
 Header ends at byte offset **16**, padded so the magnitude array starts on
-a 4-byte boundary (ruling R59 Q3(a)); magnitudes are `bin_count` × `f32`
+a 4-byte boundary; magnitudes are `bin_count` × `f32`
 from offset 16. Total `16 + bin_count*4`. Bin `k`'s frequency is
 `k * sample_rate_hz / (2 * bin_count)`, derived frontend-side from the two
 header fields, so no second array crosses.
@@ -2229,10 +2069,10 @@ attached, so a chart built on it would synthesise the axis in JavaScript,
 which CLAUDE.md §2 forbids.
 
 `lap: null` takes the whole channel. `lap: n` selects that lap's
-recording-time window from `session.json`'s `laps[]` (ruling R83) and takes
+recording-time window from `session.json`'s `laps[]` and takes
 only the samples inside it — an unknown lap number is `invalid_argument`
 with `detail: { "lap": n }`. Both of R76's core guards then run against
-that lap window, not the whole channel (ruling R85): a window too short
+that lap window, not the whole channel: a window too short
 for the requested FFT parameters fails the same `"none"`-averaging segment
 check above (`detail: { "segments": n }`), and a window with too few
 samples or duplicate timestamps to derive a rate (e.g. a 1–2-sample
@@ -2244,21 +2084,20 @@ lap window that fails the `"none"`-averaging segment check, or a window too
 short/degenerate to derive a sample rate), `io`, `internal`.
 
 - 2026-09-05: fetch_fft's averaging union closed against
-  idl_rs::fft::Averaging (ruling R63 (3), L8w Task 12) — "none" and "max"
+  idl_rs::fft::Averaging — "none" and "max"
   now implemented, not rejected.
 - 2026-09-06: `lap` accepts a real lap number, resolved against
-  `session.json`'s `laps[]` (ruling R83, L2b Task 6) — no longer rejected
+  `session.json`'s `laps[]` — no longer rejected
   unconditionally.
 - 2026-09-06: "none" requires exactly one segment; more is invalid_argument
   with detail: { "segments": n } instead of silently keeping the first
-  segment's power (ruling R76, L8w Task 12 fix).
+  segment's power.
 - 2026-09-06: R76's segment/rate guards run against the lap window's own
   t_us/sample count, not the whole channel's, closing a gap where a
-  1-2-sample degenerate lap window bypassed both guards (ruling R85, L2b
-  Task 6 fix).
+  1-2-sample degenerate lap window bypassed both guards.
 
 **`fetch_fft_v2(window: Window, channel: string, params: SpectrogramParams, averaging: "none" | "mean" | "max" | "median")`**
-*Added post-sign (2026-09-07, S1 selection lane, ruling R117).* Replaces
+Replaces
 `session_id` + `lap: number | null` with a single `Window` (§3.4's
 `eval_workbook_v2` shape, C1 §6.1): `lap: null` becomes `{ kind: "session"
 }`, `lap: n` becomes `{ kind: "lap", lap_number: n }`, and `{ kind: "range"
@@ -2276,7 +2115,7 @@ window too short/degenerate to derive a sample rate), `io`, `internal`.
 2026-11-13.**
 
 **`fetch_histogram(window: Window, channel: string, params: HistogramParams)`**
-*Added post-sign (2026-09-11, chart-port lane, ruling R215 item 2.)* One
+One
 channel's value distribution over `window` — idl0's histogram chart
 (`chart_workspace.dart:600-606`), ported onto the engine's existing
 `core/src/histogram.rs` binner.
@@ -2313,13 +2152,13 @@ so a reader can always recover the sample count behind a bar. A `"fraction"`
 result with `total == 0` is all zeros, never `NaN` — a chart must never be
 handed a `NaN` it would draw as a gap in real data.
 
-**Window resolution is `fetch_fft_v2`'s, unchanged** (rulings R85, R123): the
+**Window resolution is `fetch_fft_v2`'s, unchanged**: the
 span resolves first (an unknown `lap`, or a `range` failing R119/R120, is
 `invalid_argument` before any sample is read), then the channel is sliced to
 it, then the *sliced* window is binned — never the whole channel. A
 histogram consumes the time axis, so it is an aggregation over the window,
 exactly as a single-spectrum FFT is. The channel is read one column at a
-time through the byte-budgeted session cache (R203.1, R211).
+time through the byte-budgeted session cache.
 
 **Degenerate data is an empty result, not an error.** A window with no
 finite sample, a constant channel (zero-width range), or a `bin_mode:
@@ -2337,7 +2176,7 @@ Errors: `not_found` (unknown `session_id` or `channel`), `invalid_argument`
 (an unresolvable window span, or a `bin_value` failing the `"count"`-mode
 check), `io`, `internal`.
 
-**Unchanged commands, stated so no lane guesses (ruling R117).**
+**Unchanged commands, stated so no lane guesses.**
 `fetch_tile` (§3.5) stays session-scoped: tiles are a resolution pyramid
 over the whole session and the host clips by viewport — putting a window
 in the tile key would fragment the cache for no gain. `cursor_readout`
@@ -2353,7 +2192,7 @@ and noted here so it is not silently assumed done. `get_session`,
 
 **`cursor_readout(session_id: string, channels: string[], t_us: number)`**
 `t_us`: `i64`, a point on the session's `t` axis (C1 §3.1). Called once on
-cursor settle (debounced), never per pointer move (design §6).
+cursor settle (debounced), never per pointer move.
 Return:
 ```ts
 interface CursorReadout {
@@ -2361,12 +2200,10 @@ interface CursorReadout {
   values: Record<string, number | null>; // channel_id → nearest recorded sample by t_us, null outside its recorded span — see below
 }
 ```
-*Amended post-sign (2026-09-04, lead ruling R25, wave-1 L3, closes open
-question Q4).* Each channel's value is the sample **nearest** `t_us` on
+Each channel's value is the sample **nearest** `t_us` on
 that channel's own recorded `t_us` axis — the engine's existing
 nearest-sample rule (`idl_rs::session::handle`) — **but only while `t_us`
-lies inside that channel's recorded span.** *Amended again post-sign
-(2026-09-04, ruling R31, Isaac): the clamp is removed.* When `t_us <
+lies inside that channel's recorded span.** *Amended again post-sign: the clamp is removed.* When `t_us <
 first` or `t_us > last` for a channel, its value is `null`: a channel
 that stops (an HR strap that drops out at minute 40) must not read as a
 live value for the rest of the session — "if the data stops, it stops".
@@ -2458,7 +2295,7 @@ interface DeviceDiscovered {
   service_uuids: string[]; // advertised service UUIDs, lowercase hyphenated
                             // form; [] if the advertisement carried none —
                             // added 2026-09-08 (device-status lane, R157),
-                            // see "Device-status amendment" (§6)
+                            // see §3.8
 }
 ```
 Errors: `ble`.
@@ -2507,7 +2344,7 @@ interrupted download leaves the part, and the next call for the same file
 continues it with a `Range` request. `Progress.done` counts the whole file,
 resumed bytes included.
 
-**`download_files(device_id: string, files: {name, size_bytes}[], events: Channel<TransferEvent>)`** *(added 2026-10-16)*
+**`download_files(device_id: string, files: {name, size_bytes}[], events: Channel<TransferEvent>)`**
 Downloads a batch over WiFi with SPEC §10.4's radio handoff: WiFi mode on
 over Bluetooth (the managed connection; `not_found` without one), the WiFi
 link verified, `POST /handoff` (the logger drops Bluetooth, and the managed
@@ -2522,8 +2359,7 @@ reconnects over Bluetooth; `wifi_closed: false` means the WiFi link went and
 the logger leaves WiFi mode by itself within five minutes. Errors (before
 any file): `ble`, `wifi`, `not_found`.
 
-**Logger links** *(added 2026-10-19, logger link design
-`2026-10-19-idl1-logger-link-DRAFT.md`)*. One Rust actor per paired logger
+**Logger links**. One Rust actor per paired logger
 owns its Bluetooth link: connects, streams status, reconnects. Other
 commands borrow its link through the managed connection map as before.
 
@@ -2544,21 +2380,21 @@ commands borrow its link through the managed connection map as before.
   managed link only — `not_found` without one (the connect-read-close
   fallback is gone).
 
-**`bluetooth_state()`** *(added 2026-10-19)* → `{ present, on, can_request }`:
+**`bluetooth_state()`** → `{ present, on, can_request }`:
 whether the phone has Bluetooth and whether it is switched on; `can_request`
 when the app can show the system's turn-on prompt (Android). Desktop reports
 `on: true`.
 
-**`request_bluetooth_on()`** *(added 2026-10-19)* → the same shape, after
+**`request_bluetooth_on()`** → the same shape, after
 Android's own "turn Bluetooth on?" prompt (asks for the Nearby devices
 permission first). Errors: `permission_denied`, `ble`.
 
-**`power_off_device(device_id: string)`** *(added 2026-10-19)* → `void`:
+**`power_off_device(device_id: string)`** → `void`:
 sends `CMD_POWER_OFF` (SPEC §7.2) over the managed connection and drops it.
 The logger stops any session first; its button turns it back on. Errors:
 `not_found` without a connection, `ble`.
 
-**`cancel_wifi_transfer(device_id: string)`** *(added 2026-10-16)* → `boolean`:
+**`cancel_wifi_transfer(device_id: string)`** → `boolean`:
 stops a running `download_files` (the file in flight keeps its `.part`);
 `true` when one was running.
 
@@ -2578,8 +2414,7 @@ as `push_firmware` does after an OTA. The app then reconnects with
 `connect_device`. Without a managed connection: connect, push, disconnect.
 
 **`connect_device(device_id: string)` / `disconnect_device(device_id: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane, ruling
-R53 Device Q4).* Satisfies wave-2 need L7-13.
+Satisfies wave-2 need L7-13.
 
 `connect_device` returns `ConnectionInfo` (above) and leaves the BLE link
 **open**, held in a new `state::Connections` map
@@ -2598,11 +2433,10 @@ either way and a dropped link degrades rather than fails.
 Errors: `ble`, `not_found` (device not discoverable), `internal`.
 
 **`device_status(device_id: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane, ruling
-R59 Q6).* Satisfies wave-2 need L7-8.
+Satisfies wave-2 need L7-8.
 
 One read of SPEC §7.3's status characteristic, mirroring
-`idl_transport::ble_status::DeviceStatus` field for field with
+`idl1_transport::ble_status::DeviceStatus` field for field with
 `#[serde(rename_all = "snake_case")]` on its three enums:
 
 ```ts
@@ -2618,7 +2452,7 @@ interface DeviceStatus {
   hr: string | null;                                       // raw §7.3 line value
   hr_battery_pct: number | null;                           // u8, percent
   // Added 2026-09-08 (device-status lane, R113/R157) — see "Device-status
-  // amendment" (§6), resolving the wave-2 open question below.
+  // amendment".
   logging_elapsed_s: number | null;                        // u32, seconds; present only while logging === true
   battery_raw: number | null;                              // u32, unscaled ADC count; app scales itself
   battery_mv: number | null;                               // u32, mV, calibrated cell voltage (BatteryMv, firmware F9); preferred
@@ -2648,13 +2482,13 @@ on the aggregate `imu` field itself.
 Errors: `ble`, `not_found`, `internal`.
 
 **`device_control(device_id: string, command: "start_recording" | "stop_recording" | "wifi_on" | "wifi_off")`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).*
+
 Satisfies wave-2 need L7-9.
 
 Return: `DeviceStatus` (above) — the post-transition status, so the UI
 never has to guess whether the device took the instruction.
 
-`command` maps onto `idl_transport::ble_control::ControlCommand`:
+`command` maps onto `idl1_transport::ble_control::ControlCommand`:
 `start_recording` → `StartLogging` (0x03), `stop_recording` → `StopLogging`
 (0x04), `wifi_on` → `WifiOn` (0x01), `wifi_off` → `WifiOff` (0x02). The
 other five `ControlCommand` variants are **not** exposed: `CalibrateImu` is
@@ -2672,10 +2506,10 @@ failing, so the UI shows what the device actually reports.
 Errors: `ble`, `not_found`, `invalid_argument` (unknown `command` string),
 `device_rejected` (the device returned a non-success `AckCode` — SPEC
 §10.4 suspends BLE control in WiFi mode, and a reboot would abort a
-recording; §2's new cross-cutting kind, ruling R59 Q4), and `internal`.
+recording; §2's new cross-cutting kind), and `internal`.
 
 **`pull_config(device_id: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).*
+
 Satisfies wave-2 need L7-10.
 
 Return: `string` — the device's live `idl0_config.json` as a JSON string,
@@ -2686,14 +2520,12 @@ through the landed `ble_config::reassemble_config_reads`;
 push.
 
 Errors: `ble`, `not_found`, `config` (the logger has no config file: SPEC
-§7.2's `0x81` answer to READ_BEGIN, ruling R64.3; text corrected
+§7.2's `0x81` answer to READ_BEGIN.3; text corrected
 2026-12-22), `internal` (the bytes are not UTF-8). The app answers `config`
 by offering starting settings to send. Windows cannot read the ACK byte
-(SPEC §14a), so there a logger with no config file rejects with `ble`.
+(LOGGER_SPEC §6.2), so there a logger with no config file rejects with `ble`.
 
 **`list_recent_device_files(device_id: string)`**
-*Added 2026-10-14 (Isaac: check for new sessions without WiFi; SPEC §7.2
-`CMD_FILES_READ_BEGIN`).*
 
 ```ts
 interface RecentDeviceFiles {
@@ -2710,8 +2542,7 @@ Errors: `ble` (including firmware without the command, which the caller
 treats as "list over WiFi instead"), `not_found`, `internal`.
 
 **`preview_channel_registry(config_json: string)`**
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane, ruling
-R53 Device Q1).* Satisfies wave-2 need L7-12.
+Satisfies wave-2 need L7-12.
 
 ```ts
 interface RegistryRow {
@@ -2731,14 +2562,13 @@ TypeScript).
 Errors: `config_parse`, `config_unsupported_version` (both already in §2's
 table), `invalid_argument`, `internal`.
 
-**Firmware / OTA** — *added post-sign (2026-09-10, lead rulings R197/R198,
-firmware OTA lane).* Four commands and one event. They supersede the note
+**Firmware / OTA** — Four commands and one event. They supersede the note
 under `device_control` above that `OtaConfirm` "belongs to the deferred
 firmware path": it is no longer deferred and is reached through
 `confirm_firmware`, **not** through `device_control` (whose `command`
 vocabulary is unchanged — the four transitions it already names).
 
-The **state machine lives in Rust** (R198): `idl-rs-tauri` owns the push →
+The **state machine lives in Rust**: `idl1-bridge` owns the push →
 reboot → reconnect → confirm sequence including the reconnect retry loop,
 and the app draws whatever state it is handed. Every transition is stored
 (readable with `ota_state`) *and* emitted as `ota_state_changed`, so a UI
@@ -2786,7 +2616,7 @@ Return: `OtaOutcome`. `firmware_repo`/`channel` are read only for a
 arguments — the command is a single entry point, not two). `Progress.done`/
 `.total` are bytes, with `phase` `"download"` then `"ota_push"`.
 
-Preconditions (R198): a **managed** BLE connection must exist for
+Preconditions: a **managed** BLE connection must exist for
 `device_id` (`connect_device`), and the device must not be recording. A
 device version that does not parse as semver is *not* a refusal — the app
 says "unknown version" and a manual push is still allowed. The device is
@@ -2831,8 +2661,7 @@ The public GitHub Releases API of `firmware_repo` (`"owner/name"`, from
 Settings; empty by default = catalog disabled). Besides `check_app_update`
 (§3.10, added 2026-10-15) **this is the only call the app makes to the
 public internet**, and it runs only on "Check now" or on
-opening the Firmware section with the catalog enabled — never on a timer
-(R198). Only releases publishing an `idl1-firmware-<version>.bin` asset are
+opening the Firmware section with the catalog enabled — never on a timer. Only releases publishing an `idl1-firmware-<version>.bin` asset are
 listed; drafts, non-semver tags and asset-less releases are omitted rather
 than reported. `stable` keeps non-prereleases only, `beta` keeps everything.
 Errors: `wifi` (unreachable, non-2xx, malformed body, or an empty
@@ -2855,12 +2684,12 @@ Return:
 interface SyncStatus {
   paired_peers: PeerStatus[];
   last_sync_utc_ms: number | null;   // i64, null if never synced
-  discovered_peers: DiscoveredPeer[];  // added post-sign 2026-09-09, L11 Task 14
-  this_device: ThisDevice;           // added post-sign 2026-09-09, lead ruling R172
+  discovered_peers: DiscoveredPeer[];
+  this_device: ThisDevice;
 }
 interface ThisDevice {
   peer_id: string;   // this device's stable wire id. Reported here, never
-                     //   guessed by the app (R104): a user pairing two of
+                     //   guessed by the app: a user pairing two of
                      //   their own machines reads it off this screen
   name: string;      // this device's display name, as sent in outgoing
                      //   PairRequests and as last set by
@@ -2871,14 +2700,13 @@ interface PeerStatus {
   name: string;
   online: boolean;          // currently visible on the LAN via mDNS
   protocol_version: number; // u32, the peer's `/idl1/v1`-style mDNS `v=` value
-                             // (added post-sign 2026-09-06, lead ruling R88,
-                             // L11 Task 1) — a peer advertising a `v` this
+                             // — a peer advertising a `v` this
                              // build does not speak is listed incompatible
                              // (PLAN §3) rather than omitted
   paired_at_ms: number;     // i64, ms since epoch when pairing completed
-                             // (added post-sign 2026-09-06, lead ruling R88)
+                             //
 }
-interface DiscoveredPeer {   // added post-sign 2026-09-09, L11 Task 14
+interface DiscoveredPeer {
   peer_id: string;
   name: string;
   protocol_version: number;  // u32, the peer's mDNS `v=` value
@@ -2898,9 +2726,9 @@ without this, pairing two of the user's own machines means reading a
 32-character id off one screen and typing it into the other. `address` and
 `port` are what the browse set already knows and what pairing needs; an
 unpaired peer's row carries nothing token-adjacent.
-Errors: `io`, `internal`, `sync` (a sync-layer failure while reading peer/pairing state — added post-sign 2026-09-05, lead ruling R57, to match the §2 kind table's row for `sync`).
+Errors: `io`, `internal`, `sync` (a sync-layer failure while reading peer/pairing state — added post-sign 2026-09-05, to match the §2 kind table's row for `sync`).
 
-**`this_device` (added 2026-09-09, ruling R172).** Both fields are
+**`this_device`.** Both fields are
 non-optional: `identity::load_or_create` mints the identity on first
 launch, so there is no state in which it is absent, and an `Option` would
 model one that cannot occur.
@@ -2919,8 +2747,7 @@ define. A UI offering the rename must say so.
 
 **`sync_now(peer_id: string, progress: Channel<Progress>)`**
 `Progress.done`/`.total` are blobs+cells transferred/expected (a mixed unit;
-`phase` disambiguates — stated explicitly, added post-sign 2026-09-06, lead
-ruling R88, L11 Task 1, widened from the three named above; `app/src/ipc/sync.ts`
+`phase` disambiguates — stated explicitly, added post-sign 2026-09-06, widened from the three named above; `app/src/ipc/sync.ts`
 already documents `phase` as free-form, so this widening breaks no caller):
 `"manifest" | "blobs" | "sessions" | "workbooks" | "tracks" | "profiles"`.
 A run whose peer stops answering (3 items in a row fail and a TCP connect to
@@ -2946,21 +2773,21 @@ interface SyncResult {
                                  // bare 200) (added post-sign 2026-09-07,
                                  // lead ruling R102, L11 Task 10 review)
   conflicts: number;            // u32, conflict cells created across every
-                                 // workbook merge this run (design §7
+                                 // workbook merge this run (
                                  // per-cell merge)
   sessions_updated: number;     // u32, distinct session ids that had at
                                  // least one successful `data.parquet`,
                                  // derived-channel, or `session.json`
                                  // transfer this run (pull or push) (added
-                                 // post-sign 2026-09-07, lead ruling R102,
+                                 // post-sign 2026-09-07,
                                  // L11 Task 10 review)
   tracks_updated: number;       // u32, successful `Track` transfers this
                                  // run, pull and push combined (added
-                                 // post-sign 2026-09-07, lead ruling R102,
+                                 // post-sign 2026-09-07,
                                  // L11 Task 10 review)
   profiles_updated: number;     // u32, successful `Profile` transfers this
                                  // run, pull and push combined (added
-                                 // post-sign 2026-09-07, lead ruling R102,
+                                 // post-sign 2026-09-07,
                                  // L11 Task 10 review)
   bike_log_updated: number;     // u32, bikes and bike-log entries
                                  // transferred, pull and push combined
@@ -2968,7 +2795,7 @@ interface SyncResult {
                                  // "bike_log" follows "profiles")
   sessions_decoded: number;     // u32, sessions decoded on this device from
                                  // their raw log because their `data.parquet`
-                                 // did not arrive (added 2026-12-21)
+                                 // did not arrive
   sessions_incomplete: IncompleteSession[]; // sessions this device should
                                  // have received and does not hold in full,
                                  // after decoding what it could (added
@@ -2991,7 +2818,7 @@ count in `blobs_transferred`. Blob transfers stream from and to disk (no
 whole-file buffering). Video blobs have no size cap; other files keep
 transport's 512 MiB cap (raised for some pulls 2026-12-21, below).
 
-**Large sessions (added 2026-12-21).** A pulled raw log or `data.parquet`
+**Large sessions.** A pulled raw log or `data.parquet`
 streams to disk and may be up to 2 GiB. Derived channels, and every file
 received by `PUT`, keep the 512 MiB cap. After the transfer, a session that
 has a logger blob here and no `data.parquet` is decoded from that blob under a
@@ -3001,7 +2828,7 @@ with its `session.json` kept. What is still missing is listed in
 peer did with a pushed file.
 Errors: `sync`, `not_found` (unknown/unpaired `peer_id`).
 
-**Added post-sign (2026-09-07, lead ruling R102, L11 Task 10 review).**
+* *
 review-task10 found `SyncRunResult` (the transport-internal type
 `sync_with_peer` returns) had grown three fields
 (`sessions_updated`/`tracks_updated`/`profiles_updated`) past this
@@ -3015,8 +2842,7 @@ reported "0 blobs, 0 workbooks" would be a lie to the user), so
 documented above exactly as `SyncRunResult`'s own doc comments define it.
 Task 12 applies this amendment and the UI reads six numbers, not three.
 
-**`pair_peer(peer_id: string, code: string)`** *Signature amended post-sign
-(2026-09-07, lead ruling R104, L11 Task 12) — was `pair_peer(code: string)`
+**`pair_peer(peer_id: string, code: string)`** *Signature amended post-sign — was `pair_peer(code: string)`
 alone.* `peer_id`: the specific discovered peer (`sync_status`/
 `peer_appeared`'s `PeerStatus.peer_id`) the user chose as the one currently
 showing `code` on its own screen. This command never guesses which online
@@ -3024,30 +2850,29 @@ peer offered a code and never fans a pairing secret out to every unpaired
 peer visible on the LAN — the caller names one. The UI may prefill
 `peer_id` when exactly one unpaired peer is online, but always sends it
 explicitly.
-`code`: the 6-digit pairing code (design §7).
+`code`: the 6-digit pairing code.
 Return: `PeerStatus` (§3.9 above).
 Errors: `sync`, `invalid_argument` (malformed code — wrong length/non-digit,
 checked before `peer_id` is even resolved, so a malformed code never sends
 a request), `not_found` (`peer_id` not currently visible on the LAN, or the
 code that peer is offering does not recognise/has expired).
 
-**`pairing_link()`** *Added 2026-10-16 (Isaac: QR pairing).* Starts a
+**`pairing_link()`** Starts a
 pairing offer as `start_pairing` does and returns it as a QR link:
 `{ link: string, code: string, expires_at_ms: number, addrs: string[] }`.
 `link` is `idl1://pair?v=1&peer=<id>&name=<name>&code=<6 digits>&addr=<ip:port>…`
-(`idl_transport::sync::pairing_link`), carrying this device's private
+(`idl1_transport::sync::pairing_link`), carrying this device's private
 IPv4 LAN addresses and its sync server's port. Errors: `sync` (no LAN
 address).
 
-**`pair_with_link(link: string)`** *Added 2026-10-16.* Pairs using a QR
+**`pair_with_link(link: string)`** Pairs using a QR
 pairing link (the phone receives it from the camera through the
 `idl1` deep-link scheme): tries each address in turn (5 s each) with the
 same `POST /pair` as `pair_peer`, stores the peer, and remembers its
 address as if discovered so `sync_now` reaches it without mDNS. Return:
 `PeerStatus`. Errors: `sync` (bad link, no address answered, code refused).
 
-**`start_pairing()`** *Added post-sign (2026-09-06, lead ruling R88, L11
-Task 1).* Mints a single-use, short-lived pairing code on this side so the
+**`start_pairing()`** Mints a single-use, short-lived pairing code on this side so the
 other side can call `pair_peer(peer_id, code)` against it — pairing is
 symmetric (PLAN §8 Q4): either side presses "Show code", the other types
 it.
@@ -3062,14 +2887,12 @@ interface PairingCode {
 ```
 Errors: `sync`, `internal`.
 
-**`unpair_peer(peer_id: string)`** *Added post-sign (2026-09-06, lead ruling
-R88, L11 Task 1).* Forgets a paired peer: discards its stored token and
+**`unpair_peer(peer_id: string)`** Forgets a paired peer: discards its stored token and
 drops it from `sync_status`'s `paired_peers` list.
 Return: `void`.
 Errors: `sync`, `not_found` (unknown `peer_id`).
 
-**`set_sync_device_name(name: string)`** *Added post-sign (2026-09-07, lead
-ruling R105 item 1, L11 Task 13).* Renames this device: persists `name` to
+**`set_sync_device_name(name: string)`** Renames this device: persists `name` to
 `identity.json` (keeping `peer_id` unchanged) and updates the running
 `SyncState` so `pair_peer`'s outgoing request reflects it for the rest of
 the process's life. Does not retroactively change what an already-paired
@@ -3080,8 +2903,7 @@ Return: `string` — the name actually stored (trimmed).
 Errors: `invalid_argument` (blank/whitespace-only name), `sync` (the
 identity file could not be written).
 
-**`peer_appeared` event.** *Added post-sign (2026-09-06, lead ruling R88,
-L11 Task 1).* Not attached to any single command's `Channel` argument
+**`peer_appeared` event.** Not attached to any single command's `Channel` argument
 (§1) — mDNS discovery runs continuously in background state (PLAN §2's
 "discovery lifecycle in state"), independent of any one call's lifetime.
 Emitted as a Tauri app event (`app.emit("peer_appeared", payload)`,
@@ -3094,7 +2916,7 @@ type PeerSighting =              // widened 2026-09-09, L11 Task 14 / R175
   | ({ status: "discovered" } & DiscoveredPeer);
 ```
 
-**Tagged, not flagged (ruling R175).** A flat `paired: boolean` on one
+**Tagged, not flagged.** A flat `paired: boolean` on one
 widened struct was rejected: `PeerStatus.paired_at_ms` is a fact an
 unpaired peer has not earned, so flattening would demote it to a nullable
 field whose `null` really means "wrong variant". The tag makes the illegal
@@ -3103,7 +2925,7 @@ Two separate events were also rejected — a consumer wanting "everything
 that just changed" would have to subscribe to both and interleave them by
 timestamp.
 
-**Emission rule (ruling R176) — part of the contract, not an implementation
+**Emission rule — part of the contract, not an implementation
 detail.** `peer_appeared` fires:
 
 - on a **genuine appearance** — `peer_id` not currently in the discovered
@@ -3128,7 +2950,7 @@ No error channel — a discovery-layer failure is not user-actionable per
 event; it surfaces the next time `sync_status()` is polled.
 
 **Library tiers Phase 1 (added 2026-10-27; spec
-`2026-10-27-idl1-library-tiers-DRAFT.md` §4a).** `PeerStatus` gains
+`library-tiers.md` §4a).** `PeerStatus` gains
 `auto_sync: "off" | "send_new" | "mirror"` (every pairing starts `"off"`);
 `SyncResult` gains `blob_bytes`, `session_bytes`, `workbook_bytes`,
 `track_bytes`, `profile_bytes`, `bike_log_bytes` (bytes moved per class) and
@@ -3157,7 +2979,7 @@ unknown peer.
 ### 3.10 App
 
 **`move_data_dir(new_root: string, progress: Channel<Progress>): DataDirInfo`**
-*Added 2026-09-10, ruling R196; amended R197.* Moves the library to
+*Added 2026-09-10; amended R197.* Moves the library to
 `new_root` per C4 §1 "Moving the root" (per-file rename or
 copy-verify-delete, catalog rebuilt, idempotent on rerun), then sets the
 override and reopens the library. `Progress.phase` is `"move"` then
@@ -3167,15 +2989,15 @@ path the app cannot write. Desktop only. Errors: `invalid_argument`, `io`,
 `unsupported_platform`, `internal`. Returns the same shape `set_data_dir`
 returns.
 
-**Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane).** New
+* * New
 group: `get_settings`/`set_settings`, `get_data_dir`/`set_data_dir` and the
 three profile commands are app and profile state — not catalog rows, not
 import, not workbook, not tiles/rasters/cursor, not device I/O, not sync.
 `app/src/ipc/app.ts` is the wrapper module (§1's one-module-per-group
-rule); the group's commands live in `rust/tauri/src/commands/app.rs`.
+rule); the group's commands live in `crates/idl1-bridge/src/commands/app.rs`.
 
 **`get_settings()` / `set_settings(settings: AppSettings)`**
-Satisfies wave-2 need L7-6 (ruling R53 Settings Q1).
+Satisfies wave-2 need L7-6.
 
 ```ts
 /** Exactly `idl_rs::store::settings::AppSettings` and C4 §1's settings.json
@@ -3195,13 +3017,13 @@ through C4 §4's primitive, staged in the file's own directory.
 
 `set_settings` ignores the `data_dir` field of its argument and echoes the
 current value in its response — `set_data_dir` below is the sole writer of
-that key (ruling R59 Q5).
+that key.
 
 Errors: `io`, `internal` (`SettingsErrorKind::Encode` folds to `internal`
 per §2's folding rule; `load` never fails).
 
 **`get_data_dir()` / `set_data_dir(path: string | null)`**
-Satisfies wave-2 need L7-7 (ruling R53 Settings Q4).
+Satisfies wave-2 need L7-7.
 
 ```ts
 interface DataDirInfo {
@@ -3220,7 +3042,7 @@ Both return `DataDirInfo`.
 and cached for the process lifetime (C4 §1) — which is precisely why
 `restart_required` is a real condition and not defensive coding.
 `set_data_dir` writes only the `data_dir` key, read-modify-write,
-preserving `rider_name` and `unit_system` (ruling R59 Q5); it does **not**
+preserving `rider_name` and `unit_system`; it does **not**
 move existing files, and C4 §1 requires the UI to state that before
 committing a change ("old data left at `<old path>`").
 
@@ -3257,7 +3079,7 @@ Errors: `not_found` (delete of an unknown id), `invalid_argument` (a
 `config` that is not a JSON object), `io`, `internal`.
 
 **`verify_data_dir(repair: boolean) -> VerifyReport`**
-*Added post-sign (2026-09-06, L8x, ruling R86 Q8).* Runs whole-`<data>`-tree
+Runs whole-`<data>`-tree
 maintenance (C4 §7's numbered check list), not a catalog read — it scans
 every session, blob, workbook and track under `<data>`, none of which is a
 single catalog row, which is why it sits here beside
@@ -3287,11 +3109,11 @@ what this command filed).
 Errors: `io`, `internal`.
 
 **`check_app_update(current: CurrentBuild): AppUpdate | null`**
-*Added 2026-10-15.* Checks the app's own release feed on GitHub
+Checks the app's own release feed on GitHub
 (`saucyeng/idl1-app`, public API, no token) for a release on
 `current.channel` newer than the running build; `null` means up to date.
 The channel is the build's own unless Settings ▸ About picked another.
-Wrapper: `app/src/ipc/appUpdate.ts`; transport: `idl_transport::app_release`.
+Wrapper: `app/src/ipc/appUpdate.ts`; transport: `idl1_transport::app_release`.
 
 ```ts
 type AppChannel = "stable" | "beta" | "nightly";
@@ -3324,9 +3146,9 @@ no build number).
 
 ---
 
-### 3.11 Bike log (added 2026-10-16)
+### 3.11 Bike log
 
-Bike-log spec `2026-10-16-idl1-bike-log-DRAFT.md`; one file per bike holds
+One file per bike holds
 the bike and its log. Types are core's
 `idl_rs::store::bikelog` serialised as is (`Bike`, `Entry`,
 `EntryVersion`, `RunningSheet`, `SessionBikeLog`; `kind` is `"note"` or
@@ -3350,7 +3172,7 @@ the bike and its log. Types are core's
   `uid` differs from the file on disk is refused (`conflict`); sync keeps
   such an arrival alongside as `<id>-2`.
 - **`get_bike_parameters(bike_id)`** → `{ specs: ParamSpec[], own, effective,
-  masses: MassTable, variant }` (2026-11-20). `ParamSpec`: `{ key, label,
+  masses: MassTable, variant }`. `ParamSpec`: `{ key, label,
   unit, family, kind: "number" | "text", logged }`, the shared vocabulary
   (core `calibration::params`; the setup sheet's keys are among them).
   `own`: the bike file's `parameters`; `effective`: those with the log's
@@ -3400,12 +3222,12 @@ Errors: `not_found`, `invalid_argument` (no ids, or no session has GPS
 fixes), `io`.
 
 `get_session`'s `SessionDetail` (§3.2) gains `bike_id: string` (`""` = not
-attached) and `bike_log: SessionBikeLog | null` (amended 2026-10-16), read
+attached) and `bike_log: SessionBikeLog | null`, read
 from `session.json` (C1 §6).
 
-### 3.12 Video (added 2026-10-16)
+### 3.12 Video
 
-Video spec `2026-10-16-idl1-video-DRAFT.md`, step 1. Types are core's
+Types are core's
 `idl_rs::video` serialised as is. `VideoLink` is one C1 `videos` entry.
 Wrapper module `app/src/ipc/video.ts`. All are `async`.
 
@@ -3416,7 +3238,7 @@ Wrapper module `app/src/ipc/video.ts`. All are `async`.
   `blobs/` (phase `"copying"`, bytes; skipped when the blob already
   exists). Order amended 2026-10-18 (video lane self-ruling). Estimates the offset (GPMF GPS time,
   else container creation time, else `manual` at the session start;
-  idl0's estimator, IDL0_SPEC §33.3) and appends the entry. Linking a
+  idl0's estimator) and appends the entry. Linking a
   file that is already linked, even if unlinked, returns that entry
   re-linked with its offset kept.
 - **`match_videos(paths: string[])`** → `{ path, session_ids: string[],
@@ -3435,7 +3257,7 @@ Wrapper module `app/src/ipc/video.ts`. All are `async`.
 `idl1-video`, which serves `GET <sha256>` with single-range `Range`
 support and `Content-Type: video/mp4`. It serves only blobs referenced by
 a live (not unlinked) `videos` entry, and answers `404` otherwise. The
-request logic is a function in `idl-rs-tauri`, registered on the builder
+request logic is a function in `idl1-bridge`, registered on the builder
 in `app/src-tauri` (video spec §10 item 5). `ipc/video.ts` builds the URL
 with `convertFileSrc(sha256, "idl1-video")`, which gives the right form
 per platform (`http://idl1-video.localhost/…` on Windows and Android).
@@ -3459,10 +3281,9 @@ sessions hold a live entry for the same `blob_sha256`; the unlink prompt
 ticks "also delete the video file" only when it is 0. Added 2026-10-18,
 lead ruling).
 
-### 3.13 Crash reports (added 2026-10-21)
+### 3.13 Crash reports
 
-Local only; nothing leaves the device unless the user shares it
-(`docs/superpowers/specs/2026-10-21-idl1-crash-reports.md`). Reports live
+Local only; nothing leaves the device unless the user shares it. Reports live
 in `<app data dir>/crash/`, not `<data>`.
 
 **`crash_reports() -> CrashReport[]`** (async). Pending reports, newest
@@ -3484,10 +3305,9 @@ launch. `RunEvent::Exit` does the same on the Rust side. Touches no file; no err
 **`share_crash_report(text: string)`** (async). Android: opens the share
 sheet with `text`. Errors: `unsupported_platform` off Android, `io`.
 
-### 3.14 Track editor (added 2026-11-05)
+### 3.14 Track editor
 
-The gate editor over a satellite map
-(`docs/superpowers/specs/2026-11-05-idl1-track-editor.md`). Saving is
+The gate editor over a satellite map. Saving is
 `save_track` (§3.2). Unlike the map cell (§3.5, C2 §5.3), these commands
 carry latitude and longitude: the basemap is Web Mercator and gates are
 stored in degrees.
@@ -3510,7 +3330,7 @@ is caught or `lap_timing` is `null`. Errors: `not_found` (session).
 
 **`fetch_map_tile(source: string, z: number, x: number, y: number)`** (async)
 → raw image bytes. `source` is `"esri_world_imagery"`. Served from
-`<app cache>/map-tiles/` when cached, else fetched by `idl-transport` and
+`<app cache>/map-tiles/` when cached, else fetched by `idl1-transport` and
 cached. Errors: `invalid_argument` (unknown source, `z > 19`, `x`/`y` outside
 `0..2^z`), `not_found` (neither cached nor fetchable: offline, or no such
 tile; the map draws it blank).
@@ -3525,9 +3345,9 @@ plane at the point). `exclude_track_id` leaves out the track being edited.
 The track forms pre-fill an empty venue with it. Errors: `invalid_argument`
 (not a position: non-finite, |lat| > 90 or |lon| > 180), `io`.
 
-### 3.15 Drivetrain simulator (added 2026-11-19)
+### 3.15 Drivetrain simulator
 
-The Simulate tab (`docs/superpowers/specs/2026-11-19-idl1-drivetrain-sim-DRAFT.md`).
+The Simulate tab (`docs/specs/drivetrain-sim.md`).
 The tab edits points on the bike's photo in **pixels**; every pixel ↔ metre
 conversion is Rust's (`PhotoFrame`: the two axle centres clicked and the
 wheelbase), so the metres the bike file keeps are never computed in
@@ -3595,7 +3415,7 @@ angle, whatever the chain's length), for the setup view. `chain_fit`: the
 chain lengths (links) that close the loop in every gear through travel.
 
 **`sim_suspension(bike_id: string, setup: SetupPx)`** (async) →
-`SuspensionView` (added 2026-11-20). The springs at the drawing `setup` with
+`SuspensionView`. The springs at the drawing `setup` with
 the bike's parameters: `travel_mm[41]` and at each `shock_stroke_mm`,
 `leverage` (wheel travel per shock stroke), `rear_force_n` and
 `rear_force_fast_n` (the shock's force at the wheel, isothermal and
@@ -3613,7 +3433,7 @@ missing parameters, in words. Rear arrays are empty without both shock eyes.
 Errors: `NotFound` (bike), `InvalidArgument` (drawing).
 
 **`read_geometry_table(image: number[] | null, path: string | null)`**
-(async) → `GeometryTable` (added 2026-11-20): a maker's geometry table in a
+(async) → `GeometryTable`: a maker's geometry table in a
 screenshot, given as encoded bytes (pasted) or a file (dropped). The
 platform's OCR finds the words (Windows.Media.Ocr; elsewhere `Internal`),
 `idl_rs::calibration::geometry_table::parse` reads them: `{ sizes: string[],
@@ -3639,7 +3459,7 @@ header: { "format": "sim-result", "frames": n,
                         "count", "unit", "labels"? } ] }
 ```
 
-`ride` (added 2026-11-20): `{ bike_id, bump_height_m, bump_length_m,
+`ride`: `{ bike_id, bump_height_m, bump_length_m,
 pedal_torque_nm? (0), cadence_rpm? (80) }`; with a torque the rider pedals
 (`idl_rs::sim::ride::Pedalling`, anti-squat from the gear's kinematics).
 Given, the bike's rear end (its masses, shock spring and pressure, clicks,
@@ -3679,7 +3499,7 @@ summary, frame, input }`, and the tracks `chain` (xy × nodes, m), `points`
 (xy, labelled with the moving points' names, m), `wheel_angle` (angle,
 labelled with the wheels' roles, rad), then one `scalar` track per channel
 under its name and unit ("Cage angle", deg; "Top span tension", N; …).
-A second component, `terrain` (2026-11-19), is the ground the rear wheel
+A second component, `terrain`, is the ground the rear wheel
 follows, for drawing it rolling over: `{ wheel_radius_m, window_m }` and the
 tracks `ground` (xy × 301, m: the ground under a 3 m window centred on the
 rear axle, in the bike's frame, so it scrolls past) and `distance` (scalar,
@@ -3692,7 +3512,7 @@ compress_s, rebound_s, chassis_g, count, spacing_s, lead_s }`. Progress:
 `phase` `"simulating"`, `done` of `total` 1000. Runs are at most 120 s of
 simulated time.
 
-### 3.16 Physics solver (added 2026-11-23)
+### 3.16 Physics solver
 
 The physics estimator over a stretch of a ride, from the app. Its outputs
 land in the ride's derived files (C1 §5, `derived_kind` `"physics"`) and
@@ -3712,7 +3532,7 @@ derived file names, so a solve re-evaluates.
 | `cancel_solve_physics` | — | `bool` | Stops the running solve after the windows under way; `true` when one ran. |
 | `physics_coverage` | `session_id` | `[i64, i64][]` | Async. The stretches solved, µs since the ride's first sample (the merged front travel's runs); empty when never solved. The app's "Solve automatically" setting reads it so a covered lap is not solved again. |
 
-### 3.17 Overlay export (added 2026-11-23)
+### 3.17 Overlay export
 
 Video step 3. The webview draws each frame's readout layer (the canvas's
 readout cells at their boxes) to a transparent PNG and streams it; the
@@ -3786,7 +3606,7 @@ A breaking change:
 1. Adds a **new** command (new name, or the old name with a numeric suffix,
    e.g. `fetch_tile` → `fetch_tile_v2`) rather than mutating the existing
    one's Rust signature — CLAUDE.md §7's rule ("after changing an
-   `idl-rs-tauri` command signature, update `app/src/ipc/` and the C3
+   `idl1-bridge` command signature, update `app/src/ipc/` and the C3
    contract together") still applies to whichever command is actually
    edited; renaming avoids editing a signature every caller already
    depends on.
@@ -3805,7 +3625,7 @@ A breaking change:
 removed once shipped — frontend code routes on the string, and a removed
 kind is a silent behaviour change no type system catches across the IPC
 boundary. New kinds may be added freely (e.g. when export gets its own
-command, per open question 6.1) and are appended to §2's table with a
+command, ) and are appended to §2's table with a
 revision note.
 
 **Binary layouts (§3.5, §3.6) are versioned by their own `version` header
@@ -3815,215 +3635,3 @@ bumps `version`, the reader switches on it, and both the old and new
 engine.
 
 ---
-
-## 6. Open questions
-
-1. **`export_unknown_channel` / `export_no_gps_data` have no command in C3
-   v1.** `ExportError`/`FitExportError` exist in `idl-rs` core (CSV/JSON/FIT
-   channel export, `core/src/export/`) but no lane in design §10 wires a
-   CLI-only capability through IPC yet. Assigned: lead — either add an
-   `export_channels`/`export_fit` command group in a future C3 revision
-   when a lane picks up the work, or drop these two kinds from §2's table
-   if export never gets IPC exposure (CLI keeps its own error path).
-2. **`ParseError::TruncatedRecord` on `import_file` — reject or partial-succeed?**
-   CLAUDE.md §5 says "corrupt/truncated log → recover what's readable,
-   surface a warning," which argues `import_file` should still resolve with
-   a `SessionSummary` (partial data) plus a warning field, not reject with
-   `parse_truncated_record`. This contract lists the kind because the
-   *engine's* `ParseError` enum has the variant, but whether `import_file`
-   ever actually surfaces it as a command-level rejection (vs. a warning on
-   a successful `SessionSummary`) is L2's call to make and document in its
-   SPEC section. Assigned: L2.
-3. **Resolved 2026-09-02 — §3.2/§3.4 reconciled against C1 (signed draft
-   ddf9bd5+) and C4 (afde4e5).** `SessionSummary`, `SessionDetail`,
-   `ChannelSummary`, `LapSummary`, `WorkbookSummary`, `TrackSummary` (§3.2)
-   now match their C1/C4 sources field-for-field. This turned out **not**
-   to be purely additive as originally hoped: `WorkbookSummary` renames
-   `id`→`workbook_id`, `path`→`file_name` (and narrows its meaning to the
-   bare file name, not a relative path), `updated_utc_ms`→`updated_at_ms`;
-   `LapSummary` renames `lap_index`→`lap_number` (and 0-based becomes
-   1-based) and replaces `start_t_us`/`end_t_us`/`distance_m` with
-   `channel_stats` (none of the three had a catalog source); `SessionSummary`
-   renames/retypes `duration_s` (f64 seconds) to `duration_ms` (i64 ms,
-   nullable) and drops `channel_count` (no catalog column); `TrackSummary`
-   drops `length_m` (no Track field or catalog column stores one).
-   `SessionDetail` no longer `extends SessionSummary` — it now reads C1's
-   `Session` plus `session.json` directly, decoupled from the catalog's
-   cached, possibly-stale copy of the same values. **Controller ruling
-   (2026-09-02): the reconciliation was not purely additive (6 renames, 2
-   fields dropped outright with no C1/C4 source at all — `SessionSummary
-   .channel_count`, `TrackSummary.length_m` — plus `LapSummary`'s
-   `start_t_us`/`end_t_us`/`distance_m` consolidated into one new
-   `channel_stats` field), and no §5 deprecation window applies — this is
-   C3's first signed version, no command had been implemented against the
-   prior draft field lists, so there is nothing for a deprecation window to
-   protect.** **Round 2 (2026-09-02, controller ruling R27):** a scoped
-   re-review found `get_session`'s `SessionDetail.laps` was still wrongly
-   typed `LapSummary[]` (the catalog shape, sourced from `lap_summary` —
-   `get_session` reads files, not the catalog) instead of C1 §6's own
-   file-native `laps[]` shape; `TrackVisitSummary.laps` (C1 §6) had been
-   silently dropped with no open question; and `session.json`'s top-level
-   `track_visits_library_hash` (C1 §6) was omitted, undocumented. Fixed:
-   `LapDetail` now mirrors C1 §6's `laps[]` object field for field and is
-   what `SessionDetail.laps`/`TrackVisitSummary.laps` actually return;
-   `LapSummary` (the catalog shape) is unchanged but is now returned only
-   by the new `list_laps(session_id) -> LapSummary[]` command, not by
-   `get_session`; `track_visits_library_hash: string | null` was added to
-   `SessionDetail`. None of round 2's three fixes are new drops — they
-   restore/correct fields round 1 mis-typed or missed; the drop count above
-   (2 outright, 1 consolidation) is unchanged by round 2.
-4. **Resolved 2026-09-04 (lead ruling R25, wave-1 L3, contract batch 3).**
-   `fetch_raster`'s `params` is now the two typed shapes `SpectrogramParams`
-   and `Histogram2dParams` (§3.6), replacing `Record<string, number>` and
-   the ad hoc separate-string-arg workaround this item flagged for a second
-   channel id. §3.6 also gains a `fetch_raster_meta` sibling command
-   carrying axis extents and the colour-scale range, so the raster's pixel
-   bytes don't need decoding just to draw axes or a legend.
-5. **Tile `flags: u32` (§3.5 header) has no defined bits.** Reserved and
-   zero in this contract. Assigned: lead/L3 — define bit 0 onward if/when a
-   need appears (e.g. "this tile is provisional, a materialised channel is
-   still computing"); until then callers must treat it as always `0`.
-6. **Whether `ble_scan` is the right shape (stream-only, discovery events,
-   no final list) vs. also returning a snapshot list on resolve** isn't
-   settled by the design doc. Assigned: L4 — the transport crate's actual
-   `btleplug` usage will make the natural shape obvious; revise §3.8 to
-   match once L4 has working code, rather than guessing here.
-7. **Resolved 2026-09-02 (controller ruling).** `TrackSummary.full_json` is
-   dropped; `list_tracks` returns only `tracks`' scalar columns (C4 §5:
-   `track_id`, `name`, `venue_name`, `created_at_ms`, `updated_at_ms` — the
-   DDL has no gate/sector-count columns, so none are added here). A new
-   command, `get_track(track_id) -> TrackDetail` (§3.2, lane L1), returns
-   the full `.idl0t` artifact content instead. `TrackDetail`'s nested
-   `lap_timing`/`neutral_zones`/`sector_gates`/`reference_polyline` fields
-   are typed `unknown`/`unknown[]` pending L1's actual
-   `track_artifact::model::Track` serde shape — see open question 10.
-8. **Resolved 2026-09-02 (controller ruling).** `source_kind` and
-   `source_format` are **not** the same enum: C1 owns the vocabulary —
-   `source_format` is file-level (which importer produced the session);
-   `source_kind` is channel-level (which sensor a channel came from). C4's
-   `sessions.source_kind` column had the wrong name (it holds the file
-   format) and has been renamed to `source_format` in C4 (post-sign
-   revision, `docs/superpowers/specs/2026-09-03-idl1-c4-data-directory.md`,
-   branch `c4`). C3 now uses `source_format` for the session-level field
-   (`SessionSummary`, `SessionDetail`) and reserves `source_kind` for
-   `ChannelSummary` (channel-level, unchanged meaning).
-9. **`lap_gates`/`sector_gates` (C1 §6, C1's own open item 2) and
-   `WorkbookHandle` (§3.4, not in item 3's assigned type list) were left
-   untouched by this reconciliation.** The former because C1 §8 item 2 is
-   itself still open — adding them here would guess at an unresolved
-   upstream question; the latter because `open_workbook`'s `id`/`path`
-   fields were not named in the reconciliation assignment, though they may
-   deserve the same `workbook_id`/`file_name` treatment `WorkbookSummary`
-   just got, for naming consistency. Assigned: lead.
-10. **`TrackDetail`'s (§3.2, `get_track`) nested field shape — CLOSED
-    2026-09-06 (L8x Task 1).** `track_artifact::model::Track` (`idl-rs`
-    core) landed with a fixed serde shape; `lap_timing`, `neutral_zones`,
-    `sector_gates` and `reference_polyline` are now typed `LapTiming |
-    null`, `NeutralZone[]`, `SectorGate[]` and `GpsFix[]` respectively (§3.2,
-    the `TrackDetail` block shared by `get_track`/`save_track`/
-    `delete_track`) — no field is `unknown` any longer.
-11. **`LapDetail.sectors`/`.neutral_zone_visits` (§3.2, round 2) element
-    shape — CLOSED 2026-09-06 (L2b Task 5, R53 Q5).** Lap indexing landed
-    (L2b Tasks 1–4) and with it `store::session_json`'s `SectorJson {
-    name, start_ms, end_ms, start_time_secs, end_time_secs }` and
-    `NeutralZoneVisitJson { name, enter_ms, exit_ms }` — the shapes
-    `session.json` actually contains. This closes the guess this item
-    originally recorded (IDL0_SPEC §15.2's illustrative
-    `sector_name`/`sector_time_ms`, which the landed `SectorJson` does
-    **not** match — the landed shape wins, per the ambiguity policy's rule
-    that a signed contract is corrected to match landed truth rather than
-    the reverse). `NeutralZoneVisitJson` does match §16.2b modulo naming.
-    `LapDetail` above now types both as `LapSector[]`/
-    `LapNeutralZoneVisit[]`. See C1 §6's `laps[]` block for the
-    canonical field list.
-
-### Wave-2 amendment (R59)
-
-*Added post-sign (2026-09-05, lead ruling R59, wave-2 write lane.)* Five
-needs from the batched wave-2 IPC-needs lists, considered in
-`runs/2026-09-05/C3-WAVE2-AMENDMENT-DRAFT.md` and deferred to wave 3 rather
-than added to §3:
-
-- **`list_quarantine` / `resolve_quarantine`** — landed 2026-09-06 (L8x),
-  alongside `verify_data_dir` (§3.10) as the repair pass that files entries
-  here (ruling R86 Q1).
-- **`save_track` / `delete_track`** — landed 2026-09-06 (L8x), once
-  open question 10's `TrackDetail` blocker closed; ruling R54's drop of the
-  Track *editor UI* from the Data tab for wave 2 is unaffected — these
-  commands back only the name/venue/delete edits IDL0_SPEC §24.12 already
-  described (R86 Q7).
-- **`rescan_track_visits`** — not a command gap but an engine gap:
-  track-visit detection over a session does not exist in core and no lane
-  owns it yet. *Landed 2026-09-06:* the engine gap is closed
-  (`store::lap_index`, L2b Tasks 1–2) and its read-only command shipped as
-  `rescan_tracks` (§3.2, L2b Task 8, PLAN Q8); `save_track`/`delete_track`
-  (track writes) also landed 2026-09-06 (L8x), above.
-- **`fetch_histogram`** — ruling R52 Q7. The 1-D histogram is genuinely new
-  binning code, not a wrapper like `fetch_fft` (§3.6) is over the existing
-  `idl_rs::fft`.
-- **`fetch_scatter_points`** — filed by its own lane as wave 3; the density
-  mode the G-G diagram needs is already served by
-  `fetch_raster(kind: "histogram2d")`.
-
-**For Isaac (carried from ruling R59 Q6):** could the firmware report SD
-free bytes, GPS fix quality, satellite count and battery millivolts in the
-SPEC §7.3 status block? `device_status` (§3.8) mirrors the landed
-`idl_transport::ble_status::DeviceStatus` exactly, which has no field to
-source those four values from. If the firmware can add them, a SPEC §7.3
-amendment lets `device_status` grow additively (§5); if not, they stay
-absent from the contract.
-
-**Resolved 2026-09-08** — see "Device-status amendment" immediately below.
-
-### Device-status amendment (R113/R157)
-
-*Added post-sign (2026-09-08, device-status lane.)* Isaac folded the
-firmware delta into SPEC §7.3 (R113: `LoggingElapsed`, `BatteryRaw`,
-`SDFreeMiB`, `GPSFix`, `GPSSats`, `GPSHDOP`, `IMU0`/`IMU1`/`IMU2`; R157),
-answering the wave-2 open question above — with `BatteryRaw` (a raw ADC
-count) standing in for the requested battery millivolts, since the device
-cannot itself know the pack chemistry or board revision needed to produce a
-voltage or percentage (SPEC §7.3's own reasoning for deprecating
-`Battery: NN%`). Two Device-tab features (UI-DIRECTION-2 decisions 66, 68,
-87 — per-IMU status, satellite count and recording duration in the live
-status pane; an HRM search filtered to the heart-rate service by default)
-were written and blocked on these wire fields; this lane threads them
-through:
-
-- `device_status` (§3.8) gains `logging_elapsed_s`, `battery_raw`,
-  `sd_free_mib`, `gps_fix_quality`, `gps_sats`, `gps_hdop_x100`, `imu0`,
-  `imu1`, `imu2` — additive, all nullable, `null` meaning "unknown" per
-  SPEC §7.3's own rule for these lines (never a zero/false default). See
-  the updated `DeviceStatus` interface above.
-- `ble_scan`'s `DeviceDiscovered` (§3.8) gains `service_uuids: string[]` —
-  the advertised service UUIDs, letting the UI filter a scan client-side
-  (e.g. to the standard heart-rate service) without a second GATT round
-  trip. See the updated `DeviceDiscovered` interface above.
-
-No command signature changed — both additions are new fields on existing
-return/stream payload shapes, so no `app/src/ipc/` call-site rewrite is
-required, only new fields becoming available to read.
-
-### Android transport amendment (SPEC §14b, step 1)
-
-*Added post-sign (2026-09-25, L9 tasks 3–4).* Additive only (§5):
-
-- New cross-cutting kind **`permission_denied`** — the OS refused a
-  runtime permission the command needs (Android's Nearby devices /
-  location grants for BLE). `detail` carries `{ permission: "ble" }`. The
-  UI explains and points at the system settings page; never a failure
-  toast. Raised by every BLE command on Android.
-- `ConnectionInfo` (§3.8) gains **`name: string`**, the advertised name
-  (e.g. `"IDL0-A3F2"`): the logger's SSID and the name `/ping` must report
-  (SPEC §14b.3). Empty only if the platform reported none.
-- `wifi` errors from `list_device_files`, `download_file` and
-  `push_firmware` may carry `detail: { hint: "join_ap", ssid }` (the
-  logger's AP never answered `/ping` — on desktop, the user has not joined
-  it) or `{ hint: "firmware_update", proto }` (a WiFi protocol major this
-  app does not speak).
-- `unsupported_platform` no longer applies to BLE commands on Android:
-  they run over the Kotlin `DevicePlugin`.
-
-The link-state commands of SPEC §14b.5 (`device_link_state`,
-`device_link_changed`, `device_link_retry`, `link_journal`) land with step
-2 and are added here then.

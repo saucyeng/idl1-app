@@ -1,8 +1,6 @@
-# One model: attitude, velocity and GPS in the physics estimator; the IEKF retired (DRAFT)
+# One model: attitude, velocity and GPS in the physics estimator
 
-Status: DRAFT, 2026-11-24. Spec-first. Direction approved by Isaac 2026-11-24 ("fully retire the
-iekf and build it all into the model … the long term goal is to have this solver turn into something
-that can be run very efficiently on an npu, so we want it all in one place"). Rulings in §9.
+**Status:** built, except the last step: the old forward filter (`estimate/iekf` and what only it uses) still has to go (§10).
 
 ## 1. Why
 
@@ -54,7 +52,7 @@ cannot follow frame vibration), rate vs w0 (σ 0.02 rad/s), GPS north/west/up (0
 attitude and velocity priors at the window's first sample. The frame pod's flex is left out of these rows
 (f_meas stands for the chassis's specific force). Off unless `Spec::nav` and `Window::nav` are both set.
 Synthetic check: start 2° tilt / 9° yaw off, solved to 0.06° / 0.11°, travel moved 0.005 mm.
-Dropped (Isaac, 2026-11-25): the stationary (ZUPT/ZARU) rows and the no-GPS acceleration prior. Every
+Dropped: the stationary (ZUPT/ZARU) rows and the no-GPS acceleration prior. Every
 ride is assumed to have GPS, and GPS velocity already holds a stopped bike at zero.
 
 Wired 2026-11-25: `session estimate-physics --nav` (off by default; library option `nav`). The start
@@ -123,8 +121,7 @@ gets a Gaussian prior on its first knots' attitude and velocity from the previou
 the overlap (σ from that window's Hessian block). The first window of each riding stretch: tilt from
 the stationary window (`orient.rs`), heading from the first GPS course above 3 m/s, v from GPS. The
 current parallel window solve becomes a chain; to keep threads busy, separate riding stretches (split by
-stops) run in parallel. Thread pool: all cores but two, left for the rest of the system (Isaac,
-2026-11-25).
+stops) run in parallel. Thread pool: all cores but two, left for the rest of the system.
 
 ## 5. Outputs
 
@@ -173,7 +170,7 @@ spline uses Exp/Log with small-angle series, no f64-only tricks).
 - For context only (IEKF README, same rides): lean slope 0.89 / 0.97, r 0.93 / 0.97; heading − course
   above 4 m/s RMS 5.8° / 13.2°.
 
-## 9. Rulings (Isaac, 2026-11-24)
+## 9. Rulings
 
 1. The `attitude`, `body_accel`, `wheel_travel`, `wheel_velocity` builtins are removed at retirement;
    the model's outputs are named `Physics …` channels, the pattern the solver already uses ("continue

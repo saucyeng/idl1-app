@@ -1,14 +1,6 @@
 # C4 — Data directory
 
-**Status:** signed (lead) 2026-09-02 · **Date:** 2026-09-03 · **Owner:** lead
-
-Sources: `2026-09-02-idl1-rewrite-design.md` §3, §5, §7, D6, D7, D10, §9 row C4, §16;
-`2026-09-02-idl1-inventory.md` (`session_index.dart`, `track_index.dart`,
-`workbook_index.dart`, `workspace.dart`, `profile_store.dart`,
-`sessions_paths.dart`, `session_filename.dart`); `IDL0_SPEC.md` §15, §16;
-`2026-09-02-idl1-m0-ecosystem.md` (`rusqlite` 0.40.2, `notify` 8.2.0, `tauri` 2.11.5).
-
----
+**Status:** contract, in force. Changes need Isaac's yes.
 
 ## 1. Root
 
@@ -50,14 +42,14 @@ fixed by this contract — shown as `<bundle-id>`):
 | Android | app-private internal storage (`Context.getFilesDir()` equivalent), exposed to Rust as a real path by the Tauri mobile runtime — not user-browsable outside the app | `.../data` | Android has no OS-level data/config split; expected to land in the same app-private storage area as `app_data_dir()` — not independently verified, no coincidence claim relied on here since `<data>` is a subdirectory either way |
 | iOS | `Library/Application Support` inside the app's sandboxed container — already app-scoped, no extra bundle-id subdirectory | `.../Application Support/data` | expected `Library/Preferences` (or the same container area) inside the same sandboxed container — exact Tauri v2 mapping unconfirmed, same open item as the bundle id (§8) |
 
-**Override in Settings (desktop only, amended 2026-09-10, ruling R183).**
+**Override in Settings (desktop only, amended 2026-09-10).**
 On desktop the Settings tab may point `<data>` at any writable directory.
 On Android and iOS the override is hidden and ignored: neither platform
 offers a user-chosen writable directory outside its app sandbox without
 document-picker machinery this contract does not adopt, so `<data>` is
 always the platform default there.
 
-**Missing root (added 2026-09-10, ruling R196).** If the override names a
+**Missing root.** If the override names a
 path that does not exist or is not writable at launch (an unplugged drive,
 a renamed folder), the app **refuses to open the library**: it shows the
 configured path with "Retry" and "Choose folder" and does nothing else. It
@@ -65,7 +57,7 @@ never falls back to the platform default, never creates the override path,
 and never writes the bootstrap file. An empty-looking library is the
 failure this rule exists to prevent.
 
-**Moving the root (added 2026-09-10, ruling R196; amended R197: move, not
+**Moving the root (added 2026-09-10; amended R197: move, not
 copy; 2026-12-05: every entry, not five trees).** `move_data_dir` (C3
 §3.10) **moves** every top-level entry of `<data>` (`blobs/`, `sessions/`,
 `workbooks/`, `tracks/`, `profiles/`, `bikes/`, `inbox/`, `AGENTS.md`,
@@ -97,7 +89,7 @@ table above. Changing it in Settings does **not** move existing files; the
 app opens (or creates) the tree at the new path and the old tree is left
 untouched (surfaced to the user as "old data left at `<old path>`").
 
-**Added post-sign (2026-09-03, lead ruling R15, wave-1 L1):** the same file
+* :** the same file
 also carries the app-wide UI settings that core's `store::settings`
 persists (port of `app_settings.dart`) — `rider_name` (string, `""` = not
 set) and `unit_system` (`"imperial"` | `"metric"`, default `"imperial"`) —
@@ -137,13 +129,13 @@ of this tree, on any platform.
   tmp/                                               atomic-write staging (§4); tmp/quarantine/ for repair (§7)
 ```
 
-**Bike log (added 2026-10-16, Isaac).** `bikes/<bike_id>.json` holds a
+**Bike log.** `bikes/<bike_id>.json` holds a
 bike, its setup-sheet fields and its whole log
-(`2026-10-16-idl1-bike-log-DRAFT.md`). It is never rewritten to drop an
+It is never rewritten to drop an
 entry or a version: saving merges with the copy on disk. Its sync class is
 in §6.
 
-**Inbox (added 2026-09-10, ruling R191, desktop only).** `<data>/inbox/` is
+**Inbox.** `<data>/inbox/` is
 a drop folder: a `.idl0`/`.fit`/`.gpx`/`.csv` file placed there is imported
 by the running app as if chosen in the import dialog. On success the file is
 **deleted** from the inbox, since its bytes now live under `blobs/` (a second
@@ -163,8 +155,8 @@ from the inbox like any import. None, or more than one, moves it to
 `video_ambiguous`, listing the candidate session ids), for the user to link
 by hand.
 
-**Added post-sign (2026-09-03, lead ruling R6, wave-1 L1):** `profiles/` was
-missing from this layout even though design §10's L1 row names "profile/
+* :** `profiles/` was
+missing from this layout although the original plan named "profile/
 settings persistence" in scope with no other location given. Rooted inside
 `<data>` (not beside the `app_config_dir()/settings.json` bootstrap file)
 deliberately — a rider's bike-profile data is exactly the kind of
@@ -187,25 +179,21 @@ Path patterns, fixed:
     in progress or interrupted — §7 does not treat this as corruption, only
     flags it).
   - `derived/<hash>.parquet` — `hash` is the full 64-hex-char SHA-256 of
-    `(input column hashes ‖ config ‖ engine version)` (design §5). Zero or
+    `(input column hashes ‖ config ‖ engine version)`. Zero or
     more per session; the directory does not exist for a session with no
     materialised channels yet.
 - **Workbook:** `workbooks/<file_name>.idl1wb`. `file_name` is the
   user-facing name, filesystem-sanitised; it is a display convenience, not
   identity (§6) — the workbook's stable id lives in its front matter (C2).
   A `file_name` collision on create follows the existing `session_filename.dart`
-  convention (SPEC §15.1): append `-2`, `-3`, … .
-- **Track:** `tracks/<track_id>.idl1t`, `track_id` a UUID (SPEC §16.2,
-  §16.3, canonical 36-char lowercase-with-dashes form). *Amended 2026-11-05
-  (track editor spec §5):* the file was `.idl0t`; the format is unchanged.
-  idl1 writes `.idl1t` and removes a same-id `.idl0t` when it does; every
-  reader takes `.idl1t` and falls back to `.idl0t`, and when both exist for
-  one id the `.idl1t` wins. Opening a data directory (app or CLI) renames
-  each `.idl0t` with no `.idl1t` beside it, once. Wherever this contract
-  says `tracks/*.idl0t` below, read both extensions under that rule.
+  convention: append `-2`, `-3`, … .
+- **Track:** `tracks/<track_id>.idl1t`, `track_id` a UUID in canonical
+  36-char lowercase form. idl0's `.idl0t` has the same content and is still
+  read; when both exist for one id the `.idl1t` wins, and opening a data
+  directory renames each lone `.idl0t` once. The format is below.
 - **Not in the data directory:** the map's satellite tiles live under the OS
   cache directory (`<app cache>/map-tiles/`), never synced, deletable at any
-  time (track editor spec §4).
+  time.
 - **Catalog:** `catalog.sqlite` at the root, plus its WAL sidecars
   (`catalog.sqlite-wal`, `catalog.sqlite-shm`) when WAL mode is active (§5).
   Sidecars are part of "the catalog" for every rule in this contract
@@ -216,7 +204,7 @@ Path patterns, fixed:
   by `verify`/repair (§7). Nothing under `tmp/` is ever referenced by the
   catalog or read as a source of truth.
 
-**Added post-sign (2026-09-06, L8x, ruling R86).** Each quarantine payload
+* * Each quarantine payload
 gains a sidecar, `tmp/quarantine/<uuid>.json`, alongside
 `tmp/quarantine/<uuid>-<original-name>`, additive: `{ entry_id,
 original_path, reason, quarantined_at_ms }`. C4's filename alone carries
@@ -241,6 +229,28 @@ catalog**: deletable at any time, rebuilt by evaluating again, and **never
 synced** (ruling Q5, 2026-10-28; §6). A build without a git commit, and the
 CLI's `--no-cache`, neither read nor write it.
 
+### 2.1 The track file (`.idl1t`)
+
+```json
+{ "track_artifact_version": 1,
+  "track": {
+    "track_id": "<uuid>", "name": "…", "venue_name": "…",
+    "lap_timing": { "kind": "circuit", "name": "…", "start_finish": GATE,
+                    "out_lap_gate": GATE, "in_lap_gate": GATE },
+    "sector_gates":  [ { "name": "…", "gate": GATE } ],
+    "neutral_zones": [ { "name": "…", "enter": GATE, "exit": GATE } ],
+    "reference_polyline": [ { "timestamp_ms": 0, "latitude_deg": 0, "longitude_deg": 0 } ],
+    "created_at_ms": 0, "updated_at_ms": 0 } }
+```
+
+`GATE` is `{ "lat1_deg", "lon1_deg", "lat2_deg", "lon2_deg", "name" }`. Despite
+the `_deg` names, every latitude and longitude in this file is **degrees × 1e7**.
+`out_lap_gate` and `in_lap_gate` are optional. A point-to-point track has
+`"kind": "point_to_point"` with `start` and `finish` gates; no `lap_timing`
+means the track has no timing. Importing a track file keeps its `track_id`.
+
+---
+
 ## 3. Identity
 
 **Blob hash.** SHA-256 over the raw source file's bytes exactly as received
@@ -253,13 +263,13 @@ also the blob's storage path (§2) and content-integrity check (§7 #1).
 - **`.idl0` sources:** the device's 16-byte Session UUID from the binary
   header (SPEC §5 "Session UUID | u8[16]"), converted to 32 lowercase hex
   characters, no dashes — identical to today's `Session.sessionId`
-  (SPEC §15.1, §5 line 212, §6 `/files` `session_id` field).
+  (LOGGER_SPEC §5.1, §6.1).
 - **FIT / GPX / CSV sources:** the first 16 hex characters of the blob's
   SHA-256 (per the decision already made). Because this is a deterministic
   function of the blob, re-importing the same file is idempotent — the
   same `session_id` results and `sessions/<id>/` already exists, so import
   is a no-op (consistent with "sync sources; outputs only when
-  content-addressed," design §3).
+  content-addressed").
 - **Collision rule (non-device sources only):** if a newly-computed 16-hex
   prefix collides with an existing `session_id` in the catalog or on the
   tree, and the full 64-hex blob hashes differ (a real collision, not a
@@ -273,7 +283,7 @@ also the blob's storage path (§2) and content-integrity check (§7 #1).
   32 hex characters; the extension rule applies only to the blob-hash-prefix
   case.
 
-**Track id:** unchanged from idl0 (SPEC §16.2) — a UUID assigned at
+**Track id:** a UUID assigned at
 `Track.create()`, canonical 36-char form. Not derived from content; a Track
 is user-authored, not content-addressed.
 
@@ -324,7 +334,7 @@ same hash is a verified no-op, skip rather than overwrite).
 Writes to a given path `P` are serialized by the app itself (one write task
 per path; the app never issues two concurrent writes to the same `P`), so
 the expected-hash set holds at most one pending entry per path at a time.
-Entries expire from the set after a 5-second TTL (well beyond the ~100 ms
+An entry is not removed when it matches: it expires after a 5-second TTL (well beyond the ~100 ms
 notify debounce) so a stale entry can never misclassify a later, genuinely
 external write to the same path.
 
@@ -337,7 +347,7 @@ external edit with no trace. Step 4's optimistic check catches this: the
 app compares `P`'s hash at rename time to `H0`; a mismatch means `H_ext` is
 now there instead of `H0`, so the app aborts the rename and re-runs. Per
 file class, "re-run" means:
-- **Workbooks:** re-run through the same per-cell merge (design §7) used by
+- **Workbooks:** re-run through the same per-cell merge used by
   LAN sync, treating `H_ext` as a peer edit against the last-known-local
   base — a local self-write race and a sync conflict are the same code
   path (one merge function, two callers).
@@ -361,11 +371,11 @@ path:
   in-memory state that produced these exact bytes).
 - Hash absent, or present but different → external edit; proceed with the
   documented debounce (~100 ms) → re-parse → diff cells → re-evaluate only
-  changed math cells → push into the Runtime (design §7).
+  changed math cells → push into the Runtime.
 
 `session.json`, `tracks/*.idl0t`, and `catalog.sqlite` are not watched in
 v1 — an external edit to `session.json` requires an explicit reload, matching
-design §7's explicit scope (workbooks only). The watched tree is
+ (workbooks only). The watched tree is
 `<data>/workbooks` where `<data>` is §1's `app_data_dir()/data` — the
 settings bootstrap file at `app_config_dir()/settings.json` is outside
 `<data>` on every platform (§1) and is therefore never reachable by this
@@ -374,7 +384,7 @@ happen to share a parent on the current platform.
 
 ## 5. Catalog
 
-SQLite via `rusqlite` 0.40.2. Six tables, matching design §5's list exactly
+SQLite via `rusqlite` 0.40.2. Six tables,
 (`sessions`, `blobs`, `workbooks`, `tracks`, `laps`, `lap_summary`) — no
 additional tables (e.g. no separate `sectors` table; sector detail lives in
 `session.json` and is read directly when needed, not cached for search).
@@ -407,12 +417,12 @@ CREATE TABLE blobs (
 );
 
 CREATE TABLE tracks (
-  track_id      TEXT PRIMARY KEY,          -- UUID, canonical 36-char form (SPEC §16.2)
+  track_id      TEXT PRIMARY KEY,          -- UUID, canonical 36-char form
   name          TEXT NOT NULL,
   venue_name    TEXT NOT NULL DEFAULT '',
   created_at_ms INTEGER NOT NULL,
   updated_at_ms INTEGER NOT NULL,
-  full_json     TEXT NOT NULL              -- complete Track JSON (SPEC §16.3 — unchanged)
+  full_json     TEXT NOT NULL              -- complete Track JSON
 );
 CREATE INDEX idx_tracks_venue ON tracks(venue_name);
 
@@ -486,7 +496,7 @@ for foreign-key insert order:
    encodes its own SHA-256 (§7 #1) and insert `(sha256, size_bytes, mtime_ms)`
    from a `stat`. A path that doesn't match the pattern or fails the hash
    check is skipped and reported, not inserted.
-   **Amended 2026-09-11 (ruling R219): incremental by default.** When a
+   **Amended 2026-09-11: incremental by default.** When a
    previous `catalog.sqlite` exists, a blob whose `(sha256 path, size_bytes,
    mtime_ms)` all match its existing row is carried over **without
    re-hashing**; only new paths and paths whose size or mtime changed are
@@ -512,11 +522,10 @@ for foreign-key insert order:
    session, for each channel column in the file and each lap already
    inserted in step 4, compute `(min, max, mean)` over that lap's time
    window (a single streaming reduce over the column — the same class of
-   operation as the existing engine `channel_min_max`, SPEC §15.3 — no
+   operation as the existing engine `channel_min_max` — no
    full materialization) and insert one row per `(lap, channel)`.
 6. **`workbooks`** — walk `workbooks/*.idl1wb`; parse front matter (C2). A
-   parse failure is reported and the file is skipped, not inserted. Landed
-   (ruling R87, L8x Task 5b) — `create_workbook`/`save_workbook` also upsert
+   parse failure is reported and the file is skipped, not inserted. Landed — `create_workbook`/`save_workbook` also upsert
    their own row right after the write, so a workbook is queryable via
    `list_workbooks` without waiting for a rebuild.
 7. Set `PRAGMA user_version` to the current schema version and commit.
@@ -537,7 +546,7 @@ reachable for exactly one session via `store::catalog::index_session(conn,
 data_root, session_id)`, without a full tree walk: it removes any existing
 `sessions`/`laps`/`lap_summary` rows for that `session_id` (idempotent —
 `laps`' and `lap_summary`'s own cascading foreign keys mean deleting the
-`sessions` row is enough) and re-inserts them, plus (ruling R84) a `blobs`
+`sessions` row is enough) and re-inserts them, plus a `blobs`
 row for the session's own blob if step 1's scan never ran across it yet.
 `store::import`'s `finish_import` calls it after every successful import,
 when a `catalog.sqlite` already exists, so a session's laps are queryable
@@ -548,7 +557,7 @@ catalog that doesn't already exist. `rebuild_catalog` remains the sole
 authority for `tracks`, `workbooks`, and the schema itself, and is the
 recovery path if `index_session` and the tree ever disagree.
 
-**Per-session index transactions (rulings R207/R208 item 1).** Library-wide
+**Per-session index transactions.** Library-wide
 lap/track indexing (`store::index_job`) is one unit of work *per session*,
 never one transaction over the library: each session's visit/lap detection
 merges into its own `session.json` and then its `sessions`/`laps`/
@@ -569,7 +578,7 @@ from end to end on every pass.
 
 ## 6. Sync scope
 
-**Moves** (LAN sync, design §7): blobs, `sessions/<id>/data.parquet`,
+**Moves** (LAN sync): blobs, `sessions/<id>/data.parquet`,
 `sessions/<id>/derived/*.parquet`, `sessions/<id>/session.json`,
 `workbooks/*.idl1wb`, `tracks/*.idl0t`, `profiles/<id>.idl0p` (added
 post-sign, ruling R6 — same class as `session.json`/`tracks`: last-write-wins
@@ -604,16 +613,16 @@ nested by session where the file lives under a session directory:
 }
 ```
 
-**Added 2026-10-27 (library tiers Phase 1, spec `2026-10-27-idl1-library-tiers-DRAFT.md` §4a).**
+**
 `data_parquet.blob_sha256` names the session's source blob, read from the
 same `data.parquet` file metadata key the catalog uses. Optional on read
 (an older peer omits it; that session's blob is then not part of a
 selective sync's closure). Lets a client pull or push one session's
 complete set of files.
 
-**Added post-sign (2026-09-06, lead ruling R88, L11 Task 1).** `profiles` is
+* * `profiles` is
 new in the manifest document above — the class was already named in the
-"Moves" list (ruling R6, same file) but omitted from the JSON shape and the
+"Moves" list but omitted from the JSON shape and the
 entry table below; this closes that gap, not a new sync decision.
 
 **Manifest entry per file class** (path pattern | identity key | fields |
@@ -624,10 +633,10 @@ conflict rule):
 | Blob | `blobs/sha256/<2>/<62>` | `sha256` (= the path itself) | `sha256`, `size_bytes` | None possible — content-addressed and immutable; set difference by hash, missing ones are pulled. |
 | `data.parquet` | `sessions/<id>/data.parquet` | `session_id` (path is not content-addressed, unlike derived) | `sha256`, `size_bytes`, `importer_version`, `seam_correction_version`, `engine_version` | If `(importer_version, seam_correction_version)` match on both sides but `sha256` differs, both are correct (last-ulp cross-CPU difference, design §5) — no transfer, keep local. If that version pair differs, the side with the newer pair is authoritative; the other side pulls it (transferred as bytes, not regenerated locally). `engine_version` is informational only (provenance, C1 §4.3) — not part of the conflict key. |
 | Derived channel | `sessions/<id>/derived/<64hex>.parquet` | `sha256` (= filename) | `sha256`, `size_bytes` | None possible — content-addressed; set difference by hash per session. Never overwritten (name is content). |
-| `session.json` | `sessions/<id>/session.json` | `session_id` | `sha256`, `size_bytes`, `updated_at_ms` | **Per-field merge** — closed post-sign, 2026-09-06, lead ruling R88, L11 Task 1, per §8 item 3 (superseding the whole-file last-write-wins text this row previously carried). See below. |
-| Workbook | `workbooks/<name>.idl1wb` | `workbook_id` (front matter, C2 — **not** `file_name`; a rename is not a new workbook) | `workbook_id`, `file_name`, `sha256`, `size_bytes`, `updated_at_ms` | Per-cell merge against the last-synced base (design §7, D6) — computed after both full files are fetched, not from the manifest alone. A `file_name` mismatch for a known `workbook_id` is a rename to reconcile locally, id wins. |
-| Track | `tracks/<id>.idl1t` (or legacy `.idl0t`) | `track_id` | `track_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`** (SPEC §16.5, unchanged). |
-| Profile | `profiles/<id>.idl0p` | `profile_id` | `profile_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`**, same class as Track (ruling R6). *Added post-sign, 2026-09-06, lead ruling R88, L11 Task 1.* |
+| `session.json` | `sessions/<id>/session.json` | `session_id` | `sha256`, `size_bytes`, `updated_at_ms` | **Per-field merge** — closed post-sign, 2026-09-06, L11 Task 1, per §8 item 3 (superseding the whole-file last-write-wins text this row previously carried). See below. |
+| Workbook | `workbooks/<name>.idl1wb` | `workbook_id` (front matter, C2 — **not** `file_name`; a rename is not a new workbook) | `workbook_id`, `file_name`, `sha256`, `size_bytes`, `updated_at_ms` | Per-cell merge against the last-synced base  — computed after both full files are fetched, not from the manifest alone. A `file_name` mismatch for a known `workbook_id` is a rename to reconcile locally, id wins. |
+| Track | `tracks/<id>.idl1t` (or legacy `.idl0t`) | `track_id` | `track_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`**. |
+| Profile | `profiles/<id>.idl0p` | `profile_id` | `profile_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`**, same class as Track. *Added post-sign, 2026-09-06, L11 Task 1.* |
 | Bike | `bikes/<id>.json` | `bike_id` | `bike_id`, `sha256`, `size_bytes` | A bike and its whole log. One side only: copy across. Both, bytes differ: the receiver fetches the peer's copy and merges it: name and fields part by part (newer `*_updated_at_ms` wins), the log as a union of entries and, within each, of versions, so no note is lost and the sides converge. Route `/idl1/v1/bike/{id}`. Manifest key `bikes`. *Added 2026-10-16, Isaac (bike-log spec §4).* |
 
 *Added 2026-10-16:* `bikes` is `#[serde(default)]`: an older
@@ -653,8 +662,7 @@ pair and `session.json` hash all match. An older peer that still sends a
 hash is compared the same way. The entry table's `sha256` field and its
 "`sha256` differs" clause describe builds before this date.
 
-**`data.parquet` version-pair ordering.** *Added post-sign (2026-09-06,
-lead ruling R89, L11 Task 3/12).* "The side with the newer pair is
+**`data.parquet` version-pair ordering.** "The side with the newer pair is
 authoritative" (the row above) orders lexicographically on the pair:
 `importer_version` first, compared as SemVer 2.0.0 (C1 §4.3); only if
 equal, `seam_correction_version`, compared by the integer after its
@@ -665,15 +673,13 @@ warning naming the session and both pairs. Equal pairs never transfer
 (content is a pure function of blob + versions, so equal versions imply
 equal — or last-ulp-different, kept-local per the row above — bytes).
 
-**`session.json` per-field merge.** *Closed post-sign, 2026-09-06, lead
-ruling R88, L11 Task 1, per §8 item 3.* User-owned fields (C1 §6: rider,
+**`session.json` per-field merge.** *Closed post-sign, 2026-09-06, per §8 item 3.* User-owned fields (C1 §6: rider,
 bike, venue, comments, tag, lap gates, lap flags) merge **per field**,
 independently of one another — a field changed on only one side takes
 that side, a field changed on both sides keeps the side with the newer
 `updated_at_ms` (last-write-wins **as a tiebreak per field**, not per
 document). The L2b lap-index cache — `laps`, `track_visits`,
-`track_visits_library_hash` and `lap_detector_version` (C1 §6, ruling
-R83) — **never merges**: the receiving side always keeps its own copy of
+`track_visits_library_hash` and `lap_detector_version` (C1 §6) — **never merges**: the receiving side always keeps its own copy of
 these four fields, re-derived locally from its own `data.parquet` rather
 than reconciled from a peer's. Whole-file last-write-wins was rejected
 (the alternative this row previously carried) because it would silently
@@ -708,8 +714,7 @@ for logs; an older peer ignores it). Three rules on top of the Blob row:
   own merged `session.json` names that hash in `videos`, so the wire is
   unchanged.
 
-**Per-field "changed" and tie rule.** *Added post-sign (2026-09-07, lead
-ruling R91, L11 Task 6/12.)* A user-owned field is "changed" from its base
+**Per-field "changed" and tie rule.** A user-owned field is "changed" from its base
 when it differs from its type's zero value (C1 §6's not-set convention —
 `""` for a string field, `0`/absent for a numeric or list field). One side
 changed, the other did not ⇒ the changed side wins. Both sides changed to
@@ -720,7 +725,7 @@ matching this file class's usual last-write-wins convention (Track/Profile
 rows above) rather than picking a side arbitrarily.
 
 **Transfer.** *Endpoint names below replace this section's original
-five-path proposal — closed post-sign, 2026-09-06, lead ruling R88, L11
+five-path proposal — closed post-sign, 2026-09-06, L11
 Task 1, per §8 item 4.* Versioned base path `/idl1/v1` (a peer advertising
 an mDNS `v=` this build does not speak is listed incompatible, C3 §3.9's
 `PeerStatus.protocol_version`):
@@ -744,14 +749,14 @@ place of response body. Every request but `POST /pair` carries
 §1); `/pair` itself is the one unauthenticated path, gated instead by the
 short-lived, single-use, rate-limited code (PLAN §8 Q3). Every `GET`
 answers `Accept-Ranges: bytes` and honours a single byte range, resumable
-per design §7. `PUT` is idempotent: identical content already held is a
+`PUT` is idempotent: identical content already held is a
 `200` with no write. The workbook merge (C2 §7) is computed by the
 **receiving** side from both full documents plus its own `.sync-base`
 cache below, never from the manifest alone.
 
 **`workbooks/.sync-base/`** (C2 §7's last-synced-base cache, one hidden
 file per workbook at `workbooks/.sync-base/<id>.idl1wb`) is **never
-synced** — added post-sign, 2026-09-06, lead ruling R88, L11 Task 1, per
+synced** — added post-sign, 2026-09-06, L11 Task 1, per
 L11 PLAN §8 Q8: C2 §7 puts the cache inside `<data>/workbooks/`, which
 this section's "Moves" list otherwise sweeps wholesale
 (`workbooks/*.idl1wb`), so this path is named as an explicit exception
@@ -761,7 +766,7 @@ patterns") — without this exception every merge would surface a spurious
 `info` finding on its own cache file.
 
 A blob enters the local catalog only after its hash verifies against the
-downloaded bytes (design §7) — the same rule extends to every
+downloaded bytes — the same rule extends to every
 content-addressed class above (blob, derived channel): the file is written
 via the §4 atomic-write primitive to a path *derived from the verified
 hash*, so a hash mismatch simply produces the wrong path, never corrupts
@@ -831,70 +836,10 @@ is never scanned, checked, or reported on by `verify`:
 - Hash mismatch (#1, #5): quarantine — rename into
   `tmp/quarantine/<uuid>-<original-name>` (outside every watched/synced
   path) and report. Never silently deleted. Recorded with a sidecar
-  (§2's post-sign amendment) so the UI can list it. **Added post-sign
-  (2026-09-06, L8x, ruling R86 Q1/Q8):** `verify_data_dir(repair: true)`
+  (§2's post-sign amendment) so the UI can list it. **Added post-sign:** `verify_data_dir(repair: true)`
   (C3 §3.10) is the only caller of this repair path.
 - Missing blob (#3): no local repair; surfaced for re-sync/re-download.
 - Stale catalog (#9): auto-triggers the §5 rebuild.
 - Unparseable `session.json` / workbook / track (#2, #7, #8): surfaced,
   not auto-repaired — structured content where an automatic fix risks data
   loss; a human or a future migration tool handles it.
-
-## 8. Open questions
-
-Each below is a decision this draft made without a fully explicit source;
-flagged for lead confirmation before signing, per the doc's own review gate.
-
-1. **Bootstrap-settings file** (§1): `app_config_dir()/settings.json` holding
-   `{ "data_dir": "..." }`, read via plain `std::fs` before `<data>` is
-   known. Design does not specify this mechanism; needs confirmation.
-   *Resolved this round (review round 1):* `<data>` is now defined as
-   `app_data_dir()/data`, a subdirectory — this keeps `settings.json`
-   outside `<data>` on every platform even where `app_config_dir()` and
-   `app_data_dir()` share a parent (Windows, macOS). What remains open is
-   only whether a bootstrap file is the *right* mechanism at all (vs., say,
-   a platform keychain/registry entry) — not its location. —
-   *Owner: lead.*
-2. **`session_id` collision-extension rule** (§3): git-style adaptive-length
-   hex prefix for the blob-hash-derived case. Design says "you define the
-   collision rule"; this is that definition, needs confirmation it's the
-   intended shape (vs., e.g., refusing import on collision). — *Owner: lead.*
-3. **`session.json` sync conflict policy** (§6): last-write-wins by
-   `updated_at_ms`, extended from the existing Track precedent (SPEC
-   §16.5). D6 only mandates cell-granular merge for workbooks; whether
-   `session.json` (which holds lap flags and track visits a rider might
-   edit concurrently on two devices) deserves the same treatment or a
-   coarser one is genuinely open. — *Owner: lead, L11.*
-   **Closed (2026-09-06, lead ruling R88, L11 Task 1):** per-field merge,
-   not whole-file last-write-wins — see §6's `session.json` row and its
-   detail paragraph.
-4. **Generalised sync endpoint names** (§6): `GET /session/<id>/data.parquet`
-   etc., extrapolated from design §7's one explicit example
-   (`GET /blob/<hash>`). — *Owner: L11, at implementation.*
-   **Closed (2026-09-06, lead ruling R88, L11 Task 1):** the versioned
-   `/idl1/v1/...` set in §6's "Transfer" paragraph.
-5. **Orphan retention window and `prune` CLI shape** (§7): 30-day default,
-   `idl-rs prune --older-than <days>`. Not sourced; a proposal. —
-   *Owner: lead, L1.*
-6. **Tauri bundle identifier** (§1): the literal string in
-   `app_data_dir()`'s path is an L5 scaffold decision; this contract only
-   fixes the resolution mechanism, not the id. — *Owner: L5.*
-7. **Expected-hash entry lifetime on match** (§4): the text above says a
-   matched entry is "consume(d) (remove)" on the first matching event. L5's
-   implementation (`ExpectedHashSet::check_and_consume`, `tauri/src/watcher.rs`)
-   deliberately does not remove the entry on match — it keeps it live until
-   the 5-second TTL expires, and only removes it via lazy TTL-expiry cleanup.
-   Default adopted: keep the entry live until TTL rather than consuming on
-   first match, because `std::fs::write` on Windows fires `Create` then
-   `Modify` for one logical write, both carrying identical final-content
-   bytes — consuming on first match left the second duplicate event
-   unmatched and misclassified as external. Safety argument: the match still
-   requires exact hash equality, so a later write with genuinely different
-   content (a real external edit) always produces a different hash and is
-   still correctly classified as external regardless of how long the
-   matched entry lingers; the only entries that widen exposure are
-   byte-identical rewrites of the app's own last write, which carry no
-   information to lose. Needs confirmation this is the intended reading of
-   "consume (remove)" for this contract, or whether a tighter fix (e.g.
-   debouncing the duplicate Windows events before the hash check) is
-   preferred instead. — *Owner: lead.*

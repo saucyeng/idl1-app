@@ -1,16 +1,6 @@
-# DRAFT — Session sets: N-to-N analysis in one workbook
+# Session sets: N-to-N analysis in one workbook
 
-**Status:** draft for the lead and Isaac, 2026-10-28. Nothing here is built or ruled. It changes C2 (front
-matter, value shapes, tables, JS binding), C3 (one command, `IDLH` v3), C4 (a cache directory) and the CLI
-table, so it needs Isaac's yes before code (architecture changes need Isaac).
-**Spec discipline (CLAUDE.md §6):** spec-first for every phase in §7. The open questions in §9 each name the
-section they would change.
-**Code references** are to `idl1-app` `bf0ffd0` and the `rust` submodule at `554d606`.
-**Evidence tags:** *verified* = read in code or data; *measured* = timed on this machine today; *estimate* =
-computed, with the arithmetic shown. Memory figures marked "memory spec" come from
-`2026-10-27-idl1-evaluation-memory-DRAFT.md` (§2.4 measured, §4 estimated).
-
----
+**Status:** phase 1 is built (`sessions:` front matter, session tables, the result cache). Phase 2 (cross-session axes, `per_session`) and phase 3 are not.
 
 ## 0. Summary
 
@@ -39,7 +29,7 @@ definitions.
 ### 1.1 Per-window evaluation is real, and it is the only multi-session mechanism
 
 - `eval_workbook_v2_via` evaluates the **whole workbook once per window, serially**, each window against its
-  own lazy session handle and `MathLapContext` (`rust/tauri/src/commands/workbook.rs:670-727`; the loop is
+  own lazy session handle and `MathLapContext` (`crates/idl1-bridge/src/commands/workbook.rs:670-727`; the loop is
   `:688-726`). One evaluation sees exactly one window (R117.4; C2 §3.6.9 item 3, C2 line 1278).
 - Each window's evaluation is single-flight and kept in `EvalRegistry` under `EvalKey` = SHA-256 of
   (workbook bytes, `session_id`, span, `blob_sha256|importer_version|seam_correction_version` read from the
@@ -72,59 +62,6 @@ definitions.
   `definitionBind.ts:111-133`), budget 4,096 points (`index.tsx:345`). A rank-0 value binds **the first
   window's number** (`definitionBind.ts:40-42`, `:74-79`); `${…}` spans show that number.
 - Charts overlay windows through `channel()`'s `w` column (C2 §5.1, R127).
-
-### 1.4 Consequence: selecting the nine sessions today (reasoned from code, not run)
-
-1. `eval_workbook_v2` runs 9 evaluations back to back. Each keeps every full-rate value: ≈ 0.6 GB for
-   session `103bc2bf…` after memory phase 1 (memory spec §6, phase 1 row), and up to ≈ 0.84 GB for the
-   largest member, `9b351991…` (2,376,180 IMU0 samples, 1.40 × `103bc2bf…`'s 1,694,793; estimate by
-   proportion). The 1 GiB registry keeps at most one or two of them.
-2. The definition-bind effect then starts ≈ 232 × 9 ≈ 2,000 fetches at once. The first fetch for each evicted
-   window re-runs that window's evaluation, and those re-runs are concurrent: 7 × ≈ 0.6 GB plus each
-   session's decoded channels (≈ 0.63 GB each before memory phase 4, memory spec §1.2) against a 2 GiB cache
-   budget and ≈ 5 GB of commit headroom (memory spec §2.4). That is the 2026-10-27 OOM's shape again.
-3. Even if it survived, no definition could combine two windows (R117.4), and tables would come back as nine
-   separate per-window tables (C3 §3.4 "One derived table per selected window").
-
-**N-to-N must not be built on the selection path.** That path is right for what it was designed for:
-overlaying a few windows on a chart.
-
-### 1.5 Pieces this design reuses
-
-| Piece | Where | Status |
-|---|---|---|
-| Lazy, projected channel reads from `data.parquet` | `core/src/store/parquet.rs:1375` (`read_channel`), `:1756` (`open_session_lazy`) | landed |
-| Parallel, budget-bounded per-session job in **core** (private rayon pool, `DecodeBudget`, cancel flag) | `core/src/store/index_job.rs:68-74`, `:405-422` | landed (precedent for §4.5) |
-| Multi-session table evaluation (`handles[]`, `row_handles[]`) | `core/src/table/eval.rs:363-438` | landed, unused across sessions |
-| Value shapes: `win` axis, `"t:win"`, rank ≥ 2 | C2 §3.6 (lines 886, 1103-1150) | **designed, not implemented** (C2 line 823, R233: `t` and `lap` only, rank ≤ 1; `ValueAxis` is `{Time, Lap}`, `core/src/math/value.rs:22-31`) |
-| `mean(x, "t:lap")` | C2 §3.6.3 | not implemented (engine gaps P1-2) |
-| Table formulas reading definitions | — | **not possible**: a table cell resolves `[Name]` against the session's channels only (`core/src/table/eval.rs:154-172`); engine gaps P1-3 |
-| Planner, liveness, demand set, admission, result cache | memory spec §4.2.B, F, G | drafted; phases 2–6 not built |
-| `catalog.sqlite` `lap_summary` (design §5's "season search never opens Parquet") | catalog | table exists, **0 rows** in the library (verified) |
-
-### 1.6 The data (verified from the files)
-
-| Item | Value |
-|---|---|
-| Library | 169 sessions: 164 `.idl0` (53.3 h) and 5 GPX (15.7 h); `data.parquet` total 8,385 MB; median 21.3 MB, p90 135.5 MB, max 577.1 MB |
-| The nine sessions | `data.parquet` 98.7–181.2 MB each, **1,206.5 MB** together; 35 columns; 3.66–7.03 M union rows (45.4 M together); 4–8 row groups |
-| IMU0 samples per session | 1,236,346 – 2,376,180 (15.34 M together); IMU1/IMU2 within 3 % of IMU0; GPS 1,529–2,939 fixes |
-| Compressed bytes the workbook's channels occupy | 18 IMU columns 49.2–88.5 MB per session (604 MB for nine); union `t` 9.6–17.8 MB (117 MB for nine) |
-| Parquet footer | **4.8–9.3 MB per session** (60.1 MB for nine), because each IMU column repeats its source's `gaps` JSON (memory spec §2.1) |
-| Decode speed (pyarrow 25.0.1, one thread, the 17 columns the workbook reads incl. `t`) | **measured:** 0.54 s for `103bc2bf…`; 4.97 s for all nine warm, 6.48 s on the first pass; 2,816 MB of Arrow arrays for nine. A proxy for arrow-rs, not idl-rs. |
-| `idl_rs::VERSION` | `"0.1.0"` (`core/src/lib.rs:56`, `core/Cargo.toml:3`), unchanged since the repo split (`2657e07`). §4.3 and Q4 depend on this. |
-
-### 1.7 The motivating workbook
-
-`workbooks/mx-compare-2026-09-19-vs-2026-10-24.idl1wb`: 232 definitions in 11 math cells, 9 table cells
-holding only `literal` values, 7 js cells. Its §10 table names the nine session ids. Of the nine tables, seven
-are "one row per session, one column per session-level scalar" (`c0270001`, `-03`, `-08`, `-0b`, `-0d`, `-0f`,
-`-10`). Two are transposed per day (`c0270006`: rows = day-1 sectors, columns = day-1 sessions plus "Best
-pass S5"; `c0270007` likewise for day 2). Every number in every table is a rank-0 value of a definition that
-already exists (`o_*`, `m0`–`m8`, `b0`–`b8`). None of them needs a cross-session reduction. The cross-session
-numbers live in the prose ("123.3 → 106.2 s", "about 14 % each day") and were subtracted by hand.
-
----
 
 ## 2. The model
 
@@ -170,7 +107,7 @@ Rules:
 - **Merge (C2 §7.1 amendment):** per group by name; within a group, members merge as a three-way set against
   the last-synced base (added on one side carries, removed on one side carries); order conflicts keep local.
   No conflict note, as for `graph`.
-- Older builds preserve the key untouched (R135), so the file round-trips. They evaluate nothing new.
+- Older builds preserve the key untouched, so the file round-trips. They evaluate nothing new.
 
 ### 2.3 Relation to the selection
 
@@ -423,36 +360,6 @@ For a cached result to be usable for a member whose data is absent, the device n
 identity without the footer: phase 3 adds `blob_sha256`, `importer_version` and `seam_correction_version` to
 the tiers draft's `GET /idl1/v1/library` session summary, and to the catalog's content-absent rows.
 
-### 4.8 Numbers
-
-All estimates unless marked. Per-member CPU in a release build ≈ 1–3 s (memory spec §5's estimate) plus
-decode ≈ 0.55 s (measured pyarrow proxy, §1.6), so 1.5–3.5 s for a `103bc2bf…`-sized member.
-
-**The nine-session comparison** (15.34 M IMU0 samples, 9.05 × `103bc2bf…`):
-
-| | Desktop, this machine (12 cores, 16 GB) | Phone (8 GB Android assumed, 2–3 × slower per core) |
-|---|---|---|
-| Phase 1, cold | P = 1: 9 × 1.5–3.5 s ≈ **14–32 s**; peak ≈ 1.0 GB app baseline + 0.63 GB focus cache + 1.4 GB largest member ≈ **3.0 GB** | not targeted (1.4 GB members) |
-| Phase 2, cold | P = 4: ≈ **4–9 s**; peak ≈ 1.0 + 4 × 0.3–0.42 ≈ **2.2–2.7 GB** | P = 2 (B ≈ 1–1.5 GB): ≈ 15–50 s, if the data is on the phone |
-| Reopen, all cached | 9 × ≈ 25 lookups, **< 0.1 s**, 0 decodes | same |
-| Phone with synced results (phase 3) | — | **< 1 s**, no `data.parquet` needed |
-| Compressed bytes read, cold | ≈ 520 MB (⅔ of the 604 MB IMU columns, since 12 of 18 are read, + 117 MB `t`) | same |
-
-**A 100-session season** (assumed sized like these nine: ≈ 1.7 M IMU0 samples each):
-
-| | Desktop | Phone |
-|---|---|---|
-| Cold | P = 6 (B ≈ 3 GB free): 100 × 1.5–3.5 s / 6 ≈ **25–60 s**; I/O ≈ 5.8 GB compressed, 3–6 s on NVMe but ≈ 40–60 s from a USB disk at 100–150 MB/s (a Main backup drive, tiers draft) | holds ≈ 20 sessions (60-day Field window); with synced results the other 80 still show |
-| Warm | ≈ 100 × 200 lookups ≈ **< 0.5 s** | same |
-| One definition edited (phase 2) | lap-only closure ≈ 100 × 1 ms; a 3-channel IMU closure ≈ 100 × 0.3 s / 6 ≈ **5 s** | proportionally slower |
-| Memory | ≤ P × E_max + results (≈ 2 MB for 100 members) — independent of S | ≤ 2 × 0.42 GB |
-| Cross-session values | `[ses]` 100 × 8 B; `[ses,lap]` 100 × 40 laps × 8 B = 32 KB | same |
-
-What this rules out: a season query must never require P × S. Today's per-window design would need
-S evaluations' worth of memory to compute one cross-session number, if it could compute it at all.
-
----
-
 ## 5. Tables, charts, inline values
 
 ### 5.1 Tables (C2 §4 amendment)
@@ -688,7 +595,7 @@ distance). They need two members' `[t]` values aligned on distance, at `2 × E` 
 ## 8. Rejected alternatives
 
 - **R-1 Evaluate a set as N selected windows** (`eval_workbook_v2` with N windows). Results depend on clicks,
-  not the file; maths cannot cross windows (R117.4); every window keeps a full evaluation and the bind pass
+  not the file; maths cannot cross windows; every window keeps a full evaluation and the bind pass
   re-evaluates evicted ones concurrently (§1.4). It is the wrong unit: a window is a span to look at, a member
   is a session to summarise.
 - **R-2 Concatenate the sessions into one virtual session** (one long `[t]`). Breaks "time is recorded": two
@@ -721,7 +628,7 @@ distance). They need two members' `[t]` values aligned on distance, at `2 × E` 
 
 ## 9. Open questions for Isaac
 
-### Rulings (Isaac, 2026-10-28)
+### Rulings
 
 These supersede the recommendations below wherever they differ.
 
@@ -746,7 +653,7 @@ Each changes the design. Recommendations are what the draft proceeds on.
 
 **Q1 — Where does a session set live: a front-matter key or a `sessions` cell?**
 *Where:* §2.2; C2 §1, §2.1, §7. *Context:* front matter is document-level config like `constants`, preserved
-by older builds (R135), merged per key; it needs a new merge rule and is not drawn in the document. A fenced
+by older builds, merged per key; it needs a new merge rule and is not drawn in the document. A fenced
 ` ```sessions ` cell gets cell-granular merge for free, could render as the member table the workbook already
 writes by hand (its §10), and could later allow several sets; but a new cell kind touches the parser, editor,
 graph view, CodeMirror mode and C2 §7.2. *Recommendation:* front matter, one set per workbook; the app shows
@@ -793,45 +700,3 @@ only `evaluate_member` and `combine`, with tauri and the CLI each owning a pool.
 `index_job`, so the app and CLI cannot schedule differently.
 
 ---
-
-## 10. Incidental findings
-
-- **Selecting nine sessions in the Notebook today is likely to exhaust memory** (§1.4). The EvalRegistry
-  keeps ≤ 1 GiB (`memory.rs:80-82`) while `bf0ffd0`'s bind pass fetches every definition for every window at
-  once (`index.tsx:3950-3970`). Worth a guard before anyone tries it: bind rank-0 values from
-  `CellDefResult.value.scalar` (§5.2) and limit concurrent per-window fetches.
-- **`idl_rs::VERSION` never changes** (§1.6, Q4), so `EvalKey` and D6's derived-file hashes do not see engine
-  changes. Harmless while results live only in memory; wrong once anything persists.
-- **Every key computation reads a 4.8–9.3 MB footer** (`workbook.rs:941-946`). Fine for one session; ≈ 700 MB
-  for a 100-session warm query (§4.3). The catalog already holds the three fields.
-- **`lap_summary` is empty in the library** (0 rows), so design §5's "season search never opens Parquet" has
-  nothing behind it yet.
-
----
-
-## Appendix A — the comparison workbook in phase 1
-
-Front matter gains §2.2's `sessions:` with the nine ids from its §10 table, labels `D1 S1` … `D2 S4`. Table
-`c0270001` becomes:
-
-```table id=c0270001
-{"rowSource":"sessions",
- "columns":[{"id":"c0","name":"Flying laps","template":"[n_fly]"},
-            {"id":"c1","name":"Best lap s","template":"[best]"},
-            {"id":"c2","name":"Median lap s","template":"[med]"},
-            {"id":"c3","name":"SD s","template":"[sd]"},
-            {"id":"c4","name":"Best - SOB s","template":"[o_sob_gap]"},
-            {"id":"c5","name":"Lap m","template":"[lap_len]"},
-            {"id":"c6","name":"Mean km/h","template":"[v_mean]"},
-            {"id":"c7","name":"Top km/h","template":"[v_top]"},
-            {"id":"c8","name":"Mean HR","template":"[hr_mean]"},
-            {"id":"c9","name":"HR>170 %","template":"[hr_170]"}],
- "rows":[],"cells":[]}
-```
-
-`c0270003`, `-08`, `-0b`, `-0d`, `-0f` and `-10` follow the same pattern from the `o_*` definitions their
-columns were copied from. `c0270006` becomes `{"rowSource":"sessions","rowGroup":"Day 1 (19 Sep)"}` with
-columns `[m0]` … `[m8]`, plus a second small table with `rowSource: "sessions"` filtered to D1 S5 and
-columns `[b0]` … `[b8]` for "Best pass"; `c0270007` likewise for day 2 (8 sectors). The `c00000a1`–`a4`
-collector cells (`o_x = [x]`) become unnecessary for the tables and can stay for the CLI's `--values`.
-Phase 2 then replaces the hand-subtracted prose numbers with §3.5's definitions.
