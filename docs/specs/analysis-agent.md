@@ -2,6 +2,10 @@
 
 **Status:** open. The primer and the `idl-rs` commands exist, so an agent on a computer can already work this way; the agent inside the app does not.
 
+**On a phone** there is no Python, so the agent's only programming language is workbook cells: the ride report is a
+workbook, and "add a chart" means "add a cell". Transcripts are append-only at
+`sessions/<id>/transcripts/<utc-start>-<device>.jsonl`.
+
 ## 1. The role in one line
 
 A ride engineer, not an oracle: it reads your ride notes, works out which

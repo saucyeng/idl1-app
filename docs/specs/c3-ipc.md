@@ -566,6 +566,20 @@ and shared by construction (C4 §3).
 Errors: `not_found` (unknown `session_id`), `io`, `internal`.
 
 **`rescan_tracks(session_id: string)`**
+```ts
+interface RescanReport {
+  session_id: string;
+  visits_indexed: number;
+  laps_indexed: number;
+  /** Lap-flag fields cleared because their lap number no longer exists after
+   *  renumbering: any of "main_lap_number", "reference_lap_number",
+   *  "starred_lap_number", "ignored_lap_numbers". The UI warns the rider. */
+  flags_cleared: string[];
+  warnings: string[];
+  elapsed_ms: number;
+}
+```
+Return: `RescanReport`.
 
 The app's "Rescan tracks": re-runs visit and lap detection for
 one session against the *current* track library

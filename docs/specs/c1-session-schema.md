@@ -1085,11 +1085,8 @@ exercised rather than trivially satisfied by a zero. No `CHANNEL_SAMPLE` records
 models a rigid body, and wheel-speed and pressure channels would be fiction with no ground truth
 behind them.
 
-**GPS fields — the M10 gap.** `docs/HARDWARE_M10_SETUP.md` §3 asks for four more fields per fix
-(`sAcc`, `velD`, `odo_distance`, `odo_distance_std`). SPEC §5.6's `GPS_FIX` payload is a fixed
-32 bytes with every byte assigned, so **there is no room for them**, and adding them is a wire
-format change (payload length, importer, schema-version bump) that this lane does not own. The
-generator therefore **emits the legacy 32-byte `GPS_FIX` record**, per the lane's ruling 2.
+**GPS fields.** The module can also report speed accuracy, vertical velocity and odometer distance per fix. The
+32-byte `GPS_FIX` payload (LOGGER_SPEC §5.6) has no room for them, so the generator emits the record as it is.
 
 Consequences, stated so no one has to rediscover them:
 

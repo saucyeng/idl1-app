@@ -32,6 +32,10 @@ operations.
 A test enumerates every row and fails on a noun or a verb outside these
 lists. Use an existing verb where one fits; adding one is a contract change.
 
+Older commands without a noun still run and are not in the table: `info`,
+`channels`, `export`, `math`, `laps`, `fft`, `spectrogram`, `visits`, `fit`,
+`recover`, `scan`, `prune`.
+
 ---
 
 ## 2. The one command table
