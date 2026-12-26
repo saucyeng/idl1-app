@@ -9,13 +9,18 @@ use idl1_transport::ble_status::DeviceStatus;
 use idl1_transport::ble_transport::BleTransport;
 use idl1_transport::wifi_transport::WifiTransport;
 
-use super::owner::{close, After, Session};
+use super::owner::{close, no_answer, After, Session, QUICK};
 use crate::error::{IpcError, IpcErrorKind};
 use crate::platform::release_device_wifi;
 
 /// How often and how many times status is read while waiting for a command to take effect.
 const POLL_INTERVAL: Duration = Duration::from_millis(200);
 const POLLS: u32 = 10;
+
+/// Runs one Bluetooth step of a session, which a dead link would otherwise hang for minutes.
+pub(crate) async fn within<T, E: Into<IpcError>>(limit: Duration, step: impl Future<Output = Result<T, E>>) -> Result<T, IpcError> {
+    tokio::time::timeout(limit, step).await.map_or_else(|_| Err(no_answer()), |result| result.map_err(Into::into))
+}
 
 fn has_taken(cmd: ControlCommand, status: &DeviceStatus) -> bool {
     match cmd {
@@ -62,7 +67,7 @@ pub(crate) async fn enter_wifi<B: BleTransport, W>(
     session: &Session,
     open: impl Future<Output = Result<W, IpcError>>,
 ) -> Result<W, IpcError> {
-    if command(ble, ControlCommand::WifiOn).await?.wifi_on != Some(true) {
+    if within(QUICK, command(ble, ControlCommand::WifiOn)).await?.wifi_on != Some(true) {
         return Err(IpcError::new(IpcErrorKind::Ble, "the logger did not switch to WiFi mode"));
     }
     let opened = tokio::select! {
@@ -70,7 +75,7 @@ pub(crate) async fn enter_wifi<B: BleTransport, W>(
         _ = session.ended() => Err(IpcError::new(IpcErrorKind::Wifi, "stopped before the WiFi link was up")),
     };
     if opened.is_err() {
-        let _ = ble.send_command(ControlCommand::WifiOff).await;
+        let _ = within(QUICK, ble.send_command(ControlCommand::WifiOff)).await;
         release_device_wifi().await;
     }
     opened
@@ -101,7 +106,7 @@ pub(crate) async fn over_wifi<B: BleTransport, W: WifiTransport, T, F: Future<Ou
     let after = if restarts && result.is_ok() {
         After::Restarting
     } else if !handed_off {
-        let _ = ble.send_command(ControlCommand::WifiOff).await;
+        let _ = within(QUICK, ble.send_command(ControlCommand::WifiOff)).await;
         After::Connected
     } else if (session.record_wanted() && wifi.record().await.is_ok()) || wifi.wifi_off().await.is_ok() {
         After::WifiClosed

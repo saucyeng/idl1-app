@@ -175,6 +175,9 @@ mod tests {
         async fn wifi_off(&self) -> Result<(), TransportError> {
             Err(unused())
         }
+        async fn record(&self) -> Result<(), TransportError> {
+            Err(unused())
+        }
         async fn list_files(&self) -> Result<Vec<DeviceFile>, TransportError> {
             Err(unused())
         }
@@ -185,12 +188,6 @@ mod tests {
             _sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
             _on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
         ) -> Result<u64, TransportError> {
-            Err(unused())
-        }
-        async fn delete(&self, _file_name: &str) -> Result<(), TransportError> {
-            Err(unused())
-        }
-        async fn push_config(&self, _config_json: &[u8]) -> Result<(), TransportError> {
             Err(unused())
         }
         async fn push_ota(

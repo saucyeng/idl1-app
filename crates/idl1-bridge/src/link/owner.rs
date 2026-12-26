@@ -153,7 +153,7 @@ enum Ask<B> {
     Job(Job<B>),
 }
 
-fn no_answer() -> IpcError {
+pub(super) fn no_answer() -> IpcError {
     IpcError::new(IpcErrorKind::Ble, "no answer from the logger: is it on and close by?")
 }
 
@@ -173,7 +173,7 @@ impl<B: BleTransport + 'static> LinkHandle<B> {
         !self.0.is_closed()
     }
 
-    /// Connect, and stay connected.
+    /// Connect, and stay connected. Asked again, it tries now and forgets the last failure.
     pub(crate) fn want(&self) {
         let _ = self.0.send(Ask::Want);
     }
@@ -456,19 +456,17 @@ where
     fn ask(&mut self, ask: Ask<B>) {
         let wanted = !matches!(self.state, State::Idle | State::Closing);
         match ask {
+            Ask::Want if wanted => {
+                self.view.error = None;
+                self.publish();
+                self.try_now();
+            }
             Ask::Want => {
-                if !wanted {
-                    self.fast_until = Instant::now() + FAST_WINDOW;
-                    self.step_after(Event::Want, Duration::ZERO);
-                }
+                self.fast_until = Instant::now() + FAST_WINDOW;
+                self.step_after(Event::Want, Duration::ZERO);
             }
             Ask::Stop => self.step(Event::Stop),
-            Ask::Kick => {
-                self.fast_until = Instant::now() + FAST_WINDOW;
-                if matches!(self.state, State::Seeking | State::Returning) {
-                    self.signal.send_replace(Signal::Cancel);
-                }
-            }
+            Ask::Kick => self.try_now(),
             Ask::CancelSession => self.end_session(Signal::Cancel),
             Ask::Record { start, done } if wanted => {
                 let mut waiting = self.record.take().map_or_else(Vec::new, |(_, waiting)| waiting);
@@ -482,6 +480,13 @@ where
             }
             Ask::Job(job) if wanted => self.jobs.push_back(job),
             Ask::Record { .. } | Ask::Job(_) => {}
+        }
+    }
+
+    fn try_now(&mut self) {
+        self.fast_until = Instant::now() + FAST_WINDOW;
+        if matches!(self.state, State::Seeking | State::Returning) {
+            self.signal.send_replace(Signal::Cancel);
         }
     }
 
@@ -753,7 +758,7 @@ mod tests {
 
         // Assert
         assert!(ready.error.is_none());
-        assert_eq!((logger.get().open, logger.get().most_open), (1, 1));
+        assert_eq!(logger.counts(|l| (l.open, l.most_open)), (1, 1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -785,7 +790,7 @@ mod tests {
         until(&mut views, LinkPhase::Ready).await;
 
         // Assert
-        assert_eq!((logger.get().connects, logger.get().most_open), (2, 1));
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -827,7 +832,7 @@ mod tests {
             // Assert
             assert!(!answer.unwrap());
             assert_eq!(logger.get().status.wifi_on, Some(false));
-            assert_eq!((logger.get().open, logger.get().connects), (0, 1));
+            assert_eq!(logger.counts(|l| (l.open, l.connects)), (0, 1));
         }
     }
 
@@ -845,7 +850,27 @@ mod tests {
 
         // Assert
         assert!(status.is_ok());
-        assert_eq!((logger.get().connects, logger.get().most_open), (2, 1));
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn want_again_while_away_tries_now_and_clears_the_error() {
+        // Arrange
+        let logger = FakeLogger::new();
+        logger.get().connect = Does::Fail;
+        let (owner, mut views) = logger.paired();
+        sleep(5 * MINUTE).await;
+        let away = std::iter::from_fn(|| views.try_recv().ok()).last().unwrap();
+        logger.get().connect = Does::Work;
+
+        // Act
+        owner.want();
+        let asked = views.recv().await.unwrap();
+        let ready = timeout(Duration::from_secs(1), until(&mut views, LinkPhase::Ready)).await;
+
+        // Assert
+        assert!(away.error.is_some() && asked.error.is_none());
+        assert!(ready.is_ok());
     }
 
     #[tokio::test(start_paused = true)]
@@ -861,7 +886,22 @@ mod tests {
 
         // Assert
         assert!(whole.unwrap());
-        assert_eq!((logger.get().connects, logger.get().most_open), (2, 1));
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn session_on_a_dead_link_fails_within_seconds() {
+        // Arrange
+        let logger = FakeLogger::new();
+        let (owner, mut views) = logger.paired();
+        until(&mut views, LinkPhase::Ready).await;
+        logger.get().commands = Does::Hang;
+
+        // Act
+        let answer = timeout(2 * QUICK, session(&owner, &logger, MINUTE)).await.unwrap().unwrap();
+
+        // Assert
+        assert_eq!(answer.unwrap_err().kind, IpcErrorKind::Ble);
     }
 
     #[tokio::test(start_paused = true)]

@@ -94,6 +94,11 @@ impl FakeLogger {
         self.0.lock().unwrap()
     }
 
+    /// Several fields at once: two `get()`s in one expression would deadlock.
+    pub(crate) fn counts(&self, fields: impl Fn(&Logger) -> (usize, usize)) -> (usize, usize) {
+        fields(&self.get())
+    }
+
     pub(crate) fn wifi(&self) -> FakeWifi {
         FakeWifi(self.clone())
     }

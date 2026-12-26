@@ -856,7 +856,7 @@ mod tests {
         assert_eq!(phase, link::LinkPhase::Returning);
         assert_eq!(config, "{\"a\":1}");
         assert_eq!(logger.get().configs, [b"{}".to_vec()]);
-        assert_eq!((logger.get().connects, logger.get().most_open), (2, 1));
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -875,7 +875,7 @@ mod tests {
         assert_eq!(malformed.kind, IpcErrorKind::InvalidArgument);
         assert_eq!(refused.kind, IpcErrorKind::Ble);
         assert!(logger.get().configs.is_empty());
-        assert_eq!((logger.get().open, logger.get().connects), (1, 1));
+        assert_eq!(logger.counts(|l| (l.open, l.connects)), (1, 1));
     }
 
     #[tokio::test(start_paused = true)]
@@ -1102,7 +1102,6 @@ mod tests {
         assert_eq!(p1, Path::new("t").join("download-AA_BB-a_b_c.idl1-7.part"));
         assert_eq!(p2, Path::new("t").join("download-AA_BB-abc123-9.part"));
     }
-
 
     #[test]
     fn preview_channel_registry_malformed_json_maps_to_config_parse() {

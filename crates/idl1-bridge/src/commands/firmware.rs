@@ -11,7 +11,7 @@ use idl1_transport::firmware_catalog::{self, FirmwareChannel, FirmwareRelease};
 use idl1_transport::wifi_transport::WifiTransport;
 
 use crate::error::{IpcError, IpcErrorKind};
-use crate::link::mode::over_wifi;
+use crate::link::mode::{over_wifi, within};
 use crate::link::{After, LinkHandle, Links, QUICK};
 use crate::state::Ota;
 
@@ -190,13 +190,13 @@ async fn push_over_wifi<B: BleTransport + 'static, W: WifiTransport + 'static>(
 ) -> Result<(), IpcError> {
     owner
         .session(|ble, session| async move {
-            match ble.read_status().await {
+            match within(QUICK, ble.read_status()).await {
                 Ok(status) if status.logging == Some(true) => {
                     let message = "the device is recording — stop the session before updating firmware";
                     return (Err(IpcError::new(IpcErrorKind::DeviceRejected, message)), After::Connected);
                 }
                 Ok(_) => {}
-                Err(e) => return (Err(e.into()), After::Connected),
+                Err(e) => return (Err(e), After::Connected),
             }
             let session = &session;
             over_wifi(&*ble, session, open, true, |wifi| async move {
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(outcome.pushed_version, outcome.device_version);
         assert_eq!(logger.sent(ControlCommand::OtaConfirm), 1);
         assert_eq!(logger.get().posts, ["handoff"], "the logger restarts by itself");
-        assert_eq!((logger.get().connects, logger.get().most_open), (2, 1));
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
     }
 
     #[tokio::test(start_paused = true)]

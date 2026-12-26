@@ -19,7 +19,7 @@ mod machine;
 pub(crate) mod mode;
 mod owner;
 
-pub(crate) use owner::{After, LinkHandle, Session, BULK, QUICK};
+pub(crate) use owner::{After, LinkHandle, BULK, QUICK};
 
 /// The Bluetooth driver this build uses. Private: a link opened anywhere else would fight the owner.
 #[cfg(not(target_os = "android"))]
