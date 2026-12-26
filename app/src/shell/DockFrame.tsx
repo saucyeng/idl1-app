@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewPanelProps, type DockviewTheme } from "dockview-react";
 
-import { runCommand } from "./commandRegistry";
 import {
   DOCK_PANEL_COMPONENT,
   DOCK_PANEL_IDS,
@@ -13,25 +12,12 @@ import {
   type DockPanelId,
 } from "./dockLayout";
 import { noteDockLayoutChanged, useStudioLayout } from "./layoutPreset";
-import { MENU_COMMAND_IDS } from "./menuModel";
 import { slots, studioDockMounted } from "./slots";
-import { studioColumns } from "./studioColumns";
+import { setStudioColumnVisible, showOnlyStudioColumns, studioColumns } from "./studioColumns";
 import WelcomePanel from "./WelcomePanel";
 
-/** The Notebook page's command that shows or hides each panel. Closing a tab
- *  runs the same one the ribbon's button does, so the two always agree. */
-const TOGGLE_COMMAND: Readonly<Record<DockPanelId, string>> = {
-  graph: MENU_COMMAND_IDS.viewToggleGraph,
-  properties: MENU_COMMAND_IDS.viewToggleProperties,
-  cells: MENU_COMMAND_IDS.viewToggleCells,
-};
-
-/** idl1's Dockview theme: the class `styles/dock.css` declares, plus the
- *  behavioural choices that are theme-level rather than CSS.
- *
- *  `colorScheme` is deliberately omitted — the app's palette is the
- *  document's (`tokens.css`), and naming one here would pin the dock to
- *  dark while the rest of the shell followed a light `data-theme`. */
+/** The class `styles/dock.css` declares. Without `colorScheme`, which would
+ *  keep the dock dark under a light `data-theme`. */
 const IDL1_THEME: DockviewTheme = {
   name: "idl1",
   className: "dockview-theme-idl1",
@@ -57,7 +43,7 @@ function DockWatermark() {
   return <WelcomePanel />;
 }
 
-/** The panels the page's toggles currently ask for, in reference order. */
+/** The panels that should be open, in reference order. */
 const desiredPanels = (): DockPanelId[] => DOCK_PANEL_IDS.filter((id) => studioColumns.get()[id]);
 
 /** The panels the dock actually holds, in reference order. */
@@ -66,20 +52,13 @@ function presentPanels(api: DockviewApi): DockPanelId[] {
   return DOCK_PANEL_IDS.filter((id) => ids.has(id));
 }
 
-/** Runs `id`'s toggle unless the page already agrees: the commands are flips,
- *  so asking twice would undo the first. */
-function requestVisibility(id: DockPanelId, next: boolean): void {
-  if (studioColumns.get()[id] !== next) runCommand(TOGGLE_COMMAND[id]);
-}
-
 /**
  * The studio: Notebook, Maths and Code as Dockview panels the user drags,
  * splits, resizes and closes.
  *
  * Layout comes in from `layoutPreset.ts` on a new epoch only (a named layout
  * picked, or the viewport changing shape) and goes out after every settled
- * gesture. Which panels exist is the Notebook page's to say
- * (`studioColumns.ts`); a tab closed here asks the page by running its toggle.
+ * gesture. Which panels are open is `studioColumns.ts`'s to say, both ways.
  */
 export default function DockFrame() {
   const apiRef = useRef<DockviewApi | null>(null);
@@ -88,16 +67,11 @@ export default function DockFrame() {
   // render always applies, whatever epoch the store is on by then.
   const appliedEpochRef = useRef(-1);
   // True while `fromJSON` is tearing the grid down and rebuilding it.
-  // Dockview reports every panel of the old layout as removed during that,
-  // and acting on those would toggle off panels the new layout is about to
-  // re-add.
+  // Dockview reports every panel of the old layout as removed during that.
   const applyingRef = useRef(false);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const reconcileTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  /** Adds or removes panels until the dock holds exactly what the page's
-   *  toggles ask for. A no-op in the common case, which is every
-   *  notification about a panel that is already where it belongs. */
+  /** Adds or removes panels until the dock holds exactly the open ones. */
   const reconcile = useCallback(() => {
     const api = apiRef.current;
     if (api === null || applyingRef.current) return;
@@ -118,9 +92,7 @@ export default function DockFrame() {
         id,
         component: DOCK_PANEL_COMPONENT,
         title: DOCK_PANEL_TITLES[id],
-        // See `dockLayout.ts`'s `panelStates`: overlay rendering is what
-        // keeps a moved panel from being reparented, and with it the
-        // scroll offsets and iframes inside.
+        // A moved panel isn't reparented, so it keeps its scroll offset.
         renderer: "always",
         ...(where.referencePanel === null
           ? {}
@@ -130,22 +102,9 @@ export default function DockFrame() {
     }
   }, []);
 
-  /**
-   * Checks the dock against the page again once the current task is over. The
-   * page may decline a close: its toggles are unregistered while it shows
-   * paper, and Dockview has already removed the panel. Deferred because the
-   * page's answer goes through React state, which is flushed at the end of the
-   * event; asked any earlier, it would put back a panel the user did close.
-   */
-  const scheduleReconcile = useCallback(() => {
-    clearTimeout(reconcileTimerRef.current);
-    reconcileTimerRef.current = setTimeout(reconcile, 0);
-  }, [reconcile]);
-
   const onReady = useCallback((event: DockviewReadyEvent) => {
     apiRef.current = event.api;
-    // The layout is applied by the effect below rather than here, so
-    // start-up and a later change take exactly one path.
+    // The effect below applies the layout, at start-up as on any change.
     appliedEpochRef.current = -1;
   }, []);
 
@@ -159,24 +118,16 @@ export default function DockFrame() {
     try {
       api.fromJSON(layout);
     } catch {
-      // `sanitizeDockLayout` has already rejected everything this build
-      // cannot construct, so reaching here means Dockview refused a
-      // document that passed validation. The dock is left holding whatever
-      // it had; losing a remembered arrangement is not worth a blank
-      // studio, and the next gesture persists a good one over it.
+      // Dockview refused a layout `sanitizeDockLayout` passed. The dock keeps
+      // what it had, and the next gesture saves that over it.
     } finally {
       applyingRef.current = false;
     }
 
-    // The applied layout is now the authority on which panels exist, so
-    // the toggles follow it rather than the other way round — a stored
-    // arrangement with Maths closed must leave the ribbon's Maths button
-    // unpressed, not immediately re-open the panel.
-    const applied = dockLayoutPanelIds(layout) ?? [];
-    for (const id of DOCK_PANEL_IDS) requestVisibility(id, applied.includes(id));
+    showOnlyStudioColumns(dockLayoutPanelIds(layout) ?? []);
   }, [layout, epoch]);
 
-  // Panel presence in: the page's toggles.
+  // Panel presence in: the ribbon, the menus and the status bar.
   useEffect(() => studioColumns.subscribe(reconcile), [reconcile]);
 
   useEffect(() => {
@@ -190,12 +141,8 @@ export default function DockFrame() {
     if (api === null) return;
 
     const persistSettled = () => {
-      // Tested here, at *schedule* time, not inside the callback:
-      // `applyingRef` is back to false within the same tick `fromJSON`
-      // ran in, so a check 200 ms later would always pass and the guard
-      // would guard nothing (reviewer, 2026-09-20). A layout change the
-      // restore itself caused is not a gesture and must not be persisted
-      // back over the document it came from.
+      // Checked now, not when the timer fires: `applyingRef` is only true
+      // while `fromJSON` runs, and what that reports is not a gesture.
       if (applyingRef.current) return;
       clearTimeout(settleTimerRef.current);
       settleTimerRef.current = setTimeout(() => {
@@ -208,24 +155,17 @@ export default function DockFrame() {
     const disposables = [
       api.onDidLayoutChange(persistSettled),
       api.onDidRemovePanel((panel) => {
-        if (applyingRef.current || !isDockPanelId(panel.id)) return;
-        // A tab's close button, or a drag that emptied a group. The page
-        // owns whether a panel is "on", so tell it rather than recording
-        // it here — and then ask it again, because the page may not have
-        // been in a position to act (see `scheduleReconcile`).
-        requestVisibility(panel.id, false);
-        scheduleReconcile();
+        if (!applyingRef.current && isDockPanelId(panel.id)) setStudioColumnVisible(panel.id, false);
       }),
     ];
 
     return () => {
       clearTimeout(settleTimerRef.current);
-      clearTimeout(reconcileTimerRef.current);
       for (const disposable of disposables) disposable.dispose();
     };
     // `onReady` has set `apiRef` by the time this first runs. Following `layout`
     // attaches the listeners even if it ever lands later.
-  }, [layout, scheduleReconcile]);
+  }, [layout]);
 
   return (
     <DockviewReact
@@ -235,14 +175,10 @@ export default function DockFrame() {
       onReady={onReady}
       watermarkComponent={DockWatermark}
       defaultRenderer="always"
-      // R218, kept by R239: dock zones, not free windowing. Panels never
-      // float, never pop out into their own window and never overlap.
       disableFloatingGroups
       hideBorders
       singleTabMode="fullwidth"
-      // R244: an empty dock shows Welcome, never a blank — and never
-      // Dockview's own "empty group" placeholder, which is a tab strip
-      // with nothing under it.
+      // An empty dock shows Welcome, not a tab strip with nothing under it.
       noPanelsOverlay="watermark"
     />
   );

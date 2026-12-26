@@ -16,13 +16,3 @@ export const clearEvalSummary = () => evalSummary.set(NO_EVAL_SUMMARY);
 
 /** The current counts. */
 export const useEvalSummary = () => evalSummary.use();
-
-/** How many times the status bar has asked for the maths map. A count, not a
- *  flag, so asking twice is two requests and nobody has to reset it. */
-const openMathsRequests = createStore(0);
-
-/** Asks the notebook to open the maths map. */
-export const requestOpenMaths = () => openMathsRequests.set(openMathsRequests.get() + 1);
-
-/** The request count, for the notebook to react to a change in. */
-export const useOpenMathsRequests = () => openMathsRequests.use();

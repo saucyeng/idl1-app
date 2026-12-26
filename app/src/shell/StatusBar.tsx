@@ -11,7 +11,8 @@ import { describeDecodeSummary } from "../state/decodeProgress";
 import { describeEvalSummary, summaryNeedsAttention } from "../state/evalSummary";
 import AskAnAgentButton from "./AskAnAgentButton";
 import { useDecodeStatus } from "./decodeStatus";
-import { requestOpenMaths, useEvalSummary } from "./evalStatus";
+import { useEvalSummary } from "./evalStatus";
+import { setStudioColumnVisible } from "./studioColumns";
 import { deviceLink as deviceLinkOf, links } from "./links";
 import ImportStatusChip from "./ImportStatusChip";
 import { LAYOUT_PRESETS, type ActivePreset } from "./layoutPresets";
@@ -158,7 +159,7 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
           zeroed when there is nothing to report (`describeEvalSummary`). */}
       {evalSummaryText !== null && (
         <StatusItem
-          onClick={requestOpenMaths}
+          onClick={() => setStudioColumnVisible("graph", true)}
           title="Open the maths map"
           className={summaryNeedsAttention(evalSummary) ? "text-accent" : "text-fg-dim"}
         >
