@@ -59,11 +59,11 @@ export function venueChoices(options: readonly string[], text: string, suggested
   return choices;
 }
 
-/** The venue of the first track this ride crossed that has one (its visits
- *  in recorded order, idl0 §24.10's rule, as `trackRow.ts`'s
- *  `resolveDisplayVenue` reads it), with the track it came from; `null`
- *  when no visited track has a venue. A visit to a track no longer in
- *  `tracks` is skipped. */
+/**
+ * The venue of the first track this ride crossed that has one (its visits in recorded order, as `trackRow.ts`'s
+ * `resolveDisplayVenue` reads it), with the track it came from; `null` when no visited track has a venue. A visit to a
+ * track no longer in `tracks` is skipped.
+ */
 export function visitedTrackVenue(
   visits: readonly { track_id: string }[],
   tracks: readonly { track_id: string; name: string; venue_name: string }[],

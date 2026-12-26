@@ -82,17 +82,13 @@ export function applyDecodeProgress(state: DecodeProgressState, event: DecodePro
 }
 
 /**
- * The fraction `[0, 1]` of the rows this cell's pending channels have
- * decoded, or `null` when none of them is being reported — the signal
- * `CellFrame` shows a determinate ring for instead of an indeterminate
- * spinner (ruling R221 item 1(a)).
+ * The fraction `[0, 1]` of the rows this cell's pending channels have decoded, or `null` when none of them is being
+ * reported — the signal `CellFrame` shows a determinate ring for instead of an indeterminate spinner.
  *
- * Weighted by rows, not by channel count: a cell binding one 7-million-row
- * IMU channel and one 9-thousand-row GPS channel is not half done when the
- * small one lands. Channels of this cell that are *not* being reported are
- * left out of both sides of the fraction entirely — they are either already
- * resident (a hit reports nothing) or too fast to report, and counting them
- * as either done or pending would both be a guess.
+ * Weighted by rows, not by channel count: a cell binding one 7-million-row IMU channel and one 9-thousand-row GPS
+ * channel is not half done when the small one lands. Channels of this cell that are *not* being reported are left out
+ * of both sides of the fraction entirely — they are either already resident (a hit reports nothing) or too fast to
+ * report, and counting them as either done or pending would both be a guess.
  *
  * @param keys This cell's channels as {@link decodeKey}s.
  */
@@ -133,7 +129,7 @@ export function soleDecodingChannel(state: DecodeProgressState, keys: readonly s
   return names.size === 1 ? ([...names][0] as string) : null;
 }
 
-/** What the status chip shows while a session is loading (ruling R221 item 1(b)). */
+/** What the status chip shows while a session is loading. */
 export interface DecodeSummary {
   /** Channels whose decode has finished. */
   channelsDone: number;

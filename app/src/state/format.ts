@@ -14,10 +14,10 @@ const timeFormatter = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-/** Formats a lap time in milliseconds as `m:ss.SSS` (idl0's
- *  `data_filters_provider.dart` lap-time display). `ms` must be a
- *  non-negative finite number; a negative value or `NaN` (a missing or
- *  corrupt lap time) reads "—" rather than a nonsense clock. */
+/**
+ * Formats a lap time in milliseconds as `m:ss.SSS`. `ms` must be a non-negative finite number; a negative value or
+ * `NaN` (a missing or corrupt lap time) reads "—" rather than a nonsense clock.
+ */
 export function formatLapTimeMs(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return "—";
 

@@ -59,46 +59,32 @@ function spanKey(span: Span): string {
 }
 
 /**
- * A stable string identity for `w`, for use as a React key and as an effect dependency (operating brief §4's "keys on
- * data only" rule). Built from `sessionId` and `span` only — **never** `colour`, so recolouring a window does not
- * change its identity.
+ * A stable string identity for `w`, for use as a React key and as an effect dependency. Built from `sessionId` and
+ * `span` only — **never** `colour`, so recolouring a window does not change its identity.
  *
- * Two windows over the same `sessionId` with different `span`s always produce different keys (a repeated `sessionId` is
- * legal and is the normal case — lap-to-lap comparison — and must never collapse). Two windows that happen to resolve
- * to the *same* span (C1 §6.1: "the same lap in two colours in two roles") legitimately produce the *same* key — that
- * pair is not deduplicated by this module (see {@link nextWindows}), so a caller needing a unique React key per list
- * entry must combine this with the entry's array index.
+ * Two windows over the same `sessionId` with different `span`s always produce different keys (lap-to-lap comparison is
+ * the normal case). Two windows that resolve to the *same* span (C1 §6.1: "the same lap in two colours in two roles")
+ * produce the *same* key and are not deduplicated here (see {@link nextWindows}), so a caller needing a unique React
+ * key per list entry must combine this with the entry's array index.
  */
 export function windowKey(w: SelectionWindow): string {
   return `${w.sessionId}::${spanKey(w.span)}`;
 }
 
 /**
- * A stable string identity for the **whole ordered** `windows` list —
- * operating brief §4's tightening ("effect dependencies key on a stable
- * `windowsKey` string, never array identity"). Built from every entry's
- * {@link windowKey}, in list order, joined by `|` — `colour` is excluded
- * (same reasoning as `windowKey` itself: recolouring a window is not
- * fetch-relevant) but list order is preserved, since reordering the same
- * set of windows changes which window is "first" (`Notebook/index.tsx`'s
- * "primary window" convention, S1 Task 11a) and which window a combined
- * multi-window payload's break rows fall between (`host/protocol.ts`'s
+ * A stable string identity for the **whole ordered** `windows` list; effect dependencies key on it, never on the array.
+ * Built from every entry's {@link windowKey}, in list order, joined by `|`. `colour` is excluded (recolouring a window
+ * is not fetch-relevant) but order is kept, since it decides which window is "first" (the primary window) and which
+ * windows a combined multi-window payload's break rows fall between (`host/protocol.ts`'s
  * `combineChannelWindows`/`combineSpectrumWindows`).
- *
- * Two different `windows` lists may — rarely — collide on this string only
- * if they are identical in both order and content; that is indistinguishable
- * from "nothing changed" for every consumer of this key (an effect
- * dependency, a `useMemo` cache key), so no stronger guarantee is needed.
  */
 export function windowsKey(windows: readonly SelectionWindow[]): string {
   return windows.map(windowKey).join("|");
 }
 
 /**
- * How a selection click combines with the existing selection. Named after
- * the gesture a UI binds it to (Task 12/13's concern, not this module's):
- * a plain click is `"replace"`, a shift-click is `"add"`, a ctrl/cmd-click
- * is `"toggle"`.
+ * How a selection click combines with the existing selection: a plain click is `"replace"`, a shift-click is `"add"`, a
+ * ctrl/cmd-click is `"toggle"`.
  */
 export type SelectionModifier = "replace" | "add" | "toggle";
 
@@ -155,9 +141,7 @@ function formatOffsetUs(us: number): string {
 
 /**
  * The short human label for `w`, for the top-bar selection chip. A raw `sessionId` is a 32-char hex id and must never
- * appear in the UI, so this module has no way to resolve one itself and takes `sessionName` instead — the caller
- * resolves it from the session catalog (by `w.sessionId`) before calling this function. This keeps the module pure and
- * catalog-free while ruling out the id ever leaking into a label.
+ * appear in the UI, so the caller resolves `sessionName` from the session catalog first.
  *
  * - `"session"` span: the session name alone (the whole recording).
  * - `"lap"` span: `"<sessionName> · Lap <n>"`.
@@ -193,14 +177,11 @@ export function venueLabel(venueName: string): string {
 
 /**
  * The short human label for a whole session `s`: its venue (or the shared "(none)" text — {@link venueLabel}) plus its
- * local calendar date, omitted when `timestamp_utc_ms` is 0 (C1 §3.1: 0 means unknown). The one formatter for "name
- * this session as text", used by the top-bar chip, the chart legend's window label and the report's per-window labels
- * alike (amended) — a reader comparing any two of them must see the same string for the same session.
+ * local calendar date, omitted when `timestamp_utc_ms` is 0 (C1 §3.1: 0 means unknown). The one formatter for naming a
+ * session as text: the top-bar chip, the chart legend and the report must show the same string for the same session.
  *
- * Takes the two fields it reads rather than a whole `SessionSummary`, so a caller holding a `SessionDetail` (C1 §4.1 —
- * the same two fields under the same names) can pass it directly. Widening the parameter was the alternative to a
- * fourth local copy: `Notebook/index.tsx`'s chart-legend label had grown its own `(none)` literal precisely because it
- * holds a `SessionDetail`, not a summary.
+ * Takes the two fields it reads, so a caller holding a `SessionDetail` (C1 §4.1) can pass it as well as one holding a
+ * `SessionSummary`.
  */
 export function sessionLabel(s: Pick<SessionSummary, "venue_name" | "timestamp_utc_ms">): string {
   const venue = venueLabel(s.venue_name);

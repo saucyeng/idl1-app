@@ -3,9 +3,8 @@ import { newId } from "./notesModel";
 import type { Random } from "./notesModel";
 
 /**
- * The setup sheet's fields (bike-log spec §5, from Isaac's sample sheet).
- * Keys are the dotted names stored in the log; labels and units are for
- * display only. Clicks are counted from fully closed.
+ * The setup sheet's fields. Keys are the dotted names stored in the log; labels and units are for display only. Clicks
+ * are counted from fully closed.
  */
 
 /** One sheet field. */
