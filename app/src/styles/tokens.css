@@ -192,15 +192,12 @@
   --ring: var(--focus);
   --destructive: var(--accent); /* the brand alert colour, unmodified */
 
-  /* ---- Tailwind v4 theme: `@theme inline` exposes the tokens above as
-   * utility class names (`bg-surface`, not an arbitrary value), and keeps
-   * them `var(...)`-forwarded so a later light-mode override of the tokens
-   * re-declared above still reaches every utility class. Only
-   * colours and the two font families are bridged into Tailwind's `--color-*`
-   * / `--font-*` namespaces here; the type scale, spacing, and radii above
-   * are consumed as plain custom properties (arbitrary-value classes or
-   * component CSS) — narrower scope than a full theme namespace for every
-   * scale, left for a later task to widen if a generated component needs it. */
+  /*
+   * ---- Tailwind v4 theme: `@theme inline` exposes the tokens above as utility class names (`bg-surface`, not an
+   * arbitrary value), and keeps them `var(...)`-forwarded so an override of the tokens still reaches every utility
+   * class. Only colours and the two font families are bridged into Tailwind's `--color-*` / `--font-*` namespaces; the
+   * type scale, spacing, and radii above are consumed as plain custom properties.
+   */
 }
 
 @theme inline {
