@@ -33,6 +33,10 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 | Share a value between screens | `createStore` (`app/src/state/createStore.ts`) |
 | Remember something on this device | `savedValue` (`app/src/state/savedValue.ts`) |
 | Turn a failed command into an error value | `toIpcError` (`app/src/ipc/ipcError.ts`) |
+| Put a failed command into words | `errorDescriber` (`app/src/ipc/ipcError.ts`), given the screen's own sentences |
+| A setting the user picks | `prefsStore` (`app/src/state/prefs.ts`) |
+| Files being imported | `app/src/state/ImportQueue.ts` |
+| Where a page puts its toolbar, timeline or sidebar in the shell | `app/src/shell/slots.ts` |
 
 ## Checks
 

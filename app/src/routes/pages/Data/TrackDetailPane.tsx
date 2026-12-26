@@ -6,7 +6,7 @@ import { IconBtn } from "../../../components/brand/ToolGroup";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { deleteTrack, getTrack, saveTrack, type TrackDetail } from "../../../ipc/catalog";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import {
   formatLapTiming,
   formatNeutralZones,
@@ -15,7 +15,7 @@ import {
   formatSectorGates,
 } from "./trackDetailFormat";
 import { initialTrackDraft, isTrackDraftDirty, normalizeTrackDraft, toTrackSaveDraft, type TrackNameVenueDraft } from "./trackDraft";
-import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "../../../components/VenueField";
 import { toTrackRow } from "./trackRow";
 
 /** Props for [[TrackDetailPane]]. */
@@ -63,7 +63,7 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setState({ status: "error", text: describeIpcError(e).text });
+        setState({ status: "error", text: describeLibraryError(e) });
       });
 
     return () => {
@@ -135,7 +135,7 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
         setSaveState({ status: "idle" });
       })
       .catch((e: unknown) => {
-        setSaveState({ status: "error", draft: normalized, text: describeIpcError(e).text });
+        setSaveState({ status: "error", draft: normalized, text: describeLibraryError(e) });
       });
   };
 
@@ -148,7 +148,7 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
         setState({ status: "deleted", staleSessionIds: report.stale_session_ids });
       })
       .catch((e: unknown) => {
-        setState({ status: "error", text: describeIpcError(e).text });
+        setState({ status: "error", text: describeLibraryError(e) });
       });
   };
 

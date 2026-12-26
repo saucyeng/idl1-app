@@ -1,4 +1,4 @@
-import type { BikeLogView, Entry, EntryVersion } from "../../../ipc/bikelog";
+import type { BikeLogView, Entry, EntryVersion } from "../ipc/bikelog";
 
 /**
  * Pure helpers for the bike log's Notes sheet (bike-log spec §3–4). They

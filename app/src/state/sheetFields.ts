@@ -1,4 +1,4 @@
-import type { Entry } from "../../../ipc/bikelog";
+import type { Entry } from "../ipc/bikelog";
 import { newId } from "./notesModel";
 import type { Random } from "./notesModel";
 

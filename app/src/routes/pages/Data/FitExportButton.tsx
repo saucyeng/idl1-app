@@ -8,7 +8,7 @@ import { IconBtn } from "../../../components/brand/ToolGroup";
 import { Button } from "../../../components/ui/button";
 import { exportSessionsFit } from "../../../ipc/catalog";
 import { isAndroid } from "../../../ipc/appUpdate";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { withFitExtension } from "./fitExport";
 
 /**
@@ -54,7 +54,7 @@ export function FitExportButton({
       const skippedText = skipped === 0 ? "" : `; ${skipped} without GPS left out`;
       toast.success("Saved .fit", { description: `${report.path} (${Math.round(report.bytes / 1024)} kB, ${laps}${skippedText})` });
     } catch (e: unknown) {
-      toast.error("FIT export failed", { description: describeIpcError(e).text });
+      toast.error("FIT export failed", { description: describeLibraryError(e) });
     } finally {
       setBusy(false);
     }

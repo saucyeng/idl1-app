@@ -6,8 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { getSession } from "../../../ipc/catalog";
 import { linkVideo, matchVideos } from "../../../ipc/video";
 import { formatLocalTime } from "../../../state/addVideos";
-import { linkErrorText, linkProgressText } from "../Notebook/model/videoSpan";
-import { fileNameOf, planVideoDrop, type VideoDropPlan } from "./videoDrop";
+import { linkErrorText, linkProgressText } from "../../../state/videoLinkText";
+import { fileNameOf } from "../../../state/filePaths";
+import { planVideoDrop, type VideoDropPlan } from "./videoDrop";
 
 /** Links one dropped video to `sessionId`, its progress in one toast. */
 async function linkDropped(path: string, sessionId: string): Promise<boolean> {

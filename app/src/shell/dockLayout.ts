@@ -1,72 +1,25 @@
 /**
- * The studio's tiling layout, as a value (ruling R239, closing R227).
+ * The studio's dock layouts as values. A named layout is written in the form
+ * Dockview saves one in, so both reach the screen the same way.
  *
- * R213's four presets were four writes over the column mechanism
- * (`layoutPresets.ts`). R239 replaces that mechanism with Dockview: the
- * three studio panels — Notebook, Maths, Code — are dock panels in a split
- * tree that the user drags, splits and resizes, and the arrangement is a
- * serialisable document rather than a visibility record plus one width.
- * The four presets survive as **named layouts** expressed in exactly that
- * document and applied through exactly the same path a restored layout
- * takes, so there is one way for an arrangement to reach the screen.
- *
- * Pure and dependency-free, `layoutPresets.ts`'s and `aspectClass.ts`'s
- * pattern: no `react` import, no DOM, no storage, and no value imported
- * from `dockview` — only its `SerializedDockview` *type*, which is erased.
- * `shell/dockFrame.ts` owns the live component; `columnPrefs.ts` owns the
- * per-machine document this is stored in.
- *
- * ## The layout document
- *
- * {@link SerializedDockview} is Dockview's own shape and this module never
- * invents a parallel one — a layout the user dragged into place comes back
- * from `api.toJSON()` in that shape, and a named layout has to be
- * indistinguishable from it or "applied through the same path" would be a
- * lie. What this module adds is the {@link DOCK_LAYOUT_VERSION} envelope
- * and {@link sanitizeDockLayout}: a stored document from an older version,
- * a hand-edited one, or one naming a panel this build no longer has falls
- * back to the default layout and never throws (R239's brief, item 3).
- *
- * ## Grid geometry
- *
- * Dockview's grid is a `gridview`: a tree of branch and leaf nodes whose
- * root carries an {@link Orientation}, alternating at every level. A
- * branch laid out `"HORIZONTAL"` distributes *width* among its children
- * (`BranchNode.width === size` when horizontal), so a child's `size` is
- * its width there and its height one level down. The nominal
- * {@link NOMINAL_GRID_WIDTH_PX}/{@link NOMINAL_GRID_HEIGHT_PX} a named
- * layout is written at are never the real viewport: Dockview scales the
- * tree to the container it is handed, so only the *ratios* between sibling
- * sizes carry over.
+ * Dockview's grid is a tree of branches and leaves whose direction alternates
+ * at every level: under a horizontal branch a child's `size` is its width,
+ * one level down it is its height. Dockview scales the tree to its container,
+ * so only the ratios between siblings matter.
  */
-
 import type { SerializedDockview } from "dockview";
 
+import { asRecord } from "../state/savedValue";
 import type { AspectClass } from "./aspectClass";
 import { DEFAULT_PRESET_BY_CLASS, OUTPUT_COLUMN_MIN_WIDTH_PX, type LayoutPresetId } from "./layoutPresets";
 
-/**
- * The three dock panels (R239; R225 item 2's words for them).
- *
- * The ids are `routes/pages/Notebook/model/notebookColumns.ts`'s
- * `NotebookColumnId`s, restated here rather than imported for the reason
- * `layoutPresets.ts` restates `PresetColumnVisibility`: `shell/` never
- * imports from `routes/pages/`. They are deliberately the same strings, so
- * the ribbon's three toggles (which are that module's ids) map to panels
- * without a translation table in between — a toggle *is* a panel's
- * presence (R239, brief item 2).
- */
+/** The dock's panels. The ribbon's toggles use the same ids. */
 export type DockPanelId = "graph" | "properties" | "cells";
 
-/** {@link DockPanelId}'s members in the studio's reference left-to-right
- *  order — `columnPrefs.ts`'s `COLUMN_IDS` order with the never-rendered
- *  `library` column dropped and `output` under its panel name. */
+/** The panels from left to right. */
 export const DOCK_PANEL_IDS: readonly DockPanelId[] = ["graph", "properties", "cells"];
 
-/** What each panel's tab says. Full words, R225 item 2: "Graph/Properties/
- *  Cells deserve full words: Maths, Code, Notebook" — the same three
- *  labels `commandTiers.ts` puts on the ribbon buttons, so a tab and the
- *  button that closes it can never disagree. */
+/** What each panel's tab says; the ribbon's buttons say the same. */
 export const DOCK_PANEL_TITLES: Readonly<Record<DockPanelId, string>> = {
   graph: "Maths",
   properties: "Code",
@@ -79,33 +32,23 @@ export const DOCK_PANEL_TITLES: Readonly<Record<DockPanelId, string>> = {
  *  and the component reads which slot it is from `props.api.id`. */
 export const DOCK_PANEL_COMPONENT = "slot";
 
-/** The envelope version. Bumped whenever a stored document's meaning
- *  changes; an older or newer number restores the default layout rather
- *  than guessing (R239, brief item 3: "a corrupt or older layout falls
- *  back to the default, never throws"). */
+/** Raised when a stored layout's meaning changes; one with another number
+ *  is replaced by the default. */
 export const DOCK_LAYOUT_VERSION = 1;
 
-/** Width a named layout's sizes are written against, in CSS px. Nominal:
- *  Dockview rescales the tree to the real container, so this only fixes
- *  the ratios between siblings. */
+/** The width named layouts are written for, in CSS px. */
 export const NOMINAL_GRID_WIDTH_PX = 1600;
 
-/** Height a named layout's sizes are written against, in CSS px. Nominal
- *  for {@link NOMINAL_GRID_WIDTH_PX}'s reason. */
+/** The height named layouts are written for, in CSS px. */
 export const NOMINAL_GRID_HEIGHT_PX = 900;
 
-/** How tall the Stacked layout opens its Maths row, in CSS px — R213 item
- *  1's row height, carried over from `ColumnFrame.tsx`'s
- *  `MATHS_ROW_DEFAULT_HEIGHT_PX` so the named layout reproduces the
- *  arrangement the preset had. */
+/** Height of the Stacked layout's Maths row, in CSS px. */
 export const STACKED_MATHS_ROW_HEIGHT_PX = 300;
 
-/** The Code panel's reference width, in CSS px —
- *  `columnPrefs.ts`'s `properties` default. */
+/** The Code panel's width in a named layout, in CSS px. */
 const CODE_PANEL_WIDTH_PX = 320;
 
-/** The Maths panel's reference width, in CSS px — `columnPrefs.ts`'s
- *  `maths` default. */
+/** The Maths panel's width in a named layout, in CSS px. */
 const MATHS_PANEL_WIDTH_PX = 480;
 
 /** A stored layout with the version it was written under. */
@@ -259,13 +202,6 @@ export function isDockPanelId(raw: unknown): raw is DockPanelId {
   return typeof raw === "string" && (DOCK_PANEL_IDS as readonly string[]).includes(raw);
 }
 
-/** Narrows `raw` to a plain JSON object, or `undefined` for anything else
- *  (including `null` and arrays) — `columnPrefs.ts`'s own guard. */
-function asRecord(raw: unknown): Record<string, unknown> | undefined {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  return raw as Record<string, unknown>;
-}
-
 /** A positive, finite number, or `undefined`. */
 function asSize(raw: unknown): number | undefined {
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : undefined;
@@ -340,20 +276,8 @@ export function dockLayoutPanelIds(layout: unknown): DockPanelId[] | null {
   return DOCK_PANEL_IDS.filter((id) => found.has(id));
 }
 
-/**
- * A restored document as a layout this build can apply.
- *
- * Total over `raw`: a document from another {@link DOCK_LAYOUT_VERSION}, a
- * missing or malformed grid, a panel this build no longer has, or storage
- * handing back something that is not an object at all, all yield
- * `fallback`. Never throws — a remembered arrangement is a convenience,
- * and losing it must not cost the user their session (`columnPrefs.ts`'s
- * own storage discipline).
- *
- * @param raw The parsed stored document, of unknown shape.
- * @param fallback The layout to use when `raw` is unusable — normally
- *   {@link defaultDockLayoutFor} for the current viewport shape.
- */
+/** A stored layout this build can show, or `fallback` for one from another
+ *  version, malformed, or naming a panel that no longer exists. Never throws. */
 export function sanitizeDockLayout(raw: unknown, fallback: SerializedDockview): SerializedDockview {
   const record = asRecord(raw);
   if (record === undefined || record.version !== DOCK_LAYOUT_VERSION) return fallback;

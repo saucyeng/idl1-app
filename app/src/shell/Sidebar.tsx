@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { BookOpen, PanelLeftClose } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { ROUTES, type RouteId } from "../routes/types";
 import DocsPanel from "./DocsPanel";
-import { useDocsPanel } from "./docsPanelStore";
-import { setSidebarSlotNode } from "./sidebarSlot";
+import { docsPanel } from "./docsPanelStore";
+import { sidebarSlots } from "./slots";
 import { clampSidebarWidth, SIDEBAR_MAX_WIDTH_PX, SIDEBAR_MIN_WIDTH_PX } from "./sidebarPrefs";
 
 /** Props for {@link Sidebar}. */
@@ -23,23 +23,6 @@ export interface SidebarProps {
   onCollapse: () => void;
   /** The label printed beside the collapse button, e.g. `"Ctrl+B"`. */
   collapseShortcut: string | null;
-}
-
-/** One activity's sidebar panel: an empty container that publishes its DOM
- *  node for that route's page to portal its navigation into
- *  (`sidebarSlot.ts`). Hidden rather than unmounted when its activity is
- *  not the current one, so the list inside keeps its scroll position and
- *  selection across an activity switch (R93's rule, applied one level
- *  down). */
-function SidebarPanel({ route, active }: { route: RouteId; active: boolean }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    setSidebarSlotNode(route, ref.current);
-    return () => setSidebarSlotNode(route, null);
-  }, [route]);
-
-  return <div ref={ref} hidden={!active} className="shell-route-panel h-full min-h-0 overflow-auto" />;
 }
 
 /**
@@ -123,7 +106,7 @@ export default function Sidebar({
   // it, so closing Docs returns each list with its scroll position and
   // selection intact -- the same reason they are hidden rather than
   // unmounted on an activity switch.
-  const docs = useDocsPanel();
+  const docs = docsPanel.use();
 
   return (
     <div className="shell-chrome flex shrink-0" style={{ width: `${widthPx}px` }}>
@@ -145,7 +128,13 @@ export default function Sidebar({
         </div>
         <div className="min-h-0 flex-1">
           {ROUTES.map((route) => (
-            <SidebarPanel key={route.id} route={route.id} active={!docs.open && route.id === activeRoute} />
+            // Hidden, not unmounted, so each list keeps its scroll position.
+            <div
+              key={route.id}
+              ref={sidebarSlots[route.id].set}
+              hidden={docs.open || route.id !== activeRoute}
+              className="shell-route-panel h-full min-h-0 overflow-auto"
+            />
           ))}
           {docs.open && <DocsPanel />}
         </div>

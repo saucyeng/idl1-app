@@ -99,7 +99,7 @@ describe("maintenance — a second START while one is running — refused, the r
   });
 });
 
-describe("maintenance — an action rejects with a shape describeIpcError has never seen — status failed, never a crash", () => {
+describe("maintenance — an action rejects with a shape describeLibraryError has never seen — status failed, never a crash", () => {
   it("startMaintenanceAction with a run rejecting a plain Error — status failed with the generic fallback text, no unhandled rejection", async () => {
     let state: MaintenanceState = initialMaintenanceState;
     const dispatch = (a: MaintenanceAction) => {

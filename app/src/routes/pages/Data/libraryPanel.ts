@@ -1,18 +1,13 @@
 import type { SessionDetail } from "../../../ipc/catalog";
 import type { InboxStatus, ReimportReport, ScanEntry, StaleSession } from "../../../ipc/library";
-import { describeIpcError } from "./errors";
-import { formatBytes, formatDateMs, formatTimeMs } from "./format";
+import { describeLibraryError } from "../../../state/libraryErrors";
+import { formatBytes, formatDateMs, formatTimeMs, plural } from "../../../state/format";
 
 /** Pure shaping for the M4c library affordances (C3 §3.3, ruling R191):
  *  the folder-import preview, the stale-session rebuild summary, the
  *  unknown-start prompt's decision, and the inbox status line. No IPC and
  *  no engine computation lives here — every number arrived from Rust
  *  already (CLAUDE.md §2). */
-
-/** "1 session" / "42 sessions" — never "1 sessions". */
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 /** One row of the "Import folder…" preview table — a display projection of
  *  one [[ScanEntry]]. `importable` drives both the row's greying and
@@ -153,7 +148,7 @@ export function summarizeStaleSessions(stale: StaleSession[]): string {
 export function summarizeReimportReport(report: ReimportReport): string {
   const parts = [`Rebuilt ${plural(report.rebuilt.length, "session")}.`];
   if (report.failed.length > 0) {
-    const failures = report.failed.map((f) => `${f.session_id} (${describeIpcError(f.error).text})`).join("; ");
+    const failures = report.failed.map((f) => `${f.session_id} (${describeLibraryError(f.error)})`).join("; ");
     parts.push(`${plural(report.failed.length, "session")} failed: ${failures}.`);
   }
   return parts.join(" ");

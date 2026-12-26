@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { BikeLogView, EntryVersion } from "../../../ipc/bikelog";
+import type { BikeLogView, EntryVersion } from "../ipc/bikelog";
 import { deleteNote, deviceName, editNote, formatWhen, headIds, newId, newNote, noteRows } from "./notesModel";
 
 const zero = () => 0;

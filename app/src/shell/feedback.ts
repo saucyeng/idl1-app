@@ -1,7 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 
-import type { AboutRow } from "../routes/pages/Settings/about";
+import type { AboutRow } from "./about";
 
 /** Where feedback goes: a private repository, so a report may name rides
  *  and riders. The opener capability admits this address

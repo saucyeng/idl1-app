@@ -1,37 +1,22 @@
 import { checkAppUpdate, currentBuild, isAndroid, updateLink, type AppChannel, type CurrentBuild } from "../ipc/appUpdate";
 import { checkForUpdate, downloadUpdate, installUpdate, relaunchApp } from "../ipc/updater";
-import { parsePrefs } from "../routes/pages/Settings/prefs";
-import { localStorageBackend } from "../routes/pages/Settings/prefsStore";
+import { toIpcError } from "../ipc/ipcError";
+import { prefsStore } from "../state/prefs";
 import { RECHECK_INTERVAL_MS, runUpdateCheck, type UpdateCheckerOptions, type UpdateIO } from "./updateState";
 
 /** What this build was built as (`release.yml` sets the variables); `null`
  *  for a local build, which keeps the desktop updater path. */
 export const BUILD: CurrentBuild | null = currentBuild(import.meta.env);
 
+/** The channel Settings picks for `build`. */
+async function pickedChannel(build: CurrentBuild): Promise<AppChannel> {
+  return effectiveChannel((await prefsStore.get()).ui.app_channel, build);
+}
+
 /** The channel to check: Settings' pick when there is one, else the
  *  build's own. */
 export function effectiveChannel(picked: AppChannel | null, build: CurrentBuild): AppChannel {
   return picked ?? build.build_channel;
-}
-
-/** Settings' channel pick, read straight from the `ui` half's storage (the
- *  half `prefsStore` keeps in `localStorage`), so the shell needs no store
- *  of its own. `null` when unset or unreadable. */
-async function pickedChannel(): Promise<AppChannel | null> {
-  const raw = await localStorageBackend().read();
-  if (raw === null) return null;
-  try {
-    return parsePrefs(JSON.parse(raw)).ui.app_channel;
-  } catch {
-    return null;
-  }
-}
-
-/** The C3 IPC error shape is a plain object; keep its message. */
-function asError(e: unknown): Error {
-  if (e instanceof Error) return e;
-  const message = typeof e === "object" && e !== null && "message" in e ? String(e.message) : String(e);
-  return new Error(message);
 }
 
 /** True on an Android webview — no updater plugin there; an APK is always
@@ -48,12 +33,12 @@ function channelIo(build: CurrentBuild): UpdateIO {
   const notHere = () => Promise.reject(new Error("this build updates by download, not in place"));
   return {
     checkForUpdate: async () => {
-      const channel = effectiveChannel(await pickedChannel(), build);
+      const channel = await pickedChannel(build);
       let update;
       try {
         update = await checkAppUpdate({ ...build, channel });
       } catch (e) {
-        throw asError(e);
+        throw new Error(toIpcError(e).message);
       }
       if (update === null) return null;
       // A switch names the channel: "beta 0.3.0-beta.1".
@@ -88,7 +73,7 @@ function inPlaceIo(build: CurrentBuild): UpdateIO {
   const channel = channelIo(build);
   return {
     checkForUpdate: async () => {
-      if (effectiveChannel(await pickedChannel(), build) !== build.build_channel) return channel.checkForUpdate();
+      if ((await pickedChannel(build)) !== build.build_channel) return channel.checkForUpdate();
       const update = await checkForUpdate();
       return update === null ? null : { ...update, version: inPlaceVersionLabel(update.version) };
     },

@@ -3,15 +3,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../components/ui/sheet";
-import { sheetSideFor, type SheetSide } from "../components/overlays/sheetSide";
+import { sheetSideFor } from "../components/overlays/sheetSide";
 import { attachBikeLog, bikeForName, getBikeLog, listBikes } from "../ipc/bikelog";
 import type { Bike, BikeLogView } from "../ipc/bikelog";
 import { getSession, listSessions, listTracks, rideSummary, saveSessionMetadata } from "../ipc/catalog";
 import type { RideSummary, SessionDetail, TrackSummary } from "../ipc/catalog";
-import { useLibraryVenues, VenueField } from "../routes/pages/Data/VenueField";
-import { visitedTrackVenue } from "../routes/pages/Data/venueChoices";
-import { formatDateMs, formatDurationMs, formatLapTimeMs, formatTimeMs } from "../routes/pages/Data/format";
-import { formatWhen } from "../routes/pages/Device/notesModel";
+import { useLibraryVenues, VenueField } from "../components/VenueField";
+import { visitedTrackVenue } from "../state/venueChoices";
+import { formatDateMs, formatDurationMs, formatLapTimeMs, formatTimeMs } from "../state/format";
+import { formatWhen } from "../state/notesModel";
+import { windowWidth } from "../state/windowWidth";
 import { dispatchRideFlow, draftsToSave, sessionIdFor, useRideFlow } from "./rideFlow";
 import type { RideFlowState } from "./rideFlow";
 import { attachedNotes, notesPatch, rideFacts, setupRows, venuePatch } from "./rideFormModel";
@@ -40,16 +41,6 @@ function useDraftSaver(flow: RideFlowState): void {
     }, 800);
     return () => clearTimeout(timer);
   }, [flow]);
-}
-
-function useSheetSide(): SheetSide {
-  const [side, setSide] = useState<SheetSide>(() => sheetSideFor(typeof window === "undefined" ? 1024 : window.innerWidth));
-  useEffect(() => {
-    const onResize = () => setSide(sheetSideFor(window.innerWidth));
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return side;
 }
 
 /** "Downloading 64%" and the like for a ride still coming in, else null. */
@@ -81,7 +72,7 @@ function rowStatus(flow: RideFlowState, key: string): string | null {
 export default function RideFormSheet() {
   const flow = useRideFlow();
   useDraftSaver(flow);
-  const side = useSheetSide();
+  const side = windowWidth.use(sheetSideFor);
   const key = flow.open;
   const sessionId = key === null ? null : sessionIdFor(flow, key);
   const [detail, setDetail] = useState<SessionDetail | null>(null);

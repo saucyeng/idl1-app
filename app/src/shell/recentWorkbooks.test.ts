@@ -1,49 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  RECENT_WORKBOOK_LIMIT,
-  getRecentWorkbooks,
-  noteWorkbookOpened,
-  readRecentWorkbooks,
-  resetRecentWorkbooksCache,
-  sanitizeRecentWorkbooks,
-  subscribeRecentWorkbooks,
-  withRecentWorkbook,
-  writeRecentWorkbooks,
-  type RecentWorkbook,
-} from "./recentWorkbooks";
-
-/** A minimal `Storage`-shaped stub — vitest's `node` environment has no
- *  real `window.localStorage` (`shell/columnPrefs.test.ts`'s own shape). */
-function fakeLocalStorage(): Storage {
-  const map = new Map<string, string>();
-  return {
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      map.set(key, value);
-    },
-    removeItem: (key: string) => {
-      map.delete(key);
-    },
-    clear: () => map.clear(),
-    key: () => null,
-    get length() {
-      return map.size;
-    },
-  } as Storage;
-}
+import { noteWorkbookOpened, RECENT_WORKBOOK_LIMIT, recentWorkbooks, sanitizeRecentWorkbooks, withRecentWorkbook, type RecentWorkbook } from "./recentWorkbooks";
 
 /** One entry, with the fields a test does not care about filled in. */
 function entry(overrides: Partial<RecentWorkbook> = {}): RecentWorkbook {
   return { id: "wb-1", name: "Silverstone", fileName: "silverstone.idl1wb", openedAtMs: 1_000, ...overrides };
 }
-
-afterEach(() => {
-  delete (globalThis as { window?: unknown }).window;
-  // The store caches its snapshot for `useSyncExternalStore`'s sake, and
-  // every case here swaps `window.localStorage` under it.
-  resetRecentWorkbooksCache();
-});
 
 describe("withRecentWorkbook", () => {
   it("withRecentWorkbook — a workbook never opened before — first in the list", () => {
@@ -123,101 +85,10 @@ describe("sanitizeRecentWorkbooks", () => {
   });
 });
 
-describe("readRecentWorkbooks / writeRecentWorkbooks", () => {
-  it("writeRecentWorkbooks then readRecentWorkbooks — round-trips", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-
-    writeRecentWorkbooks([entry()]);
-
-    expect(readRecentWorkbooks()).toEqual([entry()]);
-  });
-
-  it("readRecentWorkbooks — nothing stored yet — an empty list", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-
-    expect(readRecentWorkbooks()).toEqual([]);
-  });
-
-  it("readRecentWorkbooks — unparsable JSON in storage — an empty list, no throw", () => {
-    const storage = fakeLocalStorage();
-    storage.setItem("idl1.shell.recentWorkbooks.v1", "{not json");
-    (globalThis as { window?: unknown }).window = { localStorage: storage };
-
-    expect(readRecentWorkbooks()).toEqual([]);
-  });
-
-  it("writeRecentWorkbooks — storage refused — dropped silently, no throw", () => {
-    (globalThis as { window?: unknown }).window = {
-      localStorage: {
-        ...fakeLocalStorage(),
-        setItem: () => {
-          throw new Error("QuotaExceededError");
-        },
-      },
-    };
-
-    expect(() => writeRecentWorkbooks([entry()])).not.toThrow();
-  });
-
-  it("readRecentWorkbooks — no window at all — an empty list, no throw", () => {
-    expect(readRecentWorkbooks()).toEqual([]);
-  });
-});
-
-describe("the live store", () => {
-  it("getRecentWorkbooks — called twice with nothing opened between — the same array by reference", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-    resetRecentWorkbooksCache();
-
-    const first = getRecentWorkbooks();
-    const second = getRecentWorkbooks();
-
-    // `useSyncExternalStore` re-renders for ever if the snapshot is a
-    // fresh array each call, which a bare `readRecentWorkbooks` would be.
-    expect(second).toBe(first);
-  });
-
-  it("noteWorkbookOpened — a workbook opened — the snapshot changes and every subscriber is told", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-    resetRecentWorkbooksCache();
-    let notifications = 0;
-    const unsubscribe = subscribeRecentWorkbooks(() => {
-      notifications += 1;
-    });
-
+describe("noteWorkbookOpened", () => {
+  it("noteWorkbookOpened — a workbook opened — is first in the shared list", () => {
     noteWorkbookOpened(entry({ id: "wb-9", name: "Cadwell" }));
 
-    expect(notifications).toBe(1);
-    expect(getRecentWorkbooks().map((item) => item.id)).toEqual(["wb-9"]);
-    unsubscribe();
-  });
-
-  it("noteWorkbookOpened — after unsubscribing — the former subscriber is not called", () => {
-    (globalThis as { window?: unknown }).window = { localStorage: fakeLocalStorage() };
-    resetRecentWorkbooksCache();
-    let notifications = 0;
-    subscribeRecentWorkbooks(() => {
-      notifications += 1;
-    })();
-
-    noteWorkbookOpened(entry());
-
-    expect(notifications).toBe(0);
-  });
-
-  it("noteWorkbookOpened — storage refused — the in-memory snapshot still updates", () => {
-    (globalThis as { window?: unknown }).window = {
-      localStorage: {
-        ...fakeLocalStorage(),
-        setItem: () => {
-          throw new Error("QuotaExceededError");
-        },
-      },
-    };
-    resetRecentWorkbooksCache();
-
-    noteWorkbookOpened(entry({ id: "wb-3" }));
-
-    expect(getRecentWorkbooks().map((item) => item.id)).toEqual(["wb-3"]);
+    expect(recentWorkbooks.get().map((item) => item.id)).toEqual(["wb-9"]);
   });
 });

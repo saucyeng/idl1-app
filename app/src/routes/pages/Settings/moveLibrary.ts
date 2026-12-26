@@ -1,32 +1,4 @@
-import { open } from "@tauri-apps/plugin-dialog";
-
 import type { MoveProgress } from "../../../ipc/app";
-
-/** `@tauri-apps/plugin-dialog`'s folder-picker overload, injected so
- *  {@link pickLibraryFolder} is testable without a Tauri host — the same
- *  seam `routes/pages/Data/FilePicker.ts` uses for the import pickers. */
-export type OpenFolderDialogFn = (options: {
-  defaultPath?: string;
-  directory: true;
-  multiple?: false;
-}) => Promise<string | null>;
-
-/** Opens the native folder picker for "Move library to…" (C3 §3.10). The
- *  chosen folder is the *root*, the parent of the `data/` tree the move
- *  creates — the same thing the override field takes. Resolves `null` when
- *  the user cancels, matching `open()`'s own cancel value; never rejects on
- *  cancel.
- *
- * @param startingFolder - Seeds the dialog's starting directory when
- *  non-empty once trimmed.
- * @param openDialog - The dialog implementation; defaults to the real one. */
-export async function pickLibraryFolder(
-  startingFolder: string,
-  openDialog: OpenFolderDialogFn = open
-): Promise<string | null> {
-  const trimmed = startingFolder.trim();
-  return openDialog({ defaultPath: trimmed.length > 0 ? trimmed : undefined, directory: true, multiple: false });
-}
 
 /** The confirmation shown before a move runs. Says the three things a user
  *  needs to decide with: that this is a real move rather than a copy (C4

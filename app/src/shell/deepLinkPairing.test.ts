@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { PeerStatus } from "../ipc/sync";
 import { linkName, pairFromLink, pairLinkFrom } from "./deepLinkPairing";
-import { secondsLeft } from "../routes/pages/Settings/qrPair";
 
 describe("pairLinkFrom", () => {
   it("pairLinkFrom — a mix of links — the first idl1 pairing link, or null", () => {
@@ -27,19 +26,6 @@ describe("linkName", () => {
 
     // Assert
     expect(names).toEqual(["Isaac's PC & bench", null, null]);
-  });
-});
-
-describe("secondsLeft", () => {
-  it("secondsLeft — before and after expiry — whole seconds up, never negative", () => {
-    // Arrange
-    const expires = 10_000;
-
-    // Act
-    const values = [secondsLeft(expires, 8_500), secondsLeft(expires, 12_000)];
-
-    // Assert
-    expect(values).toEqual([2, 0]);
   });
 });
 

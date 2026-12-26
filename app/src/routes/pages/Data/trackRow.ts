@@ -1,6 +1,6 @@
 import type { SessionSummary, TrackSummary, TrackVisitSummary } from "../../../ipc/catalog";
 import { venueLabel } from "../../../state/selection";
-import { formatDateMs } from "./format";
+import { formatDateMs } from "../../../state/format";
 
 /** One row in the tracks result list — a pure display derivation of one
  *  `TrackSummary` (C3 §3.2). Holds no engine truth: every field here came

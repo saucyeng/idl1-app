@@ -1,36 +1,20 @@
 "use client"
 
-import * as React from "react"
+import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { sheetHeightClassFor, sheetSideFor, type SheetSide } from "@/components/overlays/sheetSide"
-
-/** Tracks which edge the sheet should dock to as the window is resized.
- *  Width-dependent layout lives in the pure `sheetSideFor`; this hook is
- *  only the resize listener that reads it (no IPC, no fetch). */
-function useSheetSide(): SheetSide {
-  const [side, setSide] = React.useState<SheetSide>(() =>
-    sheetSideFor(typeof window === "undefined" ? 1024 : window.innerWidth)
-  )
-
-  React.useEffect(() => {
-    const onResize = () => setSide(sheetSideFor(window.innerWidth))
-    window.addEventListener("resize", onResize)
-    return () => window.removeEventListener("resize", onResize)
-  }, [])
-
-  return side
-}
+import { sheetHeightClassFor, sheetSideFor } from "@/components/overlays/sheetSide"
+import { windowWidth } from "@/state/windowWidth"
 
 export interface BrandSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Title row content, next to the built-in `×` close control. */
-  title: React.ReactNode
+  title: ReactNode
   /** Scrollable body content. */
-  children: React.ReactNode
+  children: ReactNode
   /** Optional pinned footer CTA, shown below a hairline rule. */
-  footer?: React.ReactNode
+  footer?: ReactNode
   className?: string
 }
 
@@ -48,7 +32,7 @@ export function BrandSheet({
   footer,
   className,
 }: BrandSheetProps) {
-  const side = useSheetSide()
+  const side = windowWidth.use(sheetSideFor)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

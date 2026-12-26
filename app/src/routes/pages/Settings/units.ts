@@ -1,13 +1,10 @@
-import type { EnginePrefs } from "./prefs";
+import type { AppSettings } from "../../../ipc/app";
 
-/** The unit system stored in {@link EnginePrefs.unit_system}. Re-exported
- *  here (rather than imported by callers from `./prefs`) so this module's
- *  consumers — the Units section and its test — need only this file. */
-export type UnitSystem = EnginePrefs["unit_system"];
+export type UnitSystem = AppSettings["unit_system"];
 
 /** One row of {@link UNIT_SYSTEMS} — a toggle option and its display label. */
 export interface UnitSystemOption {
-  /** The value written to {@link EnginePrefs.unit_system}. */
+  /** The value written to the setting. */
   value: UnitSystem;
   /** Label shown on the toggle. */
   label: string;

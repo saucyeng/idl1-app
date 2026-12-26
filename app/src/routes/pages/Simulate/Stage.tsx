@@ -77,15 +77,17 @@ export interface StageProps {
 export function Stage(props: StageProps) {
   const { size, photoUrl, mode, setup, frame, snapshot, runFrame, placing, selected } = props;
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [view, setView] = useState<View>({ x: 0, y: 0, w: size.w, h: size.h });
-  const drag = useRef<DragTarget | null>(null);
-
   const { fit, fitKey } = props;
-  useEffect(() => {
-    setView(fit ?? { x: 0, y: 0, w: size.w, h: size.h });
-    // refit for a new bike or photo, not for every edit
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, size.w, size.h, fit === null]);
+  const whole = fit ?? { x: 0, y: 0, w: size.w, h: size.h };
+  const [view, setView] = useState<View>(whole);
+  // Refit for a new bike or photo, not for every edit.
+  const fitFor = `${fitKey}|${size.w}|${size.h}|${fit === null}`;
+  const [fittedFor, setFittedFor] = useState(fitFor);
+  if (fittedFor !== fitFor) {
+    setFittedFor(fitFor);
+    setView(whole);
+  }
+  const drag = useRef<DragTarget | null>(null);
 
   const toUser = useCallback(
     (clientX: number, clientY: number): P2 => {

@@ -35,10 +35,7 @@ export type ActivePreset = LayoutPresetId | "custom";
  *  Stacked → …"). */
 export const LAYOUT_PRESET_CYCLE: readonly LayoutPresetId[] = ["output", "maths", "split", "stacked"];
 
-/** The output column's narrowest usable width, in CSS px — the Maths
- *  preset's "output narrow (min width, still live)" (R213 item 1) and, so
- *  the two can never drift apart, `columnPrefs.ts`'s own lower bound for
- *  that column. */
+/** The Notebook panel's narrowest width in a named layout, in CSS px. */
 export const OUTPUT_COLUMN_MIN_WIDTH_PX = 320;
 
 /** One preset's picker entry: the id, the word on the button, the mono

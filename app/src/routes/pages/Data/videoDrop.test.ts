@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { isVideoPath, planVideoDrop } from "./videoDrop";
+import { planVideoDrop } from "./videoDrop";
 
 const time = (ms: number) => String(ms);
-
-describe("isVideoPath", () => {
-  it("isVideoPath — mp4 in either case — true; a log — false", () => {
-    expect(isVideoPath("C:\\GoPro\\GX010123.MP4")).toBe(true);
-    expect(isVideoPath("/clips/run.mp4")).toBe(true);
-    expect(isVideoPath("C:\\logs\\ride.idl0")).toBe(false);
-  });
-});
 
 describe("planVideoDrop", () => {
   it("planVideoDrop — one, several and no overlapping rides — link, choose and failed", () => {

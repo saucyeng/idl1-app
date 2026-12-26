@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { listSessions, listTracks } from "@/ipc/catalog";
 import { suggestVenue } from "@/ipc/trackEditor";
 import { useCatalogRevision } from "@/state/catalogRevision";
-import { libraryVenues, nearbyTrackHint, venueChoices, type VenueChoice, type VenueHint } from "./venueChoices";
+import { libraryVenues, nearbyTrackHint, venueChoices, type VenueChoice, type VenueHint } from "@/state/venueChoices";
 
 /** The library's venue names (tracks and rides), on mount and on every
  *  `catalog_changed`. Empty until the first list arrives, and left as it was
@@ -61,7 +61,7 @@ function choiceLabel(choice: VenueChoice): string {
 }
 
 /**
- * The venue combobox (Isaac, 2026-11-08 and 2026-12-05): a text field whose
+ * The venue combobox: a text field whose
  * list, while it has focus, offers the venue the location suggests, then the
  * library's venues matching what has been typed, then "Create '<text>'" for
  * a new name. Arrow keys move through the list, Enter takes the highlighted

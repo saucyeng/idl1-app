@@ -1,7 +1,8 @@
 import { cn } from "@/lib/utils";
 import { ROUTES, type RouteId } from "../routes/types";
 import { ACTIVITY_ICONS } from "./activityIcons";
-import { badgeLabel, type ActivityBadges } from "./activityBadges";
+import { ActivityBadge } from "./ActivityBadge";
+import type { ActivityBadges } from "./activityBadges";
 
 /** Props for {@link ActivityBar}. */
 export interface ActivityBarProps {
@@ -13,12 +14,6 @@ export interface ActivityBarProps {
    *  strip and the Go menu can never print different keys. */
   shortcutLabels: Readonly<Record<RouteId, string | null>>;
 }
-
-const BADGE_TONE_CLASS = {
-  neutral: "bg-surface-2 text-fg-dim border-rule",
-  good: "bg-good text-bg border-good",
-  warn: "bg-hivis text-bg border-hivis",
-} as const;
 
 /**
  * The 48 px activity bar down the left edge (ruling R220 item 1): four
@@ -61,21 +56,7 @@ export default function ActivityBar({ activeRoute, onNavigate, badges, shortcutL
           >
             {active && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-hivis" />}
             <Icon aria-hidden size={22} strokeWidth={1.5} />
-            {badge !== null && (
-              <span
-                title={badge.title}
-                className={cn(
-                  "absolute border",
-                  badge.kind === "dot"
-                    ? "right-2 bottom-2 size-2 rounded-full"
-                    : "right-1 bottom-1 min-w-4 rounded-full px-1 text-center font-mono text-[length:var(--nb-text-label)] leading-4",
-                  BADGE_TONE_CLASS[badge.tone],
-                )}
-              >
-                <span className="sr-only">{badge.title}</span>
-                {badge.kind === "count" && <span aria-hidden>{badgeLabel(badge)}</span>}
-              </span>
-            )}
+            <ActivityBadge badge={badge} className={badge?.kind === "dot" ? "right-2 bottom-2" : "right-1 bottom-1"} />
           </button>
         );
       })}

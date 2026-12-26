@@ -1,6 +1,6 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader as BrandTableHeader, TableRow } from "../../../components/ui/table";
 import { ColourPicker } from "@/components/ui/colour-picker";
-import { formatLapTimeMs } from "./format";
+import { formatLapTimeMs } from "../../../state/format";
 import { formatNeutralZoneVisits, formatSectors } from "./lapDetailFormat";
 import { lapKindMark } from "../../../state/lapKind";
 import type { DetailView } from "./sessionDetail";
