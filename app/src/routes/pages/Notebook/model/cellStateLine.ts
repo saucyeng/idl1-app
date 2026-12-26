@@ -1,24 +1,17 @@
 /**
- * The one line a cell frame shows in place of (or over) its output while it
- * is not done — ruling R250's "never a blank, and no spinner without a
- * label".
+ * The one line a cell frame shows in place of (or over) its output while it is not done. The caller passes elapsed
+ * milliseconds in; there is no clock here.
  *
- * Pure and clock-free: the caller passes elapsed milliseconds in, exactly
- * as `model/plotChrome.ts` takes `msSinceSettle`. No React, no DOM, no
- * `Date`.
- *
- * `null` for `"done"` and `"error"`: those two already have their own
- * pixels (the ✓ that fades, the ✕ with its message) and a second line
- * repeating them would be noise. Every other state gets a line, because
- * every other state is one a reader is otherwise left guessing at.
+ * `null` for `"done"` and `"error"`, which already have their own pixels (the ✓ that fades, the ✕ with its message).
+ * Every other state gets a line, because it is one a reader is otherwise left guessing at.
  */
 import type { BlockedBy } from "./blockedCells";
 import type { CellStatus } from "./cellStatus";
 
-/** How long a cell waits before its elapsed time is worth showing, in
- *  milliseconds (the R250 spec's §6). Below this the number flashes up and
- *  vanishes, which is noise; above it the reader is waiting and wants to
- *  know how long for. */
+/**
+ * How long a cell waits before its elapsed time is worth showing, in milliseconds. Below this the number flashes up and
+ * vanishes.
+ */
 export const ELAPSED_VISIBLE_AFTER_MS = 2000;
 
 /** What a frame draws for a cell that is not done. */
@@ -26,9 +19,10 @@ export interface CellStateLine {
   /** The line itself — `"fetching IMU0_AccelZ · 40 %"`, `"evaluating"`,
    *  `"blocked by Cell 3: unknown channel"`. Never empty. */
   text: string;
-  /** The fraction `[0, 1]` a determinate ring is drawn at, or `null` for an
-   *  indeterminate spinner. Only ever non-`null` for `"fetching"`, the one
-   *  state with a measured fraction behind it (ruling R221). */
+  /**
+   * The fraction `[0, 1]` a determinate ring is drawn at, or `null` for an indeterminate spinner. Only ever non-`null`
+   * for `"fetching"`, the one state with a measured fraction behind it.
+   */
   fraction: number | null;
   /** Whether this state is work in progress, so a spinner or ring belongs
    *  beside the text. `false` for `"idle"` and `"blocked"`, neither of
@@ -98,12 +92,7 @@ function clamp01(value: number): number {
   return Math.min(Math.max(value, 0), 1);
 }
 
-/**
- * Formats an elapsed duration for the suffix — `"4 s"`, `"1 min 20 s"`.
- * Whole seconds: a waiting reader is not served by milliseconds, and a
- * digit changing thirty times a second is the flicker this ruling exists
- * to remove.
- */
+/** Formats an elapsed duration for the suffix — `"4 s"`, `"1 min 20 s"`. Whole seconds: finer digits would flicker. */
 export function describeElapsed(ms: number): string {
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return `${seconds} s`;

@@ -24,10 +24,8 @@ describe("panBy", () => {
 });
 
 describe("clampTo", () => {
-  // The brief's own `panBy`/`zoomAt` tests above only exercise `clampTo`'s
-  // whole-session-clamp branch (a span already >= the session). These two
-  // cover the other branch: a window that still fits inside the session but
-  // pokes past one edge, where span is preserved by shifting instead.
+  // `clampTo`'s other branch: a window that still fits inside the session but pokes past one edge, where span is
+  // preserved by shifting instead.
 
   it("clampTo — a window smaller than the session, past the start — shifts to start at zero with the span preserved", () => {
     const viewport: Viewport = { startUs: -2_000_000, endUs: 3_000_000, pixelWidth: 1000 };
@@ -100,11 +98,8 @@ describe("transformFor", () => {
   });
 
   it("transformFor — a viewport zoomed 2x anchored at the right edge — keeps the right edge fixed under the pointer", () => {
-    // review-task8.md's Critical: transformFor previously divided by the
-    // rendered viewport's µs-per-pixel instead of the current one, which is
-    // only invisible for a zoom anchored at pixelX = 0 (the case every
-    // pre-existing test covers). This anchors at pixelX = pixelWidth (the
-    // right edge) instead, where the bug is visible.
+    // `transformFor` must divide by the current viewport's µs-per-pixel, not the rendered one's. The two agree for a
+    // zoom anchored at pixelX = 0, so this anchors at pixelX = pixelWidth (the right edge).
     const rendered: Viewport = { startUs: 0, endUs: 1_000_000, pixelWidth: 100 };
     const current = zoomAt(rendered, 100, 2);
 

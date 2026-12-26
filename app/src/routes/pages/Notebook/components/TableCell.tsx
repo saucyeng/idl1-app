@@ -2,41 +2,26 @@ import type { CellOutput } from "../../../../ipc/workbook";
 import { isTableCellValue, tableView, type LapTimeLookup } from "../model/lapTable";
 
 /**
- * Renders one `table`-kind `CellOutput` (C3 §3.4) as a grid — including the
- * lap table (C2 §4, ruling R233), which is this cell kind and not a chart
- * kind: one row per lap of the selected window under `rowSource:
- * "windowLaps"`, the Main row highlighted, columns named and united from the
- * model.
+ * Renders one `table`-kind `CellOutput` (C3 §3.4) as a grid — including the lap table (C2 §4): one row per lap of the
+ * selected window under `rowSource: "windowLaps"`, the Main row highlighted, columns named and united from the model.
  *
- * Every decision about *what* to draw lives in `model/lapTable.ts`; this
- * component decides only how it looks. A cell-level failure (a single
- * `results[r][c].error`) never blanks the rest of the grid — every other cell
- * still renders (CLAUDE.md §5, C3 §3.4's per-cell failure rule, applied here
- * at the per-grid-cell grain), and the failing cell shows R210's error state:
- * a red ✕ whose tooltip carries the evaluator's own text, matching the
- * per-cell status glyph R216.2 settled on for charts rather than spilling a
- * paragraph of error text into a numeric column.
+ * Every decision about *what* to draw lives in `model/lapTable.ts`; this component decides only how it looks. A failure
+ * in one grid cell (a single `results[r][c].error`) never blanks the rest of the grid; the failing cell shows a red ✕
+ * whose tooltip carries the evaluator's own text.
  *
- * `output.errors` (the whole cell's own structural/evaluation errors, e.g.
- * `workbook_invalid_table_json`) render above the grid, if any; `output.value`
- * is `null` when evaluation did not produce a grid at all (C3 §3.4).
+ * `output.errors` (the whole cell's own structural/evaluation errors, e.g. `workbook_invalid_table_json`) render above
+ * the grid, if any; `output.value` is `null` when evaluation did not produce a grid at all (C3 §3.4).
  *
- * `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result —
- * `null` with zero or one window selected (no marker, byte-identical to
- * today), otherwise the primary window's label (ruling R132: this grid is
- * that window's own evaluated result, R131 Q1, and must say so once a
- * second window is selected).
+ * `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result — `null` with zero or one window selected,
+ * otherwise the primary window's label: this grid is that window's own evaluated result, and must say so once a second
+ * window is selected.
  *
- * `lapTimeSecs` reads a derived row's recorded lap time, which is how the
- * Main row is resolved under the reserved `"fastest"` — the engine's own
- * source (`RowBinding.lap_time_secs`), never a `lap_time()` column, so a
- * derived table without one is still highlighted on the row the engine
- * actually used. Omitted on a surface that has no session detail resolved,
- * in which case no row is highlighted rather than the wrong one.
+ * `lapTimeSecs` reads a derived row's recorded lap time, which is how the Main row is resolved under the reserved
+ * `"fastest"` — the engine's own source (`RowBinding.lap_time_secs`), never a `lap_time()` column, so a derived table
+ * without one is still highlighted on the row the engine actually used. Omitted on a surface that has no session detail
+ * resolved, in which case no row is highlighted rather than the wrong one.
  *
- * `dense` is ruling R216 item 3's dense stacking: the same grid at tighter
- * row padding, nothing removed — a lap table's numbers are the content, so
- * there is no chrome here to drop.
+ * `dense` is the same grid at tighter row padding, nothing removed.
  */
 export default function TableCell({
   output,

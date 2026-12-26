@@ -98,7 +98,7 @@ describe("namedDockLayout", () => {
 });
 
 describe("defaultDockLayoutFor", () => {
-  it("defaultDockLayoutFor — the three classes — R213's per-class defaults", () => {
+  it("defaultDockLayoutFor — the three classes — each opens its own default", () => {
     const ultrawide = defaultDockLayoutFor("ultrawide");
     const wide = defaultDockLayoutFor("wide");
     const narrow = defaultDockLayoutFor("narrow");

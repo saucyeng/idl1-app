@@ -1,15 +1,11 @@
 /**
- * A Markdown parser for exactly the subset `docs/WORKBOOK-REFERENCE.md`
- * uses (ruling R222 items 1–2).
+ * A Markdown parser for exactly the subset `docs/WORKBOOK-REFERENCE.md` uses.
  *
- * **Why not a library.** The app bundles everything and ships no CDN, and
- * the document being rendered is one this repository generates: headings,
- * paragraphs, fenced code, pipe tables, bullet lists, and four inline
- * marks. A general Markdown engine would be a new dependency, a new
- * sanitising problem (every one of them emits HTML strings), and far more
- * surface than the four constructs actually present. This module emits
- * *data*, which `DocsPanel.tsx` renders as React elements — so no HTML is
- * ever injected and there is nothing to sanitise.
+ * **Why not a library.** The app bundles everything and ships no CDN, and the document being rendered is one this
+ * repository generates: headings, paragraphs, fenced code, pipe tables, bullet lists, and four inline marks. A general
+ * Markdown engine would be a new dependency, a new sanitising problem (every one of them emits HTML strings), and far
+ * more surface than the four constructs actually present. This module emits *data*, which `DocsPanel.tsx` renders as
+ * React elements — so no HTML is ever injected and there is nothing to sanitise.
  *
  * Pure: text in, blocks out. No DOM, no React, no IPC.
  */

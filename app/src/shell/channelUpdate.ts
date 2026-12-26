@@ -51,9 +51,10 @@ function channelIo(build: CurrentBuild): UpdateIO {
   };
 }
 
-/** True when `build` updates in place (2026-10-26): a desktop nightly or
- *  stable build, whose `release.yml` manifest the updater plugin reads.
- *  Android and beta builds keep the channel check's download link. */
+/**
+ * True when `build` updates in place: a desktop nightly or stable build, whose `release.yml` manifest the updater
+ * plugin reads. Android and beta builds keep the channel check's download link.
+ */
 export function updatesInPlace(build: CurrentBuild, android: boolean): boolean {
   return !android && (build.build_channel === "nightly" || build.build_channel === "stable");
 }
@@ -83,12 +84,12 @@ function inPlaceIo(build: CurrentBuild): UpdateIO {
   };
 }
 
-/** The update check's IO and tuning. A desktop nightly or stable build
- *  updates in place: checked 5 s after launch and every 4 h, downloaded in
- *  the background, installed on "Restart to update" (2026-10-26). Any other
- *  CI build checks its channel once, 5 s after launch (2026-10-15).
- *  Settings ▸ About has the manual check. A local build keeps the bare
- *  updater plugin (ruling R231), which its dev identifier keeps off. */
+/**
+ * The update check's IO and tuning. A desktop nightly or stable build updates in place: checked 5 s after launch and
+ * every 4 h, downloaded in the background, installed on "Restart to update". Any other CI build checks its channel
+ * once, 5 s after launch. Settings ▸ About has the manual check. A local build keeps the bare updater plugin, which its
+ * dev identifier keeps off.
+ */
 export function updateWiring(): { io: UpdateIO; options: UpdateCheckerOptions } {
   if (BUILD === null) return { io: { checkForUpdate, downloadUpdate, installUpdate, relaunchApp }, options: {} };
   if (updatesInPlace(BUILD, onAndroid())) {

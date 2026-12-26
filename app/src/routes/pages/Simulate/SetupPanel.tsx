@@ -26,9 +26,8 @@ export interface SetupPanelProps {
 }
 
 /**
- * The setup form (drivetrain sim spec §4): which points are placed, the
- * scale and travel, the drivetrain's numbers, and the rollers and contact
- * surfaces. Every number is typed here and converted in Rust.
+ * The setup form (docs/specs/drivetrain-sim.md §4): which points are placed, the scale and travel, the drivetrain's
+ * numbers, and the rollers and contact surfaces. Every number is typed here and converted in Rust.
  */
 export function SetupPanel({ setup, placing, onPlacing, onChange, selected, onSelect, photoLinks }: SetupPanelProps) {
   const p = setup.params;

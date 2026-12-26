@@ -2,31 +2,22 @@
 import type { BlockedBy } from "./blockedCells";
 
 /**
- * One cell's evaluation state (ruling R250's nine).
+ * One cell's evaluation state.
  *
- * - `"idle"` — no window is selected, so nothing is going to run and this
- *   cell has no result. Distinct from `"queued"`, which promises work.
+ * - `"idle"` — no window is selected, so nothing is going to run and this cell has no result. Distinct from `"queued"`,
+ *   which promises work.
  * - `"queued"` — this cell has no output and no evaluation is running yet.
- * - `"fetching"` — at least one channel this cell binds is being decoded
- *   out of `data.parquet` right now (ruling R221's fraction). The common
- *   case for a chart: the engine returns in milliseconds, the decode takes
- *   seconds to tens of seconds.
- * - `"evaluating"` — this cell has no output and the evaluation that will
- *   give it one is in flight now.
- * - `"rendering"` — this cell's `CellOutput` has landed and its sandbox has
- *   not yet reported the drawn result (`cellRendered`).
- * - `"blocked"` — an upstream cell failed, so this one is never going to
- *   run. Derived from the dependency graph, never reported by the engine;
- *   {@link CellStatusInputs.blockedBy} names the cause.
- * - `"stale"` — this cell *has* a result on screen, and that result
- *   predates the document's latest edit. Decision 59's own state: the old
- *   output stays mounted, greyed, under a spinner until the new one
- *   replaces it. Distinct from `"evaluating"` precisely because there is
- *   something to grey — an evaluating-from-scratch cell has nothing on
- *   screen to keep, so greying its empty box would say "this data is old"
- *   about data that has never existed.
- * - `"done"` — the result on screen is current and clean. (R250's spelling
- *   of what was `"settled"` before this ruling; one state, one name.)
+ * - `"fetching"` — at least one channel this cell binds is being decoded out of `data.parquet` right now. The common
+ *   case for a chart: the engine returns in milliseconds, the decode takes seconds to tens of seconds.
+ * - `"evaluating"` — this cell has no output and the evaluation that will give it one is in flight now.
+ * - `"rendering"` — this cell's `CellOutput` has landed and its sandbox has not yet reported the drawn result
+ *   (`cellRendered`).
+ * - `"blocked"` — an upstream cell failed, so this one is never going to run. Derived from the dependency graph, never
+ *   reported by the engine; {@link CellStatusInputs.blockedBy} names the cause.
+ * - `"stale"` — this cell *has* a result on screen, and that result predates the document's latest edit: the old output
+ *   stays mounted, greyed, under a spinner until the new one replaces it. Distinct from `"evaluating"`, which has
+ *   nothing on screen to grey.
+ * - `"done"` — the result on screen is current and clean.
  * - `"error"` — the current result is an error.
  */
 export type CellStatus =
@@ -61,15 +52,13 @@ export interface CellStatusInputs {
   /** False for a cell that has never had a result. */
   hasOutput: boolean;
   /**
-   * Whether the landed result predates the document's latest edit —
-   * `model/workbookState.ts`'s `isWindowStale`, decision 59's one
-   * definition of staleness. Meaningless (and ignored) when `hasOutput` is
-   * `false`, since there is no result to be out of date.
+   * Whether the landed result predates the document's latest edit — `model/workbookState.ts`'s `isWindowStale`, the one
+   * definition of staleness. Meaningless (and ignored) when `hasOutput` is `false`, since there is no result to be out
+   * of date.
    *
-   * This, not `WorkbookState.dirtyCellIds`, is the "needs re-evaluating"
-   * signal: `dirtyCellIds` is cleared on a successful *save*, not on an
-   * evaluation, so it stays set long after the cell has re-evaluated and
-   * would pin every edited cell to `"queued"` for the rest of the session.
+   * This, not `WorkbookState.dirtyCellIds`, is the "needs re-evaluating" signal: `dirtyCellIds` is cleared on a
+   * successful *save*, not on an evaluation, so it stays set long after the cell has re-evaluated and would pin every
+   * edited cell to `"queued"` for the rest of the session.
    */
   stale: boolean;
   /** The engine evaluates the whole workbook at once, so this is true for all cells; only one
@@ -77,14 +66,12 @@ export interface CellStatusInputs {
   evalInFlight: boolean;
   hasError: boolean;
   /**
-   * How far through its channel decodes this cell is, `[0, 1]`, or `null`
-   * when none of its channels is being reported
-   * (`state/decodeProgress.ts`'s `cellDecodeFraction`, ruling R221).
+   * How far through its channel decodes this cell is, `[0, 1]`, or `null` when none of its channels is being reported
+   * (`state/decodeProgress.ts`'s `cellDecodeFraction`).
    *
-   * Non-`null` is what makes a cell `"fetching"`. `null` is not the same as
-   * `0`: a decode fast enough to finish inside ~200 ms never reports at
-   * all, and calling such a cell "fetching 0 %" forever would be worse than
-   * not naming the state.
+   * Non-`null` is what makes a cell `"fetching"`. `null` is not the same as `0`: a decode fast enough to finish inside
+   * ~200 ms never reports at all, and calling such a cell "fetching 0 %" forever would be worse than not naming the
+   * state.
    */
   decodeFraction: number | null;
   /**
@@ -109,27 +96,16 @@ export interface CellStatusInputs {
 }
 
 /**
- * Decides one cell's {@link CellStatus}.
+ * Decides one cell's {@link CellStatus}. First match wins, in {@link CELL_STATUSES}' own order:
  *
- * The precedence, first match wins, is {@link CELL_STATUSES}' own order and
- * the R250 spec's §2.2:
- *
- * 1. `"blocked"` outranks everything — a blocked cell's own "queued" is a
- *    lie, since it is never going to run.
- * 2. `"stale"` outranks `"error"` (decision 59: a failed cell that is
- *    re-running reports the re-run, not the superseded failure) and
- *    outranks `"fetching"` (so a cell keeping a greyed previous result does
- *    not flicker between two waiting pictures mid-decode).
- * 3. `"error"` outranks `"fetching"`, so a determinate ring can never hide
- *    a cross.
- * 4. `"fetching"` outranks `"evaluating"`: it is the more specific of the
- *    two, and the only one with a real fraction behind it.
- * 5. `"idle"` outranks `"queued"` for a cell with no result, because with
- *    no selection there is no work to queue.
- *
- * With the four R250 inputs at their resting values (`decodeFraction:
- * null`, `blockedBy: null`, `awaitingRender: false`, `hasSelection: true`)
- * this reduces exactly to the five-state function that preceded the ruling.
+ * 1. `"blocked"` outranks everything — a blocked cell's own "queued" is a lie, since it is never going to run.
+ * 2. `"stale"` outranks `"error"` (a failed cell that is re-running reports the re-run, not the superseded failure) and
+ *   outranks `"fetching"` (so a cell keeping a greyed previous result does not flicker between two waiting pictures
+ *   mid-decode).
+ * 3. `"error"` outranks `"fetching"`, so a determinate ring can never hide a cross.
+ * 4. `"fetching"` outranks `"evaluating"`: it is the more specific of the two, and the only one with a real fraction
+ *   behind it.
+ * 5. `"idle"` outranks `"queued"` for a cell with no result, because with no selection there is no work to queue.
  *
  * @param inputs This cell's signals — see {@link CellStatusInputs}.
  */
@@ -161,14 +137,12 @@ export function isCellWaiting(status: CellStatus): boolean {
 }
 
 /**
- * Whether {@link CellStatus} means there is a previous result on screen
- * that the pending evaluation will replace — the one state `CellFrame`
- * washes grey (decision 59: "greyed with a spinner over it"). `false` for
- * `"evaluating"`, which spins over nothing and so has nothing to grey.
+ * Whether {@link CellStatus} means there is a previous result on screen that the pending evaluation will replace — the
+ * one state `CellFrame` washes grey ("greyed with a spinner over it"). `false` for `"evaluating"`, which spins over
+ * nothing and so has nothing to grey.
  *
- * Separate from {@link isCellWaiting} because the two drive different
- * pixels: `isCellWaiting` decides whether the state overlay is drawn at
- * all, this decides whether the wash behind it is drawn.
+ * Separate from {@link isCellWaiting} because the two drive different pixels: `isCellWaiting` decides whether the state
+ * overlay is drawn at all, this decides whether the wash behind it is drawn.
  */
 export function isCellStale(status: CellStatus): boolean {
   return status === "stale";

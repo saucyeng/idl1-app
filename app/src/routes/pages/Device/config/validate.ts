@@ -1,42 +1,43 @@
 import type { AnalogChannel, DeviceConfig, DigitalChannel, GpsBlock, GpsConstellation, HrmBlock, ImuSlot, WheelSlot } from "./model";
 
-/** Valid `imu.sample_rate_hz` for the IDL1's LSM6DSV320X, Hz (SPEC §8;
- *  idl1-firmware decisions.md P2 and `imu_ranges.h`). The chip's 7.5 Hz step
- *  is left out because the firmware's integer field can't hold it. One set
- *  in every power mode, unlike the idl0's LSM6DSO32. */
+/**
+ * Valid `imu.sample_rate_hz` for the IDL1's LSM6DSV320X, Hz, in every power mode. The chip's 7.5 Hz step is left out
+ * because the firmware's integer field can't hold it.
+ */
 export const IMU_ODR_HZ: readonly number[] = [15, 30, 60, 120, 240, 480, 960, 1920, 3840, 7680];
 
-/** Valid low-g accelerometer full-scale ranges for the LSM6DSV320X, g
- *  (SPEC §8; decisions.md P1). Shared by the top-level default and every
- *  `imuN.accel_range_g` override. ±32 g and up exist only on the chip's
- *  separate high-g accelerometer. */
+/**
+ * Valid low-g accelerometer full-scale ranges for the LSM6DSV320X, g. Shared by the top-level default and every
+ * `imuN.accel_range_g` override. ±32 g and up exist only on the chip's separate high-g accelerometer.
+ */
 export const ACCEL_RANGES_G: readonly number[] = [2, 4, 8, 16];
 
-/** Valid high-g accelerometer full-scale ranges, g (SPEC §8; decisions.md Q8). */
+/** Valid high-g accelerometer full-scale ranges, g. */
 export const HG_RANGES_G: readonly number[] = [32, 64, 128, 256, 320];
 
-/** Valid high-g accelerometer rates, Hz: the chip's high-g ODR ladder, which
- *  starts at 480 (SPEC §8; decisions.md P1). */
+/** Valid high-g accelerometer rates, Hz: the chip's high-g ODR ladder, which starts at 480. */
 export const HG_ODR_HZ: readonly number[] = [480, 960, 1920, 3840, 7680];
 
-/** Valid gyro full-scale ranges for the LSM6DSV320X, dps (SPEC §8;
- *  decisions.md P3: ±125 dps is gone, ±4000 dps is new). Shared by the
- *  top-level default and every `imuN.gyro_range_dps` override. */
+/**
+ * Valid gyro full-scale ranges for the LSM6DSV320X, dps. Shared by the top-level default and every
+ * `imuN.gyro_range_dps` override.
+ */
 export const GYRO_RANGES_DPS: readonly number[] = [250, 500, 1000, 2000, 4000];
 
 /** Which logger hardware a config is for. IDL1 has LSM6DSV320X IMUs (with
  *  high-g on the pods); IDL0 has LSM6DSO32s and is still in use. */
 export type Hardware = "idl0" | "idl1";
 
-/** The logger hardware from its advertised name: `IDL0-XXXX` is an IDL0
- *  board; `IDL1-XXXX` (idl1-firmware F6) and anything else is IDL1. */
+/**
+ * The logger hardware from its advertised name: `IDL0-XXXX` is an IDL0 board; `IDL1-XXXX` and anything else is IDL1.
+ */
 export function hardwareFromName(name: string): Hardware {
   return /^IDL0-/i.test(name.trim()) ? "idl0" : "idl1";
 }
 
-/** IDL0 LSM6DSO32 rates in high-performance mode, Hz (SPEC §8). */
+/** IDL0 LSM6DSO32 rates in high-performance mode, Hz. */
 export const IDL0_IMU_ODR_HIGH_PERF_HZ: readonly number[] = [12.5, 26, 52, 104, 208, 416, 833, 1666];
-/** IDL0 LSM6DSO32 rates in low-power mode, Hz (SPEC §8). */
+/** IDL0 LSM6DSO32 rates in low-power mode, Hz. */
 export const IDL0_IMU_ODR_LOW_POWER_HZ: readonly number[] = [1.6, 12.5, 26, 52, 104, 208];
 
 /** One hardware's IMU value sets. */
@@ -65,23 +66,28 @@ export function imuValueSets(hardware: Hardware, lowPowerMode: boolean): ImuValu
   return { odrHz: IMU_ODR_HZ, accelRangesG: ACCEL_RANGES_G, gyroRangesDps: GYRO_RANGES_DPS, highG: true };
 }
 
-/** Minimum valid `gps.sample_rate_hz` (SPEC §8: "u-blox MAX-M10S: sample
- *  rate (1–10 Hz)"). Hz. */
+/** Minimum valid `gps.sample_rate_hz` ("u-blox MAX-M10S: sample rate (1–10 Hz)"). Hz. */
 export const GPS_RATE_HZ_MIN = 1;
 
-/** Maximum valid `gps.sample_rate_hz` on IDL0 (SPEC §8, same line). Hz. */
+/** Maximum valid `gps.sample_rate_hz` on IDL0. Hz. */
 export const GPS_RATE_HZ_MAX = 10;
 
-/** Maximum valid `gps.sample_rate_hz` on IDL1, any constellation set (SPEC
- *  §8 "SAM-M10Q (IDL1)"); {@link gpsRateLimitHz} narrows it. Hz. */
+/**
+ * Maximum valid `gps.sample_rate_hz` on IDL1, any constellation set (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"); {@link
+ * gpsRateLimitHz} narrows it. Hz.
+ */
 export const GPS_RATE_HZ_MAX_IDL1 = 18;
 
-/** Valid `gps.dynamic_model` values on IDL0 (SPEC §8, "Configurable chip
- *  options": "dynamic model (portable/pedestrian/automotive/sea/airborne)"). */
+/**
+ * Valid `gps.dynamic_model` values on IDL0 ("Configurable chip options": "dynamic model
+ * (portable/pedestrian/automotive/sea/airborne)").
+ */
 export const GPS_DYNAMIC_MODELS_IDL0: readonly GpsBlock["dynamic_model"][] = ["portable", "pedestrian", "automotive", "sea", "airborne"];
 
-/** Valid `gps.dynamic_model` values on IDL1 (SPEC §8 "SAM-M10Q (IDL1)"):
- *  IDL0's plus stationary and the 2 g / 4 g airborne models. */
+/**
+ * Valid `gps.dynamic_model` values on IDL1 (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"): IDL0's plus stationary and the 2 g / 4 g
+ * airborne models.
+ */
 export const GPS_DYNAMIC_MODELS: readonly GpsBlock["dynamic_model"][] = ["portable", "stationary", "pedestrian", "automotive", "sea", "airborne", "airborne_2g", "airborne_4g"];
 
 /** The dynamic models `hardware`'s GPS module takes. */
@@ -89,15 +95,13 @@ export function gpsDynamicModels(hardware: Hardware): readonly GpsBlock["dynamic
   return hardware === "idl0" ? GPS_DYNAMIC_MODELS_IDL0 : GPS_DYNAMIC_MODELS;
 }
 
-/** Valid `gps.constellations` entries (SPEC §8 "SAM-M10Q (IDL1)"). */
+/** Valid `gps.constellations` entries (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"). */
 export const GPS_CONSTELLATIONS: readonly GpsConstellation[] = ["GPS", "GALILEO", "BEIDOU", "GLONASS"];
 
 /**
- * The highest `gps.sample_rate_hz` the SAM-M10Q holds for a constellation
- * set (SPEC §8 "Rate limit by constellations", from the data sheet's ≥98 %
- * fix-rate table), Hz. `undefined` means all four. A set the data sheet
- * doesn't list gets the four-constellation figure: turning one off never
- * lowers the limit.
+ * The highest `gps.sample_rate_hz` the SAM-M10Q holds for a constellation set (LOGGER_SPEC §8 "Rate limit by
+ * constellations", from the data sheet's ≥98 % fix-rate table), Hz. `undefined` means all four. A set the data sheet
+ * doesn't list gets the four-constellation figure: turning one off never lowers the limit.
  */
 export function gpsRateLimitHz(constellations: readonly string[] | undefined): number {
   const on = new Set(constellations ?? GPS_CONSTELLATIONS);
@@ -109,9 +113,10 @@ export function gpsRateLimitHz(constellations: readonly string[] | undefined): n
   return 4;
 }
 
-/** One IDL1 advanced `gps` number field (SPEC §8 "SAM-M10Q (IDL1)"): its
- *  range, factory default, step, and which way is "tighter" (fewer fixes),
- *  for the SPEC's warning on a tighter-than-default value. */
+/**
+ * One IDL1 advanced `gps` number field (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"): its range, factory default, step, and which
+ * way is "tighter" (fewer fixes), for the SPEC's warning on a tighter-than-default value.
+ */
 export interface GpsAdvancedField {
   key: "min_elevation_deg" | "min_cno_dbhz" | "min_satellites" | "max_satellites" | "fix_gate_satellites" | "fix_gate_cno_dbhz" | "pdop_mask" | "position_accuracy_mask_m";
   label: string;
@@ -136,9 +141,10 @@ export const GPS_ADVANCED_FIELDS: readonly GpsAdvancedField[] = [
   { key: "position_accuracy_mask_m", label: "Accuracy mask", detail: "Drop fixes estimated worse than this", unit: "m", min: 1, max: 100, step: 1, defaultValue: 100, tighter: "lower" },
 ];
 
-/** The 6-byte BLE public address format SPEC §8 states for
- *  `heart_rate_monitor.device_address`: colon-separated uppercase hex,
- *  e.g. `"AA:BB:CC:DD:EE:FF"`. */
+/**
+ * The 6-byte BLE public address format LOGGER_SPEC §8 states for `heart_rate_monitor.device_address`: colon-separated
+ * uppercase hex, e.g. `"AA:BB:CC:DD:EE:FF"`.
+ */
 export const BLE_ADDRESS_RE = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
 
 /** One problem found in a config, addressed by a dotted path into the
@@ -169,8 +175,7 @@ function checkImuSampleRate(imu: DeviceConfig["imu"], sets: ImuValueSets, issues
   }
 }
 
-/** Checks one range field (`accel_range_g` or `gyro_range_dps`) against its
- *  SPEC §8 valid-value list. */
+/** Checks one range field (`accel_range_g` or `gyro_range_dps`) against its LOGGER_SPEC §8 valid-value list. */
 function checkRange(value: number, validValues: readonly number[], path: string, label: string, unit: string, issues: ValidationIssue[]): void {
   if (!validValues.includes(value)) {
     pushError(issues, path, `${value} ${unit} is not a valid ${label} (SPEC §8); valid values: ${validValues.map((v) => `${v} ${unit}`).join(", ")}`);
@@ -196,15 +201,11 @@ function checkImuSlot(slot: ImuSlot, slotPath: string, sets: ImuValueSets, issue
   }
 }
 
-/** Checks `imu.low_power_mode`/`imu.high_performance_mode` for both being
- *  set at once. Firmware confirms the two are XOR (`runs/2026-09-08/firmware/STATUS-7.3-DELTA.md`,
- *  "Resolved with Isaac"): both set is a config validation error, blocking
- *  a push (`isPushable`) — supersedes the earlier `warning` (SPEC §8 alone
- *  didn't state a precedence rule; firmware now says there is none to
- *  state, because the combination is simply invalid). Neither flag set is
- *  not checked here — that reads as ordinary high-performance mode
- *  (`checkImuSampleRate`'s own `low_power_mode ? ... : ...` default) and
- *  firmware has stated no objection to it. */
+/**
+ * Checks `imu.low_power_mode`/`imu.high_performance_mode` for both being set at once, which the firmware treats as
+ * invalid: an error that blocks a push (`isPushable`). Neither flag set is ordinary high-performance mode and is not
+ * reported.
+ */
 function checkImuModeFlags(imu: DeviceConfig["imu"], issues: ValidationIssue[]): void {
   if (imu.low_power_mode && imu.high_performance_mode) {
     pushError(issues, "imu.low_power_mode", "low_power_mode and high_performance_mode cannot both be set — firmware treats them as mutually exclusive (STATUS-7.3-DELTA.md)");
@@ -259,8 +260,10 @@ function checkGps(gps: GpsBlock, hardware: Hardware, issues: ValidationIssue[]):
   }
 }
 
-/** IDL1's advanced `gps` fields (SPEC §8 "SAM-M10Q (IDL1)"): an unset
- *  field is the module's factory value and is not checked. */
+/**
+ * IDL1's advanced `gps` fields (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"): an unset field is the module's factory value and is
+ * not checked.
+ */
 function checkGpsAdvanced(gps: GpsBlock, issues: ValidationIssue[]): void {
   if (gps.constellations !== undefined) {
     const bad = gps.constellations.filter((c) => !(GPS_CONSTELLATIONS as readonly string[]).includes(c));
@@ -321,15 +324,11 @@ function checkPinCollisions(analog: AnalogChannel[], digital: DigitalChannel[], 
   }
 }
 
-/** True iff an assigned pin (`adc_pin`/`gpio_pin`, already known not
- *  `null`) is a real physical pin number: a whole number from 0 up. The pin *range* is still unconstrained
- *  (SPEC §8 states none), but a negative or fractional value is never a
- *  real pin regardless of range — this is checked independently of how
- *  the value reached this `DeviceConfig` (the form's own `parsePin`
- *  already keeps a negative/fractional keystroke from committing, but
- *  `validateConfig` does not trust that as the only guard — a config could
- *  arrive here from a duplicated profile or a loaded file predating this
- *  check). */
+/**
+ * True iff an assigned pin (`adc_pin`/`gpio_pin`, already known not `null`) is a real physical pin number: a whole
+ * number from 0 up. LOGGER_SPEC §8 states no upper limit. Checked here as well as in the form's own `parsePin`, because
+ * a config can also arrive from a duplicated profile or a loaded file.
+ */
 function isValidAssignedPin(pin: number): boolean {
   return Number.isInteger(pin) && pin >= 0;
 }
@@ -385,9 +384,10 @@ function checkDigitalChannels(channels: DigitalChannel[], issues: ValidationIssu
   });
 }
 
-/** Checks one `wheel_speed.front`/`.rear` slot. A disabled slot is never
- *  pushed to hardware (SPEC §8: users enable per slot via the Device tab),
- *  so its stored values are not validated while disabled. */
+/**
+ * Checks one `wheel_speed.front`/`.rear` slot. A disabled slot is never pushed to hardware (users enable per slot via
+ * the Device tab), so its stored values are not validated while disabled.
+ */
 function checkWheelSlot(slot: WheelSlot, slotPath: string, issues: ValidationIssue[]): void {
   if (!slot.enabled) return;
   if (slot.points_per_revolution <= 0) {
@@ -398,10 +398,11 @@ function checkWheelSlot(slot: WheelSlot, slotPath: string, issues: ValidationIss
   }
 }
 
-/** Checks `heart_rate_monitor`. Absent, or present with `enabled: false`,
- *  is SPEC §8's stated no-op state and is not validated — a saved address
- *  is retained but not connected to, so an unset or malformed address
- *  while disabled is not a config-push blocker. */
+/**
+ * Checks `heart_rate_monitor`. Absent, or present with `enabled: false`, is LOGGER_SPEC §8's stated no-op state and is
+ * not validated — a saved address is retained but not connected to, so an unset or malformed address while disabled is
+ * not a config-push blocker.
+ */
 function checkHrm(hrm: HrmBlock | undefined, issues: ValidationIssue[]): void {
   if (hrm === undefined || !hrm.enabled) return;
   if (!BLE_ADDRESS_RE.test(hrm.device_address)) {
@@ -414,15 +415,12 @@ function checkHrm(hrm: HrmBlock | undefined, issues: ValidationIssue[]): void {
 }
 
 /**
- * Validates `config` against every rule SPEC §8 states as a hard
- * requirement or a valid-value set, returning one `ValidationIssue` per
- * problem found. This is the single gate between a `DeviceConfig` and
- * `pushConfig`: a config is never pushed unvalidated. `error`-severity issues name a
- * genuine SPEC §8 violation ("undefined chip behavior" or worse); `warning`
- * issues flag a config that is valid but almost certainly a mistake (an
- * enabled IMU logging nothing, a reserved digital channel kind). Neither
- * mutates `config` — a value the user typed is never silently snapped to a
- * nearby valid one; the caller decides what to do with each issue.
+ * Validates `config` against every rule LOGGER_SPEC §8 states as a hard requirement or a valid-value set, returning one
+ * `ValidationIssue` per problem found. This is the single gate between a `DeviceConfig` and `pushConfig`: a config is
+ * never pushed unvalidated. `error`-severity issues name a genuine LOGGER_SPEC §8 violation ("undefined chip behavior"
+ * or worse); `warning` issues flag a config that is valid but almost certainly a mistake (an enabled IMU logging
+ * nothing, a reserved digital channel kind). Neither mutates `config` — a value the user typed is never silently
+ * snapped to a nearby valid one; the caller decides what to do with each issue.
  */
 export function validateConfig(config: DeviceConfig, hardware: Hardware = "idl1"): ValidationIssue[] {
   const issues: ValidationIssue[] = [];

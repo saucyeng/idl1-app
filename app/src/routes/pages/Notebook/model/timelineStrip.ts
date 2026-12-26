@@ -1,28 +1,12 @@
 /**
- * Pure master-timeline-strip model (direction-2 decision 52, R115, R134
- * item 1; plan `runs/2026-09-08/w32-time-plan.md` Task 8/9). No React, no
- * DOM, no `@/components/*` import.
+ * The master timeline strip's model: **one lane per selected window, stacked, each with its own handles**, in that
+ * window's colour. Never one merged lane, since windows can come from different sessions whose clocks are unrelated.
  *
- * R134 item 1 rules the strip's shape: **one lane per selected window,
- * stacked, each with its own handles**, in that window's colour -- never
- * one merged lane, since windows can come from different sessions where a
- * union of two unrelated clocks means nothing. Decision 52's "the strip
- * always shows the whole lap/session" is read per lane: each lane's
- * background/edit surface is *that window's own session's full recorded
- * duration* (`sessionSpanUsByWindow`'s existing per-window value, task 3 --
- * unaffected by which lap/range within it happens to be selected), with the
- * window's own current resolved span (session/lap/range, task 3/6's
- * `windowSpanFor`) drawn as the highlighted, handle-bearing region inside
- * it. This lets a handle always be dragged back out to the full recording,
- * and it is why task 3's per-window session spans were a prerequisite for
- * this module rather than only for the cursor.
+ * Each lane's background/edit surface is that window's own session's full recorded duration, with the window's own
+ * current resolved span (session/lap/range) drawn as the highlighted, handle-bearing region inside it, so a handle can
+ * always be dragged back out to the full recording.
  *
- * R115/R134 item 3: a dragged boundary always mints a `range` span, the
- * same object a lap click mints, regardless of what kind of span it
- * replaces -- including a `"lap"` span, which the drag *converts* to a
- * `range`. `state/selection.ts`'s `describeWindow` already switches its
- * output on `span.kind`, so the visible label changes for free the instant
- * the span's `kind` changes; no separate "trimmed" flag is introduced here.
+ * A dragged boundary always mints a `range` span, whatever kind of span it replaces, including a `"lap"`.
  */
 import type { AbsoluteSpan } from "./viewportWindows";
 import { mapViewportToWindow, windowSpanFor } from "./viewportWindows";
@@ -30,28 +14,29 @@ import { windowKey, type SelectionWindow } from "../../../../state/selection";
 import type { SessionDetail } from "../../../../ipc/catalog";
 
 /**
- * The minimum width, in **µs**, a dragged handle may produce -- R120: a
- * `range` with `t0_us >= t1_us` is a typed `InvalidArgument` for that
- * window, and a strip zoomed out over a long session can represent a
- * sub-microsecond drag distance in a single pixel. Enforced in time, not
- * only in pixels, so a legal-looking drag can never mint an illegal range.
- * 1 ms is a UI-feel choice (no session document specifies one) -- small
- * enough to feel unconstrained while dragging, comfortably above the
- * `t0Us < t1Us` floor R120 actually requires.
+ * The minimum width, in **µs**, a dragged handle may produce. A `range` with `t0_us >= t1_us` is an `InvalidArgument`
+ * for that window, and a strip zoomed out over a long session can represent a sub-microsecond drag distance in a single
+ * pixel, so this is enforced in time, not only in pixels. 1 ms is small enough to feel unconstrained while dragging.
  */
 export const MIN_RANGE_US = 1_000;
 
-/** One lane of the strip -- one selected window, per R134 item 1. */
+/** One lane of the strip -- one selected window. */
 export interface StripLane {
   /** `state/selection.ts`'s `windowKey(window)` -- stable React key, identity excluding colour. */
   key: string;
   /** `window`'s position in the selection list (`windows[windowIndex]`) -- what {@link timelineCommit} writes back to. */
   windowIndex: number;
-  /** This window's chart token colour (`--chart-1`…`--chart-8`), never a hex literal (R117 item 6). */
+  /** This window's chart token colour (`--chart-1`…`--chart-8`), never a hex literal. */
   colour: string;
-  /** This window's own session's full recorded duration, in µs -- the lane's background/edit surface (decision 52). Always positive; a lane is never built for an unresolved one, see {@link stripLanesFor}. */
+  /**
+   * This window's own session's full recorded duration, in µs -- the lane's background/edit surface. Always positive; a
+   * lane is never built for an unresolved one, see {@link stripLanesFor}.
+   */
   sessionSpanUs: number;
-  /** This window's own currently-resolved span (session/lap/range), or `null` while it is still resolving (task 3: never a `0`/`Infinity` stand-in) -- the highlighted, handle-bearing region. `null` draws the lane's background with no handles and no highlight, never a guessed placeholder. */
+  /**
+   * This window's own currently-resolved span (session/lap/range) -- the highlighted, handle-bearing region -- or
+   * `null` while it is still resolving, which draws the lane's background with no handles and no highlight.
+   */
   windowSpan: AbsoluteSpan | null;
 }
 
@@ -92,25 +77,19 @@ export function timeUsForPx(pixelX: number, sessionSpanUs: number, stripWidthPx:
 }
 
 /**
- * A pointer event's position in **lane px** — the coordinate frame
- * {@link handlePositionsFor}, {@link hitTestHandle} and
- * {@link dragCandidate} all speak (ruling R221 item 3).
+ * A pointer event's position in **lane px** — the coordinate frame {@link handlePositionsFor}, {@link hitTestHandle}
+ * and {@link dragCandidate} all speak.
  *
- * The frame's origin is the **lane element's** own left edge, not the
- * strip container's. That distinction is the whole reason this function
- * exists, and it is what made the handles undraggable: the container the
- * strip measures its width from is padded (`px-2`), so its
- * `getBoundingClientRect().left` sits 8 CSS px left of the lanes drawn
- * inside it, while the width a `ResizeObserver` reports for it is its
- * *content* width, which the lanes fill exactly. Measuring `clientX` from
- * the container therefore offset every hit test by the padding — 8 px
- * against a 6 px tolerance, so a pointer placed exactly on a handle tested
- * as 8 px away from it and no drag ever started.
+ * The frame's origin is the **lane element's** own left edge, not the strip container's. That distinction is the whole
+ * reason this function exists, and it is what made the handles undraggable: the container the strip measures its width
+ * from is padded (`px-2`), so its `getBoundingClientRect().left` sits 8 CSS px left of the lanes drawn inside it, while
+ * the width a `ResizeObserver` reports for it is its *content* width, which the lanes fill exactly. Measuring `clientX`
+ * from the container therefore offset every hit test by the padding — 8 px against a 6 px tolerance, so a pointer
+ * placed exactly on a handle tested as 8 px away from it and no drag ever started.
  *
- * **Invariant:** `laneLeftPx` and the `stripWidthPx` passed alongside it
- * must describe the same box. Pass the lane element's own
- * `getBoundingClientRect().left`; the lane is `width: 100%` of the padded
- * container's content box, which is what the observer measures.
+ * **Invariant:** `laneLeftPx` and the `stripWidthPx` passed alongside it must describe the same box. Pass the lane
+ * element's own `getBoundingClientRect().left`; the lane is `width: 100%` of the padded container's content box, which
+ * is what the observer measures.
  *
  * @param clientX A pointer event's `clientX`, viewport px.
  * @param laneLeftPx The lane element's `getBoundingClientRect().left`.
@@ -155,23 +134,17 @@ export function hitTestHandle(lane: StripLane, stripWidthPx: number, pixelX: num
 }
 
 /**
- * The candidate `range` span a drag of `side` to `pixelX` would produce for
- * `lane` right now -- R119/R120: clamped to the lane's own session
- * (`[0, sessionSpanUs]`) and never narrower than {@link MIN_RANGE_US}.
- * Moving the dragged handle past the *other* handle's own position (minus
- * the minimum width) clamps it there rather than crossing over -- a drag
- * can shrink a window down to `MIN_RANGE_US` but never invert it.
+ * The candidate `range` span a drag of `side` to `pixelX` would produce for `lane` right now, clamped to the lane's own
+ * session (`[0, sessionSpanUs]`) and never narrower than {@link MIN_RANGE_US}. Moving the dragged handle past the
+ * *other* handle clamps it there rather than crossing over.
  *
- * `null` when `lane.windowSpan` hasn't resolved (nothing to drag) or the
- * lane's own `sessionSpanUs` is too short to fit `MIN_RANGE_US` at all --
- * the caller keeps whatever the last valid candidate was rather than
- * committing a degenerate one.
+ * `null` when `lane.windowSpan` hasn't resolved (nothing to drag) or the lane's own `sessionSpanUs` is too short to fit
+ * `MIN_RANGE_US` at all -- the caller keeps whatever the last valid candidate was rather than committing a degenerate
+ * one.
  *
- * This is a **candidate only** -- §3.1's settle discipline (the strip must
- * commit on pointer-up only, since a boundary drag re-runs
- * `eval_workbook_v2` per window and re-fetches every bound channel) means
- * the caller applies this to its own local drag state on every pointer
- * move and only calls {@link timelineCommit} once, on pointer-up.
+ * This is a **candidate only**: the caller applies it to its own local drag state on every pointer move and calls
+ * {@link timelineCommit} once, on pointer-up, since a commit re-runs `eval_workbook_v2` per window and re-fetches every
+ * bound channel.
  */
 export function dragCandidate(lane: StripLane, stripWidthPx: number, side: HandleSide, pixelX: number): AbsoluteSpan | null {
   if (lane.windowSpan === null) return null;
@@ -195,19 +168,11 @@ export function dragCandidate(lane: StripLane, stripWidthPx: number, side: Handl
 }
 
 /**
- * Commits `laneIndex`'s dragged boundary into `windows` -- called once, on
- * pointer-up, per §3.1's settle discipline. Replaces that entry's `span`
- * with `candidate` as a `"range"` (R115: the same object a lap click mints;
- * R134 item 3: this is the conversion, applied uniformly whether the
- * replaced span was `"session"`, `"lap"` or already `"range"`).
- * `sessionId`/`colour` are carried over unchanged -- only `span` moves.
- * The candidate is rounded to whole µs (start down, end up): a dragged
- * boundary lands between microseconds, and the engine's window is an
- * integer (C3 §3.4; a fractional one was refused as "expected i64",
- * 2026-11-23).
- * Every other entry in `windows` is returned unchanged (same array
- * reference where possible is not attempted; `AppState`'s `SET_WINDOWS`
- * replaces the whole list regardless).
+ * Commits `laneIndex`'s dragged boundary into `windows`, once, on pointer-up. Replaces that entry's `span` with
+ * `candidate` as a `"range"`, whether the replaced span was `"session"`, `"lap"` or already `"range"`;
+ * `sessionId`/`colour` are carried over unchanged. The candidate is rounded to whole µs (start down, end up): a dragged
+ * boundary lands between microseconds, and the engine's window is an integer (C3 §3.4). Every other entry in `windows`
+ * is returned unchanged.
  */
 export function timelineCommit(windows: readonly SelectionWindow[], laneIndex: number, candidate: AbsoluteSpan): SelectionWindow[] {
   return windows.map((w, i) => (i === laneIndex ? { ...w, span: { kind: "range" as const, t0Us: Math.floor(candidate.startUs), t1Us: Math.ceil(candidate.endUs) } } : w));

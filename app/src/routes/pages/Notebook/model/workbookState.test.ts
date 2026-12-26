@@ -73,7 +73,7 @@ describe("workbookReducer", () => {
     expect(stored?.defs[0].error).toEqual({ kind: "math_reserved_name", message: "reserved" });
   });
 
-  it("workbookReducer — one window's failure — does not disturb a sibling window's own successful result (ruling R121)", () => {
+  it("workbookReducer — one window's failure — does not disturb a sibling window's own successful result", () => {
     const ok = window({ kind: "lap", lap_number: 1 });
     const bad = window({ kind: "range", t0_us: 5, t1_us: 3 });
     const seeded = workbookReducer(initialWorkbookState, {
@@ -221,7 +221,7 @@ describe("workbookReducer", () => {
     expect(next.frontMatterDirty).toBe(false);
   });
 
-  it("workbookReducer — a markdownReady read reporting a retired name — stores it as pendingMigrations (R151 item 9)", () => {
+  it("workbookReducer — a markdownReady read reporting a retired name — stores it as pendingMigrations", () => {
     const pendingMigrations = [{ cell_id: "aaaaaaaa", line: 2, old: "variance_time", new: "lap_delta_time" }];
 
     const next = workbookReducer(initialWorkbookState, { type: "markdownReady", markdown: "prose\n", hash: "h1", pendingMigrations });
@@ -285,7 +285,7 @@ describe("workbookReducer", () => {
     expect(next.markdownError).toBe("boom");
   });
 
-  it("workbookReducer — an edit that changes text — bumps evalRequestGeneration (decision 59)", () => {
+  it("workbookReducer — an edit that changes text — bumps evalRequestGeneration", () => {
     const next = workbookReducer(initialWorkbookState, { type: "editCell", cellId: "cell-a", markdown: "```js id=aaaaaaaa\n1\n```\n" });
 
     expect(next.evalRequestGeneration).toBe(1);

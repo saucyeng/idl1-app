@@ -1,29 +1,11 @@
 /**
- * The builtin function catalog — generated (ruling R249), not
- * hand-transcribed.
+ * The builtin function catalog, generated: `idl-rs docs workbook --json` emits the engine's own catalog, checked in as
+ * `functionCatalog.json` beside this file and compared in CI. {@link MATH_FUNCTIONS} below is that file, typed.
  *
- * Until 2026-09-20 this module carried a 75-entry array typed in by hand
- * from C2 §3.3 and cross-checked against `rust/core/src/math/catalog.rs`
- * on paper. It drifted twice in the same week (a rename landed 2026-09-09
- * and three new builtins landed 2026-09-13 without the transcription
- * following either time) and then conflicted between two lanes editing it
- * concurrently on 2026-09-20 (75 = 70 + 5, resolved by the lead). The
- * generator this ruling adds removes the possibility of both: `idl-rs docs
- * workbook --json` emits the engine's own catalog as sorted, stable JSON,
- * checked in as `functionCatalog.json` beside this file and diff-gated in
- * CI exactly like `docs cli --json`/`shell/cliTable.json` already is
- * (ruling R230 item 2). {@link MATH_FUNCTIONS} below is that file, typed.
- *
- * The JSON is generated from `rust/core/src/math/catalog.rs`'s
- * `math_builtin_catalog()`, sorted by name (not C2 §3.3's row order, which
- * groups related functions for a reader skimming the Markdown reference —
- * irrelevant to `CodePane`'s completion and {@link tokenizeMath}'s lookup,
- * both of which key on one name). A signature row naming several functions
- * together (e.g. `floor` `ceil` `round`) is expanded into one entry per
- * name in the Rust catalog itself, not here. `and`/`or`/`not` are C2 §3.2
- * grammar operators, not catalog entries (`mathMode.ts`'s `KEYWORDS` set);
- * `main(col[])` (C2 §4) is a table-cell-only function documented in C2 §4.
- * Regenerate with from the repository root (`CONTRIBUTING.md`):
+ * Sorted by name. A signature row naming several functions together (e.g. `floor` `ceil` `round`) is expanded into one
+ * entry per name in the Rust catalog itself. `and`/`or`/`not` are C2 §3.2 grammar operators, not catalog entries
+ * (`mathMode.ts`'s `KEYWORDS` set); `main(col[])` (C2 §4) works only in table cells. To regenerate, from the repository
+ * root:
  *
  *     cargo run --manifest-path rust/Cargo.toml -p idl-rs-cli -- \
  *       docs workbook --json \
@@ -32,12 +14,11 @@
 
 import functionCatalogJson from "./functionCatalog.json";
 
-/** The generated file's own shape — narrower than {@link CatalogEntry}: no
- *  `description`/`units` reach `MATH_FUNCTIONS` below, because nothing in
- *  this lane's consumers (`CodePane`'s completion, `mathMode.ts`'s
- *  tokenizer, {@link diffFunctionCatalog}) reads either yet. Kept as its
- *  own type rather than widening {@link CatalogEntry} so a future reader of
- *  one is not misled about what the other carries. */
+/**
+ * The generated file's own shape. `description`/`units` don't reach `MATH_FUNCTIONS` below, because none of its
+ * consumers (`CodePane`'s completion, `mathMode.ts`'s tokenizer, {@link diffFunctionCatalog}) reads them, so this is a
+ * separate type from {@link CatalogEntry}.
+ */
 interface GeneratedFunctionCatalogEntry {
   name: string;
   signature: string;
@@ -74,10 +55,10 @@ export interface CatalogEntry {
   status: CatalogStatus;
 }
 
-/** The generated catalog (`functionCatalog.json`), narrowed to the four
- *  fields this lane's consumers read — see the module doc for why
- *  `description`/`units` are not carried through. Order follows the
- *  generated file's own name-sorted order; nothing here re-sorts it. */
+/**
+ * The generated catalog (`functionCatalog.json`), narrowed to the four fields its consumers read. Keeps the generated
+ * file's own name-sorted order.
+ */
 export const MATH_FUNCTIONS: CatalogEntry[] = GENERATED_FUNCTIONS.map((entry) => ({
   name: entry.name,
   signature: entry.signature,
@@ -85,11 +66,10 @@ export const MATH_FUNCTIONS: CatalogEntry[] = GENERATED_FUNCTIONS.map((entry) =>
   status: entry.status,
 }));
 
-/** The subset of `ipc/workbook.ts`'s `MathBuiltinDto` this module's
- *  self-check needs — `list_math_builtins` (C3 §3.4, ledger R64.2). Kept
- *  narrow (name + status only) rather than importing the full DTO, since
- *  this module owns no IPC dependency of its own (the caller fetches and
- *  passes the list in). */
+/**
+ * The subset of `ipc/workbook.ts`'s `MathBuiltinDto` this module's self-check needs. The caller fetches the list and
+ * passes it in.
+ */
 export interface RemoteMathBuiltin {
   name: string;
   status: "implemented" | "not_implemented";

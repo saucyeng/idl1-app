@@ -1,7 +1,6 @@
 /**
- * The notebook's Solve bar (2026-11-23): whether a workbook reads the physics
- * solver's channels, and what the bar says while a solve runs. Pure; the bar
- * itself is `components/SolveBar.tsx`.
+ * The notebook's Solve bar: whether a workbook reads the physics solver's channels, and what the bar says while a solve
+ * runs. Pure; the bar itself is `components/SolveBar.tsx`.
  */
 
 /**

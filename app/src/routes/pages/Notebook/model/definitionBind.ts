@@ -143,7 +143,7 @@ export function hostSession(detail: SessionDetail | null, name: string): HostSes
     : { id: detail.session_id, name, timestampUtcMs: detail.timestamp_utc_ms };
 }
 
-/** The `cursor` host variable's value (C2 §5.1, video overlay spec §3). */
+/** The `cursor` host variable's value (C2 §5.1). */
 export interface HostCursor {
   /** The shared cursor, seconds on the primary window's session clock (the
    *  same `t` a `channel(...)` row carries); `null` with no cursor. */

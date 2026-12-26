@@ -3,7 +3,7 @@ import type { RideSummary, SessionDetail, SessionMetadataPatch } from "../ipc/ca
 import { SHEET_SECTIONS } from "../state/sheetFields";
 import { countsForFastest } from "../state/lapKind";
 
-/** Pure helpers for the ride form sheet (ride-form mockup, 2026-10-16). */
+/** Pure helpers for the ride form sheet. */
 
 /** `detail`'s nine editable fields with the form's title and notes in
  *  place: title is `short_comment`, notes are `long_comment`. */

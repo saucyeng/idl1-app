@@ -36,30 +36,17 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /**
- * The ribbon's button shapes (ruling R225 item 3). Isaac, 2026-09-11: "a
- * CAD-style deal where they can be both big buttons and dropdowns that
- * extend to other big buttons, small buttons and nested dropdowns".
+ * The ribbon's button shapes:
  *
- * Three shapes and nothing else:
+ * - {@link RibbonBigButton} — 44 × 44, icon over an 11 px label. The core tier, and the only thing a first run shows.
+ * - {@link RibbonSplitButton} — a big button whose right 16 px is a chevron opening its dropdown. One bordered shell,
+ *   the two halves parted by a hairline, so the shape reads as one control with two targets.
+ * - {@link RibbonSmallButton} — the promoted form of an occasional command when "Show occasional commands as buttons"
+ *   is on: label only, control height, no icon.
  *
- * - {@link RibbonBigButton} — 44 × 44, icon over an 11 px label. The core
- *   tier, and the only thing a first run shows.
- * - {@link RibbonSplitButton} — a big button whose right 16 px is a chevron
- *   opening its dropdown. One bordered shell, the two halves parted by the
- *   same hairline that separates two toolbar groups (UI-DIRECTION decision
- *   23: depth is a hairline, never a shadow), so the shape reads as one
- *   control with two targets rather than two buttons jammed together.
- * - {@link RibbonSmallButton} — the promoted form of an occasional command
- *   when "Show occasional commands as buttons" is on: label only, control
- *   height, no icon, because a row of equally-big buttons has no hierarchy
- *   left to read.
- *
- * Every one of them carries `shrink-0` and every container `flex-nowrap`.
- * That pair is R225 item 3's root-cause fix for the reported overlap: the
- * old actions group let its children take the default `flex-shrink: 1`, so
- * a narrow row compressed each button's box below its own text and the text
- * painted over the next button. `shell/toolbarLayout.ts`'s `packedSpans`
- * is the model of that, and its test is the guard.
+ * Every one of them carries `shrink-0` and every container `flex-nowrap`: with the default `flex-shrink: 1` a narrow
+ * row compresses each button's box below its own text and the text paints over the next button.
+ * `shell/toolbarLayout.ts`'s `packedSpans` is the model of that, and its test is the guard.
  */
 
 /** The `lucide-react` icons `shell/commandTiers.ts` names, by name. A map
@@ -95,18 +82,14 @@ export function ribbonIcon(name: string): LucideIcon | undefined {
   return ICONS[name];
 }
 
-/** The shared skin of both big shapes: the focus ring, the hover and
- *  pressed grounds, and the disabled state. Written once here because the
- *  split button's two halves must be indistinguishable from a plain big
- *  button's single surface.
+/**
+ * The shared skin of both big shapes: the focus ring, the hover and pressed grounds, and the disabled state. The split
+ * button's two halves must be indistinguishable from a plain big button's single surface.
  *
- *  `ribbon-big` carries no styling of its own — it is the opt-out
- *  `styles/index.css`'s Notebook density scope offers ("a call site that
- *  genuinely needs a different size can still say so"). Without it,
- *  `.idl-dense button`'s 22 px control height wins over `h-11` on equal
- *  layer and higher specificity, and a 44 px icon-over-label button is
- *  squashed to 22 px with its label clipped by the ribbon row's
- *  `overflow-hidden` (2026-09-20: measured at 22 px against a 48 px row). */
+ * `ribbon-big` carries no styling of its own: it opts out of `styles/index.css`'s Notebook density scope. Without it,
+ * `.idl-dense button`'s 22 px control height wins over `h-11` on equal layer and higher specificity, and the button's
+ * label is clipped by the ribbon row's `overflow-hidden`.
+ */
 const BIG_BASE =
   "ribbon-big flex h-11 shrink-0 flex-col items-center justify-center gap-px rounded-[var(--radius)] px-[var(--nb-pad)] " +
   "text-fg transition-colors outline-none hover:bg-control focus-visible:outline focus-visible:outline-1 " +
@@ -145,8 +128,7 @@ function BigFace({ icon, label, labelled }: BigButtonContent) {
 
 /** Props for {@link RibbonBigButton}. */
 export interface RibbonBigButtonProps extends BigButtonContent {
-  /** Greyed out and unclickable. A command with no registered handler is
-   *  disabled rather than absent (R220 item 1). */
+  /** Greyed out and unclickable. A command with no registered handler is disabled rather than absent. */
   disabled?: boolean;
   /** True for a toggle that is currently on — the three panel buttons, the
    *  axis choice. Marked with the app's amber accent as a 2 px underline,
@@ -157,7 +139,7 @@ export interface RibbonBigButtonProps extends BigButtonContent {
   onClick: () => void;
 }
 
-/** One core command as a 44 × 44 icon-over-label button (R225 item 3). */
+/** One core command as a 44 × 44 icon-over-label button. */
 export function RibbonBigButton({ icon, label, labelled, disabled, pressed, title, onClick }: RibbonBigButtonProps) {
   return (
     <button
@@ -184,18 +166,16 @@ export interface RibbonSplitButtonProps extends BigButtonContent {
   disabled?: boolean;
   pressed?: boolean;
   title?: string;
-  /** What the chevron opens. Rendered inside the R220 menu primitive. */
+  /** What the chevron opens. Rendered inside the menu primitive. */
   children: ReactNode;
 }
 
 /**
- * A core command with its occasional and rare commands behind a 16 px
- * chevron (R225 item 3).
+ * A core command with its occasional and rare commands behind a 16 px chevron.
  *
- * The wide half runs the command; the chevron half opens the menu. When
- * `onClick` is `null` the whole control is the trigger, which is how a
- * group that is only ever a menu — View — keeps the same silhouette as its
- * neighbours without pretending to have a default action.
+ * The wide half runs the command; the chevron half opens the menu. When `onClick` is `null` the whole control is the
+ * trigger, which is how a group that is only ever a menu — View — keeps the same silhouette as its neighbours without
+ * pretending to have a default action.
  */
 export function RibbonSplitButton({ icon, label, labelled, onClick, disabled, pressed, title, children }: RibbonSplitButtonProps) {
   return (
@@ -226,10 +206,8 @@ export function RibbonSplitButton({ icon, label, labelled, onClick, disabled, pr
           className={cn(
             BIG_BASE,
             "gap-[var(--nb-pad)] rounded-l-none",
-            // With a default action beside it the chevron is R225 item 3's
-            // 16 px half, parted from it by the same hairline that parts two
-            // toolbar groups. With no default action the whole control is
-            // the trigger, so it carries the face and the chevron together.
+            // With a default action beside it the chevron is a 16 px half, parted from it by a hairline. With no
+            // default action the whole control is the trigger, so it carries the face and the chevron together.
             onClick === null ? "min-w-11 flex-row px-[var(--nb-pad)] rounded-l-[var(--radius)]" : "w-4 min-w-4 border-l border-rule px-0 text-fg-dim",
           )}
         >
@@ -255,9 +233,10 @@ export interface RibbonSmallButtonProps {
   onClick: () => void;
 }
 
-/** An occasional command promoted onto the row by R225 item 4's preference:
- *  label only, at the Notebook's own 22 px control height, so it reads as a
- *  smaller thing than the core tier beside it. */
+/**
+ * An occasional command promoted onto the row by preference: label only, at the Notebook's own 22 px control height, so
+ * it reads as a smaller thing than the core tier beside it.
+ */
 export function RibbonSmallButton({ label, disabled, pressed, title, onClick }: RibbonSmallButtonProps) {
   return (
     <button
@@ -293,8 +272,7 @@ export interface RibbonMenuItemProps {
   onSelect: () => void;
 }
 
-/** One entry inside a ribbon dropdown, shaped exactly like the menu bar's
- *  (R220's menu primitive) so a command reads the same wherever it is met. */
+/** One entry inside a ribbon dropdown, shaped like the menu bar's so a command reads the same wherever it is met. */
 export function RibbonMenuItem({ label, icon, shortcut, disabled, checked, title, onSelect }: RibbonMenuItemProps) {
   const Icon = icon === undefined ? undefined : ribbonIcon(icon);
 
@@ -326,9 +304,10 @@ export interface RibbonSubmenuProps {
   children: ReactNode;
 }
 
-/** A nested dropdown, one level inside its parent (R225 item 2's home for
- *  the rare tier, and for the pointer-mode presets, whose entries come from
- *  `interaction/inputMap.ts` at runtime rather than from the tier table). */
+/**
+ * A nested dropdown, one level inside its parent: the rare tier, and the pointer-mode presets, whose entries come from
+ * `interaction/inputMap.ts` at runtime rather than from the tier table.
+ */
 export function RibbonSubmenu({ label, icon, disabled, title, children }: RibbonSubmenuProps) {
   const Icon = icon === undefined ? undefined : ribbonIcon(icon);
 

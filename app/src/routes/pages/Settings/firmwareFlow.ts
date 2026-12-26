@@ -1,16 +1,8 @@
 import type { OtaState } from "../../../ipc/device";
 
 /**
- * What the Firmware section's card shows for a given {@link OtaState}.
- *
- * The state machine itself is Rust's (C3 §3.8, R198) — this module does no
- * deciding about the device, only about pixels: a title, an optional
- * detail line, an optional progress bar, and which buttons are live. Every
- * function here is pure, which is why the section component can stay a
- * thin renderer over it.
- *
- * Strings marked "verbatim" are the Flutter app's own, kept because they
- * were good (R198); the rest are new, for states idl0 did not model.
+ * What the Firmware section's card shows for a given {@link OtaState}: a title, an optional detail line, an optional
+ * progress bar, and which buttons are live. The state machine itself is Rust's (C3 §3.8).
  */
 
 /** A determinate or indeterminate progress bar. `pct` is `null` when the
@@ -94,7 +86,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
 
     case "downloading":
       return {
-        // Verbatim (Flutter `firmware_update_section.dart:510`).
         title: `Downloading update… ${pctText(state.pct)}`,
         detail: null,
         progress: { pct: state.pct, label: "Downloading firmware" },
@@ -104,8 +95,7 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
       };
 
     case "pushing":
-      // Every byte sent: the logger now checks and saves the image before it
-      // answers, which can take a while at 100% (2026-10-16).
+      // Every byte sent: the logger now checks and saves the image before it answers, which can take a while at 100%.
       if (state.pct >= 100) {
         return {
           title: "Logger is checking and saving the firmware…",
@@ -117,7 +107,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
         };
       }
       return {
-        // Verbatim (Flutter `:532`).
         title: `Pushing firmware… ${pctText(state.pct)}`,
         detail: "Keep the device powered and close by.",
         progress: { pct: state.pct, label: "Pushing firmware to the device" },
@@ -128,7 +117,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
 
     case "rebooting":
       return {
-        // Both lines verbatim (Flutter `:556`, `:561`).
         title: "Device is rebooting…",
         detail: "Reconnecting in a few seconds.",
         progress: { pct: null, label: "Device is rebooting" },
@@ -148,7 +136,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
             tone: "neutral",
           }
         : {
-            // Verbatim (Flutter `:603`).
             title: "New firmware is running — confirm to commit, or power-cycle the device to roll back.",
             detail: null,
             progress: null,
@@ -189,18 +176,17 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
   }
 }
 
-/** The instructions the "Roll back" button reveals. There is no roll-back
- *  command — the bootloader reverts an unconfirmed image on the next boot
- *  (R198, SPEC §4.6), so all the app can do is say so. Verbatim (Flutter
- *  `firmware_update_section.dart:628`). */
+/**
+ * The instructions the "Roll back" button reveals. There is no roll-back command — the bootloader reverts an
+ * unconfirmed image on the next boot, so all the app can do is say so.
+ */
 export const ROLL_BACK_INSTRUCTIONS = "Power-cycle the device to roll back to the previous firmware.";
 
-/** Copy for the three `POST /ota` response classes SPEC §6.1 documents,
- *  read off a `wifi` error's `detail.ota_error` (C3 §3.8). Falls back to
- *  the generic line for a `wifi` error raised anywhere else in the flow —
- *  the catalog fetch, the image download, a checksum mismatch.
- *
- * All three device-side strings are verbatim (Flutter `:327-333`). */
+/**
+ * Copy for the three `POST /ota` response classes LOGGER_SPEC §6.1 documents, read off a `wifi` error's
+ * `detail.ota_error` (C3 §3.8). Falls back to the generic line for a `wifi` error raised anywhere else in the flow —
+ * the catalog fetch, the image download, a checksum mismatch.
+ */
 export function describeOtaError(detail: unknown): string | null {
   if (detail === null || typeof detail !== "object") return null;
   const otaError = (detail as { ota_error?: unknown }).ota_error;
@@ -216,11 +202,11 @@ export function describeOtaError(detail: unknown): string | null {
   }
 }
 
-/** Whether the section should let the user start a push at all, given the
- *  live preconditions R198 names. `null` means "yes"; a string is the
- *  reason to show instead of the button. */
+/**
+ * Whether the section should let the user start a push at all, given the live preconditions. `null` means "yes"; a
+ * string is the reason to show instead of the button.
+ */
 export function pushBlockedReason(deviceId: string | null, recording: boolean, busy: boolean): string | null {
-  // Verbatim (Flutter `:430`, `:491`).
   if (deviceId === null) return "Connect to device first";
   if (recording) return "Stop the recording before updating firmware.";
   if (busy) return "An update is already in progress.";

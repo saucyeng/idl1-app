@@ -5,10 +5,10 @@ import type { PaletteDragSource } from "../model/graphPaletteDrop";
 import type { UnitLabel } from "../../../../ipc/workbook";
 import { NODE_KIND_CUES, NODE_KINDS, type NodeKind } from "./nodeKind";
 
-/** The legend's own one-character stand-in for each kind's card glyph
- *  (R214 item 1) — a footer line has room for a character, not for the
- *  card's inline SVG, and these read as the same three things: a waveform,
- *  a function, a chart. */
+/**
+ * The legend's own one-character stand-in for each kind's card glyph — a footer line has room for a character, not for
+ * the card's inline SVG, and these read as the same three things: a waveform, a function, a chart.
+ */
 const LEGEND_GLYPH: Record<NodeKind, string> = { source: "∿", derived: "ƒ", chart: "▦" };
 
 /** The `dataTransfer` MIME type a palette row's drag carries — a JSON-
@@ -23,9 +23,10 @@ export interface SourcePaletteRailProps {
    *  `buildSourcePalette`) — this component computes no decision of its
    *  own, only search-filters and renders. */
   palette: SourcePalette;
-  /** The Settings preference "Colour-code graph nodes" (R214 item 1) — the
-   *  footer legend shows a colour swatch per kind only while it is on, so
-   *  the key never names a cue the canvas isn't drawing. */
+  /**
+   * The Settings preference "Colour-code graph nodes" — the footer legend shows a colour swatch per kind only while it
+   * is on, so the key never names a cue the canvas isn't drawing.
+   */
   colourCoded: boolean;
 }
 
@@ -35,13 +36,11 @@ export interface SourcePaletteRailProps {
  *  without this component needing to know about it in advance. */
 type CollapsedGroups = Set<string>;
 
-/** The unit badge's own text/tooltip for a channel or definition row
- *  (R154/R164, R160's unit column — landed now that the field exists).
- *  Renders the three states distinctly, per this task's own rule: `known`
- *  shows the unit itself; `dimensionless` shows nothing at all (`null`,
- *  not an empty-looking placeholder — a count genuinely has no unit);
- *  `unknown` shows an explicit `?` marker with the reason as its tooltip,
- *  so a reader can tell "no unit" apart from "we don't know" at a glance. */
+/**
+ * The unit badge's own text/tooltip for a channel or definition row: `known` shows the unit itself; `dimensionless`
+ * shows nothing at all (a count genuinely has no unit); `unknown` shows an explicit `?` marker with the reason as its
+ * tooltip.
+ */
 function unitBadge(unit: UnitLabel): { text: string; title?: string } | null {
   if (unit.state === "known") return { text: unit.text };
   if (unit.state === "unknown") return { text: "?", title: unit.reason };
@@ -56,15 +55,14 @@ function formatRate(hz: number): string {
   return hz < 10 ? `${hz.toFixed(1)} Hz` : `${Math.round(hz)} Hz`;
 }
 
-/** One draggable row — name, and a `Rate: … Hz` badge for a channel or a
- *  `= value` badge for a constant (decision: "each row shows name and
- *  rate"; a constant has no rate, so it shows its own value instead — the
- *  analogous "what would I be dragging in" fact). A definition's rate is
- *  `null` until `CellDefResult` carries one (R147/R152) — its badge is
- *  omitted rather than shown blank (R152: a blank column invites a guess).
- *  A channel/definition row also gets its own unit badge, right of the
- *  rate one, from {@link unitBadge} — a constant row has none (its `= value`
- *  badge already says everything this row needs to say). */
+/**
+ * One draggable row — name, and a `Rate: … Hz` badge for a channel or a `= value` badge for a constant (decision: "each
+ * row shows name and rate"; a constant has no rate, so it shows its own value instead — the analogous "what would I be
+ * dragging in" fact). A definition's rate is `null` until `CellDefResult` carries one — its badge is omitted rather
+ * than shown blank (a blank column invites a guess). A channel/definition row also gets its own unit badge, right of
+ * the rate one, from {@link unitBadge} — a constant row has none (its `= value` badge already says everything this row
+ * needs to say).
+ */
 function PaletteRowView({ row }: { row: PaletteRow }) {
   const badge =
     row.kind === "channel"
@@ -120,9 +118,10 @@ function PaletteGroupView({ group, collapsed, onToggle }: { group: PaletteGroup<
   );
 }
 
-/** The channel groups' own status line when they aren't a plain, ready
- *  union — R153: an unresolved selection says so, never renders as an
- *  ordinary empty list. */
+/**
+ * The channel groups' own status line when they aren't a plain, ready union: an unresolved selection says so, never
+ * renders as an ordinary empty list.
+ */
 function channelsStatusLine(palette: SourcePalette): string | null {
   if (palette.channelsAvailability === "no-selection") return "Select a session on the Data tab to see its channels.";
   if (palette.channelsAvailability === "loading") return "Loading channels…";
@@ -131,13 +130,10 @@ function channelsStatusLine(palette: SourcePalette): string | null {
 }
 
 /**
- * The maths graph's source palette (ruling R160): a collapsible rail on
- * the canvas, closed by default, listing the three droppable source kinds
- * — raw channels of the current selection, workbook constants, and
- * already-declared definitions — search-first and grouped. Dragging a row
- * onto the canvas is `GraphCanvas.tsx`'s job (it owns the `<ReactFlow>`
- * drop target and the document edit via `graphPaletteDrop.ts`); this
- * component only starts the drag.
+ * The maths graph's source palette: a collapsible rail on the canvas, closed by default, listing the three droppable
+ * source kinds — raw channels of the current selection, workbook constants, and already-declared definitions —
+ * search-first and grouped. Dragging a row onto the canvas is `GraphCanvas.tsx`'s job (it owns the `<ReactFlow>` drop
+ * target and the document edit via `graphPaletteDrop.ts`); this component only starts the drag.
  */
 export default function SourcePaletteRail({ palette, colourCoded }: SourcePaletteRailProps) {
   const [open, setOpen] = useState(false);
@@ -200,10 +196,9 @@ export default function SourcePaletteRail({ palette, colourCoded }: SourcePalett
         ))}
         {!hasAnyRows && channelsStatus === null && <div className="px-2 py-1 text-label-2 text-fg-faint">No matches for &ldquo;{query}&rdquo;.</div>}
       </div>
-      {/* R214 item 1: "Legend: a one-line key in the palette rail footer."
-          The three node kinds, named, each with the same glyph its cards
-          carry — and its colour swatch only while the Settings toggle is
-          on, since the key must describe what is actually drawn. */}
+      {/* "Legend: a one-line key in the palette rail footer." The three node kinds, named, each with the same glyph
+          its cards carry — and its colour swatch only while the Settings toggle is on, since the key must describe
+          what is actually drawn. */}
       <div className="flex items-center gap-2 border-t border-rule px-2 py-1 text-label-2 text-fg-faint">
         {NODE_KINDS.map((kind) => (
           <span key={kind} className="flex items-center gap-1" title={NODE_KIND_CUES[kind].hint}>

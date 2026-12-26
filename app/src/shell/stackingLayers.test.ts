@@ -32,8 +32,7 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-/** A Tailwind z-index utility written on a className, e.g. `z-10` or
- *  `z-[9999]` — the per-element patch R221.1 abolishes. */
+/** A Tailwind z-index utility written on a className, e.g. `z-10` or `z-[9999]`, which no chrome region may use. */
 const Z_PATCH = /\bz-(\d|\[)/;
 
 describe("the stacking model", () => {
@@ -156,7 +155,7 @@ describe("the shell's own layout source", () => {
     expect(uses).toHaveLength(contentRegions().length);
   });
 
-  it("invariant — the Notebook toolbar row — no longer carries R161's patch", () => {
+  it("invariant — the Notebook toolbar row — carries no z-index of its own", () => {
     const toolbar = withoutComments(
       readFileSync(join(SHELL_DIR, "..", "routes", "pages", "Notebook", "components", "NotebookToolbar.tsx"), "utf-8")
     );

@@ -18,27 +18,13 @@ interface RouteErrorBoundaryState {
 }
 
 /**
- * Per-route error boundary (design charter: "a throwing cell, theme or page
- * must never blank the app"). `shell/RouteHost.tsx` mounts every
- * destination's element unconditionally, hiding the inactive ones with the
- * `hidden` attribute rather than unmounting them (R93's mount-and-hide) —
- * `hidden` does not stop an inactive route's own effects from running, so
- * without a boundary *per route* a throw in any one of the four (active or
- * not) had nothing to catch it and propagated to React's root, which
- * unmounts the entire tree with no fallback UI (confirmed live: a plain
- * `useEffect` throw in one always-mounted route blanked the whole shell,
- * nav bar included, not just that route's own content). Wrapping each
- * route's element individually here means the boundary that catches a
- * throw resets only that one route on `hidden` toggling back to it or on
- * the fallback's own Retry click — every other route, and the shell chrome
- * around `RouteHost`, is a sibling outside this boundary and keeps running.
+ * Per-route error boundary. `shell/RouteHost.tsx` keeps every destination mounted and hides the inactive ones, and a
+ * hidden route's effects still run, so without a boundary *per route* a throw in any of the four would unmount the
+ * whole tree, nav bar included. A caught throw resets only that route, when it is shown again or on the fallback's
+ * Retry.
  *
- * Catches render-phase throws and any throw surfacing during React's commit
- * of an effect (`componentDidCatch`); it cannot catch a rejected promise
- * that nothing `await`s/`.then`s into a render (an unhandled rejection
- * never reaches a component's render or commit phase, so no boundary in
- * React can see it — that class of failure needs its own `.catch`, not a
- * boundary, and is unchanged by this component).
+ * Catches render-phase throws and any throw surfacing during React's commit of an effect (`componentDidCatch`); it
+ * cannot catch an unhandled rejection, which never reaches a render or commit phase (`GlobalErrorBanner.tsx` does).
  */
 export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, RouteErrorBoundaryState> {
   state: RouteErrorBoundaryState = { thrown: null };

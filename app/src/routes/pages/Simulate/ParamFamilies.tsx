@@ -26,9 +26,8 @@ function families(specs: ParamSpec[]): ParamFamily[] {
 }
 
 /**
- * A bike's parameters (whole-bike sim spec §12) as folding families, with
- * the mass table under Masses. Edits wait for Apply: on a real bike, the
- * logged ones (pressures, clicks) become one log note with the text typed
+ * A bike's parameters (docs/specs/whole-bike-sim-loop.md §12) as folding families, with the mass table under Masses.
+ * Edits wait for Apply: on a real bike, the logged ones (pressures, clicks) become one log note with the text typed
  * here; the rest, and everything on a variant, change the bike's own values.
  */
 /** Props for {@link ParamFamilies}. */

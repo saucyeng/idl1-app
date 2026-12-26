@@ -1,10 +1,10 @@
 import type { AnalogChannel, DeviceConfig, DigitalChannel } from "./model";
 
-/** One choice in the "+ Add channel…" picker (SPEC §8 Q5): the two
- *  hardware-pinned wheel slots (toggled, not created), a new draft analog
- *  channel, and a new draft digital marker. `level`/`pwm` digital kinds are
- *  never offered — SPEC §8 reserves them in the schema but Spec 1 firmware
- *  does not ship them in the app's picker. */
+/**
+ * One choice in the "+ Add channel…" picker: the two hardware-pinned wheel slots (toggled, not created), a new draft
+ * analog channel, and a new draft digital marker. `level`/`pwm` digital kinds are never offered — LOGGER_SPEC §8
+ * reserves them in the schema but the app doesn't expose them.
+ */
 export interface AddChannelOption {
   /** `"wheel_front"` / `"wheel_rear"` / `"analog"` / `"marker"` — the
    *  picker's own choice identifier, not a config key. */
@@ -26,11 +26,9 @@ function uniqueKey(prefix: string, existingKeys: ReadonlySet<string>): string {
 }
 
 /**
- * Builds a new draft `AnalogChannel` with a unique key and SPEC §8's
- * example-shape defaults (`enabled: true`, `scale: 1`, `offset: 0`).
- * `adc_pin` is `null` (unassigned) — SPEC §8 fixes no pin-numbering scheme,
- * so the app never auto-selects a pin; the user assigns one
- * through `AnalogForm`'s pin input, and `validateConfig` blocks a push
+ * Builds a new draft `AnalogChannel` with a unique key and LOGGER_SPEC §8's example-shape defaults (`enabled: true`,
+ * `scale: 1`, `offset: 0`). `adc_pin` is `null` (unassigned) — LOGGER_SPEC §8 fixes no pin-numbering scheme, so the app
+ * never auto-selects a pin; the user assigns one through `AnalogForm`'s pin input, and `validateConfig` blocks a push
  * until they do.
  */
 export function newAnalogChannel(config: DeviceConfig): AnalogChannel {
@@ -47,10 +45,9 @@ export function newAnalogChannel(config: DeviceConfig): AnalogChannel {
 }
 
 /**
- * Builds a new draft `DigitalChannel` of kind `"marker"` with a unique key
- * and SPEC §8's example-shape defaults (`active_low: true`,
- * `debounce_ms: 20`, `enabled: true`). `gpio_pin` is `null` (unassigned),
- * same rule and rationale as {@link newAnalogChannel}'s `adc_pin`.
+ * Builds a new draft `DigitalChannel` of kind `"marker"` with a unique key and LOGGER_SPEC §8's example-shape defaults
+ * (`active_low: true`, `debounce_ms: 20`, `enabled: true`). `gpio_pin` is `null` (unassigned), same rule and rationale
+ * as {@link newAnalogChannel}'s `adc_pin`.
  */
 export function newDigitalMarker(config: DeviceConfig): DigitalChannel {
   const existingKeys = new Set(config.digital.channels.map((c) => c.key));

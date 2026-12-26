@@ -11,23 +11,13 @@ export interface CursorReadoutProps {
 }
 
 /**
- * Renders the cross-channel numeric readout panel at the settled cursor
- * position (C3 §3.7; ledger R31, R62). A row whose `value` is `null`
- * renders the literal text "no data" rather than `0`, `"—"`, or a blank
- * cell — R31's whole point is that a dropped-out sensor must look
- * dropped-out, not zero, so this text is deliberately unambiguous rather
- * than a symbol that could be misread as a real reading. A rejected fetch
- * (review-task10.md Minor, lead ruling) shows a fixed "readout unavailable"
- * message instead of silently keeping the panel's last rows. Not
- * unit-tested (CLAUDE.md §4: UI rendering is not unit-tested) —
- * `model/cursor.test.ts` covers `formatReadout`'s `value === null` case and
- * `describeCursorReadoutError`'s two branches; this component only prints
- * what it is given.
+ * Renders the cross-channel numeric readout panel at the settled cursor position (C3 §3.7). A row whose `value` is
+ * `null` renders the literal text "no data": a dropped-out sensor must look dropped-out, not zero. A rejected fetch
+ * shows a fixed "readout unavailable" message instead of silently keeping the panel's last rows. Not unit-tested —
+ * `model/cursor.test.ts` covers `formatReadout` and `describeCursorReadoutError`.
  *
- * Styled as token chips per `UI-DIRECTION`'s "Chart style rules for Plot"
- * ("readout chips mono tabular on `--surface-2` with hairline"): each row
- * is its own chip so a rejected/`null` reading looks like one broken chip
- * among otherwise-fine ones, not a broken panel.
+ * Each row is its own chip, so a rejected/`null` reading looks like one broken chip among otherwise-fine ones, not a
+ * broken panel.
  *
  * @param props See {@link CursorReadoutProps}.
  */

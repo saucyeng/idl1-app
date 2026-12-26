@@ -1,9 +1,10 @@
 import { resolveLayout } from "../../../shell/layout";
 
-/** How one pane (the filter rail or the detail pane) is presented at a given
- *  shell layout: a fixed-width docked column on wide, a flexible docked
- *  panel on medium (no fixed width — it shares the row with the results
- *  panel), or a `Sheet` overlay on narrow (UI-DIRECTION "Data"). */
+/**
+ * How one pane (the filter rail or the detail pane) is presented at a given shell layout: a fixed-width docked column
+ * on wide, a flexible docked panel on medium (no fixed width — it shares the row with the results panel), or a `Sheet`
+ * overlay on narrow.
+ */
 export type PaneMode = "docked" | "panel" | "sheet";
 
 /** The Data tab's own arrangement for a viewport width, derived from the
@@ -18,17 +19,16 @@ export interface DataLayout {
   detailWidthPx: number | null;
 }
 
-/** The wide layout's fixed rail width, in CSS px (UI-DIRECTION "Data"). */
+/** The wide layout's fixed rail width, in CSS px. */
 const RAIL_WIDTH_PX = 280;
 
-/** The wide layout's fixed detail-pane width, in CSS px (UI-DIRECTION "Data"). */
+/** The wide layout's fixed detail-pane width, in CSS px. */
 const DETAIL_WIDTH_PX = 320;
 
-/** How the Data tab arranges itself at a given width (UI-DIRECTION "Data").
- *  The rail is a docked column on wide, a docked panel on medium and a bottom
- *  sheet on narrow; the detail pane follows the same ladder. Pure so the
- *  breakpoints are tested without a DOM, and so the rail and the detail pane
- *  cannot drift apart. */
+/**
+ * How the Data tab arranges itself at a given width. The rail is a docked column on wide, a docked panel on medium and
+ * a bottom sheet on narrow; the detail pane follows the same ladder.
+ */
 export function dataLayout(widthPx: number): DataLayout {
   const shell = resolveLayout(widthPx);
 

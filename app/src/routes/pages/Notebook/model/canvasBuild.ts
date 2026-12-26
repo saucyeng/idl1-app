@@ -1,13 +1,10 @@
 /**
- * The canvas's "build on this" edits (Isaac, 2026-11-04): starting a
- * workbook from nothing on the maths graph — apply a function to a channel
- * or definition, append a fresh math/table cell or a note, and pick the
- * channel a new chart starts from. Pure: every function takes the document
- * and returns the next one; `GraphCanvas.tsx` only decides *when*.
+ * The canvas's "build on this" edits: starting a workbook from nothing on the maths graph — apply a function to a
+ * channel or definition, append a fresh math/table cell or a note, and pick the channel a new chart starts from. Pure:
+ * every function takes the document and returns the next one; `GraphCanvas.tsx` only decides *when*.
  *
- * Fresh cell ids are passed in by the caller (C2 §2.2's assignment rule
- * lets the app mint one: 4 random bytes as lowercase hex), so every
- * function here stays deterministic under test.
+ * Fresh cell ids are passed in by the caller (C2 §2.2's assignment rule lets the app mint one: 4 random bytes as
+ * lowercase hex), so every function here stays deterministic under test.
  */
 
 import type { SessionDetail } from "../../../../ipc/catalog";
@@ -155,11 +152,11 @@ export function applyFunction(markdown: string, model: GraphModel, inputName: st
   return { markdown: addDefinition(markdown, targetCellId, newDefName, rhs), newDefName, cellId: targetCellId };
 }
 
-/** The channel a chart added from empty canvas starts with (Isaac,
- *  2026-11-04: "start out with some starter channels, like gps speed"):
- *  `GPS_SpeedKmh` when any selected session has it, else the first channel
- *  of the first session, else `null` (no session selected — the caller
- *  says so instead of inserting an empty chart). */
+/**
+ * The channel a chart added from empty canvas starts with ("start out with some starter channels, like gps speed"):
+ * `GPS_SpeedKmh` when any selected session has it, else the first channel of the first session, else `null` (no session
+ * selected — the caller says so instead of inserting an empty chart).
+ */
 export function starterChartChannel(sessionDetails: ReadonlyMap<string, SessionDetail>): string | null {
   const PREFERRED = "GPS_SpeedKmh";
   let first: string | null = null;

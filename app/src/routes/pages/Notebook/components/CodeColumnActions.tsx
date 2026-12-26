@@ -4,15 +4,13 @@ import AskAnAgentButton from "../../../../shell/AskAnAgentButton";
 import { toggleDocs } from "../../../../shell/docsPanelStore";
 
 /**
- * The code column's own two actions (ruling R222 items 2 and 3): "Docs",
- * which opens the bundled workbook reference in the sidebar, and "Ask an
+ * The code column's own two actions: "Docs", which opens the bundled workbook reference in the sidebar, and "Ask an
  * agent", which spawns the user's terminal in the data root.
  *
- * They sit above the editor rather than inside it because CodeMirror owns
- * its own content DOM — a button rendered into the editor would be
- * something the editor believes is text.
+ * They sit above the editor rather than inside it because CodeMirror owns its own content DOM — a button rendered into
+ * the editor would be something the editor believes is text.
  *
- * Not unit-tested (CLAUDE.md §4: UI rendering is not unit-tested).
+ * Not unit-tested (UI rendering is not unit-tested).
  */
 
 /** Props for {@link CodeColumnActions}. */

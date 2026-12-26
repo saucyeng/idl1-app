@@ -1,17 +1,13 @@
-/**
- * Pure helpers for the Data tab's "Export .fit" buttons (C3 §3.2
- * `export_sessions_fit`, added 2026-11-05) — idl0's `fit_export.dart` and
- * `FitExportControls`, ported.
- */
+/** Pure helpers for the Data tab's "Export .fit" buttons (C3 §3.2 `export_sessions_fit`). */
 import type { SessionDetail } from "../../../ipc/catalog";
 
 /** The GPS channels the FIT encoder needs (`collect_fixes` in
  *  `rust/core/src/export/fit/mod.rs`); without all three it refuses. */
 const REQUIRED_GPS_CHANNELS = ["GPS_Latitude", "GPS_Longitude", "GPS_EpochMs"] as const;
 
-/** Whether `detail` can be exported to FIT: it has every GPS channel the
- *  encoder reads, each with at least one sample. idl0 showed the button only
- *  for sessions with GPS; so does this. */
+/**
+ * Whether `detail` can be exported to FIT: it has every GPS channel the encoder reads, each with at least one sample.
+ */
 export function canExportFit(detail: SessionDetail): boolean {
   return REQUIRED_GPS_CHANNELS.every((id) => detail.channels.some((c) => c.channel_id === id && c.sample_count > 0));
 }
@@ -22,11 +18,9 @@ function pad2(n: number): string {
 }
 
 /**
- * The save dialog's suggested name: `YYYY-MM-DD_<venue>.fit`, or
- * `YYYY-MM-DD_HHMM.fit` when the session has no venue (idl0's rule, so a
- * blank venue never reads "unknown"). Date and time are local, matching the
- * session list. Spaces become `_`, and characters Windows refuses in a file
- * name are dropped. `ride.fit` when the start time is unknown (`0`).
+ * The save dialog's suggested name: `YYYY-MM-DD_<venue>.fit`, or `YYYY-MM-DD_HHMM.fit` when the session has no venue.
+ * Date and time are local, matching the session list. Spaces become `_`, and characters Windows refuses in a file name
+ * are dropped. `ride.fit` when the start time is unknown (`0`).
  *
  * @param timestampUtcMs Session start, Unix epoch ms; `0` = unknown (C1 §3.1).
  * @param venue The session's venue name; `""` = none.

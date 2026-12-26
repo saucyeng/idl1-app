@@ -1,10 +1,8 @@
 import type { BikeLogView, Entry, EntryVersion } from "../ipc/bikelog";
 
 /**
- * Pure helpers for the bike log's Notes sheet (bike-log spec §3–4). They
- * build entries and versions to hand to `save_bike_log_entry`; everything
- * derived from versions (current text, conflicts, the running sheet) comes
- * from Rust in `get_bike_log`.
+ * Pure helpers for the bike log's Notes sheet. They build entries and versions to hand to `save_bike_log_entry`;
+ * everything derived from versions (current text, conflicts, the running sheet) comes from Rust in `get_bike_log`.
  */
 
 /** A source of randomness in [0, 1), injectable for tests. */

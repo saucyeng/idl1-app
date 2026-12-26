@@ -88,7 +88,7 @@ describe("computeNodeEvalViews", () => {
     expect(views.get("a")?.state).toBe("pending");
   });
 
-  it("computeNodeEvalViews — R132's split — carried through unchanged", () => {
+  it("computeNodeEvalViews — a split across windows — carried through unchanged", () => {
     const withSplit = new Map([["a", { status: "ok" as const, split: "2 of 3 windows" }]]);
 
     const views = computeNodeEvalViews(inputs({ statuses: withSplit }));

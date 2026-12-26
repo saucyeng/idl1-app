@@ -1,9 +1,10 @@
 import type { DeviceDiscovered } from "../../../../ipc/device";
 
-/** Standard Bluetooth GATT Heart Rate Service UUID (SPEC §7.5), in the
- *  lowercase hyphenated full-128-bit form `DeviceDiscovered.service_uuids`
- *  carries (`ble_transport.rs` converts every advertised UUID — 16-bit or
- *  128-bit — through `Uuid::to_string`, which always emits this form). */
+/**
+ * Standard Bluetooth GATT Heart Rate Service UUID, in the lowercase hyphenated full-128-bit form
+ * `DeviceDiscovered.service_uuids` carries (`ble_transport.rs` converts every advertised UUID — 16-bit or 128-bit —
+ * through `Uuid::to_string`, which always emits this form).
+ */
 export const HEART_RATE_SERVICE_UUID = "0000180d-0000-1000-8000-00805f9b34fb";
 
 /** The likely heart-rate straps among `devices`, or all of them with `showAll`.

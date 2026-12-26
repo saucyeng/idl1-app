@@ -53,7 +53,7 @@ import { useCatalogList } from "./useCatalogList";
 import { useSessionDetail } from "./useSessionDetail";
 import { visibleSelectedIds } from "../Settings/peerLibraryState";
 
-/** Field labels for the sort chooser — idl0's `DataSortFieldX.label`. */
+/** Field labels for the sort chooser. */
 const FIELD_LABELS: Record<SortField, string> = {
   date: "Date",
   bestLap: "Best lap",
@@ -126,13 +126,13 @@ export default function Data() {
   };
 
   const handleDeleteSession = () => {
-    // TODO(idl0): replace window.confirm() with the shell's in-app modal once one exists
+    // TODO: replace window.confirm() with the shell's in-app modal once one exists
     if (focusedSessionId === null || !window.confirm("Delete this session and its source file? This cannot be undone.")) return;
     maintainOpen("delete_session", (id) => runDeleteSession(deleteSession, id, true), closeDetail);
   };
 
   const handleForgetSession = () => {
-    // TODO(idl0): replace window.confirm() with the shell's in-app modal once one exists
+    // TODO: replace window.confirm() with the shell's in-app modal once one exists
     if (focusedSessionId === null || !window.confirm("Remove this session from the catalog? Its source file is kept.")) return;
     maintainOpen("forget_session", (id) => runForgetSession(deleteSession, id), closeDetail);
   };

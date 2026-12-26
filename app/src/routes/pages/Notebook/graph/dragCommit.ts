@@ -1,20 +1,16 @@
 /**
- * Commits a settled drag on the maths graph canvas to the document's
- * `graph` front-matter key (C2 §3.7.1) — the only piece of `GraphCanvas.tsx`
- * this lane unit-tests (rendering is not unit-tested, CLAUDE.md §4); the
- * canvas itself only needs to call {@link commitDrag} once per drag-stop
- * and hand the result to the existing save flow. Pure: no React, no
- * `@xyflow/react`, no IPC — a drag is local while it moves (no IPC on the
- * interaction path) and this module only runs on settle.
+ * Commits a settled drag on the maths graph canvas to the document's `graph` front-matter key (C2 §3.7.1). The canvas
+ * calls {@link commitDrag} once per drag-stop and hands the result to the existing save flow; a drag is local while it
+ * moves.
  */
 
 import { readGraphLayout, writeGraphLayout } from "../model/graphLayout";
 
-/** What was dragged — a `"definition"` node (keyed by name, `graph.nodes`),
- *  a `"channel"` source node (keyed by channel id, `graph.channels`, since
- *  2026-11-04), or a math cell's subgraph frame (keyed by `hex8` id,
- *  `graph.cells`). A chart node has no stored-position home and is not a
- *  value this type can express. */
+/**
+ * What was dragged — a `"definition"` node (keyed by name, `graph.nodes`), a `"channel"` source node (keyed by channel
+ * id, `graph.channels`), or a math cell's subgraph frame (keyed by `hex8` id, `graph.cells`). A chart node has no
+ * stored-position home and is not a value this type can express.
+ */
 export type DragTarget = { kind: "node"; name: string } | { kind: "channel"; name: string } | { kind: "group"; cellId: string };
 
 /**
@@ -58,28 +54,24 @@ export function removePlacedChannel(markdown: string, name: string): string {
 }
 
 /**
- * Writes a whole freshly computed auto-layout into the document's `graph`
- * key in **one** settle — the "Tidy" button's commit (ruling R212 item 3,
- * as amended 2026-09-11: positions are schematic, they live in the file and
- * travel with it). One `writeGraphLayout` call, not one per node, because
- * §3.7.1 specifies the writer as a byte-range replacement of the whole
- * `graph:` block; running it once per card would rewrite that block N times
- * for a single gesture.
+ * Writes a whole freshly computed auto-layout into the document's `graph` key in **one** settle — the "Tidy" button's
+ * commit. One `writeGraphLayout` call, not one per node, because §3.7.1 specifies the writer as a byte-range
+ * replacement of the whole `graph:` block; running it once per card would rewrite that block N times for a single
+ * gesture.
  *
- * Existing entries are **merged over, never dropped**: an entry naming a
- * definition this model no longer has is an orphan, and §3.7.1 requires it
- * be "preserved on write, never pruned" so that a commented-out definition
- * keeps its position when it is restored. Tidy therefore overwrites every
- * position it computes and leaves every position it cannot.
+ * Existing entries are **merged over, never dropped**: an entry naming a definition this model no longer has is an
+ * orphan, and §3.7.1 requires it be "preserved on write, never pruned" so that a commented-out definition keeps its
+ * position when it is restored. Tidy therefore overwrites every position it computes and leaves every position it
+ * cannot.
  *
- * Channel nodes are written to `graph.channels` only when they already
- * have an entry there: Tidy moves a placed channel, but does not place
- * every referenced channel (which would make each one permanent on the
- * canvas even after the math using it is deleted).
+ * Channel nodes are written to `graph.channels` only when they already have an entry there: Tidy moves a placed
+ * channel, but does not place every referenced channel (which would make each one permanent on the canvas even after
+ * the math using it is deleted).
  *
  * @param markdown The document to write into.
  * @param positions `graphAutoLayout.ts`'s `computeAutoLayoutPositions` result, keyed by node id.
- * @param nodeNameById Definition node id → its §3.1 `identifier`. A node absent from this map is not written to `graph.nodes`.
+ * @param nodeNameById Definition node id → its §3.1 `identifier`. A node absent from this map is not written to
+ *   `graph.nodes`.
  * @param channelNameById Channel node id → its channel id. Only names already in `graph.channels` are rewritten.
  */
 export function commitTidy(

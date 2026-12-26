@@ -21,11 +21,8 @@ export interface EngineVersionBanner {
 }
 
 /**
- * Decides the banner for the currently selected sessions. `null` when every
- * selected session already recorded the live engine's own version -- the
- * common case, and the only one this task's dispatch (never a hard error,
- * never a toast) is defined for. A caller with zero selected sessions gets
- * `null` too: there is nothing to regenerate yet.
+ * Decides the banner for the currently selected sessions. `null` when every selected session already recorded the live
+ * engine's own version, and when no session is selected.
  */
 export function engineVersionBanner(sessions: readonly SessionEngineVersion[], currentEngineVersion: string): EngineVersionBanner | null {
   const outdated = sessions.filter((s) => s.engineVersion !== currentEngineVersion);
@@ -34,27 +31,16 @@ export function engineVersionBanner(sessions: readonly SessionEngineVersion[], c
 }
 
 /**
- * The advisory front-matter key recording which build last evaluated this
- * workbook — the workbook half of decision 62, alongside the per-session
- * half above.
+ * The advisory front-matter key recording which build last evaluated this workbook.
  *
- * **Advisory, exactly like C2 §3.7's `graph`.** Nothing in the parser, the
- * evaluator or `[Name]` resolution reads it; it cannot change a value, a
- * wire or an error. It needs no contract amendment to be safe in a file:
- * ruling R135 (C2 §3.2) requires a v3 parser to preserve every top-level
- * front-matter key it does not itself define, round-tripping it unmodified
- * on render, so a key written by a newer build survives an older build
- * opening and re-saving the workbook.
+ * **Advisory, like C2 §3.7's `graph`.** Nothing in the parser, the evaluator or `[Name]` resolution reads it. A v3
+ * parser preserves every top-level front-matter key it does not itself define (C2 §3.2), so the key survives an older
+ * build opening and re-saving the workbook.
  *
- * **Nothing in this app writes it.** Decision 62's "never auto-rewrite the
- * file" is taken at its word: the banner never stamps the current version
- * over the recorded one to make itself go away, and this lane adds no save
- * path that would. Stamping the key belongs in `core`'s own
- * `render_front_matter` on an explicit save — a Rust change, which a
- * TypeScript lane does not make. Until that lands the key appears only in
- * a workbook that already carries it, and {@link parseEvaluatedWith}
- * returns `null` for every other file, which is the quiet, correct
- * behaviour rather than a false alarm.
+ * **Nothing in this app writes it**: the banner never stamps the current version over the recorded one to make itself
+ * go away. Stamping belongs in `core`'s own `render_front_matter` on an explicit save. Until that exists the key
+ * appears only in a workbook that already carries it, and {@link parseEvaluatedWith} returns `null` for every other
+ * file.
  */
 export const EVALUATED_WITH_KEY = "evaluated_with";
 
@@ -112,14 +98,11 @@ export interface WorkbookVersionBanner {
 }
 
 /**
- * Decides decision 62's workbook banner: `null` when the file records no
- * version (the common case today, since nothing writes the key yet), when
- * the live version has not resolved, or when the two already agree.
+ * Decides the workbook banner: `null` when the file records no version, when the live version has not resolved, or when
+ * the two already agree.
  *
- * Compared as exact strings, never parsed into components and ordered: an
- * older build opening a workbook a newer one evaluated is worth announcing
- * in exactly the same way as the reverse, and a build string is not
- * reliably a comparable semantic version.
+ * Compared as exact strings, never ordered: an older build opening a workbook a newer one evaluated is worth announcing
+ * just as much as the reverse, and a build string is not reliably a comparable semantic version.
  *
  * @param markdown The workbook's verbatim text, or `null` before a read.
  * @param currentVersion The build the reader is on, or `null` before it resolves.

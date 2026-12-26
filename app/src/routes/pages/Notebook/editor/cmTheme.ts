@@ -1,25 +1,12 @@
 /**
- * The Code pane's brand theme (UI-9, `UI-DIRECTION.md` decision 32): the
- * editor stops looking like default CodeMirror and starts sharing this
- * app's palette — syntax colours from the 8-hue chart series cycle
- * (`theme/series.ts`), chrome from the surface/rule ladder
- * (`styles/tokens.css`, UI-1). No hex literal lives in this file; every
- * colour is resolved at build time from a document's own custom properties
- * through the same {@link CssVarReader} contract `theme/series.ts` defines,
- * so the theme can never drift from `tokens.css` (enforced the same way
- * `tokenSheet.test.ts` enforces it repo-wide) and this module stays DOM-free
- * for testing (a stub reader in `cmTheme.test.ts`, `documentVars()` at real
- * call sites, `CodePane.tsx`).
+ * The Code pane's theme: syntax colours from the 8-hue chart series cycle (`theme/series.ts`), chrome from the
+ * surface/rule ladder (`styles/tokens.css`). No hex literal lives in this file; every colour is resolved at build time
+ * from a document's own custom properties through the {@link CssVarReader} contract `theme/series.ts` defines (a stub
+ * reader in `cmTheme.test.ts`, `documentVars()` in `CodePane.tsx`).
  *
- * Two colour families, deliberately: the eight roles that map onto
- * `--chart-1`…`--chart-8` are the "paint" — keyword/function/string/number/
- * the two idl-specific reference kinds/operator/the label-comment form.
- * `identifier` and the plain `comment` role stay neutral (`--fg`/
- * `--fg-faint`) rather than joining the cycle: an eight-colour rainbow with
- * nothing neutral to rest the eye on reads as noisier than idl0's chrome,
- * and decision 32 says syntax colour *comes from* the series cycle, not
- * that literally every token must be coloured by it (brief-ui-9.md open
- * question 1).
+ * Eight roles map onto `--chart-1`…`--chart-8`: keyword/function/string/number, the two idl-specific reference kinds,
+ * operator, and the label-comment form. `identifier` and the plain `comment` role stay neutral (`--fg`/`--fg-faint`) so
+ * the eye has somewhere to rest.
  */
 import { HighlightStyle } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
@@ -29,13 +16,10 @@ import { tags, type Tag } from "@lezer/highlight";
 import type { CssVarReader } from "../theme/series";
 
 /**
- * Which brand colour each syntax role takes. The eight roles that are not
- * `identifier`/`comment` map onto the series cycle (decision 32) so code
- * and charts share one palette; `identifier` and `comment` stay on the
- * neutral foreground ladder (see the module doc comment). A record, not a
- * function, so `cmTheme.test.ts` can assert it is total over
- * {@link SyntaxRole} at compile time (a missing key fails `tsc`) and can
- * read every referenced token name back out for its "exists in
+ * Which brand colour each syntax role takes. The eight roles that are not `identifier`/`comment` map onto the series
+ * cycle so code and charts share one palette; `identifier` and `comment` stay on the neutral foreground ladder (see the
+ * module doc comment). A record, not a function, so `cmTheme.test.ts` can assert it is total over {@link SyntaxRole} at
+ * compile time (a missing key fails `tsc`) and can read every referenced token name back out for its "exists in
  * `tokens.css`" check.
  */
 export type SyntaxRole =
@@ -50,11 +34,11 @@ export type SyntaxRole =
   | "string"
   | "labelComment";
 
-/** {@link SyntaxRole} → the `tokens.css` custom-property name (UI-1) that
- *  colours it. CSS variable names only — never a hex literal — so this
- *  module has nothing for `tokenSheet.test.ts`'s repo-wide colour-literal
- *  scan to catch, and so `cmTheme.test.ts` can check each name really
- *  exists in `tokens.css`. */
+/**
+ * {@link SyntaxRole} → the `tokens.css` custom-property name that colours it. CSS variable names only — never a hex
+ * literal — so this module has nothing for `tokenSheet.test.ts`'s repo-wide colour-literal scan to catch, and so
+ * `cmTheme.test.ts` can check each name really exists in `tokens.css`.
+ */
 export const SYNTAX_ROLE_VARS: Record<SyntaxRole, string> = {
   keyword: "--chart-1", // azure
   function: "--chart-2", // green
@@ -158,15 +142,10 @@ export function brandHighlightStyle(read: CssVarReader): HighlightStyle {
 const EDITOR_FONT_SIZE_VAR = "--text-body-small";
 
 /**
- * Editor chrome for all three `CodePane.tsx` modes: background `--bg`,
- * gutter `--surface-2` with a `--rule` hairline, active line/gutter
- * `--control`, selection `--control-active`, cursor `--fg`, a matching-
- * bracket highlight (dormant until a later task adds `bracketMatching()`;
- * styled now so the class name is already covered by a token, not a
- * literal), and the `--focus` ring on focus via `outline` — never
- * `box-shadow` (UI-DIRECTION: depth/emphasis is a token, not elevation).
- * Mono at {@link EDITOR_FONT_SIZE_VAR} with tabular figures, matching
- * `tokens.css`'s root rule for the rest of the app.
+ * Editor chrome for all three `CodePane.tsx` modes: background `--bg`, gutter `--surface-2` with a `--rule` hairline,
+ * active line/gutter `--control`, selection `--control-active`, cursor `--fg`, a matching-bracket highlight (unused
+ * unless `bracketMatching()` is added), and the `--focus` ring on focus via `outline` — never `box-shadow`. Mono at
+ * {@link EDITOR_FONT_SIZE_VAR} with tabular figures.
  */
 export function brandEditorTheme(read: CssVarReader): Extension {
   const bg = resolveToken("--bg", read);
@@ -217,9 +196,8 @@ export function brandEditorTheme(read: CssVarReader): Extension {
         backgroundColor: controlActive,
         outline: `1px solid ${rule}`,
       },
-      // The builtin hover (ruling R222 item 2). Themed here with the rest
-      // of the editor's chrome rather than in a stylesheet, so it takes the
-      // same resolved tokens the surrounding editor took.
+      // The builtin hover. Themed here with the rest of the editor's chrome rather than in a stylesheet, so it takes
+      // the same resolved tokens the surrounding editor took.
       ".cm-tooltip": {
         backgroundColor: surface2,
         border: `1px solid ${rule}`,

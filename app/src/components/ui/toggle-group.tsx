@@ -7,9 +7,10 @@ import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@/components/ui/toggle"
 
-/** `BrandSegmented` (FLUTTER-UI-SURVEY §7): a hairline-bordered mutually
- *  exclusive row, `--control` resting / `--control-active` selected, with a
- *  `tight` toolbar density that drops the row's height and padding. */
+/**
+ * A hairline-bordered mutually exclusive row, `--control` resting / `--control-active` selected, with a `tight` toolbar
+ * density that drops the row's height and padding.
+ */
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
     density?: "default" | "tight"

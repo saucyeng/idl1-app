@@ -339,8 +339,7 @@ export default function ChartCell({
         for (let tileIndex = range.first; tileIndex <= range.last; tileIndex++) {
           const tile = cache.get({ ...key, tileIndex });
           if (tile === undefined) {
-            // TODO(idl0): a tile evicted before it is read here drops the update, and it takes
-            // another gesture to recover.
+            // TODO: a tile evicted before it is read here drops the update, and it takes another gesture to recover.
             return;
           }
           covered.push(tile);
@@ -348,7 +347,7 @@ export default function ChartCell({
         onViewportSettled(next, tier, covered, origin);
       })
       .catch(() => {
-        // TODO(idl0): a failed fetch leaves the last picture without saying so.
+        // TODO: a failed fetch leaves the last picture without saying so.
       });
 
     // Not tied to the fetch above: the reading is worth having when the picture fails.

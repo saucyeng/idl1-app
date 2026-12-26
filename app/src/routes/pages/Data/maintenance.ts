@@ -3,12 +3,11 @@ import type { RescanReport } from "../../../ipc/catalog";
 import type { RebuildRunSummary } from "../../../ipc/library_jobs";
 import { describeLibraryError } from "../../../state/libraryErrors";
 
-/** The toolbar's overflow menu runs one long-running maintenance action at
- *  a time (`rebuild_catalog`, a track write's follow-up rescan, etc.) and
- *  shows its outcome. Unlike `importQueue.ts`, there is no queue: these are
- *  one-shot operator actions, not a batch of files, so a second `START`
- *  while one is `"running"` is refused rather than enqueued (Step 1's
- *  test). */
+/**
+ * The toolbar's overflow menu runs one long-running maintenance action at a time (`rebuild_catalog`, a track write's
+ * follow-up rescan, etc.) and shows its outcome. There is no queue: these are one-shot operator actions, so a second
+ * `START` while one is `"running"` is refused.
+ */
 export interface MaintenanceState {
   /** The C3/stub command name of the action last started (e.g.
    *  `"rebuild_catalog"`), or `""` before any action has ever run. */
@@ -65,10 +64,11 @@ export function summarizeRebuildReport(report: RebuildRunSummary): string {
   return `Indexed ${plural(sessions_indexed, "session")}, ${plural(workbooks_indexed, "workbook")}, ${plural(tracks_indexed, "track")} in ${seconds} s.`;
 }
 
-/** Text for a failed maintenance action. Every rejection routes through
- *  `describeLibraryError` (CLAUDE.md §5: route on kind, never on message) —
- *  `describeLibraryError` itself never throws, regardless of what shape the
- *  rejection turns out to be (C3 §5: kinds are additive). */
+/**
+ * Text for a failed maintenance action. Every rejection routes through `describeLibraryError` (route on kind, never on
+ * message) — `describeLibraryError` itself never throws, regardless of what shape the rejection turns out to be (C3 §5:
+ * kinds are additive).
+ */
 function describeMaintenanceError(error: unknown): string {
   return describeLibraryError(error);
 }
@@ -101,14 +101,14 @@ export function startMaintenanceAction(
 export type StartRebuildJobFn = () => Promise<boolean>;
 export type WhenRebuildFinishesFn = () => Promise<RebuildRunSummary | null>;
 
-/** Wraps the background catalog rebuild (C3 §3.2, ruling R219) as a `run`
- *  function for [[startMaintenanceAction]], turning the finished run's
- *  counts into the summary line.
+/**
+ * Wraps the background catalog rebuild (C3 §3.2) as a `run` function for [[startMaintenanceAction]], turning the
+ * finished run's counts into the summary line.
  *
- *  The panel's action stays "running" until the rebuild lands, which is a
- *  button state, not a blocked route — the Data page renders the whole time
- *  from whatever the catalog already holds (ruling R219 item 3). A run that
- *  was already in flight is joined, not started twice. */
+ * The panel's action stays "running" until the rebuild lands, which is a button state, not a blocked route — the Data
+ * page renders the whole time from whatever the catalog already holds. A run that was already in flight is joined, not
+ * started twice.
+ */
 export function runRebuildCatalog(
   startRebuildJob: StartRebuildJobFn,
   whenRebuildFinishes: WhenRebuildFinishesFn,
@@ -120,16 +120,15 @@ export function runRebuildCatalog(
   };
 }
 
-/** Structurally matches the proposed `delete_session` stub
- *  (`ipcStubs.ts`, IPC need 3) — injected for the same reason as
- *  [[RebuildCatalogFn]]. */
+/**
+ * Structurally matches `deleteSession` (`ipc/catalog.ts`) — injected for the same reason as [[RebuildCatalogFn]].
+ */
 export type DeleteSessionFn = (sessionId: string, deleteBlob: boolean) => Promise<void>;
 
-/** Wraps `deleteSession` as a `run` function. `deleteBlob: true` is idl0's
- *  "Delete session" (removes the immutable source blob too); `false` is
- *  idl0's "Forget session" ([[runForgetSession]]) — CLAUDE.md §3's "log
- *  files and blobs are immutable" is exactly why the two are separate
- *  destructive actions rather than one with a checkbox nobody notices. */
+/**
+ * Wraps `deleteSession` as a `run` function. `deleteBlob: true`: removes the immutable source blob too. Forgetting a
+ * session ([[runForgetSession]]) is a separate action rather than a checkbox nobody notices.
+ */
 export function runDeleteSession(deleteSession: DeleteSessionFn, sessionId: string, deleteBlob: boolean): () => Promise<string> {
   return () =>
     deleteSession(sessionId, deleteBlob).then(() =>
@@ -137,19 +136,16 @@ export function runDeleteSession(deleteSession: DeleteSessionFn, sessionId: stri
     );
 }
 
-/** idl0's non-blob-deleting "Forget session" — [[runDeleteSession]] with
- *  `deleteBlob: false`. There is no separate `forgetSession` IPC stub: the
- *  brief's own note that this may be simpler than a fourth stub function is
- *  the choice made here (see this task's report). */
+/** "Forget session": [[runDeleteSession]] with `deleteBlob: false`. */
 export function runForgetSession(deleteSession: DeleteSessionFn, sessionId: string): () => Promise<string> {
   return runDeleteSession(deleteSession, sessionId, false);
 }
 
-/** Turns `rescan_tracks`'s (C3 §3.2, ruling R83) `RescanReport` into the
- *  toolbar's summary line, e.g. "Indexed 1 track visit, 3 laps. Cleared
- *  main_lap_number. 1 warning." A report with no cleared flags and no
- *  warnings omits both trailing sentences rather than saying "Cleared none;
- *  0 warnings." */
+/**
+ * Turns `rescan_tracks`'s (C3 §3.2) `RescanReport` into the toolbar's summary line, e.g. "Indexed 1 track visit, 3
+ * laps. Cleared main_lap_number. 1 warning." A report with no cleared flags and no warnings omits both trailing
+ * sentences rather than saying "Cleared none; 0 warnings."
+ */
 export function summarizeRescanReport(report: RescanReport): string {
   const parts = [`Indexed ${plural(report.visits_indexed, "track visit")}, ${plural(report.laps_indexed, "lap")}.`];
   if (report.flags_cleared.length > 0) {
@@ -166,8 +162,10 @@ export function summarizeRescanReport(report: RescanReport): string {
  *  round-trip. */
 export type RescanTracksFn = (sessionId: string) => Promise<RescanReport>;
 
-/** Wraps `rescanTracks` as a `run` function for [[startMaintenanceAction]],
- *  turning its report into the summary line (C3 §3.2, ruling R83). */
+/**
+ * Wraps `rescanTracks` as a `run` function for [[startMaintenanceAction]], turning its report into the summary line (C3
+ * §3.2).
+ */
 export function runRescanTracks(rescanTracks: RescanTracksFn, sessionId: string): () => Promise<string> {
   return () => rescanTracks(sessionId).then(summarizeRescanReport);
 }
@@ -204,14 +202,11 @@ export interface RescanSessionOutcome {
   result: { status: "succeeded"; report: RescanReport } | { status: "failed"; error: string };
 }
 
-/** Turns a `runRescanSessions` batch's per-session outcomes into one
- *  toolbar summary line — never discards a successful session's report
- *  just because a sibling session in the same batch failed (review
- *  `review-shell-data-writes.md` Important). Every succeeded report is
- *  folded through [[summarizeRescanSessionsReport]] as before; a leading
- *  "N of M rescanned" clause is added only when at least one session
- *  failed, followed by each failed session's id and error text, so a
- *  partial batch reads as partial rather than as an unqualified success. */
+/**
+ * Turns a `runRescanSessions` batch's per-session outcomes into one toolbar summary line. Every succeeded report is
+ * folded through [[summarizeRescanSessionsReport]]; when at least one session failed, a leading "N of M rescanned"
+ * clause and each failed session's id and error text are added, so a partial batch reads as partial.
+ */
 export function summarizeRescanSessionsOutcomes(outcomes: RescanSessionOutcome[]): string {
   const succeeded = outcomes.filter((o): o is RescanSessionOutcome & { result: { status: "succeeded"; report: RescanReport } } => o.result.status === "succeeded");
   const failed = outcomes.filter((o): o is RescanSessionOutcome & { result: { status: "failed"; error: string } } => o.result.status === "failed");
@@ -230,17 +225,12 @@ export function summarizeRescanSessionsOutcomes(outcomes: RescanSessionOutcome[]
   return parts.join(" ");
 }
 
-/** Wraps `rescanTracks` (C3 §3.2, ruling R83) as a `run` function that
- *  rescans every id in `sessionIds` — the "Rescan N sessions" action
- *  `save_track`/`delete_track`'s `stale_session_ids` offers (C3 §3.2,
- *  ruling R86). Runs the rescans ONE AT A TIME: each opens its session, and
- *  firing them all at once ran every session in parallel with no memory
- *  budget (out of memory on 2026-11-08, 3.5 GB live). One session's failure
- *  (e.g. its directory vanished meanwhile) never discards the others'
- *  `RescanReport`s (review `review-shell-data-writes.md` Important): the
- *  batch resolves honestly through [[summarizeRescanSessionsOutcomes]] even
- *  when some, or all, sessions failed; [[startMaintenanceAction]]'s
- *  one-in-flight rule is untouched. */
+/**
+ * Wraps `rescanTracks` (C3 §3.2) as a `run` function that rescans every id in `sessionIds` — the "Rescan N sessions"
+ * action `save_track`/`delete_track`'s `stale_session_ids` offers. Runs the rescans ONE AT A TIME: each opens its
+ * session, and all at once would run out of memory. One session's failure never discards the others' `RescanReport`s:
+ * the batch resolves through [[summarizeRescanSessionsOutcomes]] even when some, or all, sessions failed.
+ */
 export function runRescanSessions(rescanTracks: RescanTracksFn, sessionIds: string[]): () => Promise<string> {
   return async () => {
     const outcomes = [];

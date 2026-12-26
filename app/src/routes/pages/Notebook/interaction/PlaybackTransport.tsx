@@ -13,23 +13,26 @@ export interface PlaybackTransportProps {
    *  `null` when no session/worksheet is loaded yet. */
   cursorTUs: bigint | null;
   onToggle: () => void;
-  /** `true` while the Notebook route is hidden (R95/R99): the transport
-   *  renders disabled rather than starting/continuing a hidden loop. */
+  /**
+   * `true` while the Notebook route is hidden: the transport renders disabled rather than starting/continuing a hidden
+   * loop.
+   */
   disabled: boolean;
-  /** Whether the Notebook route is the active, visible route
-   *  (`shell/routeVisibility.tsx`'s `useRouteVisible("notebook")`). This
-   *  component portals outside its own React ancestor's `hidden` subtree
-   *  (see {@link usePlaybackSlot}), so under mount-and-hide (R93) that
-   *  `hidden` attribute never reaches it — `routeVisible` is the
-   *  substitute check that keeps the transport off every other tab's top
-   *  bar (see {@link shouldRenderPlaybackTransport}). */
+  /**
+   * Whether the Notebook route is the active, visible route (`shell/routeVisibility.tsx`'s
+   * `useRouteVisible("notebook")`). This component portals outside its own React ancestor's `hidden` subtree (see
+   * {@link usePlaybackSlot}), so under mount-and-hide that `hidden` attribute never reaches it — `routeVisible` is the
+   * substitute check that keeps the transport off every other tab's top bar (see {@link
+   * shouldRenderPlaybackTransport}).
+   */
   routeVisible: boolean;
   /** One of {@link PLAYBACK_SPEEDS}. */
   speed: number;
   onSpeedChange: (speed: number) => void;
-  /** Decision 57's playback mode (Task 11's `interaction/playbackMode.ts`)
-   *  — which of the two arithmetics `ChartCell.tsx`'s shared-cursor effect
-   *  is currently applying. */
+  /**
+   * The playback mode (`interaction/playbackMode.ts`) — which of the two arithmetics `ChartCell.tsx`'s shared-cursor
+   * effect is currently applying.
+   */
   mode: PlaybackMode;
   onModeChange: (mode: PlaybackMode) => void;
   /** The window playback follows, named when several are selected. */
@@ -37,20 +40,10 @@ export interface PlaybackTransportProps {
 }
 
 /**
- * The play/pause transport for the shared worksheet cursor (decision 18),
- * rendered **inline, in the Notebook toolbar's centre group** (ruling R212
- * item 4 places it there and rules it one of the two groups that never
- * collapse). It previously portaled into a reserved `TopBar.tsx` slot; that
- * slot and its `document.getElementById` lookup are gone, along with the
- * narrow-layout blind spot they carried — the toolbar spans the window at
- * every width, so the transport is now reachable at every width too.
- *
- * Still renders nothing when `cursorTUs` is `null` (nothing loaded to play,
- * or no cursor ever placed) or the Notebook route isn't the active one
- * (see {@link shouldRenderPlaybackTransport}). Those are "there is nothing
- * to play" states, not width states — R212's no-collapse rule is about the
- * row narrowing, and does not ask for a dead play button over an empty
- * workbook.
+ * The play/pause transport for the shared worksheet cursor, rendered **inline, in the Notebook toolbar's centre
+ * group**, one of the two groups that never collapse. Renders nothing when `cursorTUs` is `null` (nothing loaded to
+ * play, or no cursor ever placed) or the Notebook route isn't the active one (see {@link
+ * shouldRenderPlaybackTransport}).
  *
  * @param props See {@link PlaybackTransportProps}.
  */

@@ -15,27 +15,13 @@ interface RootErrorBoundaryState {
 }
 
 /**
- * Catches a render/commit throw from anywhere above `shell/RouteHost.tsx`'s
- * per-route boundaries — `AppShell` itself, `TitleBar`, `ActivityBar`,
- * `ColumnFrame`, `RouteHost`'s own body/effects, `CommandPalette`, the
- * `Toaster` — none of which had any boundary of their own (2026-09-07,
- * shell-unmount task: Isaac observed the *nav bar* disappear a few seconds
- * after launch, not just the Notebook column, proving a throw at this level
- * takes the whole root down with nothing to catch it; `RouteErrorBoundary`
- * only ever protected the space *inside* `RouteHost`'s `.map`, per its own
- * doc comment).
+ * Catches a render/commit throw from anywhere above `shell/RouteHost.tsx`'s per-route boundaries: `AppShell` itself,
+ * `TitleBar`, `ActivityBar`, `RouteHost`'s own body and effects, `CommandPalette`, the `Toaster`.
  *
- * This is the outermost boundary in the tree — `main.tsx` wraps `<App />`
- * in it directly, nothing sits between this and the DOM. Its fallback is a
- * full-window message (not a per-route one), because at this level there is
- * no shell chrome left standing to show a smaller message inside: if
- * `AppShell` itself threw, the nav bar is part of what came down and cannot
- * be assumed to still exist. `shell/GlobalErrorBanner.tsx` is mounted as a
- * *separate* React root, not a child of this tree, precisely so an
- * async failure this boundary structurally cannot catch (a raw timer/event
- * callback or an unhandled rejection — `RouteErrorBoundary`'s own doc
- * comment explains why no boundary can) still has somewhere to report even
- * while this boundary's own fallback (or nothing at all) occupies `#root`.
+ * The outermost boundary: `main.tsx` wraps `<App />` in it directly. Its fallback is a full-window message, because at
+ * this level no shell chrome can be assumed to still exist. `shell/GlobalErrorBanner.tsx` is a *separate* React root,
+ * not a child of this tree, so an async failure no boundary can catch still has somewhere to report while this fallback
+ * occupies `#root`.
  */
 export class RootErrorBoundary extends Component<RootErrorBoundaryProps, RootErrorBoundaryState> {
   state: RootErrorBoundaryState = { thrown: null };

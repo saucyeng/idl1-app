@@ -4,18 +4,11 @@ import { SectionHead } from "@/components/brand/SectionHead";
 import { cn } from "@/lib/utils";
 
 /**
- * The label-and-control pairing every Notebook properties control is built
- * from (ruling R212 item 5). One row: a label on the left at the density
- * scale's label size, the control on the right, an optional hint under it.
+ * The label-and-control pairing every Notebook properties control is built from. One row: a label on the left at the
+ * density scale's label size, the control on the right, an optional hint under it. Every size here comes from
+ * `tokens.css`'s `--nb-*` scale; the component sets no length of its own.
  *
- * It exists so that "a labelled control" is one decision made once, rather
- * than a `<label>Text <input/></label>` written thirty different ways —
- * which is what the Properties form was before R212, and why nothing in it
- * lined up. Every size here comes from `tokens.css`'s `--nb-*` scale; the
- * component sets no length of its own.
- *
- * `htmlFor` is generated and handed to `children` as a render prop rather
- * than being guessed, so clicking a label always focuses its own control,
+ * `htmlFor` is generated and handed to `children` as a render prop, so clicking a label always focuses its own control,
  * including for the Radix-based controls whose real input is nested.
  */
 export interface FieldProps {
@@ -47,13 +40,7 @@ export function Field({ label, hint, disabled = false, className, children }: Fi
   );
 }
 
-/**
- * A named group of fields (R212 item 5's "a section header per group").
- * Reuses `components/brand/SectionHead.tsx` — the app's one section header,
- * an uppercase tracked kicker with a hairline running to the right edge
- * (UI-DIRECTION decision 34 and the "Type" scale) — rather than inventing a
- * second heading style for one form.
- */
+/** A named group of fields, headed by `components/brand/SectionHead.tsx`, the app's one section header. */
 export function FieldGroup({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
     <section className={cn("flex flex-col gap-[var(--nb-gap)]", className)}>

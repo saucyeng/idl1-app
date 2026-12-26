@@ -201,7 +201,7 @@ describe("computeNodeStatuses", () => {
   });
 });
 
-describe("computeNodeStatuses — chart nodes (R214 item 1)", () => {
+describe("computeNodeStatuses — chart nodes", () => {
   it("chart status — its js cell evaluated with no errors — is ok", () => {
     // Arrange
     const model: GraphModel = { nodes: [node("chart:c1", "chart", "c1")], edges: [], groups: [] };

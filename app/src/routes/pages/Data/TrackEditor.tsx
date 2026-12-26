@@ -100,11 +100,9 @@ function sameTarget(a: GateTarget | undefined, b: GateTarget): boolean {
 }
 
 /**
- * The track editor (track editor spec §1): a satellite map with the ride's
- * GPS line on it, gates placed by clicking their two ends, a sidebar with
- * the gates, the runs they catch, and the name and venue. Saves through
- * `save_track`. Every decision is `trackEditorModel.ts`'s; this component
- * wires Leaflet and the commands to it. Rendering is not unit-tested.
+ * The track editor: a satellite map with the ride's GPS line on it, gates placed by clicking their two ends, a sidebar
+ * with the gates, the runs they catch, and the name and venue. Saves through `save_track`. Every decision is
+ * `trackEditorModel.ts`'s; this component wires Leaflet and the commands to it. Rendering is not unit-tested.
  */
 export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, onRescanSessions }: TrackEditorProps) {
   const [base, setBase] = useState<TrackDetail | null>(null);
@@ -125,10 +123,8 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
   const gateLayer = useRef<L.LayerGroup | null>(null);
   const fitted = useRef(false);
 
-  // The venue: the library's names to choose from, and the venue of the
-  // nearest other track to the start gate (or, before one is placed, to
-  // where the ride starts), filled in while the field is empty and
-  // untouched (Isaac, 2026-12-05).
+  // The venue: the library's names to choose from, and the venue of the nearest other track to the start gate (or,
+  // before one is placed, to where the ride starts), filled in while the field is empty and untouched.
   const venues = useLibraryVenues();
   const venueTouched = useRef(false);
   const anchorLat = state.start?.lat1 ?? (trace !== null && trace.lats.length > 0 ? trace.lats[0] : null);

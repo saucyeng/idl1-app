@@ -24,18 +24,22 @@ import { LoadMeter, StepSlider } from "./StepSlider";
 import FirmwareSection from "../Settings/FirmwareSection";
 import { prefsStore } from "../../../state/prefs";
 
-/** GPS rates offered on IDL0, Hz. SPEC §8 allows any integer 1–10; these
- *  are the useful ones, and a config holding another value still shows it. */
+/**
+ * GPS rates offered on IDL0, Hz. LOGGER_SPEC §8 allows any integer 1–10; these are the useful ones, and a config
+ * holding another value still shows it.
+ */
 const GPS_RATES_HZ_IDL0 = [1, 2, 5, 10] as const;
 
-/** GPS rates offered on IDL1, Hz: every integer up to the limit for the
- *  chosen constellations (SPEC §8 "Rate limit by constellations"). */
+/**
+ * GPS rates offered on IDL1, Hz: every integer up to the limit for the chosen constellations (LOGGER_SPEC §8 "Rate
+ * limit by constellations").
+ */
 function gpsRatesHz(hardware: Hardware, constellations: readonly string[] | undefined): readonly number[] {
   if (hardware === "idl0") return GPS_RATES_HZ_IDL0;
   return Array.from({ length: gpsRateLimitHz(constellations) }, (_, i) => i + 1);
 }
 
-/** Display names for SPEC §8 `gps.constellations` entries. */
+/** Display names for LOGGER_SPEC §8 `gps.constellations` entries. */
 const CONSTELLATION_LABEL: Record<string, string> = { GPS: "GPS", GALILEO: "Galileo", BEIDOU: "BeiDou", GLONASS: "GLONASS" };
 
 /** Props for {@link ModuleSheet}. */

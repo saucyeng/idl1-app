@@ -252,7 +252,7 @@ describe("buildReportDocument", () => {
     expect(doc.blocks[proseIndex]).toMatchObject({ text: "Lap notes" });
   });
 
-  it("a video cell, evaluated or not — left out of the report, prose around it kept (lead ruling E7)", () => {
+  it("a video cell, evaluated or not — left out of the report, prose around it kept", () => {
     // Arrange
     const video: ScannedCell = { id: "cell-v", idRaw: "cell-v", kind: "video", infoLine: "video id=cell-v", bodyRange: [0, 0], proseBeforeRange: null, proseAfterRange: null };
     const proseBlocks: ReadonlyMap<string, ProseBlockData> = new Map([
@@ -326,7 +326,7 @@ describe("buildReportDocument", () => {
     expect(doc.blocks.some((b) => b.kind === "comparison")).toBe(false);
   });
 
-  it("a report window's label and a top-bar chip for the same session are the same text (R169)", () => {
+  it("a report window's label and a top-bar chip for the same session are the same text", () => {
     const s = session({ venue_name: "Portland", timestamp_utc_ms: 1_700_000_000_000 });
 
     const doc = buildReportDocument(input({ evals: [{ ok: [] }], windows: [window()], sessions: [s] }));

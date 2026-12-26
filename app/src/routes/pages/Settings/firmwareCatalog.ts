@@ -1,18 +1,12 @@
 import type { FirmwareChannel, FirmwareRelease } from "../../../ipc/device";
 
 /**
- * The catalog half of the Firmware section, as pure functions: comparing
- * the device's running version to what a channel publishes, and turning the
- * comparison into the one line the card shows.
+ * The catalog half of the Firmware section, as pure functions: comparing the device's running version to what a channel
+ * publishes, and turning the comparison into the one line the card shows. The fetch and the channel filtering are
+ * Rust's (`firmware_catalog`, C3 §3.8).
  *
- * The *fetch* is Rust's (`firmware_catalog`, C3 §3.8) and so is channel
- * filtering — this module compares what came back against the connected
- * device, which is a UI verdict about a live link, not a number the sync
- * model depends on (CLAUDE.md §2's "Rust = numbers, JS = pictures").
- *
- * The verdict is a function of the live device, never a value that stays
- * true once computed (SPEC §27.7): recompute it whenever the connection or
- * the device's reported version changes.
+ * The verdict is a function of the live device, never a value that stays true once computed: recompute it whenever the
+ * connection or the device's reported version changes.
  */
 
 /** A version parsed into semver's four precedence fields. */
@@ -67,11 +61,12 @@ function comparePrerelease(left: string, right: string): number {
   return 0;
 }
 
-/** Semver precedence between two version strings.
+/**
+ * Semver precedence between two version strings.
  *
- * @returns `-1`/`0`/`1` as `left` sorts before/with/after `right`, or `null`
- *  when either side does not parse — the caller's cue to say "unknown
- *  version" rather than to offer an update (R198). */
+ * @returns `-1`/`0`/`1` as `left` sorts before/with/after `right`, or `null` when either side does not parse — the
+ *   caller's cue to say "unknown version" rather than to offer an update.
+ */
 export function compareVersions(left: string, right: string): number | null {
   const a = parseVersion(left);
   const b = parseVersion(right);
@@ -98,9 +93,10 @@ export function newestFirst(releases: readonly FirmwareRelease[]): FirmwareRelea
   });
 }
 
-/** Keeps the releases `channel` admits: `stable` drops prereleases, `beta`
- *  keeps everything (R198). Rust already filters this way; the app filters
- *  again so a channel switch redraws without a second network call. */
+/**
+ * Keeps the releases `channel` admits: `stable` drops prereleases, `beta` keeps everything. Rust already filters this
+ * way; the app filters again so a channel switch redraws without a second network call.
+ */
 export function forChannel(releases: readonly FirmwareRelease[], channel: FirmwareChannel): FirmwareRelease[] {
   return releases.filter((release) => (channel === "stable" ? !release.prerelease : true));
 }
@@ -121,8 +117,7 @@ export interface CatalogInputs {
   /** `""` means no repository is configured, so the catalog is off. */
   firmwareRepo: string;
   channel: FirmwareChannel;
-  /** `null` while no device is connected — the verdict clears with the
-   *  link, it never outlives it (SPEC §27.7). */
+  /** `null` while no device is connected — the verdict clears with the link, it never outlives it. */
   deviceVersion: string | null;
   /** The releases last fetched, or `null` if no check has run yet.
    *  Distinguishes "not checked" from "checked, nothing published". */
@@ -149,12 +144,7 @@ export function catalogVerdict(inputs: CatalogInputs): CatalogVerdict {
   return { kind: "up-to-date", latest, deviceVersion: inputs.deviceVersion };
 }
 
-/** The one line the catalog card shows for `verdict`.
- *
- * The `update-available` and `ahead` strings are the Flutter app's own,
- * kept verbatim (R198: "verbatim strings from the Flutter extract where
- * they were good"); the rest are new, because idl0 had no disabled-catalog
- * or never-checked state to describe. */
+/** The one line the catalog card shows for `verdict`. */
 export function describeVerdict(verdict: CatalogVerdict): string {
   switch (verdict.kind) {
     case "disabled":
@@ -176,11 +166,11 @@ export function describeVerdict(verdict: CatalogVerdict): string {
   }
 }
 
-/** The label of the button that starts a catalog push, or `null` when the
- *  verdict offers nothing to install. A device that is behind is offered
- *  the update; one ahead of the channel (a development build) is offered
- *  the channel's release, so a temporary build can be rolled back (Isaac,
- *  2026-10-16, amending SPEC §27.7's no-downgrade rule). */
+/**
+ * The label of the button that starts a catalog push, or `null` when the verdict offers nothing to install. A device
+ * that is behind is offered the update; one ahead of the channel (a development build) is offered the channel's
+ * release, so a temporary build can be rolled back.
+ */
 export function updateButtonLabel(verdict: CatalogVerdict): string | null {
   switch (verdict.kind) {
     case "update-available":

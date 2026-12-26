@@ -1,41 +1,24 @@
 /**
- * Which nodes and cells are **blocked** by an upstream failure (ruling
- * R250). Isaac, 2026-09-20: "if one of the steps has an error, which
- * branches won't calculate".
+ * Which nodes and cells are **blocked** by an upstream failure, over the dependency graph `model/graphModel.ts` builds
+ * from the document.
  *
- * Pure, over the dependency graph `model/graphModel.ts` already builds from
- * the document. Computes no number, reads no state, touches no IPC.
+ * **Blocked is not grey.** `model/graphStatus.ts`'s `"grey"` is a *session gap*: a channel present on one selected
+ * session and missing from another, which is not a mistake and has no upstream cause. `blocked` means an upstream step
+ * **failed**, which has a cause, a name and a place to go and fix it. A blocked subgraph's edges are dashed, a grey
+ * one's are not.
  *
- * **Blocked is not grey.** `model/graphStatus.ts` has a `"grey"` status and
- * it means something else: decision 44's *session gap* — a channel present
- * on one selected session and missing from another, which is not a mistake
- * and has no upstream cause. `blocked` means an upstream step **failed**,
- * which has a cause, a name and a place to go and fix it. The two are drawn
- * differently for that reason (the R250 spec's §3.2: a blocked subgraph's
- * edges are dashed, a grey one's are not), and this module deliberately
- * does not fold one into the other.
+ * **Nearest ancestor wins.** A node three steps downstream of a failure is blocked by the *nearest* failing ancestor,
+ * so a reader following "blocked by" one hop at a time walks back to the root. Breadth-first from every failing node at
+ * once gives exactly that.
  *
- * **Nearest ancestor wins.** A node three steps downstream of a failure is
- * blocked by the *nearest* failing ancestor, not by every failure upstream
- * of it and not by the root of the chain. One cause, named once: a reader
- * following "blocked by" one hop at a time walks back to the root, whereas
- * a list of every ancestor is a list to read rather than a place to go.
- * Breadth-first from every failing node at once gives exactly that, since
- * the first walk to reach a node is the one that started nearest to it.
- *
- * **Ties are broken by node id, not by argument order.** Two failures the
- * same distance from one descendant are equally good answers, but a reader
- * watching a document evaluate must not see the blame move between them
- * because a caller happened to build its `failing` array in a different
- * order. The walk sorts its starting frontier once, so the same graph in
- * the same state always names the same cause.
+ * **Ties are broken by node id**, so the same graph in the same state always names the same cause, whatever order a
+ * caller built its `failing` array in.
  */
 import type { CellOutput } from "../../../../ipc/workbook";
 import type { GraphEdge, GraphModel, GraphNode } from "./graphModel";
 import type { NodeStatusResult } from "./graphStatus";
 
-/** Why a node or cell is blocked — the one line the frame and the map's
- *  hover card both render (the R250 spec's §2, §3.3). */
+/** Why a node or cell is blocked: the one line the frame and the map's hover card both render. */
 export interface BlockedBy {
   /** The failing cell's id, for the frame's "Go to Cell 3" affordance.
    *  `null` when the failing node belongs to no cell (a source node that
@@ -63,23 +46,17 @@ export interface FailingNode {
 }
 
 /**
- * The failing nodes of a graph, from the statuses
- * `model/graphStatus.ts` already computes plus the outputs that carry the
- * messages — the input {@link blockedNodes} takes.
+ * The failing nodes of a graph, from the statuses `model/graphStatus.ts` already computes plus the outputs that carry
+ * the messages — the input {@link blockedNodes} takes.
  *
- * Only `"error"` counts. Decision 44's `"grey"` is not a failure (the
- * module doc comment), and `"pending"` is a node that has not run yet,
- * which blocks nothing: everything downstream of it is equally pending, and
- * calling that "blocked" would dim a whole document every time a workbook
- * opens.
+ * Only `"error"` counts. `"grey"` is not a failure (see the module doc), and `"pending"` is a node that has not run
+ * yet, which blocks nothing: calling its descendants "blocked" would dim a whole document every time a workbook opens.
  *
  * @param model The graph.
  * @param statuses `computeNodeStatuses`' answer, keyed by node id.
- * @param outputs The primary window's `CellOutput`s, keyed by cell id —
- *   where a definition's and a chart's error text lives.
- * @param cellLabel Names a cell for the reader (`"Cell 3"`, or a display
- *   name). Passed in because naming a cell is `graph/cellDisplayName.ts`'s
- *   job, not this module's.
+ * @param outputs The primary window's `CellOutput`s, keyed by cell id — where a definition's and a chart's error text
+ *   lives.
+ * @param cellLabel Names a cell for the reader (`"Cell 3"`, or a display name).
  */
 export function failingNodes(
   model: GraphModel,
@@ -235,12 +212,8 @@ export function blockedCells(nodes: readonly GraphNode[], blocked: ReadonlyMap<s
 }
 
 /**
- * Every edge that runs inside or into the blocked subgraph — the edges the
- * map dashes (the R250 spec's §3.1), keyed by {@link GraphEdge.id}.
- *
- * An edge qualifies when its **target** is blocked. That includes the edges
- * leaving the failing node itself, which is what makes the dashing start at
- * the failure and run down rather than starting one hop late.
+ * Every edge that runs inside or into the blocked subgraph — the edges the map dashes, keyed by {@link GraphEdge.id}.
+ * An edge qualifies when its **target** is blocked, which includes the edges leaving the failing node itself.
  */
 export function blockedEdgeIds(edges: readonly GraphEdge[], blocked: ReadonlyMap<string, BlockedBy>): Set<string> {
   const ids = new Set<string>();

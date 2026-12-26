@@ -29,15 +29,13 @@ export function toTrackRow(summary: TrackSummary): TrackRow {
   };
 }
 
-/** idl0's `SessionRow.displayVenueName` rule (`data_results_provider.dart`):
- *  the session's own `venue_name` when non-empty; otherwise the first
- *  non-empty `venue_name` among the session's track visits, walked in visit
- *  order. A visit whose `track_id` does not resolve in `tracksById` is
- *  skipped rather than stopping the search there (idl0 §12.3's
- *  skip-on-resolve rule — a stale visit must not hide a later, valid one).
- *  Returns `""` (rendered as "(none)" by [[selection.ts]]'s [[venueLabel]])
- *  when neither the session nor any resolvable visited track carries a
- *  venue. */
+/**
+ * The venue to show for a session: its own `venue_name` when non-empty; otherwise the first non-empty `venue_name`
+ * among its track visits, walked in visit order. A visit whose `track_id` does not resolve in `tracksById` is skipped
+ * rather than stopping the search there: a stale visit must not hide a later, valid one. Returns `""` (rendered as
+ * "(none)" by [[selection.ts]]'s [[venueLabel]]) when neither the session nor any resolvable visited track carries a
+ * venue.
+ */
 export function resolveDisplayVenue(
   session: SessionSummary,
   visits: TrackVisitSummary[],

@@ -5,12 +5,12 @@ import type { CollapsedSubgraphNode } from "../model/graphSubgraphFrame";
 /** `SubgraphCollapsedNode`'s own `data` shape. */
 export interface SubgraphCollapsedData extends Record<string, unknown> {
   collapsed: CollapsedSubgraphNode;
-  /** Fired when the node's header is clicked — expands the cell back open
-   *  (decision 43's KiCad-subsheet open gesture). */
+  /** Fired when the node's header is clicked; expands the cell back open. */
   onExpand: (cellId: string) => void;
-  /** What the closed sheet titles itself with: the cell's `# label:`, else
-   *  `"Cell N"` by document order (`cellDisplayName.ts`, R214 item 2) —
-   *  never the bare `hex8`, which is the title's tooltip instead. */
+  /**
+   * What the closed sheet titles itself with: the cell's `# label:`, else `"Cell N"` by document order
+   * (`cellDisplayName.ts`) — never the bare `hex8`, which is the title's tooltip instead.
+   */
   displayName: string;
 }
 
@@ -22,14 +22,11 @@ function portOffsetsPercent(n: number): number[] {
 }
 
 /**
- * A collapsed math cell's KiCad-subsheet closed form (decision 43): one
- * node showing the cell's own label, with its named input ports down the
- * left edge and named output ports down the right edge — the shape
- * `graphSubgraphFrame.ts`'s `collapsedSubgraphNodesFor` already computed.
- * Replaces the pre-existing behaviour of simply dropping the cell's
- * internal cards from the node list, which read as deletion rather than
- * collapse. Rendering only; not unit-tested (CLAUDE.md §4) — the port list
- * itself is tested on `collapsedSubgraphNodesFor`.
+ * A collapsed math cell's KiCad-subsheet closed form: one node showing the cell's own label, with its named input ports
+ * down the left edge and named output ports down the right edge — the shape `graphSubgraphFrame.ts`'s
+ * `collapsedSubgraphNodesFor` already computed. Replaces the pre-existing behaviour of simply dropping the cell's
+ * internal cards from the node list, which read as deletion rather than collapse. Rendering only; not unit-tested — the
+ * port list itself is tested on `collapsedSubgraphNodesFor`.
  */
 export default function SubgraphCollapsedNode({ data }: NodeProps<Node<SubgraphCollapsedData, "subgraphCollapsed">>) {
   const { collapsed, onExpand, displayName } = data;

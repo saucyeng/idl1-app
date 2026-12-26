@@ -10,12 +10,10 @@ export interface RecentWorkbook {
    *  than looked up so the list can render before the catalog has loaded;
    *  a rename is picked up the next time it is opened. */
   name: string;
-  /** The workbook's file name inside the library — what the catalog
-   *  reports (`WorkbookChoice.file_name`). Not an absolute path: the
-   *  renderer never learns one, and the library root is printed once at
-   *  the foot of the Welcome panel instead. Shown under the name so two
-   *  workbooks called the same thing can be told apart, and carried into
-   *  the greyed-out "missing" state R244 asks for. */
+  /**
+   * The workbook's file name inside the library (`WorkbookChoice.file_name`), never an absolute path: the renderer
+   * never learns one. Shown under the name so two workbooks called the same thing can be told apart.
+   */
   fileName: string;
   /** When it was last opened, as epoch milliseconds (`Date.now()`). Used
    *  only to order the list; never displayed as an absolute time. */

@@ -1,44 +1,24 @@
 /**
- * Deterministic layered auto-layout for the maths graph (C2 §3.7.1's
- * "the view's own fallback algorithm, out of scope for this contract") —
- * placement for any node the file doesn't already store a position for.
- * Pure and computes no number that feeds evaluation: a canvas position is
- * never an input to a value (C2 §3.7.1's advisory guarantee), so a bug
- * here can only misplace a node on screen.
+ * Deterministic layered auto-layout for the maths graph: placement for any node the file doesn't store a position for
+ * (C2 §3.7.1). A canvas position is never an input to a value, so a bug here can only misplace a node on screen.
  *
- * **Definition and channel nodes can have a stored position** (C2 §3.7.1:
- * `graph.nodes` keyed by definition *name*, `graph.channels` by channel id,
- * the latter since 2026-11-04). A node is auto-placed exactly when its map
- * has no entry for its name; a chart node is always auto-placed.
+ * **Definition and channel nodes can have a stored position** (`graph.nodes` keyed by definition *name*,
+ * `graph.channels` by channel id). A node is auto-placed exactly when its map has no entry for its name; a chart node
+ * is always auto-placed.
  *
- * **Algorithm** (ruling R212 item 3: "simple longest-path layering plus
- * barycentre ordering, no new dependency").
+ * *Layering.* Each node's depth is the length of its longest dependency chain — 0 for a node with no incoming edge,
+ * otherwise one more than the deepest of its dependencies (an edge's `source`: source is referenced by target). Nodes
+ * are placed in columns by depth, left to right, so raw session channels land in column 0 and derived datasets fan out
+ * to the right.
  *
- * *Layering.* Each node's depth is the length of its longest dependency
- * chain — 0 for a node with no incoming edge, otherwise one more than the
- * deepest of its dependencies (an edge's `source`, C2 §3.7's wire
- * direction: source is referenced by target). Nodes are placed in columns
- * by depth, left to right. Raw session channels have no dependency of their
- * own, so they land in column 0 and derived datasets fan out to the right —
- * R212's "sources left, derived middle" falls out of the layering rather
- * than being a third rule. (Charts are not graph nodes: a chart is a cell,
- * not a definition, so "charts right" has nothing to place here.)
+ * *Ordering within a column.* One forward sweep of the barycentre heuristic: layer 0 keeps `model.nodes`' own document
+ * order, and each later layer sorts its nodes by the mean row of their already-placed dependencies, so an edge runs
+ * roughly straight across instead of crossing the whole column. A node whose dependencies are all in the same layer (or
+ * has none) keeps its document-order position as its barycentre, and ties break on document order — so two runs over
+ * the same `GraphModel` always agree.
  *
- * *Ordering within a column.* One forward sweep of the barycentre
- * heuristic: layer 0 keeps `model.nodes`' own document order, and each
- * later layer sorts its nodes by the mean row of their already-placed
- * dependencies, so an edge runs roughly straight across instead of crossing
- * the whole column. A node whose dependencies are all in the same layer (or
- * has none) keeps its document-order position as its barycentre, and ties
- * break on document order — so two runs over the same `GraphModel` always
- * agree, which a randomised or iterated crossing-minimiser would not.
- *
- * **Cycles never hang this module.** `resolve.rs` is cycle-guarded and a
- * real evaluation rejects a dependency cycle, but this is a rendering
- * fallback and must degrade rather than recurse forever if it is ever
- * handed one anyway (e.g. mid-edit, before the next evaluation catches it)
- * — a node revisited while its own depth is still being computed is
- * treated as depth 0 for that edge, not recursed into again.
+ * **Cycles never hang this module.** A real evaluation rejects a dependency cycle, but mid-edit this may be handed one:
+ * a node revisited while its own depth is still being computed is treated as depth 0 for that edge.
  */
 
 import type { GraphLayout } from "./graphLayout";
@@ -51,15 +31,15 @@ const NODE_WIDTH = 160;
 /** A node card's nominal height in canvas units: name row, unit row, call
  *  row and the chart picker, at the `--nb-*` density scale. */
 const NODE_HEIGHT = 64;
-/** Empty canvas between two depth columns (R212 item 3: "96 px layer gaps"). */
+/** Empty canvas between two depth columns ("96 px layer gaps"). */
 const LAYER_GAP = 96;
-/** Empty canvas between two cards in the same column (R212 item 3: "32 px
- *  node gaps"). */
+/** Empty canvas between two cards in the same column ("32 px node gaps"). */
 const NODE_GAP = 32;
 
-/** Canvas-unit pitch between depth columns — a card plus the layer gap.
- *  Exported so a test asserts against the same number the layout uses,
- *  rather than a literal that rots when R212's gaps are retuned. */
+/**
+ * Canvas-unit pitch between depth columns — a card plus the layer gap. Exported so a test asserts against the same
+ * number the layout uses.
+ */
 export const GRAPH_LAYER_DX = NODE_WIDTH + LAYER_GAP;
 /** Canvas-unit pitch between rows within one depth column. */
 export const GRAPH_ROW_DY = NODE_HEIGHT + NODE_GAP;

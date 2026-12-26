@@ -33,10 +33,11 @@ export interface GraphLayout {
   /** Math cell `hex8` id → `[x, y]` integer canvas position for that cell's
    *  subgraph frame (§3.7.3). */
   cells: Record<string, [number, number]>;
-  /** Session channel id → `[x, y]` integer canvas position for that
-   *  channel's source node (C2 §3.7.1 `channels`, Isaac 2026-11-04). An
-   *  entry also puts the node on the canvas when nothing references the
-   *  channel yet — the canvas's way to start a workbook. */
+  /**
+   * Session channel id → `[x, y]` integer canvas position for that channel's source node (C2 §3.7.1 `channels`). An
+   * entry also puts the node on the canvas when nothing references the channel yet — the canvas's way to start a
+   * workbook.
+   */
   channels: Record<string, [number, number]>;
 }
 

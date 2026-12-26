@@ -1,21 +1,12 @@
 /**
- * The app-side view model for a `table` cell (C2 §4), and with it the lap
- * table (ruling R233): a mirror of `idl_rs::table::TableModel`'s camelCase
- * wire shape, plus the four things the grid needs that the wire does not
- * state — which row is the Main row, what each column is called, what unit
- * its numbers are in, and what each evaluated cell should read as.
+ * The app-side view model for a `table` cell (C2 §4), and with it the lap table: a mirror of
+ * `idl_rs::table::TableModel`'s camelCase wire shape, plus the four things the grid needs that the wire does not state
+ * — which row is the Main row, what each column is called, what unit its numbers are in, and what each evaluated cell
+ * should read as. `components/TableCell.tsx` draws what this returns and decides nothing itself.
  *
- * Pure: no React, no DOM, no IPC. `components/TableCell.tsx` draws what this
- * returns and decides nothing itself, so the notebook and any other reader
- * of a table cannot disagree about which row is Main.
- *
- * **Rows are the engine's, never re-derived here.** Under C2 §4's
- * `rowSource: "windowLaps"` the engine derives one row per lap of the
- * selected window and returns *the model as evaluated* (C3 §3.4, amended by
- * R233), so `model.rows` already is the derived row set and `results` is
- * indexed against it. This module reads that; it never expands a row source
- * of its own, which would give two orderings and no rule for reconciling
- * them.
+ * **Rows are the engine's, never re-derived here.** Under C2 §4's `rowSource: "windowLaps"` the engine derives one row
+ * per lap of the selected window and returns *the model as evaluated* (C3 §3.4), so `model.rows` already is the derived
+ * row set and `results` is indexed against it.
  */
 
 /** One column of `idl_rs::table::Column`. */
@@ -27,9 +18,10 @@ export interface TableColumn {
   template?: string | null;
 }
 
-/** `idl_rs::table::RowContext` — which lap of which session a row stands
- *  for. `lapNumber` is **1-based** (C2 §4.4, ruling R217 item 2.4), and
- *  absent on a whole-session row (`rowSource: "sessions"`). */
+/**
+ * `idl_rs::table::RowContext` — which lap of which session a row stands for. `lapNumber` is **1-based** (C2 §4.4), and
+ * absent on a whole-session row (`rowSource: "sessions"`).
+ */
 export interface TableRowContext {
   sessionId: string;
   lapNumber?: number;
@@ -92,15 +84,12 @@ export function isTableCellValue(value: unknown): value is TableCellValue {
 /**
  * The unit a column's numbers are in, or `null` when it cannot be said.
  *
- * Derived from the column's own `template`, because that is the only place
- * a unit is available: C2 §4's `Column` carries no unit field and
- * `CellResult` is a bare `{value, error}`, so there is nothing on the wire
- * to read one from. Only the three lap builtins are recognised — C2 §3.3
- * states their output units and they are exactly the columns a lap table is
- * made of. **Anything else returns `null`**, including an arithmetic
- * expression over a channel: guessing "mm" for `max([Fork travel]) / 2`
- * would be worse than saying nothing, because a labelled-but-wrong unit
- * stops a reader checking (C2 §3.3.1's own reasoning, and R152's).
+ * Derived from the column's own `template`, because that is the only place a unit is available: C2 §4's `Column`
+ * carries no unit field and `CellResult` is a bare `{value, error}`, so there is nothing on the wire to read one from.
+ * Only the three lap builtins are recognised — C2 §3.3 states their output units and they are exactly the columns a lap
+ * table is made of. **Anything else returns `null`**, including an arithmetic expression over a channel: guessing "mm"
+ * for `max([Fork travel]) / 2` would be worse than saying nothing, because a labelled-but-wrong unit stops a reader
+ * checking (C2 §3.3.1's own reasoning).
  */
 export function columnUnit(template: string | null | undefined): string | null {
   if (template === null || template === undefined) return null;
@@ -193,10 +182,8 @@ export function mainRowIndex(model: TableModel, lapTimeSecs: LapTimeLookup): num
 }
 
 /**
- * One evaluated grid cell as the view draws it. `status` is R210's per-cell
- * state narrowed to what a table can actually be in: a grid cell is either
- * evaluated or it failed — the queued/evaluating states belong to the cell
- * as a whole, which `CellFrame` already shows.
+ * One evaluated grid cell as the view draws it: it either evaluated or it failed. The queued/evaluating states belong
+ * to the cell as a whole, which `CellFrame` shows.
  */
 export interface TableViewCell {
   key: string;

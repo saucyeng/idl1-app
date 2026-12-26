@@ -1,14 +1,10 @@
 /**
- * A minimal Markdown-to-blocks parser for release bodies (ruling R231's
- * "Markdown render of the release body"). The release body is `release.yml`'s
- * own CHANGELOG-section extract, which is always Keep-a-Changelog shaped —
- * `##`/`###` headings, `-`/`*` bullet lists, plain paragraphs, `**bold**`,
- * `` `code` `` — so a full CommonMark implementation is not worth a new
- * dependency (CLAUDE.md's offline-first rule already rules out a CDN one).
+ * A minimal Markdown-to-blocks parser for release bodies. The body is `release.yml`'s own CHANGELOG-section extract,
+ * always Keep-a-Changelog shaped — `##`/`###` headings, `-`/`*` bullet lists, plain paragraphs, `**bold**`, `` `code`
+ * `` — so a full CommonMark implementation is not worth a dependency.
  *
- * Parses to a small block tree rather than an HTML string: `UpdatePanel.tsx`
- * renders it as JSX, so nothing here needs `dangerouslySetInnerHTML` for
- * content that ultimately came from a GitHub release body.
+ * Parses to a small block tree rather than an HTML string, so `UpdatePanel.tsx` needs no `dangerouslySetInnerHTML` for
+ * content that came from a GitHub release body.
  */
 
 /** One inline run within a paragraph or list item. */

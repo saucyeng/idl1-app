@@ -1,22 +1,12 @@
 /**
- * Ruling R237 (`runs/2026-09-13/BRIEF-seams-evaluated-with.md`): burst-seam
- * spans on the chart, the half `model/gapSpans.ts`'s own doc comment
- * flagged as needing a contract change ("Making seams visible needs a C3
- * field... a contract change and therefore not this lane's to invent").
- * `ipc/seams.ts`'s `fetch_seams` is that field; this module turns its
- * response into placed screen bands, the same two-step split
- * `gapSpans.ts` makes and for the same reason (CLAUDE.md §3): span
- * computation is settle-bound, placement is not.
+ * Burst-seam spans on the chart: turns `ipc/seams.ts`'s `fetch_seams` response into placed screen bands, in the same
+ * two steps as `gapSpans.ts` — span computation is settle-bound, placement is not.
  *
- * A seam is corrected data, not missing data (C1 §3.3 never drops a
- * sample at a seam, it only re-spaces the burst either side of it), so it
- * is drawn with a second tone (`--seam-hatch`, `styles/tokens.css`) rather
- * than `--gap-hatch` -- the same soft hatched-band language, a different
- * hue, so the two are never mistaken for each other at a glance.
+ * A seam is corrected data, not missing data (C1 §3.3 never drops a sample at a seam, it only re-spaces the burst
+ * either side of it), so it is drawn with a second tone (`--seam-hatch`, `styles/tokens.css`) rather than
+ * `--gap-hatch`.
  *
- * Pure: no React, no DOM, no IPC. `components/ChartCell.tsx` renders the
- * bands this module returns as absolutely positioned overlays, the same
- * host-side overlay shape `gapBands` already uses.
+ * `components/ChartCell.tsx` renders the bands as absolutely positioned overlays, like `gapBands`.
  */
 import type { SeamsResult } from "../../../../ipc/seams";
 

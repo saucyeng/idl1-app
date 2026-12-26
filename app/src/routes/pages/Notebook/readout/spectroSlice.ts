@@ -1,9 +1,7 @@
 /**
- * The scrolling spectrogram's geometry (2026-11-23, Isaac: "charts that can
- * scroll past, hopefully the spectrogram too"): one spectrogram raster is
- * fetched for the whole stretch shown (`fetch_raster_v2` over a range), and
- * each frame shows the part of it from `window_s` seconds before the cursor
- * up to the cursor, cut at `fmax`. Pure: which pixels of the raster to show
+ * The scrolling spectrogram's geometry ("charts that can scroll past, hopefully the spectrogram too"): one spectrogram
+ * raster is fetched for the whole stretch shown (`fetch_raster_v2` over a range), and each frame shows the part of it
+ * from `window_s` seconds before the cursor up to the cursor, cut at `fmax`. Pure: which pixels of the raster to show
  * and where in the strip they go.
  */
 
@@ -33,11 +31,9 @@ export interface SliceRect {
 }
 
 /**
- * The part of `r` the strip shows, below `fmaxHz`, or `null` when none of
- * it overlaps the raster. The strip spans `windowS` with the cursor
- * `aheadS` seconds before its right edge (0: the cursor at the right edge;
- * half the window: in the middle, showing what is coming, 2026-11-23).
- * Time outside the raster is left empty.
+ * The part of `r` the strip shows, below `fmaxHz`, or `null` when none of it overlaps the raster. The strip spans
+ * `windowS` with the cursor `aheadS` seconds before its right edge (0: the cursor at the right edge; half the window:
+ * in the middle, showing what is coming). Time outside the raster is left empty.
  */
 export function sliceRect(r: RasterExtent, tUs: number, windowS: number, fmaxHz: number, aheadS = 0): SliceRect | null {
   const spanUs = r.t1Us - r.t0Us;
@@ -57,10 +53,9 @@ export function sliceRect(r: RasterExtent, tUs: number, windowS: number, fmaxHz:
 }
 
 /**
- * The frequency, Hz, at height `y` (0 at the strip's top, 1 at its bottom)
- * of a log-frequency strip from `fminHz` (bottom) to `fmaxHz` (top): most of
- * what a bike's pods see sits in the low tens of hertz, which a linear axis
- * squeezes into the bottom rows (2026-11-23, Isaac).
+ * The frequency, Hz, at height `y` (0 at the strip's top, 1 at its bottom) of a log-frequency strip from `fminHz`
+ * (bottom) to `fmaxHz` (top): most of what a bike's pods see sits in the low tens of hertz, which a linear axis
+ * squeezes into the bottom rows.
  */
 export function logFrequencyAt(y: number, fminHz: number, fmaxHz: number): number {
   return fminHz * Math.pow(fmaxHz / fminHz, 1 - y);
@@ -84,13 +79,10 @@ export function logFrequencyTicks(fminHz: number, fmaxHz: number): number[] {
 }
 
 /**
- * The time extent, µs, to give a spectrogram raster fetched from `t0Us`,
- * so each pixel column sits at its FFT segment's centre (2026-11-23: the
- * strip led the video by half a segment, because its columns were spread
- * from the fetch's start to its end, which ignores the half segment the
- * first and last centres sit inside). `xDomainS` is the raster meta's
- * `x_domain`, the first and last segment centres in seconds from the first
- * sample; `width` its pixel columns. Pure.
+ * The time extent, µs, to give a spectrogram raster fetched from `t0Us`, so each pixel column sits at its FFT segment's
+ * centre: the first and last centres sit half a segment inside the fetch's start and end, so spreading the columns from
+ * start to end would lead the video by half a segment. `xDomainS` is the raster meta's `x_domain`, the first and last
+ * segment centres in seconds from the first sample; `width` its pixel columns.
  */
 export function spectroExtentUs(t0Us: number, xDomainS: readonly [number, number], width: number): [number, number] {
   const [a, b] = [t0Us + xDomainS[0] * 1e6, t0Us + xDomainS[1] * 1e6];

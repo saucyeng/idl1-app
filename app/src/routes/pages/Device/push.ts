@@ -22,13 +22,10 @@ export interface PushBlocked {
 }
 
 /**
- * `config` with the top-level `imu.accel_range_g`/`imu.gyro_range_dps` set
- * from the frame IMU's (`imu0`) own ranges. SPEC §8: the top-level pair only
- * seeds the three slots before each slot's own value overrides it, so it
- * carries no setting of its own, and no screen edits it. A
- * stale value there, such as ±32 g in a `config.json` written for the old
- * LSM6DSO32, would otherwise fail validation with nothing on the phone able
- * to fix it.
+ * `config` with the top-level `imu.accel_range_g`/`imu.gyro_range_dps` set from the frame IMU's (`imu0`) own ranges.
+ * The top-level pair only seeds the three slots before each slot's own value overrides it, so it carries no setting of
+ * its own, and no screen edits it. A stale value there, such as ±32 g in a `config.json` written for the old LSM6DSO32,
+ * would otherwise fail validation with nothing on the phone able to fix it.
  */
 export function withSeedsFromSlots(config: DeviceConfig): DeviceConfig {
   const { accel_range_g, gyro_range_dps } = config.imu.imu0;
@@ -53,8 +50,10 @@ export interface ModeCheck {
   reason: string | null;
 }
 
-/** A logger takes a config only when it is known to be neither recording nor in
- *  WiFi mode (SPEC §23.6). A line it didn't report counts as unknown. */
+/**
+ * A logger takes a config only when it is known to be neither recording nor in WiFi mode. A line it didn't report
+ * counts as unknown.
+ */
 export function checkPushMode(status: DeviceStatus | null): ModeCheck {
   if (status === null) {
     return { ok: false, reason: "Waiting for the device's status before a push can be checked as safe." };

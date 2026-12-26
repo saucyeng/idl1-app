@@ -1,20 +1,16 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 /**
- * `decode_progress`'s payload (C3 §3.2, ruling R221 item 1) — one
- * observation of one channel's decode out of `data.parquet`.
+ * `decode_progress`'s payload (C3 §3.2) — one observation of one channel's decode out of `data.parquet`.
  *
- * Mirrors `idl1-bridge`'s `session_cache::DecodeProgressEvent` field for
- * field. Rows, not bytes and not seconds: the engine knows how many rows the
- * file has and how many it has read, and nothing else about the decode is
- * knowable in advance.
+ * Mirrors `idl1-bridge`'s `session_cache::DecodeProgressEvent` field for field. Rows, not bytes and not seconds: the
+ * engine knows how many rows the file has and how many it has read, and nothing else about the decode is knowable in
+ * advance.
  *
- * Only decodes that have already been running about 200 ms report at all, so
- * the absence of events means "nothing slow is happening", never "nothing is
- * happening". Events for one channel arrive at most ten a second and end
- * with exactly one carrying `finished: true` — including when the decode
- * failed, so a listener never leaves a ring spinning on a decode that is
- * over.
+ * Only decodes that have already been running about 200 ms report at all, so the absence of events means "nothing slow
+ * is happening", never "nothing is happening". Events for one channel arrive at most ten a second and end with exactly
+ * one carrying `finished: true` — including when the decode failed, so a listener never leaves a ring spinning on a
+ * decode that is over.
  */
 export interface DecodeProgressEvent {
   session_id: string;

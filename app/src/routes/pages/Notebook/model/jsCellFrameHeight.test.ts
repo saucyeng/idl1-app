@@ -35,9 +35,11 @@ describe("resolveJsCellFrameHeightPx", () => {
   });
 });
 
-/** Decision 58: the empty slot is the size the chart would be, so a cell
- *  whose binding stops resolving does not move everything below it. */
-describe("resolveJsCellFrameHeightPx — decision 58, an empty slot is chart-sized", () => {
+/**
+ * The empty slot is the size the chart would be, so a cell whose binding stops resolving does not move everything below
+ * it.
+ */
+describe("resolveJsCellFrameHeightPx — an empty slot is chart-sized", () => {
   it("a cell that collapses to a note — reserves the same height an unrendered chart would", () => {
     const collapsedToANote = resolveJsCellFrameHeightPx(4, true);
 

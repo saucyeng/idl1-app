@@ -3,10 +3,10 @@ import { summarizeMigrations } from "../model/migrationNotice";
 
 /** Props for {@link MigrationBanner}. */
 export interface MigrationBannerProps {
-  /** `"pending"`: the passive on-open notice (decision 75 -- opening a
-   *  workbook is not consent to modify it; nothing has been rewritten
-   *  yet). `"applied"`: the on-save report of what this save just
-   *  rewrote. */
+  /**
+   * `"pending"`: the passive on-open notice (opening a workbook is not consent to modify it; nothing has been rewritten
+   * yet). `"applied"`: the on-save report of what this save just rewrote.
+   */
   variant: "pending" | "applied";
   migrations: RenamedFunction[];
   /** Present only for `"applied"` -- the pending strip is not dismissable
@@ -16,13 +16,9 @@ export interface MigrationBannerProps {
 }
 
 /**
- * R151 items 9/10 (C2 §3.8): a retired function name in a `version: 3`
- * workbook keeps parsing, is rewritten **on save only**, and the change is
- * reported rather than left as sediment in the document. Mirrors
- * `ConflictBanner.tsx`/`VersionBanner.tsx`'s plain, unstyled-for-now shape
- * (a coarse stand-in, same posture as those two) -- renders nothing
- * (`null`) when `migrations` is empty, so a caller can render this
- * unconditionally without its own length check.
+ * The retired-function-name notice (C2 §3.8): a retired name in a `version: 3` workbook keeps parsing, is rewritten
+ * **on save only**, and the change is reported. Renders `null` when `migrations` is empty, so a caller can render this
+ * unconditionally.
  */
 export default function MigrationBanner({ variant, migrations, onDismiss }: MigrationBannerProps) {
   const summary = summarizeMigrations(migrations);

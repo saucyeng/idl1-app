@@ -22,8 +22,7 @@ describe("chartTitleFor", () => {
   });
 
   it("chartTitleFor — a math cell's # label: line — still names it, unchanged by this field", () => {
-    // Assert — the R216 fallback is untouched: nothing that had a title
-    // loses one.
+    // Assert: nothing that had a title loses one.
     expect(chartTitleFor("# label: Fork travel\nx = [Fork]")).toBe("Fork travel");
   });
 

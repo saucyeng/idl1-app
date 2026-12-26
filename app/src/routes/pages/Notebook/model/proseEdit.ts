@@ -1,23 +1,14 @@
 /**
- * Click-to-edit prose (ruling R226): opening one rendered prose block as
- * its own Markdown source, and folding the edited source back into the
- * whole document.
+ * Click-to-edit prose: opening one rendered prose block as its own Markdown source, and folding the edited source back
+ * into the whole document. `Notebook/components/ProseEditor.tsx` renders the mini-editor this module decides the
+ * contents of, and `Notebook/index.tsx` writes a commit through the same `editCell` action every other cell edit uses.
  *
- * Pure — no React, no DOM, no IPC. `Notebook/components/ProseEditor.tsx`
- * renders the mini-editor this module decides the contents of, and
- * `Notebook/index.tsx` writes a commit through the same `editCell` action
- * every other cell edit uses (R214's range map keeps the whole-workbook
- * code column in step, because there is only ever one document string).
+ * **Not WYSIWYG**. The editor holds the block's Markdown verbatim, inline `${…}` spans included; a rich-text layer
+ * would have to round-trip Markdown through HTML and back, which is lossy.
  *
- * **Not WYSIWYG** (R226 item 1). The editor holds the block's Markdown
- * verbatim, inline `${…}` spans included; a rich-text layer would have to
- * round-trip Markdown through HTML and back, which is lossy, and the file
- * is the truth.
- *
- * **Bytes in, characters out.** `model/cells.ts` reports UTF-8 byte
- * offsets; every offset this module returns is a JS string index over the
- * same document, so a caller may slice with it directly. The same
- * convention `model/documentRanges.ts` follows.
+ * **Bytes in, characters out.** `model/cells.ts` reports UTF-8 byte offsets; every offset this module returns is a JS
+ * string index over the same document, so a caller may slice with it directly. `model/documentRanges.ts` follows the
+ * same convention.
  */
 
 import { scanCells, type ScannedCell } from "./cells";
@@ -47,9 +38,10 @@ export interface ProseEditSession {
   target: ProseEditTarget;
   /** The editor's current text. Equal to `target.source` at open. */
   draft: string;
-  /** The last commit's rejection message, or `null` while the draft has
-   *  not been rejected (R226 item 3: a failed commit keeps the editor open
-   *  with the error under it). */
+  /**
+   * The last commit's rejection message, or `null` while the draft has not been rejected (a failed commit keeps the
+   * editor open with the error under it).
+   */
   error: string | null;
 }
 

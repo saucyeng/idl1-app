@@ -9,30 +9,22 @@ import type { ActivityBadges } from "./activityBadges";
 export interface BottomBarProps {
   activeRoute: RouteId;
   onNavigate: (route: RouteId) => void;
-  /** The same badges the wide layout's activity bar shows — R220 item 3
-   *  folds the status bar into this bar, and a background job's progress
-   *  and the device's link are what the status bar had to say. */
+  /**
+   * The same badges the wide layout's activity bar shows; on narrow layouts this bar stands in for the status bar, so
+   * it carries a background job's progress and the device's link.
+   */
   badges: ActivityBadges;
 }
 
 /**
- * The narrow-layout (< 600 px) navigation bar (ruling R220 item 3): the
- * screens `PHONE_SCREENS` gives a tab as a 48 px bottom tab bar, with the
- * status bar folded into it. Five tabs did not fit a 390 px phone: the bar
- * ran past the edge and the page slid sideways with it.
+ * The narrow-layout (< 600 px) navigation bar: the screens `PHONE_SCREENS` gives a tab as a 48 px bottom tab bar, with
+ * the status bar folded into it.
  *
- * "Folded in" is literal: at this width there is no second bottom band. The
- * two things the status bar actually reports — a background job running and
- * the device's link — ride on the Data and Device tabs as the same badges
- * `shell/activityBadges.ts` computes for the wide layout's activity bar.
- * The status bar's other items have nothing to report here: there are no
- * columns at this width, so no layout preset, and the chart memory meter
- * belongs beside the charts it describes.
+ * At this width there is no second bottom band. A background job running and the device's link ride on the Data and
+ * Device tabs as the same badges `shell/activityBadges.ts` computes for the wide layout's activity bar.
  *
- * Each tab keeps the amber (`--hivis`) hairline box over `--surface-2` that
- * has marked the active destination since `FLUTTER-UI-SURVEY.md` §5 — a
- * box, not a pill — and the `--hit-target` minimum that makes it a
- * touch-first control.
+ * Each tab marks the active destination with an amber (`--hivis`) hairline box over `--surface-2` — a box, not a pill —
+ * and keeps the `--hit-target` minimum.
  */
 export default function BottomBar({ activeRoute, onNavigate, badges }: BottomBarProps) {
   return (

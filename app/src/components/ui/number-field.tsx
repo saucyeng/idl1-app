@@ -12,8 +12,7 @@ export interface NumberFieldProps extends ScrubRange {
    *  zero. Every control in the Properties form distinguishes the two (an
    *  absent `strokeWidth` means "Plot's default", not "0 px"). */
   value: number | null;
-  /** The unit suffix shown inside the field, right-aligned: `px`, `Hz`,
-   *  `samples`. Omitted renders no suffix. R212 item 5's "unit suffix". */
+  /** The unit suffix shown inside the field, right-aligned: `px`, `Hz`, `samples`. Omitted renders no suffix. */
   unit?: string;
   disabled?: boolean;
   placeholder?: string;
@@ -26,19 +25,13 @@ export interface NumberFieldProps extends ScrubRange {
 }
 
 /**
- * A labelled number input with a unit suffix and drag-to-scrub (ruling R212
- * item 5), at the Notebook density scale.
+ * A labelled number input with a unit suffix and drag-to-scrub, at the Notebook density scale.
  *
- * **The label is the scrub handle.** Dragging the *field* would fight text
- * selection and the caret; dragging the label is unambiguous, and the
- * `ew-resize` cursor on it is the only affordance needed. Shift drags fine,
- * Alt coarse — `numberScrub.ts` owns that arithmetic and is where it is
- * tested.
+ * **The label is the scrub handle.** Dragging the *field* would fight text selection and the caret. Shift drags fine,
+ * Alt coarse (`numberScrub.ts`).
  *
- * A scrub is one gesture, so it commits on every move: this is local React
- * state feeding the form's own `onChange`, which regenerates Plot code in
- * the browser. No IPC is on this path (CLAUDE.md §3), and the sandbox
- * re-render it triggers is already coalesced (`host/rerenderCoalescer.ts`).
+ * A scrub commits on every move: this is local React state feeding the form's own `onChange`, which regenerates Plot
+ * code in the browser with no IPC, and the sandbox re-render it triggers is coalesced (`host/rerenderCoalescer.ts`).
  */
 export function NumberField({ label, value, unit, disabled = false, placeholder, onChange, hint, className, step, min, max }: NumberFieldProps) {
   const range: ScrubRange = { step, min, max };

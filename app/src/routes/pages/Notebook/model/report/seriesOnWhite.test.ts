@@ -28,9 +28,8 @@ function contrastRatio(hexA: string, hexB: string): number {
   return lumA > lumB ? lumA / lumB : lumB / lumA;
 }
 
-// Ruling R186: the one place these eight values are checked. Print
-// (`printPalette.ts`) and light paper (`paperPalette.ts`) both re-export
-// this array, so neither needs its own copy of this test.
+// The one place these eight values are checked. Print (`printPalette.ts`) and light paper (`paperPalette.ts`) both
+// re-export this array, so neither needs its own copy of this test.
 describe("SERIES_ON_WHITE — all eight — each meets the stated contrast ratio against white", () => {
   it.each(SERIES_ON_WHITE.map((colour, index) => [index, colour] as const))(
     "slot %i (%s) contrasts white at or above WHITE_CONTRAST_TARGET",

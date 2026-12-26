@@ -3,8 +3,10 @@ import type { DigitalChannel } from "../config/model";
 import { CheckField, ConfigForm, Issues, NumberField, PinField, TextField } from "./ConfigForm";
 import type { ConfigFormProps } from "./ConfigForm";
 
-/** One digital channel's settings (SPEC §23.3.5), by its `key`. Its kind can't
- *  be changed: only markers can be made here, the other kinds are reserved. */
+/**
+ * One digital channel's settings, by its `key`. Its kind can't be changed: only markers can be made here, the other
+ * kinds are reserved.
+ */
 export default function DigitalForm({ config, channelKey, onConfigChange, onClose }: ConfigFormProps & { channelKey: string }) {
   const index = config.digital.channels.findIndex((c) => c.key === channelKey);
   const channel = config.digital.channels[index];

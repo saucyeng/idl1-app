@@ -1,11 +1,9 @@
 /**
- * Geometry for the overlay readouts (video overlay spec §4, §7c): where a
- * gauge's needle points, which ticks it labels, where a g-g dot lands and
+ * Geometry for the overlay readouts: where a gauge's needle points, which ticks it labels, where a g-g dot lands and
  * how its tail fades. Pure: no DOM. `draw.ts` turns these into SVG.
  *
- * Angles are degrees, clockwise from straight up (12 o'clock), so the
- * gauge reads like a dashboard dial: `-GAUGE_SWEEP_DEG / 2` at the minimum,
- * `+GAUGE_SWEEP_DEG / 2` at the maximum.
+ * Angles are degrees, clockwise from straight up (12 o'clock), so the gauge reads like a dashboard dial:
+ * `-GAUGE_SWEEP_DEG / 2` at the minimum, `+GAUGE_SWEEP_DEG / 2` at the maximum.
  */
 
 /** The dial's total sweep, degrees. 240° leaves the bottom third open for
@@ -102,7 +100,7 @@ export function tailOpacity(k: number, count: number): number {
 export function formatReadoutValue(value: number | null, digits: number): string {
   if (value === null || !Number.isFinite(value)) return "–";
   const text = value.toFixed(Math.max(0, Math.min(6, Math.floor(digits))));
-  // A small negative rounds to "-0"; show it as "0" (2026-11-23).
+  // A small negative rounds to "-0"; show it as "0".
   return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text;
 }
 
@@ -114,10 +112,9 @@ export interface GaugeZone {
 }
 
 /**
- * Heart-rate zones on a dial whose top is `maxBpm` (2026-11-23, Isaac: "hr
- * should max at 200, coloured zones"): the usual five, as shares of the
- * maximum: Z1 50–60 %, Z2 60–70 %, Z3 70–80 %, Z4 80–90 %, Z5 90–100 %.
- * Bands below the dial's `minBpm` are cut at it; one wholly below is left out.
+ * Heart-rate zones on a dial whose top is `maxBpm` ("hr should max at 200, coloured zones"): the usual five, as shares
+ * of the maximum: Z1 50–60 %, Z2 60–70 %, Z3 70–80 %, Z4 80–90 %, Z5 90–100 %. Bands below the dial's `minBpm` are cut
+ * at it; one wholly below is left out.
  */
 export function heartRateZones(minBpm: number, maxBpm: number): GaugeZone[] {
   const edges = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((f) => f * maxBpm);

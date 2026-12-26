@@ -1,9 +1,7 @@
 /**
- * The CodeMirror language and completion pieces both Notebook editors share
- * — `components/CodePane.tsx` (one cell's body) and
- * `components/WorkbookCodePane.tsx` (the whole `.idl1wb` document, ruling
- * R214 item 3). One copy, so the math highlighting a reader sees in the
- * column and in a per-cell editor can never drift apart.
+ * The CodeMirror language and completion pieces both Notebook editors share — `components/CodePane.tsx` (one cell's
+ * body) and `components/WorkbookCodePane.tsx` (the whole `.idl1wb` document). One copy, so the math highlighting a
+ * reader sees in the column and in a per-cell editor can never drift apart.
  *
  * Nothing here renders or holds state; it only builds extensions.
  */
@@ -19,13 +17,10 @@ import { MATH_FUNCTIONS } from "../model/functionCatalog";
 import { tokenizeMath, type MathTokenKind } from "../model/mathMode";
 import type { CellKindToken } from "../model/cells";
 
-/** Maps this lane's {@link MathTokenKind} to a `@lezer/highlight` tag, for
- *  the math `StreamLanguage`'s `tokenTable` (`docs/vendor/codemirror-6/
- *  reference-index.md`'s `StreamParser.tokenTable`: "when the tokenizer
- *  returns a token name that exists as a property in this object, the
- *  corresponding tags will be assigned to the token"). `@lezer/highlight`
- *  is a transitive dependency of the three M0-pinned CodeMirror packages
- *  (present under `node_modules/@lezer/highlight`), not a new dependency. */
+/**
+ * Maps each {@link MathTokenKind} to a `@lezer/highlight` tag, for the math `StreamLanguage`'s `tokenTable`.
+ * `@lezer/highlight` is a transitive dependency of the CodeMirror packages.
+ */
 const MATH_TOKEN_TAGS: Record<MathTokenKind, Tag> = {
   keyword: tags.keyword,
   identifier: tags.variableName,
@@ -64,11 +59,12 @@ const mathStreamParser: StreamParser<null> = {
 /** C2 §3.1's math grammar as a CodeMirror language. */
 export const mathLanguage = StreamLanguage.define(mathStreamParser);
 
-/** The four cell kinds an editor can hold (C2 §2.1). `prose`/`table`/`js`
- *  reuse the two M0-pinned language packages; `math` is this lane's own
- *  `StreamLanguage` over {@link tokenizeMath}.
+/**
+ * The four cell kinds an editor can hold (C2 §2.1). `prose`/`table`/`js` reuse the CodeMirror language packages; `math`
+ * is our own `StreamLanguage` over {@link tokenizeMath}.
  *
- * @param kind - The cell's fence-language token, or `prose`. */
+ * @param kind - The cell's fence-language token, or `prose`.
+ */
 export function languageFor(kind: CellKindToken | "prose"): Extension {
   switch (kind) {
     case "prose":
@@ -105,15 +101,10 @@ export function workbookLanguage(): Extension {
 }
 
 /**
- * Builds an editor's completion source from refs the caller keeps current,
- * so a prop change (a newly landed channel, say) is picked up by the next
- * completion query without recreating the `EditorView`/its extensions.
- * Offers every {@link MATH_FUNCTIONS} name (detail text = its signature; a
- * `notImplemented` entry is still offered, per the plan's "known catalog
- * function names… greyed" — `type: "notImplemented"` on its
- * {@link Completion} exists for a later CSS pass to grey it, via
- * `autocompletion`'s `optionClass`) plus every channel id and workbook
- * definition name supplied as props.
+ * Builds an editor's completion source from refs the caller keeps current, so a prop change (a newly landed channel,
+ * say) is picked up by the next completion query without recreating the `EditorView`/its extensions. Offers every
+ * {@link MATH_FUNCTIONS} name (detail text = its signature; a `notImplemented` entry is still offered, marked by its
+ * {@link Completion}'s `type`) plus every channel id and workbook definition name supplied as props.
  *
  * @param channelIdsRef - Channel ids to offer.
  * @param definitionNamesRef - Workbook definition names to offer.

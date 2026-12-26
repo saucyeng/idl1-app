@@ -94,7 +94,7 @@ describe("renameDefinition", () => {
     // Act
     const result = renameDefinition(doc, "fork_velocity", "fork_v");
 
-    // Assert — the custom cell's own text is byte-identical, not rewritten
+    // Assert: the custom cell's own text is unchanged, not rewritten
     expect(result.markdown).toContain('channel("fork_velocity")');
     expect(result.unresolved).toEqual([{ cellId: "e5f6a7b8", kind: "custom-js" }]);
   });

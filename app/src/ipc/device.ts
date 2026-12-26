@@ -22,7 +22,7 @@ export interface DeviceDiscovered {
 /** What connecting to a logger reported (C3 §3.8). */
 export interface ConnectionInfo {
   device_id: string;
-  /** Advertised name, e.g. `IDL0-A3F2` (SPEC §14b.5): the logger's SSID. */
+  /** Advertised name, e.g. `IDL0-A3F2`: the logger's SSID. */
   name: string;
   firmware_version: string;
   connected: boolean;
@@ -71,10 +71,10 @@ export interface RecentDeviceFiles {
   files: DeviceFile[];
 }
 
-/** Lists the logger's ten newest session files over BLE without switching
- *  it to WiFi (C3 §3.8, SPEC §7.2 `CMD_FILES_READ_BEGIN`). Rejects with the
- *  `ble` kind on firmware that lacks the command; callers then fall back to
- *  `listDeviceFiles`. */
+/**
+ * Lists the logger's ten newest session files over BLE without switching it to WiFi (C3 §3.8, `CMD_FILES_READ_BEGIN`).
+ * Rejects with the `ble` kind on firmware that lacks the command; callers then fall back to `listDeviceFiles`.
+ */
 export async function listRecentDeviceFiles(deviceId: string): Promise<RecentDeviceFiles> {
   return invoke<RecentDeviceFiles>("list_recent_device_files", { deviceId });
 }
@@ -126,9 +126,10 @@ export type GpsState = "fix" | "no_fix" | "absent";
  *  (disabled in the loaded config), never on the aggregate `imu` field. */
 export type ImuState = "ok" | "partial" | "error" | "absent" | "off";
 
-/** What the logger reports about itself (SPEC §7.3). Every field except `ota_pending_verify` is
- *  nullable — `null` means "the device did not report this line", never a
- *  zero/false default. */
+/**
+ * What the logger reports about itself. Every field except `ota_pending_verify` is nullable — `null` means "the device
+ * did not report this line", never a zero/false default.
+ */
 export interface DeviceStatus {
   wifi_on: boolean | null;
   /** true while a recording session is active */
@@ -151,12 +152,12 @@ export interface DeviceStatus {
    *  doesn't report it yet. Prefer this over a client-side clock whenever
    *  present. */
   logging_elapsed_s: number | null;
-  /** Unscaled main battery ADC count. `battery_pct` is deprecated on the
-   *  wire (SPEC §7.3); the app scales this raw count itself and prefers it
-   *  whenever both are present. */
+  /**
+   * Unscaled main battery ADC count. `battery_pct` is deprecated on the wire; the app scales this raw count itself and
+   * prefers it whenever both are present.
+   */
   battery_raw: number | null;
-  /** Battery cell voltage, mV (`BatteryMv` line, idl1-firmware F9).
-   *  Preferred over `battery_raw` and `battery_pct` when present. */
+  /** Battery cell voltage, mV (`BatteryMv` line). Preferred over `battery_raw` and `battery_pct` when present. */
   battery_mv: number | null;
   /** Free space on the mounted SD card, MiB. Present when `sd` is `"ok"` or
    *  `"full"`; `null` for `"error"`/`"absent"` or when unreported. */
@@ -172,10 +173,11 @@ export interface DeviceStatus {
   /** HDOP × 100 (e.g. 0.9 → 90). Optional even when a fix is present, so
    *  `null` is always "unknown", never a health judgement. */
   gps_hdop_x100: number | null;
-  /** IDL1 GPS module setup result as sent (SPEC §7.3 `GPSConfig`): `"OK"`,
-   *  `"NO_RESPONSE"`, `"BAUD_FAILED"`, `"NAK"`, `"NO_ACK"` or `"NOT_RUN"`.
-   *  Anything but `"OK"` means the module runs on earlier settings. `null`
-   *  when unreported (IDL0, older firmware). */
+  /**
+   * IDL1 GPS module setup result as sent (`GPSConfig`): `"OK"`, `"NO_RESPONSE"`, `"BAUD_FAILED"`, `"NAK"`, `"NO_ACK"`
+   * or `"NOT_RUN"`. Anything but `"OK"` means the module runs on earlier settings. `null` when unreported (IDL0, older
+   * firmware).
+   */
   gps_config: string | null;
   /** Navigation rate the GPS module acknowledged, Hz (`GPSRate`); `null`
    *  when unreported. */
@@ -223,19 +225,20 @@ export async function powerOffDevice(deviceId: string): Promise<void> {
   return invoke<void>("power_off_device", { deviceId });
 }
 
-/** Reads `deviceId`'s live `idl0_config.json` back over BLE (C3 §3.8,
- * ), symmetric with `pushConfig`'s `configJson` argument. */
+/**
+ * Reads `deviceId`'s live `idl0_config.json` back over BLE (C3 §3.8), symmetric with `pushConfig`'s `configJson`
+ * argument.
+ */
 export async function pullConfig(deviceId: string): Promise<string> {
   return invoke<string>("pull_config", { deviceId });
 }
 
-/** One SPEC §5.2 registry row `previewChannelRegistry` predicts from a
- *  config document, with no device I/O (C3 §3.8). */
+/** One channel registry row `previewChannelRegistry` predicts from a config document, with no device I/O (C3 §3.8). */
 export interface RegistryRow {
-  /** u16, SPEC §5.2 */
+  /** u16 */
   channel_id: number;
   data_type: "i16" | "i32" | "u8" | "u16" | "u32";
-  /** 0 = event-driven (SPEC §5.7) */
+  /** 0 = event-driven */
   sample_rate_hz: number;
   scale: number;
   offset: number;
@@ -243,9 +246,10 @@ export interface RegistryRow {
   units: string;
 }
 
-/** Predicts the SPEC §5.2 fixed-ID subset of `configJson`'s channel
- *  registry with no device I/O (C3 §3.8) — a pure function of
- *  the config document. */
+/**
+ * Predicts the fixed-ID subset of `configJson`'s channel registry with no device I/O (C3 §3.8) — a pure function of the
+ * config document.
+ */
 export async function previewChannelRegistry(configJson: string): Promise<RegistryRow[]> {
   return invoke<RegistryRow[]>("preview_channel_registry", { configJson });
 }
@@ -303,7 +307,7 @@ export interface OtaOutcome {
   state: OtaState;
   /** The catalog release's version, or `null` for a `.bin` off disk. */
   pushed_version: string | null;
-  /** SPEC §7.3's `Firmware:` after reconnecting, or `null` if unreported. */
+  /** The device's `Firmware:` line after reconnecting, or `null` if unreported. */
   device_version: string | null;
   /** Whether the flow sent `CMD_OTA_CONFIRM` on the user's behalf. */
   auto_confirmed: boolean;
@@ -330,9 +334,10 @@ export async function pushFirmware(
   return invoke<OtaOutcome>("push_firmware", { deviceId, source, firmwareRepo, channel });
 }
 
-/** Commits the running image after an OTA (C3 §3.8, SPEC §7.2
- *  `CMD_OTA_CONFIRM`). There is no matching roll-back call: rolling back is
- *  *not* confirming and power-cycling the device. */
+/**
+ * Commits the running image after an OTA (C3 §3.8, `CMD_OTA_CONFIRM`). There is no matching roll-back call: rolling
+ * back is *not* confirming and power-cycling the device.
+ */
 export async function confirmFirmware(deviceId: string): Promise<OtaState> {
   return invoke<OtaState>("confirm_firmware", { deviceId });
 }

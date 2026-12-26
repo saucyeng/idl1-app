@@ -1,9 +1,10 @@
 import type { ComponentProps, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
-/** idl0's `MinimalSectionHead`: an uppercase tracked kicker with a hairline
- *  rule running to the right edge, and an optional flush-right trailing
- *  slot. The default header on every tab. */
+/**
+ * An uppercase tracked kicker with a hairline rule running to the right edge, and an optional flush-right trailing
+ * slot. The default header on every tab.
+ */
 export function SectionHead({
   children,
   trailing,

@@ -1,13 +1,8 @@
 /**
- * The KiCad-subsheet visual for a math cell's subgraph (decision 43), over
- * `graphSubgraph.ts`'s already-computed `SubgraphInfo` — pure geometry and
- * port naming, no `@xyflow/react`, no rendering. `GraphCanvas.tsx` is the
- * only caller: an expanded cell gets a boundary box around its own member
- * nodes; a collapsed cell gets a single synthetic node showing the cell's
- * label with its named input/output ports on its edge, closing the way a
- * KiCad subsheet does, rather than reading as deletion (the gap this task
- * fixes — collapsing today merely drops the internal cards from the node
- * list).
+ * The visual for a math cell's subgraph, like a KiCad subsheet, over `graphSubgraph.ts`'s `SubgraphInfo`: geometry and
+ * port naming. An expanded cell gets a boundary box around its own member nodes; a collapsed cell gets a single
+ * synthetic node showing the cell's label with its named input/output ports on its edge, so collapsing doesn't read as
+ * deletion.
  */
 
 import type { GraphModel } from "./graphModel";
@@ -78,10 +73,11 @@ export interface SubgraphPort {
   name: string;
 }
 
-/** A collapsed cell's synthetic node: its label plus its input/output ports,
- *  named from `model.nodes` (a `SubgraphInfo`'s `inputIds`/`outputIds` are
- *  bare node ids, not display names). Ordered by `model.nodes`' own document
- *  order, matching every other list this lane derives from `GraphModel`. */
+/**
+ * A collapsed cell's synthetic node: its label plus its input/output ports, named from `model.nodes` (a
+ * `SubgraphInfo`'s `inputIds`/`outputIds` are bare node ids, not display names). Ordered by `model.nodes`' own document
+ * order.
+ */
 export interface CollapsedSubgraphNode {
   cellId: string;
   label: string | null;

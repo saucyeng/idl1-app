@@ -1,22 +1,11 @@
 /**
- * Coalesces a burst of {@link RerenderCoalescer.notify} calls into one
- * `onFire()` call, `delayMs` ms after the last of them (overnight brief,
- * 2026-09-08 — "coalesce the re-render"). `SandboxHost.scheduleRerender`
- * previously coalesced only through a `queueMicrotask`, which merges calls
- * made within the same microtask but nothing across separate ones — and a
- * `channel(...)`/`spectrum(...)` publish for each of a page's channels
- * resolves its own IPC round trip independently, each landing in its own
- * task. On a real page load this produced roughly one re-render (and one
- * "cell re-evaluated against a still-unbound name" warning) *per channel*
- * rather than one for the whole load. A trailing debounce, same shape as
- * gesture settle, actually coalesces a burst spread across time, not just
- * across one microtask.
+ * Coalesces a burst of {@link RerenderCoalescer.notify} calls into one `onFire()` call, `delayMs` ms after the last of
+ * them. Each `channel(...)`/`spectrum(...)` publish on a page resolves its own IPC round trip and lands in its own
+ * task, so a `queueMicrotask` would not merge them: a page load would re-render once per channel, each time warning
+ * about names still unbound.
  *
- * A thin, testable wrapper over `model/settle.ts`'s `makeSettle`:
- * `SandboxHost` itself is not unit-tested (CLAUDE.md §4 — it owns a live
- * `<iframe>`), so this decision -- "how many `notify` calls become how many
- * fires" -- is split out, exactly `outboundQueue.ts`'s own precedent for
- * the same reason.
+ * A thin wrapper over `model/settle.ts`'s `makeSettle`, split out because `SandboxHost` owns a live `<iframe>` and is
+ * not unit-tested.
  */
 import { makeSettle, type SettleTimer } from "../model/settle";
 

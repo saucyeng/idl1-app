@@ -25,8 +25,10 @@ describe("proseSpanErrorMarker", () => {
   });
 });
 
-/** Decision 61: with nothing selected, an unresolved span says so in place
- *  rather than falling back to the raw `${expr}` template text. */
+/**
+ * With nothing selected, an unresolved span says so in place rather than falling back to the raw `${expr}` template
+ * text.
+ */
 describe("proseSpanNoSelectionMarker", () => {
   it("an unresolved span with nothing selected — the same marker shape as a failed one", () => {
     const expr = "peak_freq";

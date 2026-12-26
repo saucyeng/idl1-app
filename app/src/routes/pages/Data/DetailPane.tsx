@@ -28,31 +28,32 @@ import { modifierFromClick } from "./sessionRow";
 /** Props for [[DetailPane]]. */
 interface DetailPaneProps {
   view: DetailView;
-  /** The raw `get_session` result behind `view` — [[MetadataForm]] (Task 7)
-   *  needs the file-native nine metadata fields and `track_visits`, which
-   *  `toDetailView`'s display projection does not carry. */
+  /**
+   * The raw `get_session` result behind `view` — [[MetadataForm]] needs the file-native nine metadata fields and
+   * `track_visits`, which `toDetailView`'s display projection does not carry.
+   */
   detail: SessionDetail;
-  /** Text from `describeLibraryError` when `listLaps` failed with a kind other
-   *  than `not_found` (that kind is not an error for this pane, R53 Data
-   *  Q4 — it renders via `view.laps` being empty instead). Null when
-   *  `listLaps` succeeded or wasn't attempted. */
+  /**
+   * Text from `describeLibraryError` when `listLaps` failed with a kind other than `not_found` (that kind is not an
+   * error for this pane — it renders via `view.laps` being empty instead). Null when `listLaps` succeeded or wasn't
+   * attempted.
+   */
   lapsErrorText: string | null;
-  /** `AppState.selection` (S1 Task 12) — filtered here to `view.sessionId`'s
-   *  own windows, to know which lap rows are selected and which windows'
-   *  colour this pane's pickers edit. */
+  /**
+   * `AppState.selection`, filtered here to `view.sessionId`'s own windows, to know which lap rows are selected and
+   * which windows' colour this pane's pickers edit.
+   */
   selection: SelectionWindow[];
   /** Dispatches `SET_WINDOWS` — the whole-list replace `lapRowClicked` and
    *  the session-row click (owned by the results list, not this pane)
    *  both produce. */
   onWindowsChange: (windows: SelectionWindow[]) => void;
-  /** Dispatches `SET_WINDOW_COLOUR` for the window at `index` in
-   *  `AppState.selection` (decision 84's per-window colour picker). */
+  /** Dispatches `SET_WINDOW_COLOUR` for the window at `index` in `AppState.selection`. */
   onSetColour: (index: number, colour: string) => void;
   /** Passed straight through to `MetadataForm`'s `onSaved` — the owning
    *  page redraws `detail` from `save_session_metadata`'s re-read result. */
   onMetadataSaved: (detail: SessionDetail) => void;
-  /** Opens the track editor on this ride (track editor spec §1). Offered
-   *  only when the session has GPS. */
+  /** Opens the track editor on this ride. Offered only when the session has GPS. */
   onCreateTrack: () => void;
   onClose: () => void;
   /** Set on a phone, where the ride carries its own actions and there is no
@@ -81,12 +82,12 @@ function tracksReducer(_state: TracksState, action: TracksAction): TracksState {
   }
 }
 
-/** "This session's start time is unknown — set it" (C1 §3.1/§6, C3 §3.3
- *  `set_session_start`, ruling R191). Shown only when the catalogued start
- *  is `0`, meaning no importer — GPS back-fill included — could determine
- *  one. The value the user types is stored in `session.json` with
- *  `timestamp_source: "user"`; `data.parquet` is never rewritten, because
- *  it is a function of (blob, importer version) and never of a human. */
+/**
+ * "This session's start time is unknown — set it" (C1 §3.1/§6, C3 §3.3 `set_session_start`). Shown only when the
+ * catalogued start is `0`, meaning no importer — GPS back-fill included — could determine one. The value the user types
+ * is stored in `session.json` with `timestamp_source: "user"`; `data.parquet` is never rewritten, because it is a
+ * function of (blob, importer version) and never of a human.
+ */
 function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSaved: (d: SessionDetail) => void }) {
   const [value, setValue] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -134,14 +135,12 @@ function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSave
   );
 }
 
-/** The Data tab's session detail pane, over one `toDetailView` result (C3
- *  §3.2's `get_session` + `list_laps`, R53 Data Q3), plus its own
- *  `list_tracks` fetch for [[MetadataForm]] (Task 7). Metadata is editable
- *  (Task 7); delete and track-create affordances remain out of scope for
- *  this task (Parity gaps table). Selection (S1 Task 12): the header carries
- *  a colour picker for this session's own `{ kind: "session" }` window when
- *  one is selected, and [[LapTable]]'s rows are clickable and each carry
- *  their own picker when selected as a `{ kind: "lap" }` window. */
+/**
+ * The Data tab's session detail pane, over one `toDetailView` result (C3 §3.2's `get_session` + `list_laps`), plus its
+ * own `list_tracks` fetch for [[MetadataForm]]. The header carries a colour picker for this session's own `{ kind:
+ * "session" }` window when one is selected, and [[LapTable]]'s rows are clickable and each carry their own picker when
+ * selected as a `{ kind: "lap" }` window.
+ */
 export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsChange, onSetColour, onMetadataSaved, onCreateTrack, onClose, phone }: DetailPaneProps) {
   const [tracksState, tracksDispatch] = useReducer(tracksReducer, { status: "loading" });
 
@@ -185,8 +184,7 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
           {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : `${detail.bike || "No bike set"} · .${detail.source_format}`}
         </h2>
         <div className="flex items-center gap-2">
-          {/* Ruling R222 item 3's second placement: the agent is told which
-              session the user was looking at when they asked. */}
+          {/* The agent is told which session the user was looking at when they asked. */}
           {phone === undefined && <AskAnAgentButton variant="icon" context={{ session_id: detail.session_id }} />}
           {sessionWindowIndex !== -1 && (
             <ColourPicker

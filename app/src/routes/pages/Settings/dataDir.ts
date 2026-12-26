@@ -12,15 +12,15 @@ export interface ValidationIssue {
   message: string;
 }
 
-/** Validates a candidate `<data>` directory override before it is sent to
- *  `set_data_dir` (IPC need 7b). Checks only what can be known client-side
- *  from the string itself — whether the path exists, is writable, or can be
- *  created is the backend's job and is reported back as an `invalid_argument`,
- *  `io`, or `internal` error (`runs/2026-09-05/lanes/l7/IPC-NEEDS.md` need 7).
+/**
+ * Validates a candidate `<data>` directory override before it is sent to `set_data_dir`. Checks only what can be known
+ * from the string itself — whether the path exists, is writable, or can be created is the backend's job and is reported
+ * back as an `invalid_argument`, `io`, or `internal` error.
  *
  * @param path - The raw text from the override field, not yet trimmed.
- * @returns Zero or more issues. Empty means the path is well-formed enough
- *  to submit; it does not guarantee `set_data_dir` will accept it. */
+ * @returns Zero or more issues. Empty means the path is well-formed enough to submit; it does not guarantee
+ *   `set_data_dir` will accept it.
+ */
 export function validateDataDir(path: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 

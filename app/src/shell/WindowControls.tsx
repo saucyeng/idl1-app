@@ -6,15 +6,12 @@ import { cn } from "@/lib/utils";
 import { WINDOW_CONTROL_ORDER, windowControlLabel, type WindowControlId } from "./windowChrome";
 
 /**
- * Each control's glyph, drawn rather than typed (ruling R216 item 1).
+ * Each control's glyph, drawn rather than typed.
  *
- * Windows' own caption buttons use Segoe Fluent Icons. Bundling a font for
- * three shapes would be three shapes' worth of font ("offline-first means
- * bundled: no CDN, ever" cuts both ways — a font we do not need is a font we
- * do not ship), and the Unicode look-alikes (`─ ☐ ✕`) sit at different
- * baselines and optical weights in whatever the fallback stack resolves to.
- * A 10 px box on a 1 px grid, in `currentColor`, is the same shape in both
- * themes and at any density.
+ * Windows' own caption buttons use Segoe Fluent Icons. Bundling a font for three shapes would be three shapes' worth of
+ * font ("offline-first means bundled: no CDN, ever" cuts both ways — a font we do not need is a font we do not ship),
+ * and the Unicode look-alikes (`─ ☐ ✕`) sit at different baselines and optical weights in whatever the fallback stack
+ * resolves to. A 10 px box on a 1 px grid, in `currentColor`, is the same shape in both themes and at any density.
  */
 function ControlGlyph({ id, maximized }: { id: WindowControlId; maximized: boolean }) {
   return (
@@ -40,28 +37,14 @@ function ControlGlyph({ id, maximized }: { id: WindowControlId; maximized: boole
 }
 
 /**
- * The minimize / maximize / close cluster for the custom title bar (ruling
- * R216 item 1), drawn by us at the density scale and sitting at the far
- * right of whichever bar is at the top of the window.
+ * The minimize / maximize / close cluster for the custom title bar, at the far right of whichever bar is at the top of
+ * the window. Rendered only where `windowChrome.ts`'s `usesCustomTitleBar` is true.
  *
- * Rendered only where `windowChrome.ts`'s `usesCustomTitleBar` is true —
- * the caller decides, because the same caller decides whether the bar it
- * sits in is a drag region at all.
+ * **Known cost:** with `decorations: false` Windows doesn't offer Snap Layouts on hover of the maximize button, because
+ * that gesture belongs to the native caption button. Win+arrow and dragging to a screen edge are unaffected.
  *
- * **Known cost, accepted (R216 item 1):** with `decorations: false` Windows
- * no longer offers Snap Layouts on hover of the maximize button, because
- * that gesture belongs to the native caption button we are replacing.
- * Win+arrow and dragging to a screen edge are unaffected.
- *
- * Every call into the Tauri window API is guarded, because the shell must
- * still render in a plain browser tab (`npm run dev` without Tauri): there
- * is no host to answer, and a rejected promise here is not news. A failed
- * call is swallowed — a window control that cannot reach its window has
- * nothing useful to tell the user, and R201's "never a crash on bad data"
- * applies to a missing host as much as to a malformed payload. The import
- * itself is static: `@tauri-apps/api/webview` already pulls this module
- * into the main chunk, so a dynamic import would buy no code splitting and
- * only add a promise to the click path.
+ * Every call into the Tauri window API is guarded and a failure swallowed, because the shell must still render in a
+ * plain browser tab (`npm run dev` without Tauri), where there is no host to answer.
  */
 export default function WindowControls({ className }: { className?: string }) {
   const [maximized, setMaximized] = useState(false);

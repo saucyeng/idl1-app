@@ -41,13 +41,12 @@ export function clampPct(pct: number): number {
   return Math.min(100, Math.max(0, Math.round(pct)));
 }
 
-/** The status-bar chip's label (item 2 of the brief: `"Update available ·
- *  vX"`), or `null` when the bar should show nothing — `idle`, `checking`
- *  and `error` are silent; a check failing is not something the user
- *  needs to see in a 22 px band, and a launch-time check that finds
- *  nothing must not flash a chip that then disappears. `downloading` is
- *  silent too: it happens in the background, and the chip appears once
- *  there is something to do (`ready`). */
+/**
+ * The status-bar chip's label (`"Update available · vX"`), or `null` when the bar should show nothing — `idle`,
+ * `checking` and `error` are silent: a failed check isn't something to report in a 22 px band, and a launch-time check
+ * that finds nothing must not flash a chip that then disappears. `downloading` is silent too: it happens in the
+ * background, and the chip appears once there is something to do (`ready`).
+ */
 export function updateChipLabel(state: UpdateState): string | null {
   if (state.kind === "available") return `Update available · ${versionLabel(state.version)}`;
   if (state.kind === "ready") return "Update ready · restart to apply";
@@ -73,12 +72,13 @@ export interface UpdateIO {
   relaunchApp(): Promise<void>;
 }
 
-/** Delay before the first launch-time check (the brief's "on launch (+30
- *  s)") — long enough that the check never competes with the window's own
- *  first paint or the engine-version fetch. */
+/**
+ * Delay before the first launch-time check, long enough that it never competes with the window's own first paint or the
+ * engine-version fetch.
+ */
 export const LAUNCH_CHECK_DELAY_MS = 30_000;
 
-/** Recheck interval once running (the brief's "every 4 h"). */
+/** Recheck interval once running. */
 export const RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 /** The part of {@link UpdateIO} a check needs: the check, and the
@@ -89,9 +89,10 @@ export type UpdateCheckIO = Pick<UpdateIO, "checkForUpdate" | "downloadUpdate">;
 export interface UpdateCheckerOptions {
   /** Delay before the first check; default {@link LAUNCH_CHECK_DELAY_MS}. */
   launchDelayMs?: number;
-  /** Interval between later checks; default {@link RECHECK_INTERVAL_MS}.
-   *  `null` checks at launch only — the channel check (Isaac, 2026-10-15:
-   *  launch plus the Settings button is enough). */
+  /**
+   * Interval between later checks; default {@link RECHECK_INTERVAL_MS}. `null` checks at launch only — the channel
+   * check (launch plus the Settings button is enough).
+   */
   recheckIntervalMs?: number | null;
 }
 
@@ -123,10 +124,8 @@ export async function runUpdateCheck(io: UpdateCheckIO): Promise<void> {
 }
 
 /**
- * Starts the launch (+30 s) and every-4-h checker (item 2 of the brief).
- * Timers only — never invoked from a render or an interaction handler, so
- * a check never lands on the interaction path (CLAUDE.md §3). Returns a
- * stop function; `AppShell.tsx` calls it from its mount effect's cleanup.
+ * Starts the launch (+30 s) and every-4-h checker. Timers only — never invoked from a render or an interaction handler.
+ * Returns a stop function; `AppShell.tsx` calls it from its mount effect's cleanup.
  */
 export function startUpdateChecker(io: UpdateCheckIO, options: UpdateCheckerOptions = {}): () => void {
   const recheckMs = options.recheckIntervalMs === undefined ? RECHECK_INTERVAL_MS : options.recheckIntervalMs;
@@ -147,10 +146,8 @@ export function startUpdateChecker(io: UpdateCheckIO, options: UpdateCheckerOpti
 }
 
 /**
- * "Restart to update" (item 2 of the brief): installs the update the
- * background download fetched, then relaunches. Only acts from `ready` —
- * a stray call from any other state (a double click on a chip that has
- * already moved on) is a silent no-op.
+ * "Restart to update": installs the update the background download fetched, then relaunches. Only acts from `ready` — a
+ * stray call from any other state (a double click on a chip that has already moved on) is a silent no-op.
  */
 export async function restartToUpdate(io: Pick<UpdateIO, "installUpdate" | "relaunchApp">): Promise<void> {
   if (updateState.get().kind !== "ready") return;
@@ -166,11 +163,11 @@ export async function restartToUpdate(io: Pick<UpdateIO, "installUpdate" | "rela
   }
 }
 
-/** "Later" (item 2 of the brief): drops an `available` update back to
- *  `idle` without installing it. The next scheduled check (or "Check for
- *  updates…") finds it again — nothing is remembered past this session,
- *  so "Later" never suppresses a real update forever by accident. A no-op
- *  outside `available`, for the same reason as {@link restartToUpdate}. */
+/**
+ * "Later": drops an `available` update back to `idle` without installing it. The next scheduled check (or "Check for
+ * updates…") finds it again; nothing is remembered past this session. A no-op outside `available`, for the same reason
+ * as {@link restartToUpdate}.
+ */
 export function dismissUpdate(): void {
   if (updateState.get().kind === "available") updateState.set(IDLE);
   closeUpdatePanel();

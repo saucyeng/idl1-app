@@ -34,7 +34,7 @@ describe("MENUS", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("menu bar — the Edit menu — offers Insert video cell (lead ruling E2)", () => {
+  it("menu bar — the Edit menu — offers Insert video cell", () => {
     // Arrange
     const edit = MENUS.find((menu) => menu.id === "edit");
 

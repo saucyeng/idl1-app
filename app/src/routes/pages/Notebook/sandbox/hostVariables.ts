@@ -1,8 +1,7 @@
 /**
- * Pure host-variable binding for the sandbox's `@observablehq/runtime`
- * module (design §6, C2 §5.1). Split out of `main.ts` (which has import-time
- * `window`/`iframe` side effects and cannot be unit-tested — CLAUDE.md §4)
- * so this binding logic itself can be, against a fake module.
+ * Pure host-variable binding for the sandbox's `@observablehq/runtime` module (design §6, C2 §5.1). Split out of
+ * `main.ts` (which has import-time `window`/`iframe` side effects and cannot be unit-tested) so this binding logic
+ * itself can be, against a fake module.
  */
 
 /** The one `Module` method {@link bindHostVariables} needs — narrow enough

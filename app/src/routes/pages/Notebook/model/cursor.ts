@@ -2,15 +2,12 @@ import type { CursorReadout } from "../../../../ipc/cursor";
 import type { Viewport } from "./viewport";
 
 /**
- * Pure pixel→time conversion and response formatting for the Notebook
- * chart's cross-channel cursor readout (C3 §3.7 "Cursor"; C3 §4
- * "Interaction budget"; ledger R31). This is the *settle-time* numeric
- * panel — distinct from `model/hover.ts`'s per-pointer-move tile-column
- * tooltip, which never calls IPC (P2). Nothing here calls `cursorReadout`
- * itself or touches the DOM; `components/ChartCell.tsx`'s settle callback
- * calls {@link cursorRequestFor} to decide whether/what to request, then
- * (on settle only) calls `ipc/cursor.ts`'s `cursorReadout` and hands the
- * result to {@link formatReadout} for `components/CursorReadout.tsx` to render.
+ * Pure pixel→time conversion and response formatting for the Notebook chart's cross-channel cursor readout (C3 §3.7
+ * "Cursor"; C3 §4 "Interaction budget"). This is the *settle-time* numeric panel — distinct from `model/hover.ts`'s
+ * per-pointer-move tile-column tooltip, which never calls IPC. Nothing here calls `cursorReadout` or touches the DOM;
+ * `components/ChartCell.tsx`'s settle callback calls {@link cursorRequestFor} to decide whether/what to request, then
+ * calls `ipc/cursor.ts`'s `cursorReadout` and hands the result to {@link formatReadout} for
+ * `components/CursorReadout.tsx` to render.
  */
 
 /** One `fetch_raster`-style request built by {@link cursorRequestFor}: the
@@ -46,16 +43,16 @@ export function cursorRequestFor(viewport: Viewport, pixelX: number, channels: s
   return { tUs, channels };
 }
 
-/** One formatted row for the cursor readout panel. `value` is `null` exactly
- *  when `CursorReadout.values[channel]` is `null` (R31: past the channel's
- *  recorded span, or the channel has no samples/no time axis) — never
- *  coerced to `0`. Rendering `null` as the text "no data" (rather than `0`,
- *  `"—"`, or a blank cell indistinguishable from a real `0` reading) is
- *  `components/CursorReadout.tsx`'s job, not this module's. */
+/**
+ * One formatted row for the cursor readout panel. `value` is `null` exactly when `CursorReadout.values[channel]` is
+ * `null` (past the channel's recorded span, or the channel has no samples/no time axis) — never coerced to `0`.
+ * Rendering `null` as the text "no data" (rather than `0`, `"—"`, or a blank cell indistinguishable from a real `0`
+ * reading) is `components/CursorReadout.tsx`'s job, not this module's.
+ */
 export interface ReadoutRow {
   /** The channel id, as sent in the `cursorReadout` request. */
   channel: string;
-  /** The nearest recorded sample at the readout's `t_us`, or `null` (R31). */
+  /** The nearest recorded sample at the readout's `t_us`, or `null`. */
   value: number | null;
 }
 
@@ -82,18 +79,9 @@ function isCursorReadoutErrorLike(value: unknown): value is CursorReadoutErrorLi
 }
 
 /**
- * Turns a rejected `cursorReadout` promise into fixed, user-facing text —
- * never swallowed silently (lead ruling, 2026-09-05, `review-task10.md`):
- * an `invalid_argument` rejection (an unknown requested channel, C3 §3.7),
- * any other typed `IpcError`-shaped rejection, and a plain untyped
- * rejection (e.g. a network-level failure with no `kind`) all set a
- * visible "readout unavailable" state instead of leaving the panel showing
- * a stale reading. `kind` is surfaced (never `message`, matching C3 §2's
- * "never route on message") because it is the one machine-readable,
- * always-safe-to-show piece of a rejection; there is no `cursor_readout`
- * analogue of `Device/errors.ts`'s `kind: "config"` carve-out (no
- * `cursor_readout` error kind's `message` is documented as user-safe
- * device-stated text), so `message` is never shown here. Never throws.
+ * Turns a rejected `cursorReadout` promise into fixed, user-facing text, so a failure shows "readout unavailable"
+ * instead of a stale reading. `kind` is surfaced and `message` never is (C3 §2): no `cursor_readout` error's `message`
+ * is documented as safe to show. Never throws.
  *
  * @param error The rejection value caught from a `cursorReadout` promise.
  */
@@ -104,12 +92,10 @@ export function describeCursorReadoutError(error: unknown): string {
   return "readout unavailable";
 }
 
-/** The cursor readout panel's full display state, produced by a settle
- *  dispatch (either `ChartCell`'s viewport settle or the independent
- *  pointer-stop cursor settle, ruling R62 — see
- *  `model/cursorReadoutDriver.ts`): a set of formatted rows, a fixed error
- *  message (see {@link describeCursorReadoutError}), or `null` (nothing to
- *  show — no settle has resolved a readout yet, or the pointer is off the
- *  chart). `components/CursorReadout.tsx` renders this discriminated union
- *  directly. */
+/**
+ * The cursor readout panel's full display state, produced by a settle dispatch (either `ChartCell`'s viewport settle or
+ * the independent pointer-stop cursor settle, see `model/cursorReadoutDriver.ts`): a set of formatted rows, a fixed
+ * error message (see {@link describeCursorReadoutError}), or `null` (nothing to show — no settle has resolved a readout
+ * yet, or the pointer is off the chart). `components/CursorReadout.tsx` renders this discriminated union directly.
+ */
 export type ReadoutPanelState = { kind: "rows"; rows: ReadoutRow[] } | { kind: "error"; message: string } | null;

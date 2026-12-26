@@ -21,11 +21,9 @@ export interface SuspensionPanelProps {
 }
 
 /**
- * The springs (whole-bike sim spec §9, stride 3): the shock's leverage and
- * the rear wheel's force through travel, the fork's force through its
- * stroke, the sag both give at the logged pressures, and the measure →
- * identify step: log a sag test, fit each air spring to the tests, use the
- * fit. All numbers come from `sim_suspension`.
+ * The springs (docs/specs/whole-bike-sim-loop.md §9, stride 3): the shock's leverage and the rear wheel's force through
+ * travel, the fork's force through its stroke, the sag both give at the logged pressures, and the measure → identify
+ * step: log a sag test, fit each air spring to the tests, use the fit. All numbers come from `sim_suspension`.
  */
 export function SuspensionPanel({ bikeId, setup, variant, onParamsChanged }: SuspensionPanelProps) {
   const [view, setView] = useState<SuspensionView | null>(null);

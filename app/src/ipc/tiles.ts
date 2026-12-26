@@ -94,10 +94,11 @@ export function decodeTile(buf: ArrayBuffer): DecodedTile {
   return { version, tier, tileIndex, sampleMin, sampleMax, columnMin, columnMax, columnMean, columnTUs };
 }
 
-/** Fetches and decodes one tile (C3 §3.5, v2 layout). `columnCount` is the
- *  caller's own chart width in pixel columns (ruling R43) — only the
- *  frontend knows it. Settle-bound only (design §6, C3 §4) — never call
- *  from a hover/pan/zoom gesture-frame handler. */
+/**
+ * Fetches and decodes one tile (C3 §3.5, v2 layout). `columnCount` is the caller's own chart width in pixel columns —
+ * only the frontend knows it. Settle-bound only (design §6, C3 §4) — never call from a hover/pan/zoom gesture-frame
+ * handler.
+ */
 export async function fetchTile(
   sessionId: string,
   channel: string,

@@ -24,35 +24,37 @@ import {
 
 /** Props for {@link VideoCell}. */
 export interface VideoCellProps {
-  /** The primary window's session (video spec §5.2), or `null` with nothing selected. */
+  /** The primary window's session, or `null` with nothing selected. */
   sessionId: string | null;
   /** That session's `SessionDetail.videos`, or `null` while it loads. */
   videos: readonly SessionVideo[] | null;
   /** The effective shared cursor (pinned, or playback's clock while
    *  playing), session-relative µs; `null` when there is none. */
   cursorUs: number | null;
-  /** The pinned cursor, session-relative µs, for Align (spec §5.4). */
+  /** The pinned cursor, session-relative µs, for Align. */
   pinnedCursorUs: number | null;
   /** Whether playback is running. */
   playing: boolean;
-  /** Whether the pinned cursor is being dragged by its grab handle (spec
-   *  §5.3): the video follows with quick seeks, then seeks exactly once
-   *  this goes back to `false`. */
+  /**
+   * Whether the pinned cursor is being dragged by its grab handle: the video follows with quick seeks, then seeks
+   * exactly once this goes back to `false`.
+   */
   scrubbing: boolean;
-  /** Where this cell's alignment and file controls go: the properties
-   *  column's slot while this cell is open there, else `null` and they are
-   *  not shown (Isaac, 2026-11-14). The picture stays in the workbook. */
+  /**
+   * Where this cell's alignment and file controls go: the properties column's slot while this cell is open there, else
+   * `null` and they are not shown. The picture stays in the workbook.
+   */
   controlsSlot: HTMLElement | null;
   /** Playback speed, a multiple of real time: the element's `playbackRate`. */
   speed: number;
-  /** Whether this cell owns playback's clock right now: the first video
-   *  cell in document order (C2 §2.1, spec §5.3) while the page's clock
-   *  source is the video. Only then does it report frames. */
+  /**
+   * Whether this cell owns playback's clock right now: the first video cell in document order (C2 §2.1) while the
+   * page's clock source is the video. Only then does it report frames.
+   */
   isMaster: boolean;
   /** Master only: each presented frame's time, session-relative µs. */
   onMasterFrame: (sessionUs: bigint) => void;
-  /** Master only: the webview cannot play this blob (spec §5.5), so the
-   *  rAF clock must take over. */
+  /** Master only: the webview cannot play this blob, so the rAF clock must take over. */
   onUnplayable: (blobSha256: string) => void;
   /** A link, unlink or offset change was written; re-read the session. */
   onVideosChanged: (sessionId: string) => void;
@@ -62,7 +64,7 @@ export interface VideoCellProps {
   onMountedChange: (mounted: boolean) => void;
 }
 
-/** The step buttons (lead ruling E4): they move only the paused video. */
+/** The step buttons: they move only the paused video. */
 const STEPS: { label: string; title: string; step: VideoStep }[] = [
   { label: "−1 s", title: "Back one second (video only)", step: { kind: "seconds", seconds: -1 } },
   { label: "−1 f", title: "Back one frame (video only)", step: { kind: "frames", frames: -1 } },
@@ -70,7 +72,7 @@ const STEPS: { label: string; title: string; step: VideoStep }[] = [
   { label: "+1 s", title: "Forward one second (video only)", step: { kind: "seconds", seconds: 1 } },
 ];
 
-/** The offset nudges (spec §5.4: ±1 frame, ±10 ms). */
+/** The offset nudges (±1 frame, ±10 ms). */
 const NUDGES: { label: string; title: string; nudge: OffsetNudge }[] = [
   { label: "−1 f", title: "Video one frame earlier on the data", nudge: { kind: "frames", frames: -1 } },
   { label: "−10 ms", title: "Video 10 ms earlier on the data", nudge: { kind: "ms", ms: -10 } },
@@ -84,19 +86,14 @@ function formatSeconds(s: number): string {
 }
 
 /**
- * The `video` cell (C2 §2.1, video spec §5): the primary window's session's
- * video at the shared cursor. In the document flow, sized by the aspect of
- * the entry at the cursor with a 16:9 fallback, capped at 60vh (lead ruling
- * E1). While paused, a pin seeks it exactly; hover never does (§10 item 6).
- * While playing, the master cell's presented frames drive the cursor
- * (§5.3). Paused, step buttons move the video alone so Align can match it
- * to the pinned cursor (E4). No native controls. The workbook shows the
- * picture only: the step, Align, nudge and file controls are portalled
- * into the properties column while this cell is open there (Isaac,
- * 2026-11-14), since they act on this component's `<video>` element.
+ * The `video` cell (C2 §2.1): the primary window's session's video at the shared cursor. In the document flow, sized by
+ * the aspect of the entry at the cursor with a 16:9 fallback, capped at 60vh. While paused, a pin seeks it exactly;
+ * hover never does. While playing, the master cell's presented frames drive the cursor. Paused, step buttons move the
+ * video alone so Align can match it to the pinned cursor. No native controls. The workbook shows the picture only: the
+ * step, Align, nudge and file controls are portalled into the properties column while this cell is open there, since
+ * they act on this component's `<video>` element.
  *
- * Not unit-tested (CLAUDE.md §4): its decisions live in `model/videoSpan.ts`
- * and `interaction/videoClock.ts`.
+ * Not unit-tested: its decisions live in `model/videoSpan.ts` and `interaction/videoClock.ts`.
  */
 export default function VideoCell({
   sessionId,
@@ -142,18 +139,14 @@ export default function VideoCell({
   const atVideoSRef = useRef(atVideoS);
   atVideoSRef.current = atVideoS;
 
-  // Paused: the pinned cursor seeks the video exactly (spec §5.3). Re-runs
-  // on a new pin, a new source, or a new offset (a nudge, Align or
-  // Re-estimate, so the frame shows the result). A step changes none of
-  // these, so its video-only position holds until the next pin (lead
-  // ruling E4).
+  // Paused: the pinned cursor seeks the video exactly. Re-runs on a new pin, a new source, or a new offset (a nudge,
+  // Align or Re-estimate, so the frame shows the result). A step changes none of these, so its video-only position
+  // holds until the next pin.
   //
-  // A drag of the cursor's grab handle seeks quickly instead (`seekFor`'s
-  // `fast`): `fastSeek` where the webview has it, and otherwise one exact
-  // seek at a time, the newest position waiting for the one in flight
-  // (WebView2 has no `fastSeek`, and a 4K stream cannot finish a seek per
-  // pointer move). `scrubbing` going back to `false` re-runs this as an
-  // exact seek to where the drag ended.
+  // A drag of the cursor's grab handle seeks quickly instead (`seekFor`'s `fast`): `fastSeek` where the webview has it,
+  // and otherwise one exact seek at a time, the newest position waiting for the one in flight (WebView2 has no
+  // `fastSeek`, and a 4K stream cannot finish a seek per pointer move). `scrubbing` going back to `false` re-runs this
+  // as an exact seek to where the drag ended.
   const offsetS = link?.offset_s ?? null;
   const pendingSeekSRef = useRef<number | null>(null);
   useEffect(() => {

@@ -8,8 +8,7 @@ export interface ControlAvailability {
   canWifiOff: boolean;
 }
 
-/** Recording and WiFi exclude each other (SPEC §23.9), and nothing is offered
- *  while the logger's mode isn't known. */
+/** Recording and WiFi exclude each other, and nothing is offered while the logger's mode isn't known. */
 export function controlAvailability(status: DeviceStatus | null): ControlAvailability {
   if (status === null || status.logging === null || status.wifi_on === null) {
     return { canStartRecording: false, canStopRecording: false, canWifiOn: false, canWifiOff: false };
@@ -23,9 +22,10 @@ export function controlAvailability(status: DeviceStatus | null): ControlAvailab
   };
 }
 
-/** Whether `after` shows the change `command` asked for; `unreported` when the
- *  logger left that line out. It's the only evidence there is: Bluetooth here
- *  doesn't pass on the logger's acknowledgement (SPEC §7.2). */
+/**
+ * Whether `after` shows the change `command` asked for; `unreported` when the logger left that line out. It's the only
+ * evidence there is: Bluetooth here doesn't pass on the logger's acknowledgement.
+ */
 export function transitionObserved(
   command: DeviceControlCommand,
   after: DeviceStatus,

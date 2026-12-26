@@ -1,33 +1,16 @@
 /**
- * Decision 60 (`runs/2026-09-07/ui/UI-DIRECTION-2.md` §D): "Gaps and
- * burst-seam corrections are visible on charts as a faint hatched band
- * over the affected X span, **if the tile stats make it cheap**; otherwise
- * a diagnostics view carries it." Isaac: "assume a soft yes for now if
- * it's not too complicated".
+ * Where a chart's recording has gaps, for the faint hatched band drawn over them.
  *
- * The tile stats do make the **gap** half cheap. C3 §3.5's decoded tile
- * already carries `columnTUs` with the `COLUMN_T_US_EMPTY` sentinel at
- * every pixel column whose bucket range contains no sample at all
- * (`ipc/tiles.ts`), so a run of consecutive sentinel columns *is* a
- * recorded gap, read off data the chart has already fetched. No new C3
- * field, no second round trip, no engine change: this module walks the
- * same tiles `model/channelData.ts` walks and reports where the sentinels
- * were, instead of silently dropping them as that module does.
+ * C3 §3.5's decoded tile carries `columnTUs` with the `COLUMN_T_US_EMPTY` sentinel at every pixel column whose bucket
+ * range contains no sample (`ipc/tiles.ts`), so a run of consecutive sentinel columns *is* a recorded gap, read off
+ * data the chart has already fetched. This module walks the same tiles `model/channelData.ts` walks and reports where
+ * the sentinels were.
  *
- * **Burst seams are not covered by this pass.** C1 §3.3's seam correction
- * records *which algorithm version* ran (`seam_correction_version`, on
- * session detail) but nothing about *where* it moved samples: no per-seam
- * span reaches the app, and none of the tile stats imply one — a corrected
- * seam has samples on both sides, so it leaves no sentinel behind. Making
- * seams visible needs a C3 field (a `seams: {start_us, end_us}[]` on the
- * session-detail response, or a seam region in the tile payload), which is
- * a contract change and therefore not this lane's to invent. The half that
- * is knowable ships now — the same split `model/engineVersionBanner.ts`
- * made for decision 62's importer half.
+ * **Burst seams are not covered.** C1 §3.3's seam correction records *which algorithm version* ran
+ * (`seam_correction_version`) but nothing about *where* it moved samples, and a corrected seam has samples on both
+ * sides, so it leaves no sentinel behind. Showing seams would need a C3 field.
  *
- * Pure: no React, no DOM, no IPC. `components/ChartCell.tsx` renders the
- * bands this module returns as absolutely positioned overlays, the same
- * host-side overlay shape its drag-selection rectangle already uses.
+ * `components/ChartCell.tsx` renders the bands as absolutely positioned overlays, like its drag-selection rectangle.
  */
 import { COLUMN_T_US_EMPTY, type DecodedTile } from "../../../../ipc/tiles";
 

@@ -1,6 +1,6 @@
 /**
- * The y-axis scale picker's own tokens and the zero-line setter (ruling
- * R215 item 5) — the pure half of the two controls the port had dropped.
+ * The y-axis scale picker's own tokens and the zero-line setter — the pure half of the two controls the port had
+ * dropped.
  */
 import { describe, expect, it } from "vitest";
 

@@ -27,7 +27,7 @@ describe("newAnalogChannel", () => {
     expect(channel.key).toBe("analog_2");
   });
 
-  it("newAnalogChannel — defaults — enabled true, scale 1, offset 0, pin unassigned, matching SPEC §8's example entry shape", () => {
+  it("newAnalogChannel — defaults — enabled true, scale 1, offset 0, pin unassigned, matching LOGGER_SPEC §8's example entry shape", () => {
     // Arrange
     const config = defaultConfig("aabbccddeeff");
 
@@ -43,7 +43,7 @@ describe("newAnalogChannel", () => {
 });
 
 describe("newDigitalMarker", () => {
-  it("newDigitalMarker — defaults — kind \"marker\", active_low true, debounce_ms 20, pin unassigned (SPEC §8's example)", () => {
+  it("newDigitalMarker — defaults — kind \"marker\", active_low true, debounce_ms 20, pin unassigned (LOGGER_SPEC §8's example)", () => {
     // Arrange
     const config = defaultConfig("aabbccddeeff");
 
@@ -102,7 +102,7 @@ describe("addChannelOptions", () => {
     expect(rear?.disabledReason).toBeNull();
   });
 
-  it("addChannelOptions — always — level and pwm digital kinds absent from the options (SPEC §8: reserved, not exposed)", () => {
+  it("addChannelOptions — always — level and pwm digital kinds absent from the options (LOGGER_SPEC §8: reserved, not exposed)", () => {
     // Arrange
     const config = defaultConfig("aabbccddeeff");
 

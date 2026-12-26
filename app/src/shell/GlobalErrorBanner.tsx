@@ -5,30 +5,17 @@ import { describeUnhandledRejection, describeWindowError, type GlobalErrorInfo }
 import { isBenignWindowError } from "./isBenignWindowError";
 
 /**
- * The shell-level banner for a failure {@link "./RouteErrorBoundary"} and
- * {@link "./RootErrorBoundary"} structurally cannot catch: a throw inside a
- * raw timer/event callback (`window` `"error"`) or a rejected promise
- * nothing `.catch`es (`"unhandledrejection"`) — `globalErrorFallback.ts`'s
- * own doc comment names the gap. Originally lived inline in
- * `shell/AppShell.tsx` (2026-09-07, notebook-black task); moved out to its
- * own **separate React root** (`main.tsx` renders it into its own DOM node,
- * a sibling of `#root`, not a child or a portal target inside it) by the
- * 2026-09-07 shell-unmount task, because Isaac's evidence was that the
- * *whole shell* — nav bar included — can unmount a few seconds after
- * launch. A banner rendered by `AppShell` is a child of the exact tree that
- * failure kills; a portal does not help either (a portal's content is still
- * part of the source root's fiber tree, so the source root unmounting takes
- * portalled content down with it even though its DOM node lives elsewhere).
- * Only a genuinely separate `ReactDOM.createRoot` call, over its own DOM
- * node, keeps running — and keeps its own `window` listeners registered —
- * regardless of what happens to the app root.
+ * The banner for a failure {@link "./RouteErrorBoundary"} and {@link "./RootErrorBoundary"} structurally cannot catch:
+ * a throw inside a raw timer/event callback (`window` `"error"`) or a rejected promise nothing `.catch`es
+ * (`"unhandledrejection"`).
  *
- * Registered once for the whole app's lifetime. `event.preventDefault()` on
- * the rejection listener stops the browser's own "Uncaught (in promise)"
- * console noise from doubling up with this banner; the window-error
- * listener does not call `preventDefault()` — suppressing it would hide the
- * error from devtools entirely, and this banner is additive, not a
- * replacement for the console trace a developer needs.
+ * `main.tsx` renders it into its own React root, over its own DOM node beside `#root`, so it keeps running when the
+ * whole app root unmounts. A portal would not: its content is still part of the source root's fiber tree and goes down
+ * with it.
+ *
+ * Registered once for the whole app's lifetime. `event.preventDefault()` on the rejection listener stops the browser's
+ * own "Uncaught (in promise)" console noise from doubling up with this banner; the window-error listener does not call
+ * it, because that would hide the error from devtools entirely.
  */
 export default function GlobalErrorBanner() {
   /** Never cleared automatically: a second, different failure while one

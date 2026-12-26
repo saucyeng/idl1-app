@@ -1,8 +1,7 @@
 /**
- * "Solve travel automatically" (Settings › Data, `UiPrefs.auto_solve`,
- * 2026-11-23): runs the physics solver by itself. The engine refuses a
- * second solve while one runs, so every automatic solve goes through one
- * queue, one at a time, and a stretch already solved is skipped.
+ * "Solve travel automatically" (Settings › Data, `UiPrefs.auto_solve`): runs the physics solver by itself. The engine
+ * refuses a second solve while one runs, so every automatic solve goes through one queue, one at a time, and a stretch
+ * already solved is skipped.
  */
 import { getSession } from "../../../../ipc/catalog";
 import { physicsCoverage, solvePhysics } from "../../../../ipc/physics";

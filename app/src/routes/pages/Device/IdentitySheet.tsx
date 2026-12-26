@@ -13,10 +13,8 @@ export interface IdentitySheetProps {
 }
 
 /**
- * The rider and bike sheet the dashboard's big chips open. Both names live
- * in the logger's own config (`bike_profile`, SPEC §8), so every session it
- * records carries them; edits join the draft and go with the next **Send to
- * logger**.
+ * The rider and bike sheet the dashboard's big chips open. Both names live in the logger's own config (`bike_profile`),
+ * so every session it records carries them; edits join the draft and go with the next **Send to logger**.
  */
 export default function IdentitySheet({ open, onClose, draft, onDraftChange }: IdentitySheetProps) {
   return (

@@ -3,10 +3,10 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-/** Dense idl0-style table: 6 px row rhythm (`--row-rhythm`) and a reserved
- *  3 px inset selection bar on every row (a permanent `border-left`, so its
- *  width never shifts layout — transparent when unselected, `--good` when
- *  selected). */
+/**
+ * Dense table: 6 px row rhythm (`--row-rhythm`) and a reserved 3 px inset selection bar on every row (a permanent
+ * `border-left`, so its width never shifts layout — transparent when unselected, `--good` when selected).
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">

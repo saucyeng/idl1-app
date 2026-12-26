@@ -49,16 +49,14 @@ type VerifyState =
   | { status: "done"; report: VerifyReport; repaired: boolean }
   | { status: "error"; text: string };
 
-/** The Data tab's maintenance panel (C3 §3.2 `list_quarantine`/
- *  `resolve_quarantine`, C3 §3.10 `verify_data_dir`, ruling R86). Fetches
- *  the quarantine list on mount, settle-bound — the caller only mounts
- *  this when the panel is opened. `resolveQuarantine`'s `"discard"` is
- *  confirmed first (destructive: the payload is deleted outright);
- *  `"restore"` is not (it moves a corrupt-by-content-address file back to
- *  where it came from, still recoverable via a fresh quarantine pass).
- *  `verify_data_dir(repair: false)` runs first; `repair: true` ("Repair")
- *  is a separate, explicit second action, never auto-triggered by the
- *  first report (C3 §3.10: repair moves files, verify alone never does). */
+/**
+ * The Data tab's maintenance panel (C3 §3.2 `list_quarantine`/ `resolve_quarantine`, C3 §3.10 `verify_data_dir`).
+ * Fetches the quarantine list on mount, settle-bound — the caller only mounts this when the panel is opened.
+ * `resolveQuarantine`'s `"discard"` is confirmed first (destructive: the payload is deleted outright); `"restore"` is
+ * not (it moves a corrupt-by-content-address file back to where it came from, still recoverable via a fresh quarantine
+ * pass). `verify_data_dir(repair: false)` runs first; `repair: true` ("Repair") is a separate, explicit second action,
+ * never auto-triggered by the first report (C3 §3.10: repair moves files, verify alone never does).
+ */
 export function MaintenancePanel() {
   const [quarantineState, quarantineDispatch] = useReducer(quarantineReducer, { status: "loading" });
   const [verifyState, setVerifyState] = useState<VerifyState>({ status: "idle" });
@@ -143,7 +141,7 @@ export function MaintenancePanel() {
   }, [loadQuarantine]);
 
   const handleResolve = (entryId: string, action: "restore" | "discard") => {
-    // TODO(idl0): replace window.confirm() with the shell's in-app modal once one exists
+    // TODO: replace window.confirm() with the shell's in-app modal once one exists
     if (action === "discard" && !window.confirm("Discard this quarantined file permanently? This cannot be undone.")) {
       return;
     }

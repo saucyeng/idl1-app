@@ -1,7 +1,6 @@
 /**
- * A fetched spectrogram raster held as a canvas, cut per frame into the
- * strip a `Readout.spectrogram` shows (`spectroSlice.ts` decides which
- * pixels). DOM glue, not unit-tested (CLAUDE.md §4).
+ * A fetched spectrogram raster held as a canvas, cut per frame into the strip a `Readout.spectrogram` shows
+ * (`spectroSlice.ts` decides which pixels). DOM glue, not unit-tested.
  */
 import type { DecodedRaster } from "../../../../ipc/rasters";
 import { logFrequencyAt, sliceRect, type RasterExtent } from "./spectroSlice";
@@ -54,8 +53,7 @@ export function makeSpectroSource(raster: DecodedRaster, extent: RasterExtent): 
         const rowOf = (f: number) => ((extent.fHiHz - f) / (extent.fHiHz - extent.fLoHz)) * extent.height;
         for (let y = 0; y < LOG_ROWS; y++) {
           const f = logFrequencyAt((y + 0.5) / LOG_ROWS, fmin, fTop);
-          // Blend the two nearest raster rows, so a coarse FFT bin fades into the next
-          // instead of drawing as a block (2026-11-23).
+          // Blend the two nearest raster rows, so a coarse FFT bin fades into the next instead of drawing as a block.
           const at = Math.min(extent.height - 1, Math.max(0, rowOf(f) - 0.5));
           const lo = Math.floor(at);
           const hi = Math.min(extent.height - 1, lo + 1);

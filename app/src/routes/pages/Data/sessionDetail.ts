@@ -34,9 +34,10 @@ export interface DetailLapRow {
    *  source omits `lap_time_ms` entirely, which neither current source does
    *  for a lap it reports. */
   lapTimeMs: number | null;
-  /** `session.json`'s own `sectors[]` for this lap (C3 §6 item 11, closed) —
-   *  null when the session-side lap is absent (never confused with an
-   *  empty array, which means "this lap really has no sectors"). */
+  /**
+   * `session.json`'s own `sectors[]` for this lap — null when the session-side lap is absent (never confused with an
+   * empty array, which means "this lap really has no sectors").
+   */
   sectors: LapSector[] | null;
   /** `session.json`'s own `neutral_zone_visits[]` for this lap (C3 §6 item
    *  11, closed) — null when the session-side lap is absent. */

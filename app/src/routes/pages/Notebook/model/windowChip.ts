@@ -8,8 +8,9 @@ import { windowKey, type SelectionWindow } from "../../../../state/selection";
 export interface WindowChipSpan {
   /** `windowKey(window)`, for React keys. */
   key: string;
-  /** The window's chart token name (`--chart-1` … `--chart-8`), passed
-   *  through unchanged — never resolved to a hex here (R117 item 6). */
+  /**
+   * The window's chart token name (`--chart-1` … `--chart-8`), passed through unchanged — never resolved to a hex here.
+   */
   colour: string;
   /** What the swatch is labelled: `"L4"`, `"Full"`, or `"12.3–48.9s"`. */
   text: string;
@@ -84,7 +85,5 @@ export function windowChipGroups(windows: readonly SelectionWindow[], detailsByW
   return groups;
 }
 
-/** The chip's text when nothing is selected — an invitation to act, not a
- *  blank (UI-DIRECTION "Empty state"). The Data tab is where a selection is
- *  made, so that is what it names. */
+/** The chip's text when nothing is selected: it names the Data tab, where a selection is made. */
 export const NO_SELECTION_TEXT = "No session — pick one in Data";

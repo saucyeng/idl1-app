@@ -1,40 +1,18 @@
 /**
- * What the Welcome panel offers (ruling R244), as a value.
+ * What the Welcome panel offers, as a value: the sections and their items, built from `commandTiers.ts`'s id table and
+ * the registry's view of what is registered right now. Every button runs an existing command id; `WelcomePanel.tsx`
+ * only renders what comes back.
  *
- * R244's hard rule is that **every button runs an existing command id from
- * the one command registry**: no new command surface, and no logic in the
- * panel. This module is where that rule is enforceable — it builds the
- * sections and their items from `commandTiers.ts`'s id table and from the
- * registry's own view of what is registered *right now*, and
- * `WelcomePanel.tsx` does nothing but render what comes back.
+ * An item whose command has no handler registered is kept and marked {@link WelcomeItem.enabled} `false` rather than
+ * dropped, so the panel's shape doesn't change under the user.
  *
- * An item whose command has no handler registered is kept and marked
- * {@link WelcomeItem.enabled} `false` rather than dropped, which is R220
- * item 1's own convention: a capability that exists but cannot run right
- * now says so, instead of the panel's shape changing under the user.
- *
- * Pure and dependency-free (`layoutPresets.ts`'s pattern): no `react`
- * import, no DOM, no storage. The caller passes the registry snapshot, the
- * recent list and the data root in; nothing is read from the world here.
- *
- * ## The four items R244 named that the dockview lane left out
- *
- * "Open library folder", "Workbook reference", "CLI reference" and
- * "Release notes" had no command id when the dockview lane shipped (see the
- * dockview lane's completion report) — this lane (Welcome-commands, R249)
- * adds the four: `library.revealFolder` (`AppShell.tsx`, the opener plugin's
- * `revealItemInDir`), `help.workbookReference`/`help.cliReference`
- * (`AppShell.tsx`, `docsPanelStore.ts`'s two documents) and
- * `help.releaseNotes` (`AppShell.tsx`, `openUpdatePanel` alone — no check).
- * "Ask an agent" is still not in this table: it is an existing *component*
- * (`AskAnAgentButton.tsx`) with its own IPC and busy state, and the panel
- * embeds that component directly.
+ * "Ask an agent" is not in this table: the panel embeds `AskAnAgentButton.tsx`, which has its own IPC and busy state.
  */
 
 import { COMMAND_IDS, type CommandId } from "./commandTiers";
 import type { RecentWorkbook } from "./recentWorkbooks";
 
-/** The sections R244 names, in the order the panel stacks them. */
+/** The panel's sections, in the order it stacks them. */
 export type WelcomeSectionId = "start" | "recent" | "panels" | "learn";
 
 /** One clickable row. */
@@ -50,9 +28,7 @@ export interface WelcomeItem {
    *  kept a string here so this module stays free of `react`, exactly as
    *  `commandTiers.ts` keeps its own icons. */
   icon: string;
-  /** The `commandRegistry.ts` id this row runs. Typed as {@link CommandId}
-   *  rather than `string` so R244's "an id that already exists" is a
-   *  compile error to break, not only a test failure. */
+  /** The `commandRegistry.ts` id this row runs. */
   command: CommandId;
   /** Passed through `runCommand(command, arg)` — `workbook.openPath`'s one
    *  use, a Recent row's catalog id. `undefined` for every other row,
@@ -75,17 +51,11 @@ export interface WelcomeSection {
 /** Everything the panel renders. */
 export interface WelcomeContent {
   sections: WelcomeSection[];
-  /** The `<data>` root in use, or `null` before `DataRootGate` has
-   *  resolved it. R244 asks for the path; the session count is deliberately
-   *  absent — it lives in the Data page's own state and reaching it from
-   *  the shell would mean either a new IPC call or a new cross-page store,
-   *  and R244 scopes both out ("if already available"). */
+  /** The `<data>` root in use, or `null` before `DataRootGate` has resolved it. */
   dataRootPath: string | null;
 }
 
-/** The rows of the Start section, before the registry is consulted.
- *  `library.importFiles` is R244's "Import sessions" — the id the Data
- *  tab's own Import button already registers. */
+/** The rows of the Start section, before the registry is consulted. */
 const START_ITEMS: readonly Omit<WelcomeItem, "enabled">[] = [
   {
     id: "start.new",
@@ -124,11 +94,10 @@ const START_ITEMS: readonly Omit<WelcomeItem, "enabled">[] = [
   },
 ];
 
-/** The rows of the Panels section: R244's "reopen Notebook, Maths, Code",
- *  which are the same three toggle commands the ribbon's panel buttons and
- *  the View menu run. Labels are R225 item 2's full words, taken from the
- *  same place the ribbon takes them so a panel cannot be called two
- *  things. */
+/**
+ * The rows of the Panels section: the same three toggle commands the ribbon's panel buttons and the View menu run, with
+ * labels from the same table.
+ */
 const PANEL_ITEMS: readonly Omit<WelcomeItem, "enabled">[] = [
   {
     id: "panels.cells",
@@ -153,10 +122,10 @@ const PANEL_ITEMS: readonly Omit<WelcomeItem, "enabled">[] = [
   },
 ];
 
-/** The rows of the Learn section: R244's "Workbook reference, CLI
- *  reference, Ask an agent, Release notes", in that order, plus the two
- *  that were already here. "Ask an agent" is the embedded component the
- *  caller renders after this section (see the module doc), not a row. */
+/**
+ * The rows of the Learn section. "Ask an agent" is the embedded component the caller renders after this section (see
+ * the module doc), not a row.
+ */
 const LEARN_ITEMS: readonly Omit<WelcomeItem, "enabled">[] = [
   {
     id: "learn.workbookReference",
@@ -204,17 +173,14 @@ function withAvailability(items: readonly Omit<WelcomeItem, "enabled">[], regist
 /**
  * One row per recent workbook, newest first.
  *
- * Each runs `workbook.openPath` with the entry's catalog id (ruling
- * R244/R249) — the id argument the registry now carries through
- * `runCommand`, rather than `workbook.open`'s bare picker dialog a Recent
- * row would otherwise have to reopen and then click through. The row's
- * detail carries the file name so the user can tell two same-named
- * workbooks apart, and a workbook whose file is missing renders disabled
- * with a reason rather than vanishing (R244: "missing files greyed").
+ * Each runs `workbook.openPath` with the entry's catalog id — the id argument the registry now carries through
+ * `runCommand`, rather than `workbook.open`'s bare picker dialog a Recent row would otherwise have to reopen and then
+ * click through. The row's detail carries the file name so the user can tell two same-named workbooks apart, and a
+ * workbook whose file is missing renders disabled with a reason rather than vanishing ("missing files greyed").
  *
  * @param entries The stored list, newest first (`recentWorkbooks.ts`).
- * @param missingIds Ids whose file is known to be gone. Callers that have
- *   not checked pass an empty set, and every row is enabled.
+ * @param missingIds Ids whose file is known to be gone. Callers that have not checked pass an empty set, and every row
+ *   is enabled.
  * @param registered The command registry's current ids.
  */
 export function recentWorkbookItems(
@@ -246,14 +212,7 @@ export interface WelcomeInputs {
   dataRootPath: string | null;
 }
 
-/**
- * The whole panel's content.
- *
- * Sections come back in R244's own order — Start, Recent workbooks,
- * Panels, Learn — and a section with no rows is omitted, so a machine that
- * has never opened a workbook simply has no Recent heading rather than an
- * empty one.
- */
+/** The whole panel's content: Start, Recent workbooks, Panels, Learn. A section with no rows is omitted. */
 export function welcomeContent(inputs: WelcomeInputs): WelcomeContent {
   const sections: WelcomeSection[] = [
     { id: "start", label: "Start", items: withAvailability(START_ITEMS, inputs.registered) },

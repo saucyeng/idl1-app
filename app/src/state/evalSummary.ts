@@ -1,15 +1,8 @@
 /**
- * The notebook's evaluation, in four numbers — ruling R250's status-bar
- * summary: `"12 done, 2 working, 1 error, 4 blocked"`.
+ * The notebook's evaluation in four numbers, for the status bar: `"12 done, 2 working, 1 error, 4 blocked"`.
  *
- * Lives in `state/` rather than under `Notebook/model/` for the reason
- * `state/decodeProgress.ts` gives for the same move: the shell's status bar
- * renders this, and the shell must not import from a page. The *counting*
- * rule — which cell states count as "working" — is a notebook rule and
- * stays in `Notebook/model/evalSummary.ts`; this module holds the shape the
- * chrome reads and the words it prints.
- *
- * No React, no DOM, no IPC.
+ * In `state/` because the shell's status bar renders it and the shell must not import from a page. The *counting* rule
+ * — which cell states count as "working" — is a notebook rule and stays in `Notebook/model/evalSummary.ts`.
  */
 
 /** How the notebook's cells are currently divided. */

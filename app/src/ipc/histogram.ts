@@ -1,13 +1,10 @@
 /**
- * `fetch_histogram`'s app-side mirror (C3 §3.6, ruling R215 item 2) — one
- * channel's value distribution over a selected window.
+ * `fetch_histogram`'s app-side mirror (C3 §3.6) — one channel's value distribution over a selected window.
  *
- * Unlike `ipc/tiles.ts` and `ipc/rasters.ts`, this module has **no decoder**:
- * the command returns JSON, not `IDLx` bytes, because a histogram is a few
- * hundred numbers at most (C3 §3.6's own "JSON, not `IDLx` bytes" note). The
- * types below are the wire shape verbatim, `snake_case` included — nothing is
- * renamed on the way in, so a field here is greppable against the Rust
- * `HistogramResponse` it came from.
+ * Unlike `ipc/tiles.ts` and `ipc/rasters.ts`, this module has **no decoder**: the command returns JSON, not `IDLx`
+ * bytes, because a histogram is a few hundred numbers at most (C3 §3.6's own "JSON, not `IDLx` bytes" note). The types
+ * below are the wire shape verbatim, `snake_case` included — nothing is renamed on the way in, so a field here is
+ * greppable against the Rust `HistogramResponse` it came from.
  */
 import { invoke } from "@tauri-apps/api/core";
 
@@ -26,10 +23,11 @@ export type HistogramNormalise = "counts" | "fraction";
  *  `invalid_argument` as a chart error. */
 export const MAX_HISTOGRAM_BINS = 4096;
 
-/** `fetch_histogram`'s `params` argument (C3 §3.6). Every field is required:
- *  a histogram's picture is fully determined by these four values plus the
- *  window, and a default living outside the document would be a parameter of
- *  the picture the document does not state (CLAUDE.md §3). */
+/**
+ * `fetch_histogram`'s `params` argument (C3 §3.6). Every field is required: a histogram's picture is fully determined
+ * by these four values plus the window, and a default living outside the document would be a parameter of the picture
+ * the document does not state.
+ */
 export interface HistogramParams {
   bin_mode: HistogramBinMode;
   /** A bin count (integer, `1..=MAX_HISTOGRAM_BINS`) under `bin_mode:
@@ -50,10 +48,10 @@ export interface HistogramResponse {
    *  `params.normalise` was, so a reader can recover the sample count behind
    *  a bar. Sums to `total`. */
   counts: number[];
-  /** What the chart plots, per `params.normalise`. Computed in the engine,
-   *  never derived here from `counts`/`total` (CLAUDE.md §2: no number the
-   *  picture depends on is computed in JavaScript). All zeros, never `NaN`,
-   *  when `total` is zero. */
+  /**
+   * What the chart plots, per `params.normalise`. Computed in the engine, never derived here from `counts`/`total` (no
+   * number the picture depends on is computed in JavaScript). All zeros, never `NaN`, when `total` is zero.
+   */
   values: number[];
   /** Total finite samples binned over the window. */
   total: number;
@@ -62,9 +60,10 @@ export interface HistogramResponse {
   bins: number;
 }
 
-/** Bins one channel's values over `window` (C3 §3.6, ruling R215 item 2).
- *  Settle-bound only (C3 §4) — never a hover/pan/zoom handler; the binning
- *  pass runs over every sample in the window, in the engine. */
+/**
+ * Bins one channel's values over `window` (C3 §3.6). Settle-bound only (C3 §4) — never a hover/pan/zoom handler; the
+ * binning pass runs over every sample in the window, in the engine.
+ */
 export async function fetchHistogram(window: Window, channel: string, params: HistogramParams): Promise<HistogramResponse> {
   return invoke<HistogramResponse>("fetch_histogram", { window, channel, params });
 }

@@ -58,7 +58,7 @@ describe("lanePixelX", () => {
     expect(x).toBe(0);
   });
 
-  it("lanePixelX — the padded container's left instead of the lane's — is the R221 bug: a pointer on a handle tests a padding's width away from it", () => {
+  it("lanePixelX — the padded container's left instead of the lane's — a pointer on a handle tests a padding's width away from it", () => {
     // Arrange — a lane whose start handle sits at lane px 0, inside a
     // container padded by `px-2` (8 CSS px), so the lane element starts 8 px
     // right of the container. The hit tolerance is 6 px.
@@ -199,7 +199,7 @@ describe("dragCandidate", () => {
     expect(candidate).toEqual({ startUs: 2_000_000, endUs: 10_000_000 });
   });
 
-  it("dragCandidate — dragging a handle past the other handle — clamped to MIN_RANGE_US, never inverted (R120)", () => {
+  it("dragCandidate — dragging a handle past the other handle — clamped to MIN_RANGE_US, never inverted", () => {
     const lane = laneOf({ startUs: 2_000_000, endUs: 8_000_000 });
 
     const candidate = dragCandidate(lane, 200, "start", 200); // would-be startUs = 10_000_000, past endUs
@@ -223,7 +223,7 @@ describe("timelineCommit", () => {
     expect(next).toEqual([{ sessionId: "s1", colour: "--chart-1", span: { kind: "range", t0Us: 1_000_000, t1Us: 5_000_000 } }]);
   });
 
-  it("timelineCommit — a lap window's boundary is dragged — converts the span from 'lap' to 'range' (R134 item 3)", () => {
+  it("timelineCommit — a lap window's boundary is dragged — converts the span from 'lap' to 'range'", () => {
     const windows = [LAP_WINDOW];
 
     const next = timelineCommit(windows, 0, { startUs: 30_000_000, endUs: 60_000_000 });
@@ -259,10 +259,8 @@ describe("bracketForLane", () => {
   });
 
   it("bracketForLane — a sibling lap window shorter than the viewport — bracket clamps to that lap's own end, never past it", () => {
-    // Primary window starts at 0; this lane's own window is a lap running
-    // 30_000_000..40_000_000 (10s), and the shared viewport, re-based from
-    // the primary's own start, requests 0..8_000_000 (8s) of elapsed time --
-    // longer than this lap.
+    // Primary window starts at 0; this window is a lap running 30_000_000..40_000_000 (10s), and the shared viewport,
+    // re-based from the primary's own start, requests 0..8_000_000 (8s) of elapsed time.
     const lane = laneOf({ startUs: 30_000_000, endUs: 40_000_000 }, 60_000_000);
     const viewport = { startUs: 0, endUs: 8_000_000 };
 

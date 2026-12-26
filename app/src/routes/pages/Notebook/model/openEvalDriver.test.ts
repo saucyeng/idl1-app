@@ -95,7 +95,7 @@ describe("runOpenAndEval", () => {
     expect(actions[2]).toEqual({ type: "evalWindowError", window: null, error: { kind: "internal", message: "unknown workbook" }, generation: 0 });
   });
 
-  it("runOpenAndEval — three windows, the middle one degenerate — dispatches a result for windows 1 and 3 and an error for window 2, none suppressing the others (ruling R121)", async () => {
+  it("runOpenAndEval — three windows, the middle one degenerate — dispatches a result for windows 1 and 3 and an error for window 2, none suppressing the others", async () => {
     const windows = [windowFor("session-a"), windowFor("session-b"), windowFor("session-c")];
     const deps = baseDeps({
       evalWorkbookV2: async () => [
@@ -197,7 +197,7 @@ describe("runEval", () => {
     expect(actions).toEqual([{ type: "evalWindowResult", window, outputs: [], generation: 0 }]);
   });
 
-  it("runEval — a non-zero generation — is stamped onto the dispatched result unchanged (decision 59)", async () => {
+  it("runEval — a non-zero generation — is stamped onto the dispatched result unchanged", async () => {
     const actions: (WorkbookAction | OpenEvalWindowAction)[] = [];
     const window = windowFor("session-a");
     const deps = { evalWorkbookV2: async () => [{ ok: [] }] };

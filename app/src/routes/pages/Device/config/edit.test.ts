@@ -23,9 +23,10 @@ import {
 import { defaultConfig } from "./defaults";
 import type { DeviceConfig } from "./model";
 
-/** SPEC §8's worked example, close enough to exercise every edit operation:
- *  three distinctly-ranged IMU slots, a non-default GPS block, both wheel
- *  slots enabled with different geometry, and an HRM block. */
+/**
+ * LOGGER_SPEC §8's worked example, close enough to exercise every edit operation: three distinctly-ranged IMU slots, a
+ * non-default GPS block, both wheel slots enabled with different geometry, and an HRM block.
+ */
 function workedExampleConfig(): DeviceConfig {
   const config = defaultConfig("aabbccddeeff");
   config.imu.imu0.enabled = true;
@@ -292,7 +293,7 @@ describe("removeDigitalChannel", () => {
 });
 
 describe("setHrm then clearHrm", () => {
-  it("setHrm then clearHrm — the block is removed entirely (config.heart_rate_monitor is undefined), matching idl0's Forget (SPEC §8: omitting the block equals disabled)", () => {
+  it("setHrm then clearHrm — the block is removed entirely (config.heart_rate_monitor is undefined; LOGGER_SPEC §8: omitting the block equals disabled)", () => {
     // Arrange
     const config = defaultConfig("aabbccddeeff");
     expect(config.heart_rate_monitor).toBeUndefined();

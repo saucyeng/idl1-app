@@ -19,19 +19,20 @@ interface FacetOption {
   count: number;
 }
 
-/** Builds one facet group's option list from a count map, sorted by label —
- *  idl0's `_StringFacet`. `""` (the synthetic "(none)" entry) sorts by its
- *  rendered label like every other option. */
+/**
+ * Builds one facet group's option list from a count map, sorted by label. `""` (the synthetic "(none)" entry) sorts by
+ * its rendered label like every other option.
+ */
 function optionsFromCounts(counts: ReadonlyMap<string, number>): FacetOption[] {
   return [...counts.entries()]
     .map(([value, count]) => ({ value, label: value === "" ? "(none)" : value, count }))
     .sort((a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase()));
 }
 
-/** The `Collapsible` wrapper every facet group shares: an uppercase label
- *  with a chevron and the group's total option count, opening onto its
- *  option list (idl0's `_MultiSelectFacet`/`_DateSection` shell). Open by
- *  default — the rail is meant to be scanned, not hunted through. */
+/**
+ * The `Collapsible` wrapper every facet group shares: an uppercase label with a chevron and the group's total option
+ * count, opening onto its option list. Open by default.
+ */
 function FacetSection({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
   return (
     <Collapsible defaultOpen className="border-b border-rule py-2">
@@ -45,8 +46,7 @@ function FacetSection({ title, count, children }: { title: string; count?: numbe
   );
 }
 
-/** One multi-select facet group: a heading and a checkbox list with per-option
- *  counts (idl0's `_MultiSelectFacet`). */
+/** One multi-select facet group: a heading and a checkbox list with per-option counts. */
 function FacetGroup({
   title,
   options,
@@ -101,9 +101,7 @@ function parseDateInputValue(value: string): number | null {
   return new Date(Number(year), Number(month) - 1, Number(day)).getTime();
 }
 
-/** The Date facet: Today / Week / Month presets plus two custom-range date
- *  inputs (idl0's `_DateSection`, without the calendar picker widget —
- *  native `<input type="date">` fields stand in for it). */
+/** The Date facet: Today / Week / Month presets plus two custom-range date inputs. */
 function DateSection({ filters, dispatch }: { filters: DataFilters; dispatch: Dispatch<FilterAction> }) {
   const today = localDayStartMsAgo(0);
 
@@ -165,11 +163,10 @@ function DateSection({ filters, dispatch }: { filters: DataFilters; dispatch: Di
   );
 }
 
-/** The Lap-time facet: a min/max minutes:seconds range (idl0's
- *  `_LapTimeSection`'s `RangeSlider`, as two mm:ss text pairs — the slider
- *  widget itself is not ported, per the brief's "port semantics, not the
- *  widget"). At wave 2 this keys off `SessionSummary.duration_ms`, the
- *  closest field a `SessionSummary` actually carries (R53 Data Q4). */
+/**
+ * The Lap-time facet: a min/max minutes:seconds range, as two mm:ss text pairs. Keys off `SessionSummary.duration_ms`,
+ * the closest field a `SessionSummary` carries.
+ */
 function LapTimeSection({ filters, dispatch }: { filters: DataFilters; dispatch: Dispatch<FilterAction> }) {
   function secondsOf(ms: number): number {
     return Math.floor(ms / 1000);
@@ -212,9 +209,7 @@ function LapTimeSection({ filters, dispatch }: { filters: DataFilters; dispatch:
   );
 }
 
-/** `.idl0 | .fit | .gpx | .csv` checkboxes — idl0's `_SourceFacet`, over C3's
- *  `source_format` vocabulary rather than idl0's `SessionSourceType` (the
- *  two are not the same enum — R53 Data Q2/plan Task 3 premise). */
+/** `.idl0 | .fit | .gpx | .csv` checkboxes, over C3's `source_format` vocabulary. */
 const SOURCE_FORMATS: SessionSummary["source_format"][] = ["idl0", "fit", "gpx", "csv"];
 
 function SourceSection({
@@ -248,16 +243,11 @@ export interface FilterRailProps {
   dispatch: Dispatch<FilterAction>;
 }
 
-/** The Data tab's filter rail: one facet group per row-affecting `DataFilters`
- *  field, in the order the brief names (date, bike, rider, tag, venue, lap
- *  time, source), plus a "Clear all" when any facet is active. Ported from
- *  idl0's `FilterRail` (semantics, not the widget tree). Has-gates, has-GPS and Track are absent (R53
- *  Data Q2, R54) — there is no group for any of the three, stubbed or
- *  otherwise: a `SessionSummary` carries no track linkage, so a Track group
- *  could only ever exclude every row, which R54 rules is a trap rather than
- *  honest disclosure. Docked column on wide/medium, a bottom `Sheet` on
- *  narrow — the caller (`index.tsx`) decides which via `dataLayout`; this
- *  component always renders the same content. */
+/**
+ * The Data tab's filter rail: one facet group per row-affecting `DataFilters` field (date, bike, rider, tag, venue, lap
+ * time, source), plus a "Clear all" when any facet is active. Docked column on wide/medium, a bottom `Sheet` on narrow
+ * — the caller (`index.tsx`) decides which via `dataLayout`; this component always renders the same content.
+ */
 export function FilterRail({ filters, counts, dispatch }: FilterRailProps) {
   return (
     <nav aria-label="Filters" className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-3">

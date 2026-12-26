@@ -1,10 +1,10 @@
 import type { SessionDetail, SessionSummary, TrackSummary } from "../../../ipc/catalog";
 import { resolveDisplayVenue } from "./trackRow";
 
-/** The Data tab's editable session-metadata draft — exactly C1 §6's nine
- *  `session.json` metadata fields (`runs/2026-09-05/lanes/l7/IPC-NEEDS.md`
- *  need 1's `SessionMetadataPatch`, field for field). `""` is the only
- *  "not set" representation for any of them; there is no null. */
+/**
+ * The Data tab's editable session-metadata draft: exactly C1 §6's nine `session.json` metadata fields. `""` is the only
+ * "not set" representation for any of them; there is no null.
+ */
 export interface MetadataDraft {
   rider: string;
   bike: string;
@@ -17,20 +17,20 @@ export interface MetadataDraft {
   long_comment: string;
 }
 
-/** The nine-field save payload `save_session_metadata` (IPC need 1) takes,
- *  plus the `session_id` it is scoped to. This is a whole-block replace —
- *  every field is required so a concurrent editor cannot half-apply a
- *  save (IPC-NEEDS.md need 1). */
+/**
+ * The nine-field save payload `save_session_metadata` takes, plus the `session_id` it is scoped to. This is a
+ * whole-block replace — every field is required so a concurrent editor cannot half-apply a save.
+ */
 export interface SessionMetadataSavePayload extends MetadataDraft {
   session_id: string;
 }
 
-/** Adapts a `SessionDetail` into the `SessionSummary` shape
- *  [[resolveDisplayVenue]] (`trackRow.ts`, Task 6) expects, so this module
- *  reuses that function rather than redefining its venue-fallback rule.
- *  `resolveDisplayVenue` reads only `venue_name` off its `session`
- *  parameter — every field `SessionDetail` does not carry is filled with a
- *  harmless placeholder that is never read. */
+/**
+ * Adapts a `SessionDetail` into the `SessionSummary` shape [[resolveDisplayVenue]] (`trackRow.ts`) expects, so this
+ * module reuses that function rather than redefining its venue-fallback rule. `resolveDisplayVenue` reads only
+ * `venue_name` off its `session` parameter — every field `SessionDetail` does not carry is filled with a harmless
+ * placeholder that is never read.
+ */
 function toVenueLookupSession(detail: SessionDetail): SessionSummary {
   return {
     session_id: detail.session_id,
@@ -55,13 +55,12 @@ function toVenueLookupSession(detail: SessionDetail): SessionSummary {
   };
 }
 
-/** Builds the metadata form's starting draft from one `get_session` result
- *  (C3 §3.2) and the full track list (C3 §3.2 `list_tracks`). `venue_name`
- *  is pre-filled from [[resolveDisplayVenue]] (idl0 §24.10's rule) rather
- *  than copied verbatim from `detail.venue_name`, so saving the form
- *  persists the venue the card already shows — including a venue resolved
- *  from a visited track — instead of leaving the session's own field
- *  blank. */
+/**
+ * Builds the metadata form's starting draft from one `get_session` result (C3 §3.2) and the full track list (C3 §3.2
+ * `list_tracks`). `venue_name` is pre-filled from [[resolveDisplayVenue]] rather than copied verbatim from
+ * `detail.venue_name`, so saving the form persists the venue the card already shows — including a venue resolved from a
+ * visited track — instead of leaving the session's own field blank.
+ */
 export function initialDraft(detail: SessionDetail, tracks: TrackSummary[]): MetadataDraft {
   const tracksById = new Map(tracks.map((t) => [t.track_id, t]));
   const venueName = resolveDisplayVenue(toVenueLookupSession(detail), detail.track_visits, tracksById);
@@ -116,10 +115,10 @@ export function isDirty(draft: MetadataDraft, detail: SessionDetail): boolean {
   return (Object.keys(normalized) as (keyof MetadataDraft)[]).some((key) => normalized[key] !== baseline[key]);
 }
 
-/** Builds `save_session_metadata`'s (IPC need 1) argument from a
- *  normalised draft — exactly the nine C1 §6 fields plus `session_id`,
- *  nothing else. Callers normalise the draft first ([[normalizeDraft]]);
- *  this function does not re-trim. */
+/**
+ * Builds `save_session_metadata`'s argument from a normalised draft — exactly the nine C1 §6 fields plus `session_id`,
+ * nothing else. Callers normalise the draft first ([[normalizeDraft]]); this function does not re-trim.
+ */
 export function toSavePayload(sessionId: string, draft: MetadataDraft): SessionMetadataSavePayload {
   return {
     session_id: sessionId,

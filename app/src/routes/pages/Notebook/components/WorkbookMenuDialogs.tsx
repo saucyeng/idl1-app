@@ -18,13 +18,11 @@ export interface NewWorkbookDialogProps {
 }
 
 /**
- * `File ▸ New workbook` (ruling R220 item 1).
+ * `File ▸ New workbook`.
  *
- * The toolbar's Create control is a name field beside a button, which works
- * because it is already on screen. A menu command has nowhere to type, so
- * it asks — the same question, in the one place the command opened. It
- * calls the page's own `create_workbook` handler; nothing new happens here
- * that the toolbar could not already do.
+ * The toolbar's Create control is a name field beside a button, which works because it is already on screen. A menu
+ * command has nowhere to type, so it asks — the same question, in the one place the command opened. It calls the page's
+ * own `create_workbook` handler; nothing new happens here that the toolbar could not already do.
  */
 export function NewWorkbookDialog({ open, onOpenChange, creating, onCreate }: NewWorkbookDialogProps) {
   const [name, setName] = useState("");
@@ -81,12 +79,10 @@ export interface OpenWorkbookDialogProps {
 }
 
 /**
- * `File ▸ Open workbook` (ruling R220 item 1): the indexed workbooks, one
- * per row, opening the chosen one.
+ * `File ▸ Open workbook`: the indexed workbooks, one per row, opening the chosen one.
  *
- * The same list the sidebar shows. It exists as a dialog too because a menu
- * command must work whether or not the sidebar is open — `Ctrl+B` collapses
- * it, and narrow layouts have none at all.
+ * The same list the sidebar shows. It exists as a dialog too because a menu command must work whether or not the
+ * sidebar is open — `Ctrl+B` collapses it, and narrow layouts have none at all.
  */
 export function OpenWorkbookDialog({ open, onOpenChange, entry, onSelect }: OpenWorkbookDialogProps) {
   const choices = entry !== null && entry.kind === "choice" ? entry.choices : [];

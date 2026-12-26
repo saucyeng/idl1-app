@@ -28,9 +28,8 @@ export interface KinematicsPanelProps {
 }
 
 /**
- * Growth, kickback, cage angle and loop change through travel for every
- * gear (drivetrain sim spec §2.2), the chosen gear on top, and the travel
- * the stage shows as a rule. Clearance to each contact surface below.
+ * Growth, kickback, cage angle and loop change through travel for every gear (docs/specs/drivetrain-sim.md §2.2), the
+ * chosen gear on top, and the travel the stage shows as a rule. Clearance to each contact surface below.
  */
 export function KinematicsPanel({ kin, gear, travelIndex, surfaceNames, cogHeightM, cogFromPoint, onCogHeight }: KinematicsPanelProps) {
   if (kin === null) return <p className="text-sm text-[var(--fg-dim)]">Place the points to see the kinematics.</p>;

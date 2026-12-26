@@ -1,19 +1,11 @@
 /**
- * Pure decision logic for the dev-only "root emptied" tripwire (2026-09-07,
- * root-observer task). Two static readings and one headless-Chrome repro
- * attempt have failed to find what empties the whole app shell — nav bar
- * and every tab's content vanish together a few seconds after launch, with
- * no console error, only a benign `[TAURI] Couldn't find callback id …`
- * warning (see `runs/2026-09-03/decisions.md`, "Shell hardening LANDED"
- * entry). This module decides *whether* a given mutation/measurement counts
- * as the failure and *what* to report; `main.tsx` only wires the three
- * listeners (`MutationObserver`, `beforeunload`/`pagehide`, a slow
- * `setInterval`) and hands their raw browser objects in here. Kept pure and
- * dependency-free so it is unit-testable without a real DOM removal.
+ * Pure decision logic for the dev-only "root emptied" tripwire, which reports when the whole app shell vanishes with no
+ * console error. This module decides *whether* a mutation or measurement counts as the failure and *what* to report;
+ * `main.tsx` wires the listeners (`MutationObserver`, `beforeunload`/`pagehide`, a slow `setInterval`) and hands their
+ * raw browser objects in.
  *
- * Every report carries {@link ROOT_OBSERVER_TAG} so `grep`ing a built
- * bundle for the tag proves this module never shipped to production (it is
- * only ever imported behind `import.meta.env.DEV` in `main.tsx`).
+ * Every report carries {@link ROOT_OBSERVER_TAG} so `grep`ing a built bundle for the tag proves this module never
+ * shipped to production (it is only ever imported behind `import.meta.env.DEV` in `main.tsx`).
  */
 
 /** Grep-able tag prefixing every console line this module's reports produce. */

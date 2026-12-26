@@ -14,7 +14,7 @@ describe("classifyPointerDown", () => {
 });
 
 describe("dragActionFor", () => {
-  it("dragActionFor — every shipped preset, plain drag — zoom-region (decision 56's default)", () => {
+  it("dragActionFor — every shipped preset, plain drag — zoom-region", () => {
     for (const preset of [TRACKPAD_PRESET, TWO_WHEEL_MOUSE_PRESET, BASIC_MOUSE_PRESET]) {
       expect(dragActionFor(preset, false)).toBe("zoom-region");
     }
@@ -30,7 +30,7 @@ describe("dragActionFor", () => {
 });
 
 describe("classifyWheelEvent", () => {
-  it("classifyWheelEvent — ctrlKey set — ctrlWheel, regardless of deltas, per R150 item 3", () => {
+  it("classifyWheelEvent — ctrlKey set — ctrlWheel, regardless of deltas", () => {
     expect(classifyWheelEvent(50, 0, true)).toBe("ctrlWheel");
   });
 
@@ -66,11 +66,11 @@ describe("wheelActionFor", () => {
     expect(wheelActionFor(TRACKPAD_PRESET, "horizontalWheel")).toBe("pan-x");
   });
 
-  it("wheelActionFor — wheel — none in every mouse preset, per R149 (the notebook scrolls instead)", () => {
+  it("wheelActionFor — wheel — none in every mouse preset (the notebook scrolls instead)", () => {
     expect(wheelActionFor(TWO_WHEEL_MOUSE_PRESET, "wheel")).toBe("none");
   });
 
-  it("wheelActionFor — ctrlWheel — zoom-x, plain lookup, matching actionFor directly (R149)", () => {
+  it("wheelActionFor — ctrlWheel — zoom-x, plain lookup, matching actionFor directly", () => {
     expect(wheelActionFor(TWO_WHEEL_MOUSE_PRESET, "ctrlWheel")).toBe("zoom-x");
   });
 

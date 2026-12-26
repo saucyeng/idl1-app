@@ -1,10 +1,8 @@
 /**
- * From one per-frame readout answer to what each readout draws (video
- * overlay spec §7c). A `ReadoutFrame` is what the host binds as `Readout`'s
- * data each frame: the latest `read_readout` answer plus the handle's units
- * and extents and the person's display units. The view builders below pick
- * a name's value, convert it for display (§7a) and resolve the gauge range
- * (typed, or the whole ride's exact extent). Pure: no DOM.
+ * From one per-frame readout answer to what each readout draws. A `ReadoutFrame` is what the host binds as `Readout`'s
+ * data each frame: the latest `read_readout` answer plus the handle's units and extents and the person's display units.
+ * The view builders below pick a name's value, convert it for display (§7a) and resolve the gauge range (typed, or the
+ * whole ride's exact extent). Pure: no DOM.
  */
 import { applyConversion, displayConversion, type DisplayUnits } from "./units";
 import type { GaugeView, GgView, NumberView, TraceSeries, TraceView } from "./draw";
@@ -36,8 +34,7 @@ export const EMPTY_READOUT_FRAME: ReadoutFrame = {
   display: { distance: "km", temperature: "C" },
 };
 
-/** `Readout.gauge`'s options (spec §7c). `min`/`max` are in the channel's
- *  recorded unit; ignored when `range` is `"ride"`. */
+/** `Readout.gauge`'s options. `min`/`max` are in the channel's recorded unit; ignored when `range` is `"ride"`. */
 export interface GaugeOptions {
   min?: number;
   max?: number;
@@ -47,13 +44,15 @@ export interface GaugeOptions {
   digits?: number;
   style?: "speedo" | "tach";
   icon?: "heart";
-  /** `"hr"`: heart-rate zones Z1–Z5 as shares of the dial's top (2026-11-23). */
+  /** `"hr"`: heart-rate zones Z1–Z5 as shares of the dial's top. */
   zones?: "hr";
-  /** Average the value over this many seconds back, so a slow channel (GPS at 3 Hz) moves smoothly rather than in steps (2026-11-23). */
+  /**
+   * Average the value over this many seconds back, so a slow channel (GPS at 3 Hz) moves smoothly rather than in steps.
+   */
   smooth_s?: number;
 }
 
-/** `Readout.trace`'s options (2026-11-23): a line scrolling past, newest at the right. */
+/** `Readout.trace`'s options: a line scrolling past, newest at the right. */
 export interface TraceOptions {
   /** Seconds shown; default 8. The host reads it, like `tail_s`, to size the tail. */
   window_s?: number;
@@ -65,14 +64,14 @@ export interface TraceOptions {
   digits?: number;
 }
 
-/** `Readout.number`'s options (spec §7c). */
+/** `Readout.number`'s options. */
 export interface NumberOptions {
   label?: string;
   digits?: number;
   icon?: "heart";
 }
 
-/** `Readout.gg`'s options (spec §7c). All in g except `tail_s`. */
+/** `Readout.gg`'s options. All in g except `tail_s`. */
 export interface GgOptions {
   /** g at the edge; default 1.5. */
   limit?: number;
@@ -81,7 +80,7 @@ export interface GgOptions {
   /** Tail length, s; the host turns it into a point count. */
   tail_s?: number;
   label?: string;
-  /** A third channel shown as a bar beside the circle: vertical g in the frame it is computed in (2026-11-23). */
+  /** A third channel shown as a bar beside the circle: vertical g in the frame it is computed in. */
   vertical?: string;
   /** g at the bar's top; default 4. */
   vertical_limit?: number;
@@ -186,7 +185,9 @@ export function traceView(frame: ReadoutFrame, names: string | readonly string[]
   };
 }
 
-/** `Readout.spectrogram`'s options (2026-11-23): `window_s` seconds of a session channel's spectrogram around the cursor, scrolling. */
+/**
+ * `Readout.spectrogram`'s options: `window_s` seconds of a session channel's spectrogram around the cursor, scrolling.
+ */
 export interface SpectrogramOptions {
   /** Seconds shown; default 6. */
   window_s?: number;

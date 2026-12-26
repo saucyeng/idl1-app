@@ -7,12 +7,9 @@ import { openUpdateLink } from "./openUpdateLink";
 import { dismissUpdate, openUpdatePanel, restartToUpdate, updateState, versionLabel } from "./updateState";
 
 /**
- * The narrow layout's update notice (2026-10-15): the status bar's
- * "Update available" chip, folded in above the bottom tab bar the same way
- * `BottomBar.tsx` folds the rest of the status bar into its badges. Shown
- * while a release the user downloads is `available` ("Download") and while
- * an in-place update is `ready` ("Restart", 2026-10-26); the label opens
- * the release notes, × is "Later" for this session.
+ * The narrow layout's update notice: the status bar's "Update available" chip, folded in above the bottom tab bar.
+ * Shown while a release the user downloads is `available` ("Download") and while an in-place update is `ready`
+ * ("Restart"); the label opens the release notes, × is "Later" for this session.
  */
 export default function UpdateBanner() {
   const state = updateState.use();

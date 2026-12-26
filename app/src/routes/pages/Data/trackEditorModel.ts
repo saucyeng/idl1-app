@@ -1,13 +1,11 @@
 /**
- * The track editor's state (track editor spec §1): which gates are placed,
- * which one is being placed, and the name and venue, plus the draft it
- * hands `save_track`. Pure: no React, no Leaflet, no IPC.
+ * The track editor's state: which gates are placed, which one is being placed, and the name and venue, plus the draft
+ * it hands `save_track`. Pure: no React, no Leaflet, no IPC.
  *
- * A gate is placed with two clicks, one at each end, across the trail. A
- * start and a finish make the track point-to-point (a downhill); a start
- * alone makes it a circuit, the start being the start/finish line. Sector gates are placed the same way, in order. A circuit can
- * also have an out-lap gate (pit exit) and an in-lap gate (pit entry), placed
- * the same way; a point-to-point track has neither.
+ * A gate is placed with two clicks, one at each end, across the trail. A start and a finish make the track
+ * point-to-point (a downhill); a start alone makes it a circuit, the start being the start/finish line. Sector gates
+ * are placed the same way, in order. A circuit can also have an out-lap gate (pit exit) and an in-lap gate (pit entry),
+ * placed the same way; a point-to-point track has neither.
  */
 import type { Gate, GpsFix, LapTiming, SectorGate, TrackDetail, TrackDraft } from "../../../ipc/catalog";
 
@@ -154,14 +152,12 @@ function sameGate(a: Gate | null, b: Gate | null): boolean {
 }
 
 /**
- * `save_track`'s argument (spec §3). `base` is the track being edited, or
- * `null` for a new one. `previewLine` is the preview's reference line on the
- * editor's session (`null` when the editor has no session).
+ * `save_track`'s argument. `base` is the track being edited, or `null` for a new one. `previewLine` is the preview's
+ * reference line on the editor's session (`null` when the editor has no session).
  *
- * The reference line: a new track takes `previewLine`. An edited track keeps
- * its own unless the start or finish moved and the editor has a session
- * whose preview caught a run — then the new line replaces it, because the
- * old one no longer runs gate to gate.
+ * The reference line: a new track takes `previewLine`. An edited track keeps its own unless the start or finish moved
+ * and the editor has a session whose preview caught a run — then the new line replaces it, because the old one no
+ * longer runs gate to gate.
  */
 export function toTrackDraft(state: TrackEditorState, base: TrackDetail | null, previewLine: GpsFix[] | null): TrackDraft {
   const baseTiming = initialEditorState(base);

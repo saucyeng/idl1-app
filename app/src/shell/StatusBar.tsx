@@ -23,8 +23,7 @@ import { openUpdatePanel, updateChipLabel, updateState } from "./updateState";
 /** Props for {@link StatusBar}. */
 export interface StatusBarProps {
   selection: Selection;
-  /** The preset the current viewport shape is on — printed by name, so the
-   *  bar says which of R213's arrangements is live. */
+  /** The name of the preset the current viewport shape is on. */
   activePreset: ActivePreset;
   /** Cycles to the next preset; the preset item is a button, like VS Code's
    *  own status-bar items. */
@@ -136,10 +135,8 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
 
       <span className="flex-1" />
 
-      {/* Ruling R221 item 1(b): the two minutes of silence Isaac reported
-          while a three-hour session's channels decoded. Present only while
-          something is actually slow — the engine says nothing about a decode
-          that finishes inside ~200 ms. */}
+      {/* Present only while a channel decode is actually slow: the engine says nothing about one that finishes inside
+          ~200 ms. */}
       {decoding !== null && (
         <StatusItem title="Reading this session's channels out of its stored data" className="text-fg">
           <span
@@ -154,9 +151,8 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
         </StatusItem>
       )}
 
-      {/* Ruling R250: where this workbook has got to, in one line, and a
-          click that opens the map showing it per node. Absent rather than
-          zeroed when there is nothing to report (`describeEvalSummary`). */}
+      {/* Where this workbook has got to, in one line, and a click that opens the map showing it per node. Absent
+          rather than zeroed when there is nothing to report (`describeEvalSummary`). */}
       {evalSummaryText !== null && (
         <StatusItem
           onClick={() => setStudioColumnVisible("graph", true)}
@@ -167,9 +163,8 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
         </StatusItem>
       )}
 
-      {/* Ruling R222 item 3's third placement. No context: the status bar
-          belongs to the whole app, not to whatever tab is in front, so the
-          agent is told only which library it is in. */}
+      {/* No context: the status bar belongs to the whole app, not to whatever tab is in front, so the agent is told
+          only which library it is in. */}
       <AskAnAgentButton variant="icon" className="px-2" />
 
       <ImportStatusChip onOpenImportPanel={() => onNavigate("data")} />

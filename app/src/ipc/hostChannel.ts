@@ -22,12 +22,11 @@ export const AxisKind = {
 /** One of {@link AxisKind}'s values. */
 export type AxisKindValue = (typeof AxisKind)[keyof typeof AxisKind];
 
-/** A decoded `IDLH` v2 host channel (C3 §3.4's `fetch_host_channel`): the
- *  decimated `t`/`v` sample arrays for one `math`-cell definition,
- *  `t` empty when the source has no recorded axis (a scalar or
- *  table-column result). Copied out of the response buffer via `DataView`
- *  (ruling R59 Q3(a): decoders copy, they never view the buffer in place),
- *  never a zero-copy view. */
+/**
+ * A decoded `IDLH` v2 host channel (C3 §3.4's `fetch_host_channel`): the decimated `t`/`v` sample arrays for one
+ * `math`-cell definition, `t` empty when the source has no recorded axis (a scalar or table-column result). Copied out
+ * of the response buffer via `DataView`, never a zero-copy view.
+ */
 export interface DecodedHostChannel {
   /** Whether the source carries a recorded axis (header `flags` bit 0). */
   hasT: boolean;
@@ -43,11 +42,11 @@ export interface DecodedHostChannel {
 }
 
 const MAGIC = "IDLH";
-/** IDLH version 2 (ruling R217 item 5): `axis_kind` occupies two of version
- *  1's eight reserved bytes, so every payload offset is unchanged. The engine
- *  emits 2 and nothing emits 1 any more, so 2 is the one accepted version --
- *  accepting 1 as well would mean reading its zeroed reserved bytes as
- *  `AxisKind.None` and silently losing the axis of every v1 payload. */
+/**
+ * IDLH version 2: `axis_kind` occupies two of version 1's eight reserved bytes, so every payload offset is unchanged.
+ * The engine emits 2 and nothing emits 1 any more, so 2 is the one accepted version -- accepting 1 as well would mean
+ * reading its zeroed reserved bytes as `AxisKind.None` and silently losing the axis of every v1 payload.
+ */
 const SUPPORTED_VERSION = 2;
 const HEADER_LEN = 24;
 const HAS_T_FLAG = 0x1;

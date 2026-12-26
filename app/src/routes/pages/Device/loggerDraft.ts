@@ -3,11 +3,9 @@ import { setImuEnabled } from "./config/edit";
 import type { DeviceConfig } from "./config/model";
 
 /**
- * Pure helpers for the Logger dashboard's settings draft. The
- * module sheets and the rider/bike sheet edit a copy of the configuration
- * read back from the logger; nothing reaches the logger until **Send to
- * logger**, because a push reboots it (SPEC §7.2). These functions say what
- * the draft changed, for the send bar.
+ * Pure helpers for the Logger dashboard's settings draft. The module sheets and the rider/bike sheet edit a copy of the
+ * configuration read back from the logger; nothing reaches the logger until **Send to logger**, because a push reboots
+ * it. These functions say what the draft changed, for the send bar.
  */
 
 /** One section of the configuration the send bar can name, in display order. */
@@ -49,13 +47,10 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 /**
- * The settings offered to a logger that has no config file: the app's
- * defaults with all three IMUs on. The firmware already records all three
- * when it finds no file (`fill_defaults`, idl0_config.c), so sending
- * `defaultConfig` as it is, with every IMU off, would stop it recording
- * motion. `device_id` stays empty: the app doesn't know the logger's base
- * MAC at this point, and the firmware takes it from the chip, never from
- * this file (SPEC §3.6).
+ * The settings offered to a logger that has no config file: the app's defaults with all three IMUs on. The firmware
+ * already records all three when it finds no file (`fill_defaults`, idl0_config.c), so sending `defaultConfig` as it
+ * is, with every IMU off, would stop it recording motion. `device_id` stays empty: the app doesn't know the logger's
+ * base MAC at this point, and the firmware takes it from the chip, never from this file.
  */
 export function newLoggerConfig(): DeviceConfig {
   return (["imu0", "imu1", "imu2"] as const).reduce((config, slot) => setImuEnabled(config, slot, true), defaultConfig(""));

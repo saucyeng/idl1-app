@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { graphViewportAction, isTextEntry } from "./graphViewportKeys";
 
-describe("graphViewportAction — R212's four canvas keys — map to their actions", () => {
+describe("graphViewportAction — the four canvas keys — map to their actions", () => {
   it("f and F fit, 0 resets to 100 %", () => {
     // Arrange
     const presses = ["f", "F", "0"].map((key) => ({ key, fromTextField: false }));

@@ -44,12 +44,10 @@ function useDraftSaver(flow: RideFlowState): void {
 }
 
 /**
- * The ride form (ride-form mockup, 2026-10-16). It slides up over the
- * bottom half of whatever tab is open as soon as a single ride starts
- * downloading, with the title and notes first: filling those in is the
- * whole routine. "Open the full form" shows the ride's facts, its bike and
- * setup at the start, and the setup changes it took from the bike log.
- * Closing it keeps what was typed; notes save into the ride by themselves.
+ * The ride form. It slides up over the bottom half of whatever tab is open as soon as a single ride starts downloading,
+ * with the title and notes first: filling those in is the whole routine. "Open the full form" shows the ride's facts,
+ * its bike and setup at the start, and the setup changes it took from the bike log. Closing it keeps what was typed;
+ * notes save into the ride by themselves.
  */
 export default function RideFormSheet() {
   const flow = rideFlow.use();

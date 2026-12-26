@@ -36,10 +36,9 @@ export interface BikeTreeProps {
 type Making = { kind: "new" } | { kind: "variant"; from: Bike } | { kind: "copy"; from: Bike } | null;
 
 /**
- * The Simulate tab's sidebar (whole-bike sim spec §12): every bike, its
- * variants under it, the open bike's parameter families folded beneath
- * it, a tick to run a bike with the others, and forms to make a new bike,
- * a variant, or a copy for someone else's bike of the same model.
+ * The Simulate tab's sidebar (docs/specs/whole-bike-sim-loop.md §12): every bike, its variants under it, the open
+ * bike's parameter families folded beneath it, a tick to run a bike with the others, and forms to make a new bike, a
+ * variant, or a copy for someone else's bike of the same model.
  */
 export function BikeTree({ bikes, activeId, compare, onOpen, onToggleCompare, onCreate, onCopy, families, phone }: BikeTreeProps) {
   const [making, setMaking] = useState<Making>(null);

@@ -1,7 +1,4 @@
-/**
- * The time-series options the port had dropped (C2 §5.3, ruling R215 item
- * 5): the zero line and the two signed y scales.
- */
+/** The time-series options the port had dropped (C2 §5.3): the zero line and the two signed y scales. */
 import { describe, expect, it } from "vitest";
 
 import { generate } from "./generate";

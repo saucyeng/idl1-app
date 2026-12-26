@@ -16,11 +16,10 @@ export const UNIT_SYSTEMS: readonly UnitSystemOption[] = [
   { value: "metric", label: "Metric" },
 ];
 
-/** The read-only unit summary shown under the toggle — every unit string the
- *  app's math channels default to for a given {@link UnitSystem}. Matches
- *  idl0's table (`app_settings.dart`'s `UnitSystem` doc comment) field for
- *  field, including force, power and spring rate, which idl0's own UI never
- *  rendered even though its engine already picked units for them. */
+/**
+ * The read-only unit summary shown under the toggle — every unit string the app's math channels default to for a given
+ * {@link UnitSystem}.
+ */
 export interface UnitSummary {
   /** Speed unit: `"mph"` (imperial) or `"km/h"` (metric). */
   speed: string;

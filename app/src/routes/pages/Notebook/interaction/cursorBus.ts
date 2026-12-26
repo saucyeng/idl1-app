@@ -3,26 +3,16 @@
  *  is React state too, because the readout and playback depend on it. */
 
 /**
- * The worksheet's shared cursor, at a point in time. `tUs` is an **elapsed
- * µs offset since the primary window's own start** (ruling R131 Q2, plan
- * Task 6 — *not* session-relative µs as this field was documented before
- * that task; `model/viewportWindows.ts`'s `cursorTimeInWindow` is the
- * function that turns this offset back into an absolute instant *within* a
- * given window, the primary window included). Carrying an offset rather
- * than an absolute instant is what lets the same cursor value be re-applied
- * against any other selected window's own start, the same re-basing
- * `mapViewportToWindow` already does for a whole viewport span — a cursor
- * pinned in one window's chart reads every other window's chart at the same
- * *elapsed* instant, not the same wall-clock one. `number`, not `bigint`:
- * this bus runs at pointer rate, and `bigint` allocates per arithmetic
- * operation. `bigint` stays at the pinned/playback boundary where it
- * already lives today (`PlaybackState.tUs`); the one documented
- * `number`↔`bigint` conversion happens at the call site that seeds a pin
- * from a pointer event, mirroring `ChartCell.tsx`'s existing
- * `Number(cursorTUs)`.
+ * The worksheet's shared cursor, at a point in time. `tUs` is an **elapsed µs offset since the primary window's own
+ * start**; `model/viewportWindows.ts`'s `cursorTimeInWindow` turns it back into an absolute instant *within* a given
+ * window. An offset lets the same cursor value be re-applied against any other selected window's own start: a cursor
+ * pinned in one window's chart reads every other window's chart at the same *elapsed* instant, not the same wall-clock
+ * one. `number`, not `bigint`: this bus runs at pointer rate, and `bigint` allocates per arithmetic operation. `bigint`
+ * stays at the pinned/playback boundary (`PlaybackState.tUs`); the one conversion happens at the call site that seeds a
+ * pin from a pointer event.
  *
- * `tUs === null` means no cursor is shown (nothing hovered, nothing
- * pinned) — never a sentinel number standing in for "absent".
+ * `tUs === null` means no cursor is shown (nothing hovered, nothing pinned) — never a sentinel number standing in for
+ * "absent".
  */
 export interface CursorState {
   /** Session-relative microseconds, or `null` when nothing is hovered/pinned. */
@@ -42,11 +32,9 @@ export interface CursorBus {
   /** The bus's current state, for a subscriber that mounts after the last publish/pin/unpin (e.g. a chart added mid-session). */
   getState(): CursorState;
   /**
-   * Moves the (unpinned) cursor to `tUs`, or hides it (`null`) — a hover
-   * move or a pointer leaving every chart. Does **not** change `pinned`.
-   * The decision of *whether* to call this while pinned belongs to
-   * `interaction/cursorFollowPolicy.ts` (Task 2), not to the bus — the bus
-   * is a plain holder, not a gesture-verb policy.
+   * Moves the (unpinned) cursor to `tUs`, or hides it (`null`) — a hover move or a pointer leaving every chart. Does
+   * **not** change `pinned`. The decision of *whether* to call this while pinned belongs to
+   * `interaction/cursorFollowPolicy.ts`, not to the bus — the bus is a plain holder, not a gesture-verb policy.
    */
   publish(tUs: number | null): void;
   /** Pins the cursor at `tUs` (a click) — sets `pinned: true`. */

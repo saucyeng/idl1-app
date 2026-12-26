@@ -83,7 +83,7 @@ describe("insertChartCell", () => {
     expect(markdown.endsWith("```\n")).toBe(true);
   });
 
-  it("insertChartCell — chart type \"fft\" — appends an FFT cell bound to the node (R215 item 1)", () => {
+  it("insertChartCell — chart type \"fft\" — appends an FFT cell bound to the node", () => {
     // Act
     const markdown = insertChartCell("", "fork_velocity", "fft");
 

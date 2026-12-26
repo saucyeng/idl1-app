@@ -58,11 +58,9 @@ function blockFor(
 }
 
 /**
- * Every prose block in `cells`, in document order (before then after, per
- * cell). A cell with no `id` (an unresolved or malformed fence, ruling R21)
- * can never have a `CellOutput` and never yields a block — the pending
- * placeholder `Notebook/components/CellList.tsx` already renders for it
- * covers its prose too, once the fence is corrected.
+ * Every prose block in `cells`, in document order (before then after, per cell). A cell with no `id` (an unresolved or
+ * malformed fence) can never have a `CellOutput` and never yields a block — the pending placeholder
+ * `Notebook/components/CellList.tsx` already renders for it covers its prose too, once the fence is corrected.
  */
 export function proseBlocksFor(
   cells: readonly ScannedCell[],

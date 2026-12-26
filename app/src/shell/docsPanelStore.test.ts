@@ -84,8 +84,7 @@ describe("toggleDocs", () => {
     // Act
     toggleDocs("beta");
 
-    // Assert — F1 on a second function must not close the panel the reader
-    // is using.
+    // Assert: F1 on a second function must not close the panel the reader is using.
     expect(docsPanel.get()).toMatchObject({ open: true, anchor: "beta" });
   });
 

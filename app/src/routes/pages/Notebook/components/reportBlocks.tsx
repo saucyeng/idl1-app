@@ -1,38 +1,30 @@
 /**
- * The report's per-block renderer, shared by the two views that draw a
- * {@link ReportDocument}: `ReportView` (the print document mounted into
- * `#report-print-root`) and `PaperView` (ruling R184's on-screen mobile
- * paper). Extracted from `ReportView.tsx` unchanged — one dispatch, so a
- * block kind can never render one way on paper and another in print.
+ * The report's per-block renderer, shared by the two views that draw a {@link ReportDocument}: `ReportView` (the print
+ * document mounted into `#report-print-root`) and `PaperView` (the on-screen mobile paper), so a block kind can never
+ * render one way on paper and another in print.
  *
- * What stays in each view rather than here: the palette to draw with
- * (print's static black-on-white, R174, versus paper's inherited app
- * theme), which blocks to include (`model/report/paperDocument.ts` drops
- * print furniture on screen), and print's own chart-settle counter.
+ * What stays in each view rather than here: the palette to draw with, which blocks to include
+ * (`model/report/paperDocument.ts` drops print furniture on screen), and print's own chart-settle counter.
  *
- * Rendering only — not unit-tested (CLAUDE.md §4); `document.test.ts` and
- * `renderChart.test.ts` cover the model these components merely walk.
+ * Not unit-tested; `document.test.ts` and `renderChart.test.ts` cover the model these components merely walk.
  */
 import { useEffect, useRef, useState } from "react";
 import type { ReportBlock } from "../model/report/document";
 import type { PrintPalette } from "../model/report/printPalette";
 import { renderChart } from "../model/report/renderChart";
 
-/** What a view must supply to draw blocks: a plot theme and series colours
- *  for `renderChart`, and a `--chart-N` resolver for every swatch and
- *  border. Named for the renderer's requirement rather than for print, but
- *  deliberately the *same type* `printPalette.ts` already defines rather
- *  than a second structural copy of it — one definition of "what a report
- *  palette is", so print's and paper's can never drift into disagreeing
- *  about what a `--chart-N` means (R174's "one place that turns a token
- *  into a colour", extended to the second view). */
+/**
+ * What a view must supply to draw blocks: a plot theme and series colours for `renderChart`, and a `--chart-N` resolver
+ * for every swatch and border. The *same type* `printPalette.ts` defines, so print's and paper's can't disagree about
+ * what a `--chart-N` means.
+ */
 export type ReportBlockPalette = PrintPalette;
 
-/** One `defTable` block's rows (`document.ts`'s `DefTableRow`) as a plain
- *  table — value, unit, rate as their own columns, so a reader compares
- *  across rows without parsing a combined string. A def whose unit state
- *  is `unknown` gets a `*` marker next to its value; the reason lives in
- *  the appendix (R166 item 7's "never a silent gap", applied to units). */
+/**
+ * One `defTable` block's rows (`document.ts`'s `DefTableRow`) as a plain table — value, unit, rate as their own
+ * columns, so a reader compares across rows without parsing a combined string. A def whose unit state is `unknown` gets
+ * a `*` marker next to its value; the reason lives in the appendix.
+ */
 function DefTable({ block }: { block: Extract<ReportBlock, { kind: "defTable" }> }) {
   return (
     <table className="report-def-table">
@@ -71,17 +63,12 @@ function Table({ block }: { block: Extract<ReportBlock, { kind: "table" }> }) {
   );
 }
 
-/** Renders one `chartSlot` block's real chart (task R6): calls
- *  `renderChart` (this module's one DOM-touching call besides `prose`'s
- *  `dangerouslySetInnerHTML`, and the *only* one that runs asynchronously)
- *  with `palette`'s `theme`/`seriesColours` — print's static black-on-white
- *  palette (`model/report/printPalette.ts`, ruling R174) or paper's
- *  app-theme one, resolved once by the view and passed down, never read
- *  fresh here. `onSettled` always fires exactly once, success or failure,
- *  so a view that needs to know when every `chartSlot` in the document has
- *  finished attempting to render can count settles (`ReportView` does, to
- *  decide when printing may start; `PaperView` ignores it). Not unit-tested (CLAUDE.md §4) — `renderChart.test.ts`
- *  covers the data-shaping half this merely calls. */
+/**
+ * Renders one `chartSlot` block's real chart: calls `renderChart` with `palette`'s `theme`/`seriesColours`, resolved
+ * once by the view and passed down, never read fresh here. `onSettled` always fires exactly once, success or failure,
+ * so a view can count settles (`ReportView` does, to decide when printing may start; `PaperView` ignores it). Not
+ * unit-tested — `renderChart.test.ts` covers the data-shaping half this merely calls.
+ */
 function ChartSlotView({
   block,
   palette,
@@ -123,13 +110,13 @@ function ChartSlotView({
   );
 }
 
-/** Renders one {@link ReportBlock} — the report's per-kind dispatch, same
- *  shape as `CellList.tsx`'s per-cell-kind dispatch. `onChartSettled` is
- *  only ever read by the `chartSlot` case; every other kind ignores it.
- *  `palette` (the owning view's single palette value, ruling R174) is
- *  what every `--chart-N` swatch/border below resolves through — the
- *  same value the `chartSlot` case's chart is drawn with, so a chip and a
- *  line can never disagree about what `--chart-N` means on this page. */
+/**
+ * Renders one {@link ReportBlock} — the report's per-kind dispatch, same shape as `CellList.tsx`'s per-cell-kind
+ * dispatch. `onChartSettled` is only ever read by the `chartSlot` case; every other kind ignores it. `palette` (the
+ * owning view's single palette value) is what every `--chart-N` swatch/border below resolves through — the same value
+ * the `chartSlot` case's chart is drawn with, so a chip and a line can never disagree about what `--chart-N` means on
+ * this page.
+ */
 export function ReportBlockView({ block, palette, onChartSettled }: { block: ReportBlock; palette: ReportBlockPalette; onChartSettled: () => void }) {
   switch (block.kind) {
     case "cover":

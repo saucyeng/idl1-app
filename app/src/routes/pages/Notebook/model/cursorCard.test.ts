@@ -31,7 +31,7 @@ function twoWindowPayload(): CombinedChannelPayload {
 }
 
 describe("cursorCardRows", () => {
-  it("cursorCardRows — single window, exactly one selected — one row, no windowLabel marker (R127 item 3)", () => {
+  it("cursorCardRows — single window, exactly one selected — one row, no windowLabel marker", () => {
     const payload: CombinedChannelPayload = {
       length: 2,
       t: Float64Array.from([0, 1]),
@@ -46,7 +46,7 @@ describe("cursorCardRows", () => {
     expect(rows).toEqual([{ windowLabel: null, colour: "--chart-1", seriesLabel: "Front travel", unit: { state: "known", text: "mm" }, value: 11 }]);
   });
 
-  it("cursorCardRows — two overlaid windows — one row per window, each labelled with its own window (R132 generalised)", () => {
+  it("cursorCardRows — two overlaid windows — one row per window, each labelled with its own window", () => {
     const rows = cursorCardRows(1_000_000, twoWindowPayload(), "Fork travel", { state: "known", text: "mm" }, 2);
 
     expect(rows).toEqual([
@@ -55,7 +55,7 @@ describe("cursorCardRows", () => {
     ]);
   });
 
-  it("cursorCardRows — offset past the shorter window's own end — that window's row is omitted entirely, not a null-valued row (decision 55's absence rule)", () => {
+  it("cursorCardRows — offset past the shorter window's own end — that window's row is omitted entirely, not a null-valued row", () => {
     // Window 0 (Lap 2, span 0..2.5s) still has data at offset 2.2s; window
     // 1 (Lap 3, span 0..1.5s relative to its own start) does not.
     const rows = cursorCardRows(2_200_000, twoWindowPayload(), "Fork travel", { state: "known", text: "mm" }, 2);
@@ -106,7 +106,7 @@ describe("cursorCardRows", () => {
     expect(rows).toEqual([{ windowLabel: null, colour: "--chart-1", seriesLabel: "Speed", unit: { state: "known", text: "km/h" }, value: null }]);
   });
 
-  it("cursorCardRows — decision 61: a window still in payload.windows but no longer selected — its row is omitted, even though it still has data in range", () => {
+  it("cursorCardRows — a window still in payload.windows but no longer selected — its row is omitted, even though it still has data in range", () => {
     const payload: CombinedChannelPayload = {
       length: 2,
       t: Float64Array.from([1, 1]),

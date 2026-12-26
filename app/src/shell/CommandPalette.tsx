@@ -16,12 +16,8 @@ export interface CommandPaletteProps {
 }
 
 /**
- * The `Ctrl/⌘-K` command palette scaffold (UI-DIRECTION decision 14): a
- * `cmdk` dialog (shadcn's `Command`/`CommandDialog`) grouped by
- * `ShellCommand.group`, running the chosen command and closing itself.
- * `commands` is a plain array the caller assembles (`commands.ts`'s
- * `tabSwitchCommands` today; a later lane's own commands are concatenated
- * in by the caller, not by editing this file).
+ * The `Ctrl/⌘-K` command palette: a `cmdk` dialog (shadcn's `Command`/`CommandDialog`) grouped by `ShellCommand.group`,
+ * running the chosen command and closing itself. `commands` is a plain array the caller assembles.
  */
 export default function CommandPalette({ open, onOpenChange, commands }: CommandPaletteProps) {
   const groups = new Map<string, ShellCommand[]>();

@@ -1,6 +1,5 @@
 /**
- * The person's display units (video overlay spec §7a), read from the app
- * settings (C3 §3.10) when the caller mounts. Metric until the read lands
+ * The person's display units, read from the app settings (C3 §3.10) when the caller mounts. Metric until the read lands
  * or if it fails. Shared by the readout host and the Properties form.
  */
 import { useEffect, useState } from "react";

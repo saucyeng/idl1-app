@@ -6,11 +6,9 @@ import { isAndroid } from "../ipc/appUpdate";
 import { combinedReport, crashReports, type CrashReport, dismissCrashReports, shareCrashReport } from "../ipc/crash";
 
 /**
- * "idl1 closed unexpectedly last time" (crash reports spec, 2026-10-21):
- * shown at launch while crash reports are pending. Share (Android's share
- * sheet) or Copy (desktop) hands over every pending report as one text and
- * dismisses them; × dismisses without sending. Nothing leaves the device
- * otherwise.
+ * "idl1 closed unexpectedly last time": shown at launch while crash reports are pending. Share (Android's share sheet)
+ * or Copy (desktop) hands over every pending report as one text and dismisses them; × dismisses without sending.
+ * Nothing leaves the device otherwise.
  */
 export default function CrashBanner() {
   const [reports, setReports] = useState<CrashReport[]>([]);

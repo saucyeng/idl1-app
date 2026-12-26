@@ -1,7 +1,4 @@
-/**
- * The scatter cell's own grammar arm (C2 §5.3, ruling R215 item 3) —
- * generator, parser, and the byte-exact round trip between them.
- */
+/** The scatter cell's own grammar arm (C2 §5.3) — generator, parser, and the byte-exact round trip between them. */
 import { describe, expect, it } from "vitest";
 
 import { generate } from "./generate";
@@ -15,7 +12,7 @@ function props(overrides: Partial<ScatterPlotProps> = {}): ScatterPlotProps {
   return { chart: "scatter", mark: { xChannel: "AccelX", yChannel: "AccelY", scatter: PARAMS }, ...overrides };
 }
 
-describe("generate — scatter chart (C2 §5.3, ruling R215 item 3)", () => {
+describe("generate — scatter chart (C2 §5.3)", () => {
   it("generate — a minimal scatter cell — emits one Plot.dot over a two-channel scatter(...) call", () => {
     // Act
     const code = generate(props());
@@ -57,7 +54,7 @@ describe("generate — scatter chart (C2 §5.3, ruling R215 item 3)", () => {
   });
 });
 
-describe("parse — scatter chart (C2 §5.3, ruling R215 item 3)", () => {
+describe("parse — scatter chart (C2 §5.3)", () => {
   it("parse — generated scatter code — reads back both channels and the params", () => {
     // Act
     const parsed = parse(generate(props()));

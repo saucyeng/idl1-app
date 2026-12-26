@@ -1,21 +1,12 @@
 /**
- * Whether a `math` cell's result is only "there is no ride to read from" —
- * the case that belongs to the notebook's existing no-session state
- * (`cellStatus`'s `"idle"`, ruling R250; decision 61's "clearing the
- * selection empties everything that depended on it with one honest
- * message").
+ * Whether a `math` cell's result is only "there is no ride to read from", which belongs to the notebook's no-session
+ * state (`cellStatus`'s `"idle"`).
  *
- * With nothing selected the engine still evaluates the workbook, and every
- * `[Channel]` reference comes back as a per-definition `math_unknown_channel`
- * (C3 §3.4). Shown as-is, every definition row read "not in this session"
- * about a session that does not exist, and the cell counted as done in the
- * status bar. A cell this function accepts is drawn as idle instead, and
- * not counted: its reserved slot with the one "No session selected" line,
- * or, for a cell that also has definitions needing no ride
- * ({@link mathRowsAwaitingSelection}), those definitions with the one line
- * in place of the rest.
- *
- * Pure.
+ * With nothing selected the engine still evaluates the workbook, and every `[Channel]` reference comes back as a
+ * per-definition `math_unknown_channel` (C3 §3.4): "not in this session" about a session that does not exist. A cell
+ * this function accepts is drawn as idle instead, and not counted as done: its reserved slot with the one "No session
+ * selected" line, or, for a cell that also has definitions needing no ride ({@link mathRowsAwaitingSelection}), those
+ * definitions with the one line in place of the rest.
  */
 import type { CellDefResult, CellOutput } from "../../../../ipc/workbook";
 
@@ -58,16 +49,12 @@ export type MathAwaitingRow =
   | { kind: "awaitingSelection" };
 
 /**
- * The rows a waiting cell that mixes ride-free definitions with channel
- * references draws: every definition that evaluated, in document order,
- * and one `awaitingSelection` row at the place of the first channel-bound
- * definition, standing in for all of them — one line per cell, never one
- * per definition.
+ * The rows a waiting cell that mixes ride-free definitions with channel references draws: every definition that
+ * evaluated, in document order, and one `awaitingSelection` row at the place of the first channel-bound definition,
+ * standing in for all of them — one line per cell, never one per definition.
  *
- * `null` when {@link mathAwaitsSelection} is `false` (the cell draws its
- * output as usual) and when no definition evaluated (every definition is
- * channel-bound: the cell keeps its reserved slot with the frame's idle
- * line, as before).
+ * `null` when {@link mathAwaitsSelection} is `false` (the cell draws its output as usual) and when no definition
+ * evaluated (every definition is channel-bound: the cell keeps its reserved slot with the frame's idle line).
  *
  * @param output This cell's `CellOutput`, or `undefined` before one lands.
  * @param hasSelection Whether any window is selected.

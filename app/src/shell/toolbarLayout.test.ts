@@ -197,12 +197,11 @@ describe("withMeasuredGroupWidths — a measured group — replaces its nominal 
 });
 
 describe("toolbarLayout — groups wider than their nominal footprints — never overlap on the row", () => {
-  /** The reported bug's own shape (ruling R216 item 4, carried forward to
-   *  R225's groups): the presets picker and the split buttons grow past the
-   *  nominal widths declared in the module, so a layout decided on the
-   *  nominals keeps reporting "it fits" and the row's flex shrink
-   *  compresses each group's box below its contents. These are what the row
-   *  actually measures once it measures. */
+  /**
+   * The presets picker and the split buttons grow past the nominal widths declared in the module, so a layout decided
+   * on the nominals keeps reporting "it fits" and the row's flex shrink compresses each group's box below its contents.
+   * These are what the row actually measures.
+   */
   const MEASURED = new Map<ToolbarGroupId, MeasuredGroupWidth>([
     ["panels", { labelledWidth: 236, compactWidth: 144 }],
     ["file", { labelledWidth: 232, compactWidth: 152 }],
@@ -235,8 +234,7 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
   it("a layout decided on the stale nominal footprints does overlap — the bug this guards against", () => {
     // Arrange
     const real = withMeasuredGroupWidths(MEASURED);
-    // 1600 px: the nominal footprints say all six groups fit *with labels*
-    // (1295 px), the real ones need 1679 px. That gap is the bug.
+    // 1600 px: the nominal footprints say all six groups fit *with labels* (1295 px), the real ones need 1679 px.
     const staleDecision = toolbarLayout(1600, NOTEBOOK_TOOLBAR_GROUPS);
 
     // Act
@@ -250,9 +248,8 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
   it("no inline group is ever compressed below its own contents, at any width", () => {
     // Arrange
     const specs = withMeasuredGroupWidths(MEASURED);
-    // From just above the narrowest row that can hold the two non-collapsing
-    // groups plus the "⋯" trigger (376 px; R212 rule 4's floor is asserted
-    // separately below) upwards.
+    // From just above the narrowest row that can hold the two non-collapsing groups plus the "⋯" trigger (376 px)
+    // upwards.
     const widths = [400, 480, 700, 900, 1100, 1300, 1600, 2400];
 
     // Act
@@ -266,7 +263,7 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
     expect(compressed).toEqual([]);
   });
 
-  it("below the floor the two non-collapsing groups stay and the row clips them, per R212 rule 4", () => {
+  it("below the floor the two non-collapsing groups stay and the row clips them", () => {
     // Arrange
     const specs = withMeasuredGroupWidths(MEASURED);
 
@@ -280,12 +277,11 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
   });
 });
 
-describe("packedSpans — two sibling buttons inside one group — never overlap (R225 item 3)", () => {
-  /** One group's contents at R225 item 3's geometry: big buttons 36 px
-   *  unlabelled and about 64 px labelled, a split button's chevron adding
-   *  16 px, at the Notebook's 6 px control gap. These are the buttons that
-   *  overlapped: Save, Export, Create, Rescan, the gesture select and the
-   *  X-axis select, which were siblings with the default `flex-shrink: 1`. */
+describe("packedSpans — two sibling buttons inside one group — never overlap", () => {
+  /**
+   * One group's contents: big buttons 36 px unlabelled and about 64 px labelled, a split button's chevron adding 16 px,
+   * at the Notebook's 6 px control gap. As siblings with the default `flex-shrink: 1` these would overlap.
+   */
   const BUTTON_GAP = 6;
   const BUTTONS = [
     { id: "open", width: 80 },

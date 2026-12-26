@@ -5,26 +5,19 @@
  */
 
 /**
- * Compiles `code` into a function of `inputNames`. It tries the common case
- * first, a single implicit-return expression (`Plot.plot({...})`). If that
- * does not parse, it treats `code` as a statement body that needs an
- * explicit `return`, the way a multi-statement cell must be written.
+ * Compiles `code` into a function of `inputNames`. It tries the common case first, a single implicit-return expression
+ * (`Plot.plot({...})`). If that does not parse, it treats `code` as a statement body that needs an explicit `return`,
+ * the way a multi-statement cell must be written.
  *
- * The statement body is wrapped in a block, so a cell may declare a local
- * with a host variable's name (`const breaks = …` in a workbook that
- * defines `breaks`): the local shadows the input, as in any JS function.
- * Without the block, the declaration redeclares a parameter, which is a
- * SyntaxError (found 2026-11-05 in the Lower Broken Bomber workbook).
+ * The statement body is wrapped in a block, so a cell may declare a local with a host variable's name: the local
+ * shadows the input, as in any JS function. Without the block, the declaration redeclares a parameter, which is a
+ * SyntaxError.
  *
- * When both forms fail, the statement form's error is thrown: a cell that
- * fails as an expression is usually a statement body, and the expression
- * form's error ("Unexpected token 'const'") would point at the wrong thing.
+ * When both forms fail, the statement form's error is thrown: a cell that fails as an expression is usually a statement
+ * body, and the expression form's error ("Unexpected token 'const'") would point at the wrong thing.
  *
- * // TODO(idl0): this has no free-identifier analysis — every cell receives
- * // every currently bound host-variable name as an input regardless of
- * // whether its code uses it, and cells cannot reference each other by
- * // name. A real Observable-style compiler (AST-based free-variable
- * // extraction) is out of scope until cross-cell references are needed.
+ * There is no free-identifier analysis: every cell receives every currently bound host-variable name as an input
+ * whether or not its code uses it, and cells cannot reference each other by name.
  *
  * @param inputNames The cell's inputs, each a legal identifier.
  * @param code The cell's fenced source text.
@@ -46,10 +39,8 @@ export function compileCell(inputNames: readonly string[], code: string): (...ar
 }
 
 /**
- * {@link compileCell}, but a cell that does not compile becomes a function
- * that throws its compile error when run. The Runtime then reports it on
- * that cell like any other failure, and the cells after it are still
- * defined. A throw out of `setCells` used to leave them all undefined.
+ * {@link compileCell}, but a cell that does not compile becomes a function that throws its compile error when run. The
+ * Runtime then reports it on that cell like any other failure, and the cells after it are still defined.
  */
 export function compileCellOrThrower(inputNames: readonly string[], code: string): (...args: unknown[]) => unknown {
   try {

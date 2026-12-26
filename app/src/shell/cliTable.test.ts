@@ -1,13 +1,6 @@
 /**
- * The agreement test ruling R230 item 2 asks for: the app's command table
- * and the engine's must not disagree about a command they both name.
- *
- * "Both name" is the operative word. The two tables overlap rather than
- * match — the UI has `view.*` and `go.*` entries no CLI command corresponds
- * to, and the engine has `catalog.verify` with no button — so this checks
- * the intersection, and separately checks that the intersection is not
- * empty, which is what would silently happen if an id spelling drifted on
- * one side.
+ * The app's command table and the engine's must agree on every command they both name. The tables overlap rather than
+ * match, so this checks the intersection, and that it isn't empty (which is what a drifted id spelling would cause).
  */
 
 import { describe, expect, it } from "vitest";
@@ -21,19 +14,19 @@ function sharedIds(): string[] {
 }
 
 describe("cliTable — the checked-in copy — is the shape the engine emits", () => {
-  it("cliTable — schema version — is the one R230 fixed", () => {
+  it("cliTable — schema version — is the one the app expects", () => {
     const version = CLI_TABLE.schema_version;
 
     expect(version).toBe(1);
   });
 
-  it("cliTable — nouns — are R230's closed vocabulary", () => {
+  it("cliTable — nouns — are the closed vocabulary", () => {
     const nouns = CLI_TABLE.nouns;
 
     expect(nouns).toEqual(["session", "workbook", "track", "bike", "sim", "catalog", "library", "device", "docs"]);
   });
 
-  it("cliTable — verbs — are R230's closed vocabulary", () => {
+  it("cliTable — verbs — are the closed vocabulary", () => {
     const verbs = CLI_TABLE.verbs;
 
     expect(verbs).toEqual([
@@ -66,7 +59,7 @@ describe("cliTable — the checked-in copy — is the shape the engine emits", (
     expect(strays.map((command) => command.usage)).toEqual([]);
   });
 
-  it("cliTable — every ruled verb — names the ruling that added it", () => {
+  it("cliTable — every verb outside the base set — names where it was added", () => {
     const unnamed = CLI_TABLE.verbs_ruled.filter((entry) => !entry.ruling.startsWith("R"));
 
     expect(unnamed).toEqual([]);

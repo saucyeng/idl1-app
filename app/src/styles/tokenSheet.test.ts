@@ -11,13 +11,7 @@ const FONTS_CSS_PATH = join(STYLES_DIR, "fonts.css");
 const tokensCss = readFileSync(TOKENS_CSS_PATH, "utf-8");
 const fontsCss = readFileSync(FONTS_CSS_PATH, "utf-8");
 
-/** Known hex-literal exceptions to the "hex only in tokens.css" rule, each
- *  tagged with the task that removes it. Adding a new exception here without
- *  a task name is what this test is designed to catch.
- *
- * Empty since UI-7: `Settings/settings.css`'s `rgba(0,0,0,0.08)` selection
- * tint was the last entry — the file is deleted and its selected-row state
- * now uses `--control-active` like every other list. */
+/** Known hex-literal exceptions to the "hex only in tokens.css" rule. */
 const KNOWN_EXCEPTIONS: { file: string; task: string }[] = [];
 
 /** Recursively lists every file under `dir` whose name matches `extensions`. */
@@ -97,7 +91,7 @@ describe("tokens.css — the 8 chart series tokens — present in cycle order", 
   });
 });
 
-describe("tokens.css — the Notebook density scale — present with R212's exact values", () => {
+describe("tokens.css — the Notebook density scale — present with its exact values", () => {
   const density: [string, string][] = [
     ["--nb-control-h", "22px"],
     ["--nb-text-label", "11px"],
@@ -118,7 +112,7 @@ describe("tokens.css — the Notebook density scale — present with R212's exac
   });
 });
 
-describe("notebook.css — the rendered-markdown scale (R247) — is ratios off one stated size", () => {
+describe("notebook.css — the rendered-markdown scale — is ratios off one stated size", () => {
   const notebookCss = readFileSync(join(STYLES_DIR, "notebook.css"), "utf-8");
 
   it("every heading size is a calc() off --nb-prose-body, never its own px value", () => {
@@ -135,7 +129,7 @@ describe("notebook.css — the rendered-markdown scale (R247) — is ratios off 
     }
   });
 
-  it("Dense re-declares the body size and the rhythm, and never a heading ratio (R247: it tightens, it does not vanish)", () => {
+  it("Dense re-declares the body size and the rhythm, and never a heading ratio (it tightens, it does not vanish)", () => {
     // Arrange
     const start = notebookCss.indexOf('.cell-list[data-dense="true"] {');
     const block = notebookCss.slice(start, notebookCss.indexOf("}", start));
@@ -180,7 +174,7 @@ describe("index.css — the .idl-dense scope — sizes controls from the density
     expect(found).toBe(true);
   });
 
-  it("every length inside the .idl-dense block is a var(--nb-*), never a px literal (R212: no per-component ad-hoc sizes)", () => {
+  it("every length inside the .idl-dense block is a var(--nb-*), never a px literal (no per-component ad-hoc sizes)", () => {
     // Arrange
     const start = indexCss.search(/@layer utilities \{\s*\.idl-dense/);
     const block = indexCss.slice(start);
@@ -235,18 +229,11 @@ describe("tokens.css — no light-theme block — first pass authors dark only",
 });
 
 describe("stylesheets — hex colour literals — appear only in tokens.css", () => {
-  // Broadened beyond the literal `#hex` regex to also catch `rgb()`/`rgba()`/
-  // `hsl()`/`hsla()` function literals: the brief's own known-offender
-  // example (`Settings/settings.css`'s `rgba(0,0,0,0.08)`) is an rgba, not a
-  // hex, so the KNOWN_EXCEPTIONS mechanism only means something if the same
-  // check flags it too.
+  // Broader than the literal `#hex` regex: also catches `rgb()`/`rgba()`/`hsl()`/`hsla()` function literals.
   const colorLiteralSource = "#[0-9a-fA-F]{3,8}\\b|\\b(?:rgba?|hsla?)\\([^)]*\\)";
 
-  // TODO(idl0): this scan's extension list is [".css", ".tsx"] only, so it
-  // never reaches plain `.ts` modules (e.g. `Notebook/theme/*.ts`, which read
-  // tokens rather than write literals today, but the gate wouldn't catch it
-  // if a future one did). Broadening to `.ts` is a follow-up task against
-  // this shared test infra, not a single lane's own files (UI-8 review).
+  // TODO: this scan's extension list is [".css", ".tsx"] only, so a colour literal in a plain `.ts` module (e.g.
+  // `Notebook/theme/*.ts`) would go unnoticed.
   it("no .css or .tsx file outside tokens.css (or a listed KNOWN_EXCEPTIONS file) contains a hardcoded colour literal", () => {
     // Arrange
     const files = listFiles(SRC_DIR, [".css", ".tsx"]).filter((f) => f !== TOKENS_CSS_PATH);

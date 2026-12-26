@@ -1,12 +1,10 @@
 /**
- * The view of one session-row table (C2 §4 `rowSource: "sessions"`,
- * session-sets spec §5.1): rows are the workbook's session-set members in set
- * order, drawn under one header per group, each row carrying its member's
- * status so a reader can tell a computed number from a cached one and see
- * which sessions are not on this device (ruling Q3, 2026-10-28).
+ * The view of one session-row table (C2 §4 `rowSource: "sessions"`, docs/specs/session-sets.md §5.1): rows are the
+ * workbook's session-set members in set order, drawn under one header per group, each row carrying its member's status
+ * so a reader can tell a computed number from a cached one and see which sessions are not on this device.
  *
- * Pure: the page fetches the {@link SessionSetResult} (`eval_session_set`);
- * this module decides what to draw, `components/SessionTableCell.tsx` how.
+ * Pure: the page fetches the {@link SessionSetResult} (`eval_session_set`); this module decides what to draw,
+ * `components/SessionTableCell.tsx` how.
  */
 
 import type { SessionSetResult, SetMemberStatus, SetWarning } from "../../../../ipc/sessionSet";
@@ -36,7 +34,7 @@ export interface SessionTableGroup {
 export interface SessionTableView {
   headers: TableHeader[];
   groups: SessionTableGroup[];
-  /** Q3 warnings for this table and for the whole set, in that order. */
+  /** Warnings for this table and for the whole set, in that order. */
   warnings: SetWarning[];
   /** Every session id the warnings name, once each, for the offer to fetch. */
   missing: string[];

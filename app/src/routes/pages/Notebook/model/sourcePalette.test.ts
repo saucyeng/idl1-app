@@ -81,7 +81,7 @@ describe("buildSourcePalette — channels", () => {
     expect(imu1?.rows.every((r) => r.rateHz === 100 && r.partial === false)).toBe(true);
   });
 
-  it("buildSourcePalette — a channel with no recorded C1 unit — row is unknown, not dimensionless (R154 item 6)", () => {
+  it("buildSourcePalette — a channel with no recorded C1 unit — row is unknown, not dimensionless", () => {
     // Arrange
     const details = new Map([["s1", session("s1", ["IMU1_AccelZ"])]]); // session()'s fixture channels all carry unit: ""
 

@@ -1,10 +1,8 @@
 /**
- * The Properties form's controls for an overlay readout cell (video overlay
- * spec §7c, C2 §5.3 `readout_cell`): gauge, number and g-g. Every change
- * regenerates the cell through `generateReadout`. A gauge's typed range is
- * shown and typed in the person's display units and stored in the
- * channel's recorded unit (Isaac, 2026-11-15). Rendering, not unit-tested;
- * the logic is `model/readoutForm.ts` and `plotForm/readout.ts`.
+ * The Properties form's controls for an overlay readout cell (C2 §5.3 `readout_cell`): gauge, number and g-g. Every
+ * change regenerates the cell through `generateReadout`. A gauge's typed range is shown and typed in the person's
+ * display units and stored in the channel's recorded unit. Rendering, not unit-tested; the logic is
+ * `model/readoutForm.ts` and `plotForm/readout.ts`.
  */
 import { FieldGroup } from "@/components/ui/field";
 import { NumberField } from "@/components/ui/number-field";

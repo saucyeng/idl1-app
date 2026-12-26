@@ -1,22 +1,15 @@
 /**
- * A cell's display name on the maths graph, and the one edit that changes
- * it (ruling R214 item 2).
+ * A cell's display name on the maths graph, and the one edit that changes it.
  *
- * C2 §3.7.3 makes a cell's display name its `# label:` comment, falling
- * back to the cell id. The fallback is what Isaac saw — *"sub-blocks have
- * weird names 1a000006"* — a `hex8` that names nothing a reader knows. The
- * new fallback is **"Cell N" by document order**; the id survives as a
- * tooltip and in the properties pane, never as the frame title.
+ * The name is the cell's `# label:` comment (C2 §3.7.3), else **"Cell N" by document order**; the `hex8` id shows only
+ * in a tooltip and in the properties pane.
  *
- * Renaming writes `# label: <text>` as the cell's **first line** through
- * the ordinary cell-edit path (C2 §3.7.3: an ordinary body edit — it
- * touches no `graph` key and moves nothing). {@link setCellLabelLine} is
- * the pure half of that gesture; the caller hands its result to
- * `model/cells.ts`'s `replaceCellBody` like any other body edit.
+ * Renaming writes `# label: <text>` as the cell's **first line** through the ordinary cell-edit path. {@link
+ * setCellLabelLine} is the pure half of that gesture; the caller hands its result to `model/cells.ts`'s
+ * `replaceCellBody` like any other body edit.
  *
- * Math cells only. A `# label:` line is C2 §3.1 math-comment syntax, and
- * `#` is not a comment in a `js` or `table` cell body — those keep the
- * "Cell N" fallback and are not renameable here.
+ * Math cells only. A `# label:` line is C2 §3.1 math-comment syntax, and `#` is not a comment in a `js` or `table` cell
+ * body — those keep the "Cell N" fallback and are not renameable here.
  */
 
 import { scanCells } from "../model/cells";
@@ -101,10 +94,7 @@ export function cellLabelFromBody(body: string): string | null {
 }
 
 /**
- * Every identified cell's display name in `markdown`, by cell id — the
- * whole of R214 item 2's naming rule in one call, so the graph's frames,
- * the properties pane's identity bar and anything else that names a cell
- * cannot disagree.
+ * Every identified cell's display name in `markdown`, by cell id, for everything that names a cell.
  *
  * @param markdown - The whole `.idl1wb` document.
  */

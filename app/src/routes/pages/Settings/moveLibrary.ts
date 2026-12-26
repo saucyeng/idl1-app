@@ -1,14 +1,14 @@
 import type { MoveProgress } from "../../../ipc/app";
 
-/** The confirmation shown before a move runs. Says the three things a user
- *  needs to decide with: that this is a real move rather than a copy (C4
- *  §1 as amended by ruling R197 — the disk may not hold two libraries),
- *  that each file is only removed from the old folder once it has verified
- *  in the new one, and that a failure stops without switching.
+/**
+ * The confirmation shown before a move runs. Says the three things a user needs to decide with: that this is a real
+ * move rather than a copy (C4 §1; the disk may not hold two libraries), that each file is only removed from the old
+ * folder once it has verified in the new one, and that a failure stops without switching.
  *
  * @param currentPath - The `<data>` root in use right now.
  * @param newRoot - The folder chosen to move to.
- * @returns The confirmation paragraph. Not localized. */
+ * @returns The confirmation paragraph. Not localized.
+ */
 export function describeMove(currentPath: string, newRoot: string): string {
   return (
     `idl1 will move your whole library from "${currentPath}" to "${newRoot}", one file at a time, and then start ` +
@@ -20,12 +20,12 @@ export function describeMove(currentPath: string, newRoot: string): string {
   );
 }
 
-/** Human-readable name for a `move_data_dir` progress phase (C3 §3.10 as
- *  amended by R197: `"move"`, then `"catalog"`). An unrecognised phase
- *  falls through as itself rather than being hidden — a new phase should
- *  look unfamiliar, not invisible.
+/**
+ * Human-readable name for a `move_data_dir` progress phase (C3 §3.10:`"move"`, then `"catalog"`). An unrecognised phase
+ * falls through as itself rather than being hidden — a new phase should look unfamiliar, not invisible.
  *
- * @param phase - The `phase` field of a {@link MoveProgress} tick. */
+ * @param phase - The `phase` field of a {@link MoveProgress} tick.
+ */
 export function movePhaseLabel(phase: string): string {
   switch (phase) {
     case "move":

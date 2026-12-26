@@ -15,21 +15,16 @@ import type { RouteId } from "../routes/types";
 import { PHONE_SCREENS, phoneMenu, resolveMenus, usesCommandGlyph } from "./menuModel";
 
 /**
- * The title bar's menu bar (ruling R220 item 1): File, Edit, View, Go,
- * Help, each a dropdown of commands that exist today, each with its
+ * The title bar's menu bar: File, Edit, View, Go, Help, each a dropdown of commands that exist today, each with its
  * shortcut label.
  *
- * The tree, the shortcut labels and the enabled/disabled decision all come
- * from the pure `shell/menuModel.ts` resolved against
- * `shell/commandRegistry.ts`; this component owns the pixels, the open
- * state and the click, and nothing else (CLAUDE.md §2, and the same split
- * `ImportStatusChip.tsx` already makes against `importStatus.ts`).
+ * The tree, the shortcut labels and the enabled/disabled decision all come from the pure `shell/menuModel.ts` resolved
+ * against `shell/commandRegistry.ts`; this component owns the pixels, the open state and the click, and nothing else
+ * (and the same split `ImportStatusChip.tsx` already makes against `importStatus.ts`).
  *
- * One behaviour is copied from VS Code deliberately rather than taken from
- * Radix's defaults: once any menu is open, moving the pointer across a
- * neighbouring title lets go of the first and opens that one, with no click.
- * A menu bar where each title needs its own click is the single clearest
- * tell that a bar is not a real one.
+ * One behaviour is copied from VS Code deliberately rather than taken from Radix's defaults: once any menu is open,
+ * moving the pointer across a neighbouring title lets go of the first and opens that one, with no click. A menu bar
+ * where each title needs its own click is the single clearest tell that a bar is not a real one.
  */
 export default function MenuBar({ className, phoneRoute }: { className?: string; phoneRoute?: RouteId }) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);

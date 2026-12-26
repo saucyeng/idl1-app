@@ -1,23 +1,14 @@
 /**
- * The pure boot-timeout decision for a sandbox iframe generation (design
- * §6): a freshly created iframe must send `ready` within {@link
- * BOOT_TIMEOUT_MS} of being armed, or this timer reports it unavailable
- * exactly once. Real trigger (2026-09-07, Isaac's WebView console): a
- * broken dev-server CORS path made the sandbox's own `main.ts` module fetch
- * fail outright, so `ready` never arrived and nothing was watching for
- * that — the output column just stayed blank with no error and no retry.
- * This is a one-shot deadline, independent of `watchdog.ts`'s repeating
- * ping/stall loop. Pure and deterministic — `schedule` and `cancel` are
- * injected so tests never need a real timer, the same intent as
- * `watchdog.ts`'s own dependency injection.
+ * The boot-timeout decision for a sandbox iframe generation: a freshly created iframe must send `ready` within {@link
+ * BOOT_TIMEOUT_MS} of being armed, or this timer reports it unavailable exactly once. Without it a sandbox whose
+ * `main.ts` module fetch failed would leave the output column blank with no error. A one-shot deadline, independent of
+ * `watchdog.ts`'s repeating ping/stall loop. `schedule` and `cancel` are injected so tests never need a real timer.
  */
 
 /**
- * How long an armed boot attempt may run before {@link BootTimerDeps.onUnavailable}
- * fires. 5s is chosen generously above a normal module-graph load
- * (Runtime/Plot/d3/Inputs/htl, a few hundred ms even on a cold dev-server
- * cache) without making a genuine failure wait long to be reported — an
- * undocumented judgement call, not a spec number.
+ * How long an armed boot attempt may run before {@link BootTimerDeps.onUnavailable} fires. 5s is chosen generously
+ * above a normal module-graph load (Runtime/Plot/d3/Inputs/htl, a few hundred ms even on a cold dev-server cache)
+ * without making a genuine failure wait long to be reported.
  */
 export const BOOT_TIMEOUT_MS = 5000; // ms
 
@@ -46,9 +37,8 @@ export interface BootTimer {
   /** Records that `ready` arrived: clears the pending deadline, reports nothing. */
   onReady: () => void;
   /**
-   * Clears the pending deadline without reporting — for a route going
-   * hidden or the host disposing mid-boot (R95): a torn-down iframe must
-   * never fire {@link BootTimerDeps.onUnavailable} against nothing.
+   * Clears the pending deadline without reporting — for a route going hidden or the host disposing mid-boot: a
+   * torn-down iframe must never fire {@link BootTimerDeps.onUnavailable} against nothing.
    */
   dispose: () => void;
 }

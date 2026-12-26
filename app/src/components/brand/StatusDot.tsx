@@ -1,9 +1,7 @@
 import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
-/** idl0's `StatusDot`: `● LABEL`. Colour is owned by the call site (pass a
- *  text-colour class, e.g. `text-good`) — this component carries no
- *  semantic colour of its own. */
+/** `● LABEL`. Colour is owned by the call site (pass a text-colour class, e.g. `text-good`). */
 export function StatusDot({
   children,
   className,

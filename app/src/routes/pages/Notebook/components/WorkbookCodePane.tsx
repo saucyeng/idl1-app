@@ -18,11 +18,11 @@ import { CODE_CHANGE_DEBOUNCE_MS } from "./CodePane";
  *  longer has). */
 const setBandedRange = StateEffect.define<{ from: number; to: number } | null>();
 
-/** Line decorations for the banded cell (ruling R214 item 3: "a subtle
- *  line-gutter band, not a selection" — so the cell's extent is legible
- *  while the caret and the real text selection stay the user's). Mapped
- *  through document changes so an edit above the band does not leave it
- *  pointing at the wrong lines before the next effect arrives. */
+/**
+ * Line decorations for the banded cell ("a subtle line-gutter band, not a selection" — so the cell's extent is legible
+ * while the caret and the real text selection stay the user's). Mapped through document changes so an edit above the
+ * band does not leave it pointing at the wrong lines before the next effect arrives.
+ */
 const bandedCellField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(decorations, tr) {
@@ -70,21 +70,23 @@ const cellFolding = foldService.of((state, lineStart, lineEnd) => {
 
 /** Props for {@link WorkbookCodePane}. */
 export interface WorkbookCodePaneProps {
-  /** The whole `.idl1wb` document — the file is the truth (R214 item 3),
-   *  so this pane edits the document itself, not one cell's body. */
+  /**
+   * The whole `.idl1wb` document — the file is the truth, so this pane edits the document itself, not one cell's body.
+   */
   markdown: string;
   /** The Notebook's selected cell, or `null`. The pane scrolls to it and
    *  bands its range; it never changes the text selection for it. */
   selectedCellId: string | null;
-  /** Fired when the caret moves into a different cell's range (or out of
-   *  every cell, with `null`) — R214 item 3's inbound half of the two-way
-   *  highlight. Never fired for a selection this pane's own
-   *  {@link selectedCellId} prop already names. */
+  /**
+   * Fired when the caret moves into a different cell's range (or out of every cell, with `null`). Never fired for a
+   * selection this pane's own {@link selectedCellId} prop already names.
+   */
   onSelectCell: (cellId: string | null) => void;
-  /** Fired with the whole new document text, debounced by the same
-   *  {@link CODE_CHANGE_DEBOUNCE_MS} a per-cell edit uses (R214 item 3:
-   *  "the same debounce as per-cell edits today"). Never called for a
-   *  programmatic `markdown` prop change this component itself applied. */
+  /**
+   * Fired with the whole new document text, debounced by the same {@link CODE_CHANGE_DEBOUNCE_MS} a per-cell edit uses
+   * ("the same debounce as per-cell edits today"). Never called for a programmatic `markdown` prop change this
+   * component itself applied.
+   */
   onChange: (nextMarkdown: string) => void;
   /** Known channel ids offered as completions. */
   channelIds: string[];
@@ -184,9 +186,7 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
     view.dispatch({ changes: { from: 0, to: currentText.length, insert: markdown } });
   }, [markdown]);
 
-  // Selection in: scroll the document to the selected cell and band its
-  // range. Never touches the text selection — R214 item 3 is explicit that
-  // this is a band, not a selection.
+  // Selection in: scroll the document to the selected cell and band its range. Never touches the text selection.
   useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;

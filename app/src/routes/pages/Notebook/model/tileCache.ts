@@ -1,10 +1,10 @@
 import type { DecodedTile } from "../../../../ipc/tiles";
 
-/** Identifies one decoded tile. `columnCount` is part of the key per lead
- *  ruling R43 (C3 §3.5): `column_count` is chosen by the caller to match
- *  the rendered chart width and is independent of the bucket grid, so the
- *  same `(session, channel, tier, tileIndex)` at two chart widths is two
- *  different payloads, not two views of one payload. */
+/**
+ * Identifies one decoded tile. `columnCount` is part of the key (C3 §3.5): `column_count` is chosen by the caller to
+ * match the rendered chart width and is independent of the bucket grid, so the same `(session, channel, tier,
+ * tileIndex)` at two chart widths is two different payloads.
+ */
 export interface TileCacheKey {
   sessionId: string;
   channelId: string;
@@ -13,14 +13,10 @@ export interface TileCacheKey {
   columnCount: number;
 }
 
-/** Default byte cap for the in-memory tile cache. Mirrors idl0's
- *  `ChartTileCache.defaultMaxBytes`
- *  (`idl0-app/app/lib/ui/tabs/analyze/chart_tile_cache.dart:24-25`:
- *  `static const int defaultMaxBytes = 30 * 1024 * 1024; // Default cache
- *  size cap — 30 MB allows ~1900 tiles cached.`) rather than picking a new
- *  number, per the brief's own preference for a documented idl0 figure over
- *  an implementation-time guess. Callers needing a different budget (e.g.
- *  mobile) pass their own cap to the `TileCache` constructor. */
+/**
+ * Default byte cap for the in-memory tile cache: 30 MB, about 1900 tiles. Callers needing a different budget (e.g.
+ * mobile) pass their own cap to the `TileCache` constructor.
+ */
 export const DEFAULT_CACHE_BYTES = 30 * 1024 * 1024; // 30 MiB
 
 /** Builds the deterministic string key `TileCache` and `ensureTiles` use
@@ -45,31 +41,28 @@ function tileByteSize(tile: DecodedTile): number {
   );
 }
 
-/** A byte-tracked LRU cache of decoded tiles, keyed
- *  `(sessionId, channelId, tier, tileIndex, columnCount)` (R43 — see
- *  {@link TileCacheKey}). Pure in-memory bookkeeping: never calls
- *  `fetchTile` or `invoke`. Backed by a `Map`, whose iteration order is
- *  insertion order — re-inserting an entry on access is the standard trick
- *  for turning that into "most recently used at the end". */
+/**
+ * A byte-tracked LRU cache of decoded tiles, keyed `(sessionId, channelId, tier, tileIndex, columnCount)` (see {@link
+ * TileCacheKey}). Pure in-memory bookkeeping: never calls `fetchTile` or `invoke`. Backed by a `Map`, whose iteration
+ * order is insertion order — re-inserting an entry on access is the standard trick for turning that into "most recently
+ * used at the end".
+ */
 export class TileCache {
   private readonly entries = new Map<string, DecodedTile>();
   private totalBytes = 0;
-  /** In-flight fetches for *this* cache instance only (review-task6.md
-   *  Important finding: a module-level map let two independent `TileCache`s
-   *  requesting the same five-tuple resolve into each other's cache
-   *  instead of their own). Used by {@link TileCache.getOrStartFetch},
-   *  `ensureTiles`'s only entry point into this bookkeeping. */
+  /**
+   * In-flight fetches for *this* cache instance only: with a shared map, two independent `TileCache`s requesting the
+   * same key would resolve into each other's cache. Used by {@link TileCache.getOrStartFetch}, `ensureTiles`'s only
+   * entry point into this bookkeeping.
+   */
   private readonly inFlight = new Map<string, Promise<void>>();
 
-  /** @param capBytes Maximum total tile bytes retained before the
-   *   least-recently-used entries are evicted. Defaults to
+  /**
+   * @param capBytes Maximum total tile bytes retained before the least-recently-used entries are evicted. Defaults to
    *   {@link DEFAULT_CACHE_BYTES}.
-   *  @param onChange Called after every {@link TileCache.put} with the
-   *   cache's total bytes and its cap, for an owner that wants to report
-   *   the number (the shell's status-bar memory meter, ruling R220 item 1,
-   *   through `shell/memoryBudget.ts`). Injected rather than imported: this
-   *   module stays pure in-memory bookkeeping with no store and no React
-   *   dependency, the same way `ensureTiles` takes its `fetcher`. */
+   * @param onChange Called after every {@link TileCache.put} with the cache's total bytes and its cap, for an owner
+   *   that wants to report the number (the shell's status-bar memory meter, through `shell/memoryBudget.ts`).
+   */
   constructor(
     private readonly capBytes: number = DEFAULT_CACHE_BYTES,
     private readonly onChange?: (usedBytes: number, capBytes: number) => void
@@ -124,13 +117,9 @@ export class TileCache {
   }
 
   /**
-   * Returns the in-flight fetch promise already registered for `key` on
-   * *this* cache, or starts one via `start()` and registers it. Scoped to
-   * this cache instance so two independent `TileCache`s requesting the same
-   * five-tuple never resolve into each other's promise (review-task6.md
-   * Important finding — the previous module-level map did exactly that).
-   * The in-flight entry is cleared once `start()`'s promise settles
-   * (success or failure), so a later miss can retry.
+   * Returns the in-flight fetch promise already registered for `key` on *this* cache, or starts one via `start()` and
+   * registers it. The in-flight entry is cleared once `start()`'s promise settles (success or failure), so a later miss
+   * can retry.
    */
   getOrStartFetch(key: TileCacheKey, start: () => Promise<void>): Promise<void> {
     const k = cacheKeyString(key);

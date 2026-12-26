@@ -1,10 +1,7 @@
 /**
- * Pure viewport-transform math for the Notebook chart's pan/zoom gesture
- * (design §6 interaction rules; C3 §4 "Interaction budget"). Nothing here
- * touches the DOM, a timer, or IPC — a gesture frame calls these functions to
- * update local state and a CSS/canvas transform only; `settle.ts` decides
- * when a gesture has stopped, and only its callback may then request new
- * tiles at a re-chosen tier (P3/P4).
+ * Pure viewport-transform math for the Notebook chart's pan/zoom gesture (C3 §4 "Interaction budget"). A gesture frame
+ * calls these functions to update local state and a CSS/canvas transform only; `settle.ts` decides when a gesture has
+ * stopped, and only its callback may then request new tiles at a re-chosen tier.
  */
 
 /** The visible time window and the chart's own pixel width. `startUs`/`endUs`
@@ -105,38 +102,19 @@ export function clampTo(viewport: Viewport, sessionSpanUs: number): Viewport {
 }
 
 /**
- * The CSS/canvas transform that makes the picture already drawn for
- * `rendered` appear, with no re-fetch, to be `current` (P3/P4): the
- * mechanism a gesture frame applies while `settle.ts` waits to see whether
- * the gesture has stopped.
+ * The CSS/canvas transform that makes the picture already drawn for `rendered` appear, with no re-fetch, to be
+ * `current`: the mechanism a gesture frame applies while `settle.ts` waits to see whether the gesture has stopped.
  *
- * `translateXPx` moves the rendered picture in CSS px so the time instant at
- * `rendered`'s left edge lands at `current`'s corresponding pixel position
- * (positive = slide the picture right, mirroring {@link panBy}'s
- * drag-right-slides-picture-right convention). `scaleX` stretches the
- * picture horizontally **about its left edge** (`transformOrigin: "left"` on
- * the transformed element) — chosen as the origin because `translateXPx` is
- * computed relative to `rendered`'s own left edge, so translate-then-scale
- * about that same edge composes without a second correction term.
+ * `translateXPx` moves the rendered picture in CSS px so the time instant at `rendered`'s left edge lands at
+ * `current`'s corresponding pixel position (positive = slide the picture right, as in {@link panBy}). `scaleX`
+ * stretches the picture horizontally **about its left edge** (`transformOrigin: "left"` on the transformed element),
+ * the same edge `translateXPx` is computed from, so the two compose without a correction term.
  *
- * **Derivation (review-task8.md's Critical fix).** The CSS transform list
- * `translateX(translateXPx) scaleX(scaleX)` composes, for a point at local
- * coordinate `x` (CSS px within `rendered`'s own already-drawn picture), as
- * `newPos = scaleX * x + translateXPx` (matrix-multiplication order — scale
- * applies to the picture's own local coordinates first, then the translate
- * shifts the whole scaled result). Requiring `current.startUs` to land at
- * pixel `0` of the chart (`x = 0` in `rendered`'s own coordinates is not
- * `current.startUs`'s position — only `rendered.startUs`'s is) gives
- * `newPos(rendered.startUs) = scaleX * 0 + translateXPx`, which must equal
- * `rendered.startUs`'s position in `current`'s own pixel space:
- * `(rendered.startUs - current.startUs) / (currentSpanUs / current.pixelWidth)`.
- * So `translateXPx` must be computed with **`current`'s own µs-per-pixel**
- * (`currentSpanUs / current.pixelWidth`), never `rendered`'s — dividing by
- * `rendered`'s µs-per-pixel (the pre-fix bug) only coincidentally matches
- * when `renderedSpanUs === currentSpanUs` (pure pan) or when
- * `current.startUs === rendered.startUs` (a zoom anchored at `pixelX = 0`);
- * any zoom anchored elsewhere (the ordinary case — a wheel zoom anchors at
- * the pointer) then visibly mispositions the live picture.
+ * **Derivation.** The CSS transform list `translateX(translateXPx) scaleX(scaleX)` takes a point at local coordinate
+ * `x` (CSS px within `rendered`'s own picture) to `scaleX * x + translateXPx`. `rendered.startUs` is at `x = 0`, and
+ * must land at its position in `current`'s own pixel space: `(rendered.startUs - current.startUs) / (currentSpanUs /
+ * current.pixelWidth)`. So `translateXPx` uses **`current`'s own µs-per-pixel**, never `rendered`'s; the two only agree
+ * for a pure pan or a zoom anchored at `pixelX = 0`.
  *
  * @param rendered The viewport the currently-drawn picture was fetched/rendered for.
  * @param current The viewport the gesture has moved to so far.
@@ -156,29 +134,18 @@ export function transformFor(rendered: Viewport, current: Viewport): { scaleX: n
 }
 
 /**
- * What a chart cell's gesture-local viewport and sandbox transform become
- * when the parent commits a newly rendered `committed` viewport (R209 item
- * 2).
+ * What a chart cell's gesture-local viewport and sandbox transform become when the parent commits a newly rendered
+ * `committed` viewport.
  *
- * Idle (`gestureActive` false), this is the long-standing behaviour: the
- * committed viewport replaces whatever gesture-local window was live, and
- * the transform resets to identity, because the parent only commits once it
- * has re-rendered the picture for exactly that window — a leftover
- * non-identity transform would double-apply on top of it.
+ * Idle (`gestureActive` false), the committed viewport replaces the gesture-local window and the transform resets to
+ * identity, because the parent only commits once it has re-rendered the picture for exactly that window.
  *
- * Mid-gesture it must not: a settle fires 150 ms after the pointer last
- * moved and its tile fetch resolves later still, so a commit routinely
- * lands while the pointer is *still down and still panning*. Replacing the
- * live window there discards every pixel the user has panned since that
- * settle fired, and the picture snaps back to where it was when they
- * paused — the "charts jump around a little during a pan and snap back"
- * report. So the live window is kept as the user left it, and the transform
- * is re-based against the freshly rendered `committed` viewport instead:
- * the same picture stays under the pointer, and the gesture carries on from
- * where it actually is.
+ * Mid-gesture it must not: a settle fires 150 ms after the pointer last moved and its tile fetch resolves later still,
+ * so a commit routinely lands while the pointer is *still down and still panning*, and replacing the live window would
+ * snap the picture back to where it was when the user paused. So the live window is kept, and the transform is re-based
+ * against the freshly rendered `committed` viewport.
  *
- * Pure: the caller applies the returned viewport to its own state and sends
- * the returned transform to the sandbox.
+ * The caller applies the returned viewport to its own state and sends the returned transform to the sandbox.
  *
  * @param committed The viewport the parent has just rendered the picture for.
  * @param live The cell's gesture-local viewport immediately before this commit.

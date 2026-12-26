@@ -12,8 +12,7 @@ export interface SelectFieldOption {
   value: string;
   label: string;
   disabled?: boolean;
-  /** Why this option cannot be chosen — shown as its tooltip, per R136: a
-   *  disabled option says why, it is never silently omitted. */
+  /** Why this option cannot be chosen, shown as its tooltip: a disabled option is never silently omitted. */
   disabledReason?: string;
 }
 
@@ -46,10 +45,8 @@ export interface SelectFieldProps {
 }
 
 /**
- * A labelled compact select (ruling R212 item 5), built on the app's
- * existing Radix `Select` primitive rather than a bare `<select>`: a native
- * dropdown cannot be themed to the palette, and the app already carries the
- * Radix one for every other picker.
+ * A labelled compact select, built on the app's Radix `Select` primitive because a native dropdown cannot be themed to
+ * the palette.
  */
 export function SelectField({ label, value, options, disabled = false, hint, onChange, className }: SelectFieldProps) {
   return (
@@ -111,12 +108,7 @@ export function TextField({
   );
 }
 
-/**
- * A labelled toggle switch (R212 item 5). Wraps the existing
- * `components/ui/switch.tsx` rather than adding a second on/off control —
- * a checkbox and a switch side by side in one form would be two answers to
- * the same question.
- */
+/** A labelled toggle switch, wrapping `components/ui/switch.tsx`. */
 export function SwitchField({
   label,
   checked,

@@ -3,11 +3,11 @@ import type { InboxStatus, ReimportReport, ScanEntry, StaleSession } from "../..
 import { describeLibraryError } from "../../../state/libraryErrors";
 import { formatBytes, formatDateMs, formatTimeMs, plural } from "../../../state/format";
 
-/** Pure shaping for the M4c library affordances (C3 §3.3, ruling R191):
- *  the folder-import preview, the stale-session rebuild summary, the
- *  unknown-start prompt's decision, and the inbox status line. No IPC and
- *  no engine computation lives here — every number arrived from Rust
- *  already (CLAUDE.md §2). */
+/**
+ * Pure shaping for the M4c library affordances (C3 §3.3): the folder-import preview, the stale-session rebuild summary,
+ * the unknown-start prompt's decision, and the inbox status line. No IPC and no engine computation lives here — every
+ * number arrived from Rust already.
+ */
 
 /** One row of the "Import folder…" preview table — a display projection of
  *  one [[ScanEntry]]. `importable` drives both the row's greying and
@@ -31,21 +31,19 @@ export interface ScanPreviewRow {
   importable: boolean;
   /** Why the row is not importable, or `null` when it is. */
   skipReason: "already imported" | "no importer" | null;
-  /** The `already_imported` column's text: `"yes"`, `"no"`, or "checked on
-   *  import" for the `null` the scan now always returns (ruling R201 item
-   *  2 — the scan does not hash, and import de-duplicates by content hash
-   *  anyway, so the honest answer is that nobody has looked yet). */
+  /**
+   * The `already_imported` column's text: `"yes"`, `"no"`, or "checked on import" for `null`, which is what the scan
+   * always returns (it does not hash; import de-duplicates by content hash).
+   */
   alreadyText: string;
 }
 
-/** Shapes one folder scan into preview rows, in the order `scanFolder`
- *  returned them (already sorted by file name). A file the scan reports as
- *  already imported is shown, not hidden: the user asked what is in the
- *  folder, and "already imported" is the useful answer (C4 §3 — importing
- *  it again would be a no-op anyway). Since ruling R201 item 2 the scan
- *  never decides that question (`already_imported: null`), so in practice
- *  every row with an importer is offered and the duplicate, if any, is
- *  caught by the content-hash de-duplication `import_file` already does. */
+/**
+ * Shapes one folder scan into preview rows, in the order `scanFolder` returned them (already sorted by file name). A
+ * file the scan reports as already imported is shown, not hidden. The scan itself doesn't decide that question
+ * (`already_imported: null`), so in practice every row with an importer is offered and a duplicate is caught by
+ * `import_file`'s content-hash de-duplication (C4 §3).
+ */
 export function toScanPreviewRows(entries: ScanEntry[]): ScanPreviewRow[] {
   return entries.map((entry) => {
     const skipReason =
@@ -69,10 +67,11 @@ export function toScanPreviewRows(entries: ScanEntry[]): ScanPreviewRow[] {
   });
 }
 
-/** The rows "Import N files" enqueues: every importable row, in preview
- *  order. Already-imported and unsupported files are never enqueued. Each
- *  row carries its own [[ScanPreviewRow.importerId]], so a folder holding
- *  `.idl0` and `.gpx` side by side imports each with the right importer. */
+/**
+ * The rows "Import N files" enqueues: every importable row, in preview order. Already-imported and unsupported files
+ * are never enqueued. Each row carries its own [[ScanPreviewRow.importerId]], so a folder of mixed formats imports each
+ * with the right importer.
+ */
 export function importableRows(rows: ScanPreviewRow[]): ScanPreviewRow[] {
   return rows.filter((row) => row.importable);
 }
@@ -82,10 +81,10 @@ export function importablePaths(rows: ScanPreviewRow[]): string[] {
   return importableRows(rows).map((row) => row.path);
 }
 
-/** The paths selected by default when a preview first appears: every
- *  importable row (ruling R201 item 4 — rows are individually checkable,
- *  "defaulting to all"). A non-importable row is never selectable, so it is
- *  never in this set. */
+/**
+ * The paths selected by default when a preview first appears: every importable row (rows are individually checkable,
+ * "defaulting to all"). A non-importable row is never selectable, so it is never in this set.
+ */
 export function defaultSelectedPaths(rows: ScanPreviewRow[]): string[] {
   return importablePaths(rows);
 }
@@ -154,11 +153,11 @@ export function summarizeReimportReport(report: ReimportReport): string {
   return parts.join(" ");
 }
 
-/** Whether the Data tab offers "this session's start time is unknown — set
- *  it" for `detail`. The single rule (ruling R191): a catalogued start of
- *  `0` means no importer, GPS back-fill included, could determine one (C1
- *  §3.1). A session that already has a start never shows the prompt, even
- *  though `set_session_start` would accept one for it. */
+/**
+ * Whether the Data tab offers "this session's start time is unknown — set it" for `detail`. The single rule: a
+ * catalogued start of `0` means no importer, GPS back-fill included, could determine one (C1 §3.1). A session that
+ * already has a start never shows the prompt, even though `set_session_start` would accept one for it.
+ */
 export function shouldPromptForStart(detail: SessionDetail): boolean {
   return detail.timestamp_utc_ms === 0;
 }

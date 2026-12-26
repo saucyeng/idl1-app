@@ -1,25 +1,14 @@
 /**
- * Pure gesture-verb decision for the worksheet's shared cursor
- * (direction-2 decision 51; plan `runs/2026-09-08/w32-time-plan.md` Task
- * 2). Given the kind of pointer event and the cursor's current pinned
- * state, decides which one of `cursorBus.ts`'s four operations (or none)
- * applies -- `ChartCell.tsx`'s pointer handlers call this instead of
- * branching inline, so the decision is unit-tested independently of
- * rendering (CLAUDE.md §4: "test decision logic, not markup").
- *
- * The four rules, from decision 51/56 and R134 item 7:
+ * Gesture-verb decision for the worksheet's shared cursor. Given the kind of pointer event and the cursor's current
+ * pinned state, decides which one of `cursorBus.ts`'s four operations (or none) applies:
  * - **hover, unpinned** -- moves the cursor (`publish`).
- * - **hover, pinned** -- never moves it (`nothing`); a pin freezes the
- *   cursor until explicitly released.
+ * - **hover, pinned** -- never moves it (`nothing`); a pin freezes the cursor until explicitly released.
  * - **click, unpinned** -- pins the cursor at the click (`pin`).
- * - **click, pinned, at the same instant already pinned** -- releases it
- *   (`unpin`); clicking a *different* instant while pinned re-pins there
- *   (`pin`), i.e. the click always sets where the pointer is, and only
- *   toggles off when that place is already where the pin sits.
+ * - **click, pinned, at the same instant already pinned** -- releases it (`unpin`); clicking a *different* instant
+ *   while pinned re-pins there (`pin`).
  *
- * No React, no DOM -- `pixelX`/`viewport` go in, a verb comes out; pixel→
- * time conversion reuses `model/cursor.ts`'s existing `cursorRequestFor` so
- * this module and the settle-time readout never disagree on the mapping.
+ * Pixel→time conversion reuses `model/cursor.ts`'s `cursorRequestFor` so this module and the settle-time readout never
+ * disagree on the mapping.
  */
 import { cursorRequestFor } from "../model/cursor";
 import type { Viewport } from "../model/viewport";

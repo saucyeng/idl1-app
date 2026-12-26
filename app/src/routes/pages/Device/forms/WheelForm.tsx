@@ -8,7 +8,7 @@ const SIDES = [
   ["rear", "Rear"],
 ] as const;
 
-/** Both wheel-speed sensors' settings (SPEC §23.3.3). */
+/** Both wheel-speed sensors' settings. */
 export default function WheelForm({ config, onConfigChange, onClose }: ConfigFormProps) {
   return (
     <ConfigForm title="Wheel speed" onClose={onClose}>

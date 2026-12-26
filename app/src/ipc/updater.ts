@@ -10,8 +10,9 @@ import { noteAppExiting } from "./crash";
 export interface UpdateInfo {
   /** The published version, e.g. `"0.2.0"` or `"0.1.0-beta.3.nightly.31"`. */
   version: string;
-  /** The release body — the tag's CHANGELOG section, written by
-   *  `release.yml` (ruling R231) — rendered by `releaseNotesMarkdown.ts`. */
+  /**
+   * The release body — the tag's CHANGELOG section, written by `release.yml` — rendered by `releaseNotesMarkdown.ts`.
+   */
   notes: string;
   /** The release's publish date as the manifest states it, or `null` when
    *  `latest.json` omits it. */
@@ -29,11 +30,11 @@ let pending: Update | null = null;
  *  {@link installUpdate} has something to install. */
 let downloaded = false;
 
-/** Checks the configured endpoint for a newer release. Resolves `null` when
- *  none is available. Rejects when the updater plugin was never registered
- *  (the dev build / placeholder-pubkey guard in `app/src-tauri/src/lib.rs`)
- *  or the feed can't be read; `shell/updateState.ts` turns that into its
- *  silent `error` state rather than a crash (CLAUDE.md §5). */
+/**
+ * Checks the configured endpoint for a newer release. Resolves `null` when none is available. Rejects when the updater
+ * plugin was never registered (the dev build / placeholder-pubkey guard in `app/src-tauri/src/lib.rs`) or the feed
+ * can't be read; `shell/updateState.ts` turns that into its silent `error` state rather than a crash.
+ */
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   const update = await check();
   downloaded = false;
