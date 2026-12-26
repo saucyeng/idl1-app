@@ -2,23 +2,9 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 
 import { type AxisKindValue, decodeHostChannel, type DecodedHostChannel } from "./hostChannel";
 
-/** One JSON error crossing every fallible command (C3 §2). `detail`'s shape
- *  depends on `kind`; absent when there is nothing structured to add. Kept
- *  local here (rather than a shared module) because `CellOutput.errors` and
- *  `CellDefResult.error` are the only places in `app/src/ipc/` a command's
- *  success payload nests an `IpcError` — everywhere else it only ever
- *  surfaces as a rejected `Promise`, which callers catch without needing the
- *  type by name. */
-export interface IpcError {
-  /** Machine-readable failure class. Frontend code routes on this string,
-   *  never on `message` (C3 §2). */
-  kind: string;
-  /** Human-readable text. No stack traces (CLAUDE.md §5). */
-  message: string;
-  /** Optional structured detail, shape depends on `kind`. Absent when there
-   *  is nothing structured to add. */
-  detail?: Record<string, unknown>;
-}
+import type { IpcError } from "./ipcError";
+
+export type { IpcError };
 
 /** `open_workbook`'s return (C3 §3.4). */
 export interface WorkbookHandle {

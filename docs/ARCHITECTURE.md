@@ -32,6 +32,7 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 | Sending those files | `crates/idl1-transport/src/sync` |
 | Share a value between screens | `createStore` (`app/src/state/createStore.ts`) |
 | Remember something on this device | `savedValue` (`app/src/state/savedValue.ts`) |
+| Turn a failed command into an error value | `toIpcError` (`app/src/ipc/ipcError.ts`) |
 
 ## Checks
 
