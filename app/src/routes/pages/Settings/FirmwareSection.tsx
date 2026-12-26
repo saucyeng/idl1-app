@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { SpecRow } from "@/components/brand/SpecRow";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { localStorageLastDeviceBackend } from "../Device/lastDevice";
-import { describeIpcError, type IpcErrorLike } from "./errors";
+import { toIpcError } from "../../../ipc/ipcError";
+import { describeIpcError } from "./errors";
 import {
   catalogVerdict,
   describeVerdict,
@@ -54,23 +55,9 @@ export interface FirmwareSectionProps {
   showRepository?: boolean;
 }
 
-/** Narrows a rejected `invoke()` value to C3 §2's error shape. Anything
- *  else (a thrown `Error`, a string) falls through to generic copy rather
- *  than crashing the section. */
-function asIpcError(error: unknown): (IpcErrorLike & { detail?: unknown }) | null {
-  if (error === null || typeof error !== "object") return null;
-  const candidate = error as { kind?: unknown; message?: unknown; detail?: unknown };
-  if (typeof candidate.kind !== "string" || typeof candidate.message !== "string") return null;
-  return { kind: candidate.kind, message: candidate.message, detail: candidate.detail };
-}
-
-/** Copy for a rejected firmware command: the `POST /ota` response classes
- *  first (they name what the *device* said), then this tab's shared
- *  `describeIpcError`. */
+/** What the logger itself answered, when it did; else the tab's own text. */
 function describeFirmwareError(error: unknown): string {
-  const ipc = asIpcError(error);
-  if (ipc === null) return "Something unexpected happened. Please try again.";
-  return describeOtaError(ipc.detail) ?? describeIpcError(ipc);
+  return describeOtaError(toIpcError(error).detail) ?? describeIpcError(error);
 }
 
 /** The device id the Device tab last connected to. The Firmware section has

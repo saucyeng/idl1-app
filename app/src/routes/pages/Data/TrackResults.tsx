@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { DenseRow, TableHeader as BrandTableHeader } from "../../../components/brand/DenseRow";
 import { listTracks, type TrackSummary } from "../../../ipc/catalog";
 import { useCatalogRevision } from "../../../state/catalogRevision";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { compareTracks, type SortField } from "./sort";
 import { toTrackRow } from "./trackRow";
 import { TrackDetailPane } from "./TrackDetailPane";
@@ -56,7 +56,7 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
       })
       .catch((e: unknown) => {
         if (isCancelled()) return;
-        dispatch({ type: "failed", text: describeIpcError(e).text });
+        dispatch({ type: "failed", text: describeLibraryError(e) });
       });
   }, []);
 

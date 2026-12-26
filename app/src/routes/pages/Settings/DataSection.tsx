@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getDataDir, moveDataDir, setDataDir, type DataDirInfo, type MoveProgress } from "../../../ipc/app";
 import { describeOverrideChange, validateDataDir, type ValidationIssue } from "./dataDir";
-import { describeIpcError, type IpcErrorLike } from "./errors";
+import { isIpcError } from "../../../ipc/ipcError";
+import { describeIpcError } from "./errors";
 import {
   describeMove,
   describeMoveProgress,
@@ -29,27 +30,8 @@ export interface DataSectionProps {
   store: PrefsStore;
 }
 
-/** Narrows an unknown rejection reason to C3 §2's `IpcError` shape, as this
- *  tab sees it (`errors.ts`'s {@link IpcErrorLike}). */
-function isIpcErrorLike(error: unknown): error is IpcErrorLike {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "kind" in error &&
-    typeof (error as { kind: unknown }).kind === "string" &&
-    "message" in error
-  );
-}
-
-/** Turns a rejection from `getDataDir`/`setDataDir` into user-facing text
- *  (C3 §2). Falls back to a generic message for anything that isn't even
- *  an `IpcError`-shaped rejection (C3 §5: kinds are additive; a value that
- *  isn't an `IpcError` at all still gets a message, not a crash). */
 function describeDataDirError(error: unknown): string {
-  if (isIpcErrorLike(error)) {
-    return describeIpcError(error);
-  }
-  return "Something unexpected happened while reading the data directory.";
+  return isIpcError(error) ? describeIpcError(error) : "Something unexpected happened while reading the data directory.";
 }
 
 /** The Data directory section: shows the resolved `<data>` path, an override

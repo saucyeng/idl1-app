@@ -1,5 +1,5 @@
 import type { ImportOutcome, Progress } from "../../../ipc/import";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 
 /** One file queued or in flight through `import_file` (C3 §3.3). `error` and
  *  `sessionId` are only ever set once the item reaches a terminal status
@@ -34,7 +34,7 @@ export interface ImportItem {
    *  (the one item `importFile` is currently processing, R13: never more
    *  than one) → `"done"` | `"failed"` (terminal). */
   status: "queued" | "running" | "done" | "failed";
-  /** User-facing text from `describeIpcError`, set only when `status` is
+  /** User-facing text from `describeLibraryError`, set only when `status` is
    *  `"failed"`. */
   error?: string;
   /** The new session's id, set only when `status` is `"done"`. */
@@ -116,14 +116,13 @@ export function importQueueReducer(state: ImportQueueState, action: ImportQueueA
         })),
       };
     case "FAILED": {
-      const described = describeIpcError(action.error);
       return {
         ...state,
         items: mapById(state.items, action.id, (item) => ({
           ...item,
           status: "failed",
           phase: "failed",
-          error: described.text,
+          error: describeLibraryError(action.error),
         })),
       };
     }

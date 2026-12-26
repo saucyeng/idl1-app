@@ -31,7 +31,8 @@ import { DetailPane } from "./DetailPane";
 import { dataLayout } from "./layout";
 import { formatLapTimeMs } from "../../../state/format";
 import { MaintenancePanel } from "./MaintenancePanel";
-import { describeIpcError } from "./errors";
+import { toIpcError } from "../../../ipc/ipcError";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { facetCounts, matchesFilters } from "./facets";
 import { FilterRail } from "./FilterRail";
 import { activeCount, filtersReducer, initialFilters } from "./filters";
@@ -348,7 +349,7 @@ export default function Data() {
       })
       .catch((e: unknown) => {
         if (isCancelled()) return;
-        dispatch({ type: "failed", text: describeIpcError(e).text });
+        dispatch({ type: "failed", text: describeLibraryError(e) });
       });
   }, []);
 
@@ -470,8 +471,7 @@ export default function Data() {
     const lapsAttempt: Promise<{ laps: LapSummary[]; errorText: string | null }> = listLaps(sessionId)
       .then((laps) => ({ laps, errorText: null }))
       .catch((e: unknown) => {
-        const described = describeIpcError(e);
-        return { laps: [], errorText: described.kind === "not_found" ? null : described.text };
+        return { laps: [], errorText: toIpcError(e).kind === "not_found" ? null : describeLibraryError(e) };
       });
 
     Promise.all([getSession(sessionId), lapsAttempt])
@@ -481,7 +481,7 @@ export default function Data() {
       })
       .catch((e: unknown) => {
         if (isCancelled()) return;
-        detailDispatch({ type: "detail-failed", text: describeIpcError(e).text });
+        detailDispatch({ type: "detail-failed", text: describeLibraryError(e) });
       });
   }, []);
 

@@ -14,7 +14,7 @@ import { Input } from "../../../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../components/ui/select";
 import { importFile, listImporters, type ImporterInfo } from "../../../ipc/import";
 import { scanFolder } from "../../../ipc/library";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { pickImportFile, pickImportFolder, resolvePastedPath } from "./FilePicker";
 import {
   defaultSelectedPaths,
@@ -162,7 +162,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        setImportersErrorText(describeIpcError(e).text);
+        setImportersErrorText(describeLibraryError(e));
       });
 
     return () => {
@@ -234,7 +234,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
     const dispatchAndToast = (action: ImportQueueAction) => {
       dispatch(action);
       if (action.type === "FAILED") {
-        showImportFailedToast(item.path, describeIpcError(action.error).text);
+        showImportFailedToast(item.path, describeLibraryError(action.error));
       }
     };
 
@@ -262,7 +262,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
         setPastedPath("");
       })
       .catch((e: unknown) => {
-        setImportersErrorText(describeIpcError(e).text);
+        setImportersErrorText(describeLibraryError(e));
       });
   };
 
@@ -282,7 +282,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
         });
       })
       .catch((e: unknown) => {
-        setScanState({ status: "error", text: describeIpcError(e).text });
+        setScanState({ status: "error", text: describeLibraryError(e) });
       });
   };
 

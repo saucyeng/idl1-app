@@ -4,7 +4,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { saveSessionMetadata, type SessionDetail, type TrackSummary } from "../../../ipc/catalog";
 import { SectionHead } from "../../../components/brand/SectionHead";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { initialDraft, isDirty, normalizeDraft, toSavePayload, type MetadataDraft } from "./metadataDraft";
 import { useLibraryVenues, VenueField } from "./VenueField";
 import { visitedTrackVenue } from "./venueChoices";
@@ -96,7 +96,7 @@ export function MetadataForm({ detail, tracks, onSaved }: MetadataFormProps) {
         onSaved(updated);
       })
       .catch((e: unknown) => {
-        setSaveState({ status: "error", text: describeIpcError(e).text });
+        setSaveState({ status: "error", text: describeLibraryError(e) });
       });
   };
 

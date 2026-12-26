@@ -10,7 +10,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { getTrack, saveTrack, type Gate, type SaveTrackResult, type TrackDetail } from "../../../ipc/catalog";
 import { fetchMapTile, fetchSessionFixes, MAP_MAX_ZOOM, previewTrackRuns, type LatLonTrace, type TrackRunsPreview } from "../../../ipc/trackEditor";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { lapKindMark } from "../../../state/lapKind";
 import { formatRescanSessionsLabel } from "./trackDetailFormat";
 import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
@@ -149,7 +149,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         dispatch({ type: "LOAD", state: initialEditorState(t) });
         setLoaded(true);
       })
-      .catch((e: unknown) => !cancelled && setLoadError(describeIpcError(e).text));
+      .catch((e: unknown) => !cancelled && setLoadError(describeLibraryError(e)));
     return () => {
       cancelled = true;
     };
@@ -165,7 +165,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         setTrace(t);
         if (t.ts.length > 0) setRange([t.ts[0], t.ts[t.ts.length - 1]]);
       })
-      .catch((e: unknown) => !cancelled && setLoadError(describeIpcError(e).text));
+      .catch((e: unknown) => !cancelled && setLoadError(describeLibraryError(e)));
     return () => {
       cancelled = true;
     };
@@ -305,7 +305,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
           setPreview(p);
           setPreviewError(null);
         })
-        .catch((e: unknown) => !cancelled && setPreviewError(describeIpcError(e).text));
+        .catch((e: unknown) => !cancelled && setPreviewError(describeLibraryError(e)));
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
       cancelled = true;
@@ -327,7 +327,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         setBase(result.track);
         onSaved(result);
       })
-      .catch((e: unknown) => setSaveError(describeIpcError(e).text))
+      .catch((e: unknown) => setSaveError(describeLibraryError(e)))
       .finally(() => setSaving(false));
   };
 

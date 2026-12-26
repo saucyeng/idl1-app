@@ -1,6 +1,6 @@
 import type { SessionDetail } from "../../../ipc/catalog";
 import type { InboxStatus, ReimportReport, ScanEntry, StaleSession } from "../../../ipc/library";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { formatBytes, formatDateMs, formatTimeMs, plural } from "../../../state/format";
 
 /** Pure shaping for the M4c library affordances (C3 §3.3, ruling R191):
@@ -148,7 +148,7 @@ export function summarizeStaleSessions(stale: StaleSession[]): string {
 export function summarizeReimportReport(report: ReimportReport): string {
   const parts = [`Rebuilt ${plural(report.rebuilt.length, "session")}.`];
   if (report.failed.length > 0) {
-    const failures = report.failed.map((f) => `${f.session_id} (${describeIpcError(f.error).text})`).join("; ");
+    const failures = report.failed.map((f) => `${f.session_id} (${describeLibraryError(f.error)})`).join("; ");
     parts.push(`${plural(report.failed.length, "session")} failed: ${failures}.`);
   }
   return parts.join(" ");

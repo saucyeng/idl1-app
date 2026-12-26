@@ -13,7 +13,7 @@ import { setSessionStart } from "../../../ipc/library";
 import AskAnAgentButton from "../../../shell/AskAnAgentButton";
 import type { SelectionWindow } from "../../../state/selection";
 import { ColourPicker } from "@/components/ui/colour-picker";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { AddVideoButton } from "./AddVideoButton";
 import { FitExportButton } from "./FitExportButton";
 import { canExportFit, fitExportFileName } from "./fitExport";
@@ -32,7 +32,7 @@ interface DetailPaneProps {
    *  needs the file-native nine metadata fields and `track_visits`, which
    *  `toDetailView`'s display projection does not carry. */
   detail: SessionDetail;
-  /** Text from `describeIpcError` when `listLaps` failed with a kind other
+  /** Text from `describeLibraryError` when `listLaps` failed with a kind other
    *  than `not_found` (that kind is not an error for this pane, R53 Data
    *  Q4 — it renders via `view.laps` being empty instead). Null when
    *  `listLaps` succeeded or wasn't attempted. */
@@ -104,7 +104,7 @@ function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSave
       })
       .catch((e: unknown) => {
         setSaving(false);
-        setErrorText(describeIpcError(e).text);
+        setErrorText(describeLibraryError(e));
       });
   };
 
@@ -166,7 +166,7 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
       })
       .catch((e: unknown) => {
         if (isCancelled()) return;
-        tracksDispatch({ type: "failed", text: describeIpcError(e).text });
+        tracksDispatch({ type: "failed", text: describeLibraryError(e) });
       });
   }, []);
 
