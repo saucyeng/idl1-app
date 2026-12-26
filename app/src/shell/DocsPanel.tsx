@@ -3,7 +3,7 @@ import { Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { readCliReference, readWorkbookReference } from "../ipc/docs";
-import { closeDocs, useDocsPanel, type DocsPanelDoc } from "./docsPanelStore";
+import { closeDocs, docsPanel, type DocsPanelDoc } from "./docsPanelStore";
 import { filterBlocks, parseDocsMarkdown, type Block, type Inline } from "./docsMarkdown";
 
 /**
@@ -149,7 +149,7 @@ function BlockView({ block }: { block: Block }) {
 /** The panel itself. Mounted by `Sidebar.tsx` whenever the store says it is
  *  open. */
 export default function DocsPanel() {
-  const { doc, anchor, nonce } = useDocsPanel();
+  const { doc, anchor, nonce } = docsPanel.use();
   // One slot per document rather than one `markdown` field: switching
   // documents must not blank what the other one already fetched, and must
   // not refetch it either.

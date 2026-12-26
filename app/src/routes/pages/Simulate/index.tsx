@@ -9,7 +9,7 @@ import { NumberField } from "@/components/ui/number-field";
 import { SelectField } from "@/components/ui/select-field";
 import { copyBike, createBike, listBikes, type Bike, type BikeNaming } from "@/ipc/bikelog";
 import { resolveLayout } from "@/shell/layout";
-import { useSidebarSlotNode } from "@/shell/sidebarSlot";
+import { sidebarSlots } from "@/shell/slots";
 import { getActiveRoute } from "@/shell/routeVisibility";
 import {
   DEFAULT_BUMPS,
@@ -92,7 +92,7 @@ export default function SimulatePage() {
   const [bikes, setBikes] = useState<Bike[]>([]);
   const [bikeId, setBikeId] = useState<string | null>(null);
   const [compare, setCompare] = useState<ReadonlySet<string>>(new Set());
-  const sidebar = useSidebarSlotNode("simulate");
+  const sidebar = sidebarSlots.simulate.use();
   const [view, setView] = useState<SimSetupView | null>(null);
   const [setup, setSetup] = useState<SetupPx | null>(null);
   const [axles, setAxles] = useState<Record<string, P2>>({});

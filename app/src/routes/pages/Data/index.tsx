@@ -2,7 +2,7 @@ import { ChevronRightIcon, DatabaseIcon, WrenchIcon, ListFilter } from "lucide-r
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useSidebarSlotNode } from "../../../shell/sidebarSlot";
+import { sidebarSlots } from "../../../shell/slots";
 
 import { NoteBlock } from "../../../components/brand/NoteBlock";
 import { DenseRow, TableHeader as BrandTableHeader } from "../../../components/brand/DenseRow";
@@ -636,7 +636,7 @@ export default function Data() {
 
      Where the shell has no sidebar (narrow widths, R220 item 3) the rail
      keeps its existing sheet/panel behaviour from `dataLayout.ts`. */
-  const sidebarNode = useSidebarSlotNode("data");
+  const sidebarNode = sidebarSlots.data.use();
   const railInSidebar = sidebarNode !== null && filters.view === "sessions";
 
   useCommand(MENU_COMMAND_IDS.libraryRebuild, maintenanceState.status !== "running", handleRebuildCatalog);

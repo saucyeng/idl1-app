@@ -10,7 +10,7 @@ import { ROUTES } from "../routes/types";
 import { navPlacement, resolveLayout } from "./layout";
 import { ASPECT_CLASS_DEBOUNCE_MS, resolveAspectClass, type AspectClass } from "./aspectClass";
 import { cycleLayoutPreset, restoreStoredLayout, setAspectClass, useActiveLayoutPreset } from "./layoutPreset";
-import { readColumnPrefs, writeColumnPrefs } from "./columnPrefs";
+import { shellPrefs, updateShellPrefs } from "./shellPrefs";
 import { activityBadges } from "./activityBadges";
 import { useDeviceLink } from "./deviceLink";
 import ActivityBar from "./ActivityBar";
@@ -21,8 +21,7 @@ import StatusBar from "./StatusBar";
 import TitleBar from "./TitleBar";
 import BottomBar from "./BottomBar";
 import RouteHost from "./RouteHost";
-import { ToolbarSlotRow } from "./ToolbarSlotRow";
-import { TimelineSlotRow } from "./TimelineSlotRow";
+import { slots } from "./slots";
 import CommandPalette from "./CommandPalette";
 import { registerCommand, runCommand, unregisterCommand, useRegisteredCommands } from "./commandRegistry";
 import { commandForEvent, formatShortcut, MENU_COMMAND_IDS, MENUS, usesCommandGlyph } from "./menuModel";
@@ -39,7 +38,7 @@ import UpdateBanner from "./UpdateBanner";
 import RideFormSheet from "./RideFormSheet";
 import { useDeepLinkPairing } from "./deepLinkPairing";
 import { openDocs } from "./docsPanelStore";
-import { useDataRootPath } from "./dataRootPath";
+import { libraryRoot } from "./libraryRoot";
 
 /** The current `window.innerWidth`, updated on `resize` (width-dependent
  *  layout is decided by the pure `shell/layout.ts`; this hook is only the
@@ -150,7 +149,7 @@ export default function AppShell() {
   const deviceLink = useDeviceLink();
   // `library.revealFolder` (ruling R244/R249) needs a resolved root before
   // it can register at all — see the owned-commands effect below.
-  const dataRootPath = useDataRootPath();
+  const dataRootPath = libraryRoot.use();
 
   // The sidebar's state for *this* viewport shape (R220 item 2). Held in
   // React state and mirrored to `localStorage`, rather than read from
@@ -163,15 +162,14 @@ export default function AppShell() {
   const [sidebar, setSidebar] = useState<SidebarState>(DEFAULT_SIDEBAR_STATE);
   const launched = useRef(false);
   useEffect(() => {
-    const stored = readColumnPrefs().sidebar[aspectClass];
+    const stored = shellPrefs.read().sidebar[aspectClass];
     setSidebar(launched.current ? stored : { ...stored, collapsed: false });
     launched.current = true;
   }, [aspectClass]);
 
   const persistSidebar = useCallback(
     (next: SidebarState) => {
-      const prefs = readColumnPrefs();
-      writeColumnPrefs({ ...prefs, sidebar: withSidebarState(prefs.sidebar, aspectClass, next) });
+      updateShellPrefs({ sidebar: withSidebarState(shellPrefs.read().sidebar, aspectClass, next) });
     },
     [aspectClass]
   );
@@ -205,8 +203,7 @@ export default function AppShell() {
   const onNavigate = useCallback(
     (route: RouteId): void => {
       dispatch({ type: "NAVIGATE", route });
-      const prefs = readColumnPrefs();
-      writeColumnPrefs({ ...prefs, lastRoute: route });
+      updateShellPrefs({ lastRoute: route });
     },
     [dispatch]
   );
@@ -372,16 +369,11 @@ export default function AppShell() {
             collapseShortcut={sidebarShortcut}
           />
         )}
-        {/* The editor area: the window-wide Notebook toolbar row above
-            `RouteHost`'s content, both inside the area the activity bar and
-            sidebar leave — R220 item 2's "dock zones dock into the editor
-            area only, never into the chrome". The row itself carries no
-            size until the active route portals real content into it
-            (`ToolbarSlotRow.tsx`), so Data, Device and Settings never show
-            an empty bar. */}
+        {/* The two rows have no size of their own: they are empty, and so
+            invisible, on every screen that portals nothing into them. */}
         <div className="flex min-w-0 min-h-0 flex-1 flex-col">
-          <ToolbarSlotRow />
-          <TimelineSlotRow />
+          <div ref={slots.toolbar.set} className="shell-chrome" />
+          <div ref={slots.timeline.set} className="shell-chrome" />
           {/* THE ONE CONTENT CONTAINER (ruling R221.1). Everything a route
               draws lives inside this element, and `shell-content`'s
               `isolation: isolate` makes it a stacking context: the sandbox

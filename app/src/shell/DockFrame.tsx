@@ -12,33 +12,18 @@ import {
   isDockPanelId,
   type DockPanelId,
 } from "./dockLayout";
-import { useDockLayoutApplication, noteDockLayoutChanged } from "./layoutPreset";
+import { noteDockLayoutChanged, useStudioLayout } from "./layoutPreset";
 import { MENU_COMMAND_IDS } from "./menuModel";
-import { setEditorSlotNode } from "./editorSlot";
-import { setGraphSlotNode } from "./graphSlot";
-import { setOutputSlotNode, setStudioDockMounted } from "./outputSlot";
-import { getStudioColumnVisible, subscribeStudioColumns } from "./studioColumns";
+import { slots, studioDockMounted } from "./slots";
+import { studioColumns } from "./studioColumns";
 import WelcomePanel from "./WelcomePanel";
 
-/** The `commandRegistry.ts` id whose handler shows or hides each panel —
- *  the Notebook page's own three ribbon/View-menu toggles. Closing a tab
- *  runs the same command the button does, so there is one path from "this
- *  panel should go away" to the page's stored visibility, and the ribbon
- *  can never be left pressed for a panel that is not on screen (R239,
- *  brief item 2: "toggles reflect panel presence"). */
+/** The Notebook page's command that shows or hides each panel. Closing a tab
+ *  runs the same one the ribbon's button does, so the two always agree. */
 const TOGGLE_COMMAND: Readonly<Record<DockPanelId, string>> = {
   graph: MENU_COMMAND_IDS.viewToggleGraph,
   properties: MENU_COMMAND_IDS.viewToggleProperties,
   cells: MENU_COMMAND_IDS.viewToggleCells,
-};
-
-/** Publishes each panel's container DOM node to that panel's slot store.
- *  `graphSlot`/`editorSlot` predate R239 (R109); `outputSlot` is its own
- *  file's doc comment. */
-const PUBLISH_SLOT: Readonly<Record<DockPanelId, (node: HTMLDivElement | null) => void>> = {
-  graph: setGraphSlotNode,
-  properties: setEditorSlotNode,
-  cells: setOutputSlotNode,
 };
 
 /** idl1's Dockview theme: the class `styles/dock.css` declares, plus the
@@ -54,99 +39,51 @@ const IDL1_THEME: DockviewTheme = {
   dndTabIndicator: "line",
 };
 
-/** How long the dock must sit still after a drag or resize before its
- *  layout is written to storage, in milliseconds. Dockview reports a
- *  layout change per pointer move during a sash drag; `aspectClass.ts`'s
- *  own settle window is reused so the two gestures feel the same and a
- *  `localStorage` write never lands mid-drag (R201: nothing blocks the
- *  main thread). */
+/** How long the dock must sit still before its layout is saved, ms. Dockview
+ *  reports a change per pointer move. */
 const LAYOUT_SETTLE_MS = 200;
 
-/**
- * One dock panel: an empty container that publishes its DOM node, nothing
- * more.
- *
- * All three panels are this component. Their content is portalled in by
- * `routes/pages/Notebook/index.tsx`, which stays mounted where
- * `RouteHost.tsx` has always rendered it — see `outputSlot.ts` on why the
- * Notebook panel had to join the other two in that arrangement rather than
- * holding the page itself.
- *
- * It is also what answers R239's brief item 4. Because a panel's React
- * subtree is one `<div>` with no state, Dockview may move it between
- * groups as freely as it likes: React re-renders nothing, the portal keeps
- * pointing at the same element, and the notebook's cells, the maths
- * canvas and the code editor never see a re-dock at all.
- */
+/** One dock panel: an empty container the Notebook page portals into, so
+ *  Dockview can move a panel between groups without React re-rendering it. */
 function DockPanel(props: IDockviewPanelProps) {
   const id = props.api.id;
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!isDockPanelId(id)) return;
-    const publish = PUBLISH_SLOT[id];
-    publish(ref.current);
-    return () => publish(null);
-  }, [id]);
-
-  return <div ref={ref} className="h-full w-full overflow-auto" data-dock-panel={id} />;
+  return <div ref={isDockPanelId(id) ? slots[id].set : undefined} className="h-full w-full overflow-auto" data-dock-panel={id} />;
 }
 
 const DOCK_COMPONENTS = { [DOCK_PANEL_COMPONENT]: DockPanel };
 
-/**
- * What an empty dock shows (ruling R244).
- *
- * Dockview calls this its *watermark*: the thing rendered when the grid
- * holds no panels. R244 makes it the Welcome panel and, with it, makes
- * closing every panel a recoverable state — which is what let the lane
- * drop the "last panel is not closable" idea and the never-all-off guard
- * in `notebookColumns.ts` behind it. Welcome's own Panels section runs the
- * three toggle commands, so the way back is on the screen you are looking
- * at.
- *
- * It takes `IWatermarkPanelProps` and ignores them: the panel reads the
- * command registry itself and needs nothing from the group it replaced.
- */
+/** What an empty dock shows. Its Panels section is the way back. */
 function DockWatermark() {
   return <WelcomePanel />;
 }
 
+/** The panels the page's toggles currently ask for, in reference order. */
+const desiredPanels = (): DockPanelId[] => DOCK_PANEL_IDS.filter((id) => studioColumns.get()[id]);
+
+/** The panels the dock actually holds, in reference order. */
+function presentPanels(api: DockviewApi): DockPanelId[] {
+  const ids = new Set(api.panels.map((panel) => panel.id));
+  return DOCK_PANEL_IDS.filter((id) => ids.has(id));
+}
+
+/** Runs `id`'s toggle unless the page already agrees: the commands are flips,
+ *  so asking twice would undo the first. */
+function requestVisibility(id: DockPanelId, next: boolean): void {
+  if (studioColumns.get()[id] !== next) runCommand(TOGGLE_COMMAND[id]);
+}
+
 /**
- * The studio's tiling frame (ruling R239, closing R227): Notebook, Maths
- * and Code as Dockview panels in a split tree the user drags, splits,
- * resizes and closes, inside the shell body that R220 built — the activity
- * bar, sidebar, ribbon and status bar around it are untouched.
+ * The studio: Notebook, Maths and Code as Dockview panels the user drags,
+ * splits, resizes and closes.
  *
- * This replaces `ColumnFrame.tsx`'s fixed left-to-right columns. What it
- * keeps from them: the three panels, their reference order, the per-aspect
- * -class memory, and the four named arrangements, which are now
- * `dockLayout.ts` documents rather than four writes over a visibility
- * record.
- *
- * ## The two directions
- *
- * Layout flows **in** from `layoutPreset.ts` whenever that store applies
- * something the user did not do here: a named layout picked from the
- * ribbon, or the viewport changing shape and recalling that class's stored
- * arrangement. Those are the only times `fromJSON` runs, which is why the
- * store carries an epoch rather than being compared by value — a layout
- * the dock itself just reported must never be pushed back into it, or a
- * sash drag would tear the grid down under the pointer.
- *
- * Layout flows **out** on every settled gesture, through
- * `noteDockLayoutChanged`, which decides whether the arrangement is still
- * one of the four named ones and persists it either way.
- *
- * Panel *presence* is a third, narrower channel, and it runs both ways:
- * the page's three toggles say which panels should exist
- * (`studioColumns.ts`), and a tab closed here runs the same command those
- * toggles do. Neither side writes the other's state directly, so a close
- * by either route converges to the same place in one round trip.
+ * Layout comes in from `layoutPreset.ts` on a new epoch only (a named layout
+ * picked, or the viewport changing shape) and goes out after every settled
+ * gesture. Which panels exist is the Notebook page's to say
+ * (`studioColumns.ts`); a tab closed here asks the page by running its toggle.
  */
 export default function DockFrame() {
   const apiRef = useRef<DockviewApi | null>(null);
-  const application = useDockLayoutApplication();
+  const { layout, epoch } = useStudioLayout();
   // The epoch already pushed into the dock. Starts at -1 so the first
   // render always applies, whatever epoch the store is on by then.
   const appliedEpochRef = useRef(-1);
@@ -157,28 +94,6 @@ export default function DockFrame() {
   const applyingRef = useRef(false);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reconcileTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  /** The panels the page's toggles currently ask for, in reference order. */
-  const desiredPanels = useCallback(
-    (): DockPanelId[] => DOCK_PANEL_IDS.filter((id) => getStudioColumnVisible(id)),
-    []
-  );
-
-  /** The panels the dock actually holds, in reference order. */
-  const presentPanels = useCallback((api: DockviewApi): DockPanelId[] => {
-    const ids = new Set(api.panels.map((panel) => panel.id));
-    return DOCK_PANEL_IDS.filter((id) => ids.has(id));
-  }, []);
-
-  /** Runs `id`'s toggle command unless the page already agrees — the
-   *  commands are flips, not setters, so asking twice would undo the
-   *  first. A command with no registration (the page unmounted, or the
-   *  toggle unavailable at paper widths) simply does not run, and the next
-   *  reconcile puts the dock back. */
-  const requestVisibility = useCallback((id: DockPanelId, next: boolean) => {
-    if (getStudioColumnVisible(id) === next) return;
-    runCommand(TOGGLE_COMMAND[id]);
-  }, []);
 
   /** Adds or removes panels until the dock holds exactly what the page's
    *  toggles ask for. A no-op in the common case, which is every
@@ -213,35 +128,14 @@ export default function DockFrame() {
       });
       docked = presentPanels(api);
     }
-  }, [desiredPanels, presentPanels]);
+  }, []);
 
   /**
-   * Runs {@link reconcile} once the current task has finished.
-   *
-   * Why the dock asks the model again after a close, instead of trusting
-   * that the command it just ran did what it wanted.
-   *
-   * The command is a *flip* owned by the Notebook page, and the page is
-   * free not to run it at all: `useCommand`'s `available` argument takes
-   * all three panel toggles out of the registry at paper widths
-   * (`columnsToggleAvailable`), and a page that is unmounted registers
-   * nothing. In either case Dockview has already closed the panel while
-   * the model still says it is open, and this puts it back. Ruling R244
-   * removed the other way that could happen — `notebookColumns.ts`'s
-   * never-all-off guard, which used to refuse a close by returning the
-   * previous visibility **by reference**, so nothing notified and the dock
-   * was stranded empty (reviewer, 2026-09-20) — but "the page may decline"
-   * is still true, so the net stays.
-   *
-   * Deferred rather than called straight away because the round trip runs
-   * through React: `runCommand` sets page state, which is flushed at the
-   * end of the dispatching event, and only then does the page publish the
-   * new visibility. A reconcile in the same tick would read the *old*
-   * desired set and put back a panel the user genuinely did close. A zero
-   * timeout is a macrotask, so it lands after that flush; asking the model
-   * again beats re-deriving its rules here, which is how the dock and the
-   * toggles came to hold two pictures of the same state in the first
-   * place.
+   * Checks the dock against the page again once the current task is over. The
+   * page may decline a close: its toggles are unregistered while it shows
+   * paper, and Dockview has already removed the panel. Deferred because the
+   * page's answer goes through React state, which is flushed at the end of the
+   * event; asked any earlier, it would put back a panel the user did close.
    */
   const scheduleReconcile = useCallback(() => {
     clearTimeout(reconcileTimerRef.current);
@@ -258,12 +152,12 @@ export default function DockFrame() {
   // Layout in: only on a new epoch, only from the store.
   useEffect(() => {
     const api = apiRef.current;
-    if (api === null || appliedEpochRef.current === application.epoch) return;
-    appliedEpochRef.current = application.epoch;
+    if (api === null || appliedEpochRef.current === epoch) return;
+    appliedEpochRef.current = epoch;
 
     applyingRef.current = true;
     try {
-      api.fromJSON(application.layout);
+      api.fromJSON(layout);
     } catch {
       // `sanitizeDockLayout` has already rejected everything this build
       // cannot construct, so reaching here means Dockview refused a
@@ -278,21 +172,16 @@ export default function DockFrame() {
     // the toggles follow it rather than the other way round — a stored
     // arrangement with Maths closed must leave the ribbon's Maths button
     // unpressed, not immediately re-open the panel.
-    const applied = dockLayoutPanelIds(application.layout) ?? [];
+    const applied = dockLayoutPanelIds(layout) ?? [];
     for (const id of DOCK_PANEL_IDS) requestVisibility(id, applied.includes(id));
-  }, [application, requestVisibility]);
+  }, [layout, epoch]);
 
   // Panel presence in: the page's toggles.
-  useEffect(() => subscribeStudioColumns(reconcile), [reconcile]);
+  useEffect(() => studioColumns.subscribe(reconcile), [reconcile]);
 
-  // Tells the Notebook page that its content area belongs to the dock for
-  // as long as this component is mounted — separately from the output
-  // slot's node, which goes `null` whenever the Notebook *panel* is
-  // closed while the dock is still there showing Welcome
-  // (`outputSlot.ts`'s own doc comment).
   useEffect(() => {
-    setStudioDockMounted(true);
-    return () => setStudioDockMounted(false);
+    studioDockMounted.set(true);
+    return () => studioDockMounted.set(false);
   }, []);
 
   // Layout out: every settled gesture, and every panel closed by its tab.
@@ -334,11 +223,9 @@ export default function DockFrame() {
       clearTimeout(reconcileTimerRef.current);
       for (const disposable of disposables) disposable.dispose();
     };
-    // `apiRef.current` is set in `onReady`, which fires before this effect
-    // on the mount that creates the dock; `application` re-runs it after,
-    // which is harmless (the listeners are disposed above) and is what
-    // gets them attached if `onReady` somehow lands later.
-  }, [application, requestVisibility, scheduleReconcile]);
+    // `onReady` has set `apiRef` by the time this first runs. Following `layout`
+    // attaches the listeners even if it ever lands later.
+  }, [layout, scheduleReconcile]);
 
   return (
     <DockviewReact

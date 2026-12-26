@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { readShowOccasional, writeShowOccasional } from "@/shell/ribbonPrefs";
+import { showOccasional } from "@/shell/ribbonPrefs";
 import type { PrefsStore } from "./prefsStore";
 import { resolveRegister, themeAttribute, type OutputRegister, type PaperTheme, type ThemeChoice } from "./theme";
 
@@ -60,7 +60,6 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
   const [outputRegister, setOutputRegister] = useState<OutputRegister | null>(null);
   const [paperTheme, setPaperTheme] = useState<PaperTheme>("app");
   const [graphNodeColour, setGraphNodeColour] = useState(false);
-  const [showOccasional, setShowOccasional] = useState(readShowOccasional);
   const prefersLight = usePrefersLight();
   const widthPx = useViewportWidth();
 
@@ -119,10 +118,6 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
    *  machine (`shell/ribbonPrefs.ts`), so unlike its neighbours here it is
    *  not a `UiPrefs` key: which controls this machine wants on screen is
    *  not a document value and is never synced. */
-  function handleShowOccasionalChange(next: boolean): void {
-    setShowOccasional(next);
-    writeShowOccasional(next);
-  }
 
   function handleRegisterChange(value: string): void {
     if (value !== "paper" && value !== "studio") {
@@ -211,7 +206,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         <label htmlFor="idl1-settings-ribbon-occasional" className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">
           Show occasional commands as buttons
         </label>
-        <Switch id="idl1-settings-ribbon-occasional" checked={showOccasional} onCheckedChange={handleShowOccasionalChange} />
+        <Switch id="idl1-settings-ribbon-occasional" checked={showOccasional.use()} onCheckedChange={showOccasional.set} />
         <p className="font-mono text-xs text-fg-faint">
           The Notebook ribbon shows the commands you reach for constantly and keeps the rest behind each button&apos;s chevron. Turn
           this on to put Export report, Rescan library and Rebuild catalog on the row as small buttons too.

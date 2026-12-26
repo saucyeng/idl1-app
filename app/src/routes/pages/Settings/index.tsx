@@ -13,7 +13,7 @@ import { localHalf, prefsStore } from "./appPrefsStore";
 import { getSettings, setSettings } from "../../../ipc/app";
 import { createPortal } from "react-dom";
 
-import { useSidebarSlotNode } from "../../../shell/sidebarSlot";
+import { sidebarSlots } from "../../../shell/slots";
 import { SECTIONS, defaultSectionId, sectionById } from "./sections";
 import SyncSection from "./SyncSection";
 import ThemeSection from "./ThemeSection";
@@ -134,7 +134,7 @@ export default function Settings() {
 
   const selected = sectionById(selectedId) ?? SECTIONS[0];
   const migrationNotices = describeMigrationNotices(migrationOutcome);
-  const sidebarNode = useSidebarSlotNode("settings");
+  const sidebarNode = sidebarSlots.settings.use();
 
   /* The section list. Ruling R220 item 1 makes it the Settings activity's
      sidebar content, so at widths that have a sidebar it is portaled there

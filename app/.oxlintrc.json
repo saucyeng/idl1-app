@@ -151,33 +151,17 @@
         "src/shell/ImportStatusChip.tsx",
         "src/shell/RideFormSheet.tsx",
         "src/shell/channelUpdate.ts",
-        "src/shell/commandRegistry.ts",
-        "src/shell/dataRootPath.ts",
         "src/shell/deepLinkPairing.test.ts",
         "src/shell/deviceLink.ts",
-        "src/shell/docsPanelStore.ts",
-        "src/shell/editorSlot.ts",
-        "src/shell/evalStatus.ts",
         "src/shell/feedback.ts",
-        "src/shell/graphSlot.ts",
         "src/shell/importStatus.test.ts",
         "src/shell/importStatus.ts",
-        "src/shell/layoutPreset.ts",
         "src/shell/links.ts",
         "src/shell/loggerLink.ts",
-        "src/shell/memoryBudget.ts",
-        "src/shell/outputSlot.ts",
-        "src/shell/recentWorkbooks.ts",
         "src/shell/rideFlow.ts",
         "src/shell/rideFormModel.ts",
-        "src/shell/routeVisibility.tsx",
-        "src/shell/sidebarSlot.ts",
-        "src/shell/timelineSlot.ts",
-        "src/shell/toolbarSlot.ts",
-        "src/shell/updateState.ts",
         "src/state/ImportQueue.tsx",
-        "src/state/addVideos.ts",
-        "src/state/catalogRevision.ts"
+        "src/state/addVideos.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
@@ -192,10 +176,7 @@
         "src/routes/pages/Notebook/model/notebookPrefs.ts",
         "src/routes/pages/Settings/index.tsx",
         "src/routes/pages/Settings/prefsStore.ts",
-        "src/shell/columnPrefs.ts",
-        "src/shell/links.ts",
-        "src/shell/recentWorkbooks.ts",
-        "src/shell/ribbonPrefs.ts"
+        "src/shell/links.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"

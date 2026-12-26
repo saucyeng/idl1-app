@@ -4,8 +4,8 @@ import * as icons from "lucide-react";
 import { cn } from "@/lib/utils";
 import AskAnAgentButton from "./AskAnAgentButton";
 import { runCommand, useRegisteredCommands } from "./commandRegistry";
-import { useDataRootPath } from "./dataRootPath";
-import { useRecentWorkbooks } from "./recentWorkbooks";
+import { libraryRoot } from "./libraryRoot";
+import { recentWorkbooks } from "./recentWorkbooks";
 import { welcomeContent, type WelcomeItem } from "./welcomeItems";
 
 /**
@@ -80,13 +80,13 @@ function WelcomeRow({ item }: { item: WelcomeItem }) {
 
 export default function WelcomePanel({ className }: WelcomePanelProps) {
   const registered = useRegisteredCommands();
-  const dataRootPath = useDataRootPath();
+  const dataRootPath = libraryRoot.use();
 
   // Subscribed, not read on mount: `Help ▸ Welcome` opens this panel in a
   // dialog that stays open when a row is clicked, so a workbook created
   // from that dialog has to appear in the list beside the button that
   // created it (reviewer, 2026-09-20).
-  const recent = useRecentWorkbooks();
+  const recent = recentWorkbooks.use();
 
   // No missing-file check is issued from here: `exists` would be a new
   // filesystem round trip per row on every render of an idle panel, and

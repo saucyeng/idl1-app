@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { installUpdate, relaunchApp } from "../ipc/updater";
 import { parseReleaseNotes, type InlineNode, type ReleaseNotesBlock } from "./releaseNotesMarkdown";
 import { openUpdateLink } from "./openUpdateLink";
-import { closeUpdatePanel, dismissUpdate, restartToUpdate, useUpdatePanelOpen, useUpdateState, versionLabel } from "./updateState";
+import { closeUpdatePanel, dismissUpdate, restartToUpdate, updatePanelOpen, updateState, versionLabel } from "./updateState";
 
 /** Renders one inline run — bold and code spans get their tag, plain text
  *  passes through untouched (never `dangerouslySetInnerHTML`: the source is
@@ -63,18 +63,8 @@ function Block({ block }: { block: ReleaseNotesBlock }) {
  * notice. Disclosed lane-local decision (updater brief, R231).
  */
 export default function UpdatePanel() {
-  const state = useUpdateState();
-  const panelOpen = useUpdatePanelOpen();
-  // Ruling R244/R249's `help.releaseNotes` calls `openUpdatePanel` on its
-  // own, with no update necessarily found — every other opener
-  // (`helpCheckForUpdates`, the status-bar chip) only ever does that once
-  // the checker has already moved `state` past `idle`. `open` used to gate
-  // on `state.kind` for that reason (the chip that opens the panel exists
-  // only in those three states, so it was never wrong in practice), but
-  // that would hide the panel entirely for a manual open with no known
-  // update: this reads `panelOpen` alone, and the empty body below
-  // ("No release notes.") is what an idle open shows.
-  const open = panelOpen;
+  const state = updateState.use();
+  const open = updatePanelOpen.use();
 
   // `downloading`/`ready` carry no `version`/`notes` of their own — the
   // panel keeps the last `available` snapshot so the release notes stay on

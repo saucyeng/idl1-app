@@ -1,3 +1,5 @@
+import { createStore, type Store } from "./createStore";
+
 /** One value this device remembers between launches, in the webview's own
  *  storage. For what belongs to a person at a screen (a column's width, the
  *  last workbook); anything the library or another device needs goes in
@@ -31,6 +33,19 @@ export function savedValue<T>(key: string, fallback: T, parse: (raw: unknown) =>
       } catch {
         return false;
       }
+    },
+  };
+}
+
+/** A {@link Store} that starts at what `saved` holds and saves every change.
+ *  A webview that refuses storage still shares the value until it closes. */
+export function savedStore<T>(saved: SavedValue<T>): Store<T> {
+  const store = createStore(saved.read());
+  return {
+    ...store,
+    set: (next) => {
+      saved.write(next);
+      store.set(next);
     },
   };
 }

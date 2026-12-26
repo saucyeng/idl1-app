@@ -15,9 +15,9 @@ import { requestOpenMaths, useEvalSummary } from "./evalStatus";
 import { useDeviceLink } from "./deviceLink";
 import ImportStatusChip from "./ImportStatusChip";
 import { LAYOUT_PRESETS, type ActivePreset } from "./layoutPresets";
-import { memoryLabel, useMemoryUse } from "./memoryBudget";
+import { memoryLabel, memoryUse } from "./memoryBudget";
 import { collapsedChipLabel, selectionChips, shouldCollapseChips } from "./topBarSelection";
-import { openUpdatePanel, updateChipLabel, useUpdateState } from "./updateState";
+import { openUpdatePanel, updateChipLabel, updateState } from "./updateState";
 
 /** Props for {@link StatusBar}. */
 export interface StatusBarProps {
@@ -94,11 +94,11 @@ function StatusItem({
 export default function StatusBar({ selection, activePreset, onCyclePreset, onNavigate }: StatusBarProps) {
   const [sessionNamesById, setSessionNamesById] = useState<Map<string, string>>(new Map());
   const deviceLink = useDeviceLink();
-  const memory = useMemoryUse();
+  const memory = memoryUse.use();
   const decoding = useDecodeStatus();
   const evalSummary = useEvalSummary();
   const evalSummaryText = describeEvalSummary(evalSummary);
-  const updateLabel = updateChipLabel(useUpdateState());
+  const updateLabel = updateChipLabel(updateState.use());
 
   // The same fetch `TopBar` used to hold, moved with the chips it feeds
   // (R220 item 1). Chip labels need each window's session name, which

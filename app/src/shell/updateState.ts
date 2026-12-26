@@ -1,18 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { createStore } from "../state/createStore";
 
 /**
- * The app-update state machine (ruling R231): `idle` while nothing has
- * been found, `checking` while a request is in flight, `available` once a
- * newer version is found, `downloading` while an in-place update's bundle
- * is fetched in the background (2026-10-26: no click needed), `ready` once
- * it is downloaded and waits for "Restart to update", `installing` while
- * that runs, and `error` for a check, download or install that failed. A
- * release with a `link` (one the user downloads) stays `available`.
- *
- * A store, the same publish/subscribe shape as `shell/deviceLink.ts` and
- * `shell/memoryBudget.ts`: the checker in {@link startUpdateChecker} runs
- * from `AppShell.tsx`'s mount effect, and the status bar and the release
- * notes panel are both independent readers.
+ * The app's own update. An update that installs in place goes `available`,
+ * `downloading` (in the background, unasked), `ready`, then `installing` on
+ * "Restart to update". One the user downloads (it has a `link`) stays
+ * `available`. `error` is a check, download or install that failed.
  */
 export type UpdateState =
   | { kind: "idle" }
@@ -34,38 +26,12 @@ export type UpdateState =
 
 const IDLE: UpdateState = { kind: "idle" };
 
-let state: UpdateState = IDLE;
-const listeners = new Set<() => void>();
+/** Where the app's own update has got to. */
+export const updateState = createStore<UpdateState>(IDLE);
 
-function publish(next: UpdateState): void {
-  state = next;
-  for (const listener of listeners) listener();
-}
-
-/** The current state. */
-export function getUpdateState(): UpdateState {
-  return state;
-}
-
-/** Subscribes `handler` to state changes. Returns an unsubscribe. */
-export function subscribeUpdateState(handler: () => void): () => void {
-  listeners.add(handler);
-  return () => {
-    listeners.delete(handler);
-  };
-}
-
-/** React hook: the update state, re-rendering whenever it changes. */
-export function useUpdateState(): UpdateState {
-  return useSyncExternalStore(subscribeUpdateState, getUpdateState, getUpdateState);
-}
-
-/** Resets the store to `idle` with the panel closed. Test-only — production
- *  code never rewinds a real check or install. */
-export function resetUpdateStateForTests(): void {
-  publish(IDLE);
-  publishPanelOpen(false);
-}
+/** Whether the release notes panel is open. Its own store: the update moving
+ *  on never opens or closes it. */
+export const updatePanelOpen = createStore(false);
 
 /** `pct` clamped to a whole number in `0`–`100`; `0` for a non-finite
  *  input, so a malformed progress event can never paint the download bar
@@ -137,22 +103,22 @@ export interface UpdateCheckerOptions {
  * background recheck must not stomp on an update waiting for its restart.
  */
 export async function runUpdateCheck(io: UpdateCheckIO): Promise<void> {
-  if (state.kind === "downloading" || state.kind === "ready" || state.kind === "installing") return;
-  publish({ kind: "checking" });
+  if (["downloading", "ready", "installing"].includes(updateState.get().kind)) return;
+  updateState.set({ kind: "checking" });
   try {
     const result = await io.checkForUpdate();
     if (result === null) {
-      publish(IDLE);
+      updateState.set(IDLE);
       return;
     }
-    publish({ kind: "available", ...result });
+    updateState.set({ kind: "available", ...result });
     if (result.link !== undefined) return;
 
-    publish({ kind: "downloading", pct: 0 });
-    await io.downloadUpdate((pct) => publish({ kind: "downloading", pct: clampPct(pct) }));
-    publish({ kind: "ready" });
+    updateState.set({ kind: "downloading", pct: 0 });
+    await io.downloadUpdate((pct) => updateState.set({ kind: "downloading", pct: clampPct(pct) }));
+    updateState.set({ kind: "ready" });
   } catch (e) {
-    publish({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+    updateState.set({ kind: "error", message: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -187,8 +153,8 @@ export function startUpdateChecker(io: UpdateCheckIO, options: UpdateCheckerOpti
  * already moved on) is a silent no-op.
  */
 export async function restartToUpdate(io: Pick<UpdateIO, "installUpdate" | "relaunchApp">): Promise<void> {
-  if (state.kind !== "ready") return;
-  publish({ kind: "installing" });
+  if (updateState.get().kind !== "ready") return;
+  updateState.set({ kind: "installing" });
   try {
     await io.installUpdate();
     // Windows: the install above already exited the process, so this never
@@ -196,7 +162,7 @@ export async function restartToUpdate(io: Pick<UpdateIO, "installUpdate" | "rela
     // (`ipc/updater.ts`'s doc comment).
     await io.relaunchApp();
   } catch (e) {
-    publish({ kind: "error", message: e instanceof Error ? e.message : String(e) });
+    updateState.set({ kind: "error", message: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -206,50 +172,12 @@ export async function restartToUpdate(io: Pick<UpdateIO, "installUpdate" | "rela
  *  so "Later" never suppresses a real update forever by accident. A no-op
  *  outside `available`, for the same reason as {@link restartToUpdate}. */
 export function dismissUpdate(): void {
-  if (state.kind === "available") publish(IDLE);
+  if (updateState.get().kind === "available") updateState.set(IDLE);
   closeUpdatePanel();
 }
 
-// --- Release notes panel visibility -----------------------------------
-//
-// Separate from `UpdateState` itself: the panel is a UI concern (has the
-// user clicked the status-bar chip yet?), not a fact about the update. The
-// update moving on (a background download finishing, an install starting)
-// never opens or closes it.
+/** Opens the release notes panel. */
+export const openUpdatePanel = () => updatePanelOpen.set(true);
 
-let panelOpen = false;
-const panelListeners = new Set<() => void>();
-
-function publishPanelOpen(next: boolean): void {
-  panelOpen = next;
-  for (const listener of panelListeners) listener();
-}
-
-/** Opens the release-notes panel — the status bar's "Update available ·
- *  vX" item's click handler. */
-export function openUpdatePanel(): void {
-  publishPanelOpen(true);
-}
-
-/** Closes the panel without touching the update state itself. */
-export function closeUpdatePanel(): void {
-  publishPanelOpen(false);
-}
-
-/** Whether the panel is open. */
-export function getUpdatePanelOpen(): boolean {
-  return panelOpen;
-}
-
-/** Subscribes to panel-open changes. Returns an unsubscribe. */
-export function subscribeUpdatePanelOpen(handler: () => void): () => void {
-  panelListeners.add(handler);
-  return () => {
-    panelListeners.delete(handler);
-  };
-}
-
-/** React hook: whether the release-notes panel is open. */
-export function useUpdatePanelOpen(): boolean {
-  return useSyncExternalStore(subscribeUpdatePanelOpen, getUpdatePanelOpen, getUpdatePanelOpen);
-}
+/** Closes the panel without touching the update itself. */
+export const closeUpdatePanel = () => updatePanelOpen.set(false);

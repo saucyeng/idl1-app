@@ -1,7 +1,7 @@
 import { createContext, useContext, useReducer, type ReactNode } from "react";
 import type { RouteId } from "../routes/types";
 import { initialRoute } from "../shell/launchLayout";
-import { readColumnPrefs } from "../shell/columnPrefs";
+import { shellPrefs } from "../shell/shellPrefs";
 import { nextWindows, type SelectionModifier, type SelectionWindow } from "./selection";
 
 /** The session and lap/range selection shared across tabs: the Data tab
@@ -34,7 +34,7 @@ export interface AppState {
  *  starting route. The real app never uses this value directly: the
  *  provider below resolves the actual launch route through
  *  `shell/launchLayout.ts`'s `initialRoute` (width + the remembered route
- *  from `shell/columnPrefs.ts`, UI-4 brief "The shell itself") before the
+ *  from `shell/shellPrefs.ts`, UI-4 brief "The shell itself") before the
  *  first render. */
 const TEST_DEFAULT_ROUTE: RouteId = "device";
 
@@ -83,7 +83,7 @@ const AppStateContext = createContext<[AppState, React.Dispatch<AppAction>] | nu
 
 /** The app's real launch route, resolved once at provider construction from
  *  the current window width and the remembered route in
- *  `shell/columnPrefs.ts` (`shell/launchLayout.ts`'s `initialRoute`; UI-4
+ *  `shell/shellPrefs.ts` (`shell/launchLayout.ts`'s `initialRoute`; UI-4
  *  brief "The shell itself" — this replaces {@link TEST_DEFAULT_ROUTE} for
  *  everything except the tests that spread {@link initialAppState}
  *  directly). `window` is guarded for the SSR-less but still
@@ -91,7 +91,7 @@ const AppStateContext = createContext<[AppState, React.Dispatch<AppAction>] | nu
  *  `window`). */
 function resolveLaunchState(): AppState {
   const widthPx = typeof window === "undefined" ? 1200 : window.innerWidth;
-  const remembered = readColumnPrefs().lastRoute;
+  const remembered = shellPrefs.read().lastRoute;
   return { ...initialAppState, route: initialRoute(widthPx, remembered) };
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asBoolean, asRecord, savedValue } from "./savedValue";
+import { asBoolean, asRecord, savedStore, savedValue } from "./savedValue";
 
 function storage(seed: Record<string, string> = {}) {
   const items = new Map(Object.entries(seed));
@@ -43,5 +43,28 @@ describe("savedValue", () => {
 
     expect(saved.read()).toBe(7);
     expect(saved.write(8)).toBe(false);
+  });
+});
+
+describe("savedStore", () => {
+  it("set — a new value — is saved and told to subscribers", () => {
+    const items = storage({ k: "false" });
+    const store = savedStore(savedValue("k", true, asBoolean));
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.set(true);
+
+    expect(items.get("k")).toBe("true");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("set — the webview refuses storage — still holds the new value", () => {
+    vi.stubGlobal("window", { get localStorage(): Storage { throw new Error("denied"); } });
+    const store = savedStore(savedValue("k", false, asBoolean));
+
+    store.set(true);
+
+    expect(store.get()).toBe(true);
   });
 });

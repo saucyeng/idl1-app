@@ -7,7 +7,7 @@ import type { AppChannel } from "../../../ipc/appUpdate";
 import { BUILD, checkForUpdatesNow, effectiveChannel } from "../../../shell/channelUpdate";
 import { sendFeedback } from "../../../shell/feedback";
 import { openUpdateLink } from "../../../shell/openUpdateLink";
-import { openUpdatePanel, restartToUpdate, useUpdateState, versionLabel } from "../../../shell/updateState";
+import { openUpdatePanel, restartToUpdate, updateState, versionLabel } from "../../../shell/updateState";
 import { installUpdate, relaunchApp } from "../../../ipc/updater";
 import { aboutRows } from "./about";
 import type { PrefsStore } from "./prefsStore";
@@ -61,7 +61,7 @@ export default function AboutSection({ engineVersion, store }: AboutSectionProps
  * read.
  */
 function AppUpdates({ store }: { store: PrefsStore }) {
-  const update = useUpdateState();
+  const update = updateState.use();
   const [picked, setPicked] = useState<AppChannel | null>(null);
   const [checked, setChecked] = useState(false);
 
