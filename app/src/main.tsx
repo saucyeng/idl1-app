@@ -36,15 +36,9 @@ globalErrorBannerContainer.id = "global-error-banner-root";
 document.body.appendChild(globalErrorBannerContainer);
 ReactDOM.createRoot(globalErrorBannerContainer).render(<GlobalErrorBanner />);
 
-// Dev-only tripwire for the still-unexplained "blackout": the whole shell
-// (nav bar, every tab's content) vanishes a few seconds after launch with
-// no console error, only a benign `[TAURI] Couldn't find callback id …`
-// warning (see `runs/2026-09-03/decisions.md`, "Shell hardening LANDED"
-// entry, 2026-09-07). Two static readings and a headless-Chrome repro
-// attempt found nothing; this instruments Isaac's own Tauri window instead.
-// `import.meta.env.DEV` is stripped by Vite's dead-code elimination in a
-// production build, so none of this — including `rootObserverTripwire`'s
-// decision logic — reaches `dist/`. Decision logic lives in
+// Dev-only tripwire for a blackout with no known cause: the whole shell vanishes a few seconds after launch with no
+// console error, only a `[TAURI] Couldn't find callback id …` warning. `import.meta.env.DEV` is stripped by Vite's
+// dead-code elimination in a production build, so none of this reaches `dist/`. Decision logic lives in
 // `shell/rootObserverTripwire.ts`; this block is just the three listeners.
 if (import.meta.env.DEV) {
   const root = document.getElementById("root");
