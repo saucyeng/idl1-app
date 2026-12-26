@@ -3,19 +3,9 @@ import { useEffect, useState } from "react";
 import { onDecodeProgress } from "../ipc/decode_progress";
 import { applyDecodeProgress, decodeSummary, NO_DECODES, type DecodeProgressState, type DecodeSummary } from "../state/decodeProgress";
 
-/**
- * The status bar's own subscription to `decode_progress` (C3 §3.2, ruling
- * R221 item 1(b)) — what the shell shows while the engine is reading
- * channels out of `data.parquet`.
- *
- * `null` means nothing slow is decoding, which is almost always: the engine
- * only reports a decode that has already been running about 200 ms, so the
- * chip appears for a session that is actually taking time and for nothing
- * else. Same shape as {@link useDeviceLink} and `ImportStatusChip`'s own
- * hook — the bar's items subscribe for themselves rather than being fed from
- * a page, since a decode can be started by any route.
- */
-export function useDecodeStatus(): DecodeSummary | null {
+/** React hook: the channels the engine is reading now. It reports a read only
+ *  once that has taken about 200 ms. */
+export function useDecodeProgress(): DecodeProgressState {
   const [state, setState] = useState<DecodeProgressState>(NO_DECODES);
 
   useEffect(() => {
@@ -34,5 +24,8 @@ export function useDecodeStatus(): DecodeSummary | null {
     };
   }, []);
 
-  return decodeSummary(state);
+  return state;
 }
+
+/** React hook: those channels in one line for the status bar, or null. */
+export const useDecodeStatus = (): DecodeSummary | null => decodeSummary(useDecodeProgress());
