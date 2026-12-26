@@ -560,10 +560,7 @@ function readAnalog(value: unknown, path: string, repairs: Repair[]): DeviceConf
   };
 }
 
-/**
- * Reads `digital.channels[].kind`, defaulting to `marker` — the only kind Spec 1 ships in the app's `+ Add channel…`
- * picker.
- */
+/** Reads `digital.channels[].kind`, defaulting to `marker` — the only kind the app's `+ Add channel…` picker offers. */
 function readDigitalKind(obj: Record<string, unknown>, path: string, repairs: Repair[]): DigitalChannel["kind"] {
   const value = obj["kind"];
   if (value === undefined) return "marker";

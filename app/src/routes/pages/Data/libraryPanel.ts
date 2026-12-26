@@ -32,9 +32,8 @@ export interface ScanPreviewRow {
   /** Why the row is not importable, or `null` when it is. */
   skipReason: "already imported" | "no importer" | null;
   /**
-   * The `already_imported` column's text: `"yes"`, `"no"`, or "checked on import" for the `null` the scan now always
-   * returns (the scan does not hash, and import de-duplicates by content hash anyway, so the honest answer is that
-   * nobody has looked yet).
+   * The `already_imported` column's text: `"yes"`, `"no"`, or "checked on import" for `null`, which is what the scan
+   * always returns (it does not hash; import de-duplicates by content hash).
    */
   alreadyText: string;
 }

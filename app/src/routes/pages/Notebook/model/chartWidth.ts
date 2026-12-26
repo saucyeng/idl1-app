@@ -10,14 +10,8 @@
  */
 
 /**
- * Chart width used before anything has been measured — the first render, and
- * any environment with no layout (the paper view's own document build, a
- * test).
- *
- * Unchanged from the fixed width this module replaces, deliberately: a
- * notebook that flashed one width and settled at another would be a visible
- * regression on fast machines, and this is the value every stored tile cache
- * key was minted with.
+ * Chart width used before anything has been measured — the first render, and any environment with no layout (the paper
+ * view's own document build, a test).
  */
 export const DEFAULT_CHART_WIDTH_PX = 640;
 

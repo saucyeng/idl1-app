@@ -6,11 +6,9 @@
  */
 
 /**
- * How long an armed boot attempt may run before {@link BootTimerDeps.onUnavailable}
- * fires. 5s is chosen generously above a normal module-graph load
- * (Runtime/Plot/d3/Inputs/htl, a few hundred ms even on a cold dev-server
- * cache) without making a genuine failure wait long to be reported — an
- * undocumented judgement call, not a spec number.
+ * How long an armed boot attempt may run before {@link BootTimerDeps.onUnavailable} fires. 5s is chosen generously
+ * above a normal module-graph load (Runtime/Plot/d3/Inputs/htl, a few hundred ms even on a cold dev-server cache)
+ * without making a genuine failure wait long to be reported.
  */
 export const BOOT_TIMEOUT_MS = 5000; // ms
 

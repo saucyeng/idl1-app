@@ -38,9 +38,8 @@ export interface ModuleGridProps {
 }
 
 /**
- * The same tiles as full-width rows, for the Logger settings screen: icon,
- * name and reading on one line, the whole row the tap target. Replaces the
- * old channels table, which ran off a phone screen.
+ * The same tiles as full-width rows, for the Logger settings screen: icon, name and reading on one line, the whole row
+ * the tap target.
  */
 export function ModuleList({ tiles, onOpen }: ModuleGridProps) {
   return (

@@ -49,16 +49,12 @@ export type MathAwaitingRow =
   | { kind: "awaitingSelection" };
 
 /**
- * The rows a waiting cell that mixes ride-free definitions with channel
- * references draws: every definition that evaluated, in document order,
- * and one `awaitingSelection` row at the place of the first channel-bound
- * definition, standing in for all of them — one line per cell, never one
- * per definition.
+ * The rows a waiting cell that mixes ride-free definitions with channel references draws: every definition that
+ * evaluated, in document order, and one `awaitingSelection` row at the place of the first channel-bound definition,
+ * standing in for all of them — one line per cell, never one per definition.
  *
- * `null` when {@link mathAwaitsSelection} is `false` (the cell draws its
- * output as usual) and when no definition evaluated (every definition is
- * channel-bound: the cell keeps its reserved slot with the frame's idle
- * line, as before).
+ * `null` when {@link mathAwaitsSelection} is `false` (the cell draws its output as usual) and when no definition
+ * evaluated (every definition is channel-bound: the cell keeps its reserved slot with the frame's idle line).
  *
  * @param output This cell's `CellOutput`, or `undefined` before one lands.
  * @param hasSelection Whether any window is selected.
