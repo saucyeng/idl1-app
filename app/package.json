@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "node scripts/tauri.mjs",
     "tauri:dev": "node scripts/tauri.mjs dev",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "oxlint src --deny-warnings"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
@@ -53,6 +54,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "^4.1.12",
+    "oxlint": "^1.99.0",
     "tailwindcss": "4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.2.6",

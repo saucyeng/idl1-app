@@ -1,0 +1,223 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "src-tauri/**",
+    "src/components/ui/**"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "max-lines": [
+      "error",
+      {
+        "max": 800,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "localStorage",
+        "message": "Save a setting with `savedValue` (state/savedValue.ts)."
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "window",
+        "property": "localStorage",
+        "message": "Save a setting with `savedValue` (state/savedValue.ts)."
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": [
+              "useSyncExternalStore"
+            ],
+            "message": "Share a value with `createStore` (state/createStore.ts)."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/shell/**",
+        "src/state/**",
+        "src/components/**",
+        "src/ipc/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "useSyncExternalStore"
+                ],
+                "message": "Share a value with `createStore` (state/createStore.ts)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/routes/pages/**"
+                ],
+                "message": "Shared code can't import a page. Move what you need into state/, components/ or ipc/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx"
+      ],
+      "rules": {
+        "max-lines": "off",
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "src/state/savedValue.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "src/state/createStore.ts",
+        "src/shell/RouteHost.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
+        "src/routes/pages/Notebook/components/PropertiesForm.tsx",
+        "src/routes/pages/Notebook/index.tsx",
+        "src/routes/pages/Notebook/plotForm/parse.ts"
+      ],
+      "rules": {
+        "max-lines": "off"
+      }
+    },
+    {
+      "files": [
+        "src/routes/pages/Simulate/BikeTree.tsx",
+        "src/routes/pages/Simulate/index.tsx"
+      ],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": [
+        "src/components/Toaster.tsx",
+        "src/components/brand/BrandSheet.tsx",
+        "src/components/brand/DenseRow.tsx",
+        "src/components/brand/NoteBlock.tsx",
+        "src/components/brand/PulsingDot.tsx",
+        "src/components/brand/SectionHead.tsx",
+        "src/components/brand/SpecRow.tsx",
+        "src/components/brand/StatusDot.tsx",
+        "src/components/brand/ToolGroup.tsx",
+        "src/routes/pages/Notebook/components/CanvasPanel.tsx",
+        "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
+        "src/shell/AppShell.tsx",
+        "src/shell/DataRootGate.tsx",
+        "src/shell/ImportStatusChip.tsx",
+        "src/shell/RideFormSheet.tsx",
+        "src/shell/channelUpdate.ts",
+        "src/shell/commandRegistry.ts",
+        "src/shell/dataRootPath.ts",
+        "src/shell/deepLinkPairing.test.ts",
+        "src/shell/deviceLink.ts",
+        "src/shell/docsPanelStore.ts",
+        "src/shell/editorSlot.ts",
+        "src/shell/evalStatus.ts",
+        "src/shell/feedback.ts",
+        "src/shell/graphSlot.ts",
+        "src/shell/importStatus.test.ts",
+        "src/shell/importStatus.ts",
+        "src/shell/layoutPreset.ts",
+        "src/shell/links.ts",
+        "src/shell/loggerLink.ts",
+        "src/shell/memoryBudget.ts",
+        "src/shell/outputSlot.ts",
+        "src/shell/recentWorkbooks.ts",
+        "src/shell/rideFlow.ts",
+        "src/shell/rideFormModel.ts",
+        "src/shell/routeVisibility.tsx",
+        "src/shell/sidebarSlot.ts",
+        "src/shell/timelineSlot.ts",
+        "src/shell/toolbarSlot.ts",
+        "src/shell/updateState.ts",
+        "src/state/ImportQueue.tsx",
+        "src/state/addVideos.ts",
+        "src/state/catalogRevision.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
+        "src/routes/pages/Device/lastDevice.ts",
+        "src/routes/pages/Notebook/components/CanvasPanel.tsx",
+        "src/routes/pages/Notebook/model/denseMode.ts",
+        "src/routes/pages/Notebook/model/notebookColumns.ts",
+        "src/routes/pages/Notebook/model/notebookPrefs.ts",
+        "src/routes/pages/Settings/index.tsx",
+        "src/routes/pages/Settings/prefsStore.ts",
+        "src/shell/columnPrefs.ts",
+        "src/shell/links.ts",
+        "src/shell/recentWorkbooks.ts",
+        "src/shell/ribbonPrefs.ts"
+      ],
+      "rules": {
+        "no-restricted-properties": "off"
+      }
+    },
+    {
+      "files": [
+        "src/routes/pages/Data/ImportPanel.tsx",
+        "src/routes/pages/Data/TrackResults.tsx",
+        "src/routes/pages/Data/index.tsx",
+        "src/routes/pages/Device/index.tsx",
+        "src/routes/pages/Notebook/components/CodePane.tsx",
+        "src/routes/pages/Notebook/components/ProseEditor.tsx",
+        "src/routes/pages/Notebook/components/SolveBar.tsx",
+        "src/routes/pages/Notebook/components/WorkbookCodePane.tsx",
+        "src/routes/pages/Notebook/index.tsx",
+        "src/shell/DocsPanel.tsx",
+        "src/shell/StatusBar.tsx"
+      ],
+      "rules": {
+        "react/exhaustive-deps": "off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# Where things live
+
+One job, one owner. Before adding code, find the job here and extend its owner; if the job is new, add a row.
+A replacement is finished when the thing it replaces is deleted.
+
+## Layers
+
+```
+rust/core        idl-rs          physics, parsing, workbook evaluation, file formats. Pure: std::fs, nothing else.
+rust/library     idl-library     the ride library: catalog, imports, bikes, sync model
+rust/cli         idl-rs-cli      the `idl-rs` command, for people and agents
+crates/idl1-transport            bytes to and from a logger or another device
+crates/idl1-bridge               Tauri commands over the above: thin
+app/src/ipc                      one typed function per command
+app/src/state, components        shared by every screen
+app/src/shell                    the frame around the screens
+app/src/routes/pages             the screens
+```
+
+Each layer uses only what is above it in this list. `npm run lint` enforces the app's half.
+
+## Owners
+
+| Job | Owner |
+|---|---|
+| Turn a log file into channels | `rust/core/src/parse`, `import` |
+| A maths function a workbook can call | one entry in `rust/core/src/math/builtins` (evaluator, docs and editor read it) |
+| A command an agent or a person can run | one row in `rust/cli/src/table.rs` (help, docs and the app read it) |
+| Bikes, setup sheets and changes | `rust/library/src/bikelog.rs` |
+| The Bluetooth link to a logger | `crates/idl1-bridge/src/link.rs` |
+| Which files two devices exchange, and merging them | `rust/library/src/sync` |
+| Sending those files | `crates/idl1-transport/src/sync` |
+| Share a value between screens | `createStore` (`app/src/state/createStore.ts`) |
+| Remember something on this device | `savedValue` (`app/src/state/savedValue.ts`) |
+
+## Checks
+
+`app/.oxlintrc.json` turns the rules above into errors. The file lists at its end are older violations: remove a file
+from its list when you clean it, and never add one.

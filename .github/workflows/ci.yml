@@ -149,6 +149,10 @@ jobs:
         working-directory: app
         run: npx tsc --noEmit
 
+      - name: Lint (layers, hook dependencies, one owner per job; docs/ARCHITECTURE.md)
+        working-directory: app
+        run: npm run lint
+
       - name: Import cycles (runtime imports only; .madgerc skips type imports)
         working-directory: app
         run: npx --yes madge@8 --no-spinner --circular --extensions ts,tsx --ts-config tsconfig.json src
