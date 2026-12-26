@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { installUpdate, relaunchApp } from "../ipc/updater";
 import { openUpdateLink } from "./openUpdateLink";
-import { dismissUpdate, openUpdatePanel, restartToUpdate, useUpdateState, versionLabel } from "./updateState";
+import { dismissUpdate, openUpdatePanel, restartToUpdate, updateState, versionLabel } from "./updateState";
 
 /**
  * The narrow layout's update notice (2026-10-15): the status bar's
@@ -15,7 +15,7 @@ import { dismissUpdate, openUpdatePanel, restartToUpdate, useUpdateState, versio
  * the release notes, × is "Later" for this session.
  */
 export default function UpdateBanner() {
-  const state = useUpdateState();
+  const state = updateState.use();
   // × on a `ready` update hides the banner for this session without
   // dropping the download: "Restart to update" stays in the release notes.
   const [readyHidden, setReadyHidden] = useState(false);

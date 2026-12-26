@@ -1,54 +1,23 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { onCatalogChanged } from "../ipc/catalog";
+import { createStore } from "./createStore";
 
-/** A counter of `catalog_changed` events (C3 §3.2), for components that list
- *  what the library's index holds: put the revision in the fetching
- *  effect's dependencies and the list reloads whenever the index changes,
- *  whoever changed it. One subscription to the event serves the whole app. */
-export interface CatalogRevisionStore {
-  /** The number of changes seen so far. */
-  get: () => number;
-  /** Registers `listener` for the next change; returns its unsubscribe. */
-  subscribe: (listener: () => void) => () => void;
-  /** Counts one change and tells every listener. */
-  bump: () => void;
-}
-
-/** Builds an empty store. Exported for tests; the app uses [[catalogRevision]]. */
-export function createCatalogRevisionStore(): CatalogRevisionStore {
-  let revision = 0;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => revision,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    bump: () => {
-      revision += 1;
-      for (const listener of [...listeners]) listener();
-    },
-  };
-}
-
-/** The app's one store. */
-export const catalogRevision = createCatalogRevisionStore();
+/** How many times the library's index has changed since launch. */
+const catalogRevision = createStore(0);
 
 let subscribed = false;
 
-/** The current catalog revision; re-renders the caller when it changes.
- *  The first caller starts the app's one `catalog_changed` subscription,
- *  which lives as long as the webview. */
+/** The catalog's revision, for a fetching effect's dependencies: the list then
+ *  reloads whenever the index changes, whoever changed it. The first caller
+ *  starts the app's one `catalog_changed` subscription. */
 export function useCatalogRevision(): number {
   useEffect(() => {
     if (subscribed) return;
     subscribed = true;
-    void onCatalogChanged(catalogRevision.bump).catch(() => {
+    void onCatalogChanged(() => catalogRevision.set(catalogRevision.get() + 1)).catch(() => {
       // No Tauri host (a test or a browser preview): nothing will change.
       subscribed = false;
     });
   }, []);
-  return useSyncExternalStore(catalogRevision.subscribe, catalogRevision.get);
+  return catalogRevision.use();
 }

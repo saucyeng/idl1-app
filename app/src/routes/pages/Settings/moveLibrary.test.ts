@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   describeMove,
@@ -6,35 +6,7 @@ import {
   describeMoveResult,
   moveProgressFraction,
   movePhaseLabel,
-  pickLibraryFolder,
 } from "./moveLibrary";
-
-describe("pickLibraryFolder", () => {
-  it("pickLibraryFolder — a non-empty starting folder — seeds defaultPath and asks for a single directory", async () => {
-    const openDialog = vi.fn().mockResolvedValue("E:\\new-library");
-
-    const chosen = await pickLibraryFolder("  D:\\race-data  ", openDialog);
-
-    expect(chosen).toBe("E:\\new-library");
-    expect(openDialog).toHaveBeenCalledWith({ defaultPath: "D:\\race-data", directory: true, multiple: false });
-  });
-
-  it("pickLibraryFolder — a blank starting folder — omits defaultPath", async () => {
-    const openDialog = vi.fn().mockResolvedValue(null);
-
-    await pickLibraryFolder("   ", openDialog);
-
-    expect(openDialog).toHaveBeenCalledWith({ defaultPath: undefined, directory: true, multiple: false });
-  });
-
-  it("pickLibraryFolder — the user cancels — resolves null rather than rejecting", async () => {
-    const openDialog = vi.fn().mockResolvedValue(null);
-
-    const chosen = await pickLibraryFolder("", openDialog);
-
-    expect(chosen).toBeNull();
-  });
-});
 
 describe("describeMove", () => {
   it("describeMove — a chosen destination — names both paths and says files move, not copy", () => {

@@ -8,8 +8,10 @@ export interface Store<T> {
   set: (next: T) => void;
   /** Calls `listener` after each change; returns its unsubscribe. */
   subscribe: (listener: () => void) => () => void;
-  /** React hook: the current value, re-rendering the caller on a change. */
-  use: () => T;
+  /** React hook: the current value, re-rendering the caller on a change.
+   *  With `select`, only that part, re-rendering when the part changes; it
+   *  must return something stored, not build a new object each call. */
+  use: { (): T; <S>(select: (value: T) => S): S };
 }
 
 /** Builds a {@link Store}. A `set` for which `same(current, next)` holds
@@ -24,14 +26,21 @@ export function createStore<T>(initial: T, same: (a: T, b: T) => boolean = Objec
       listeners.delete(listener);
     };
   };
+  function use(): T;
+  function use<S>(select: (value: T) => S): S;
+  function use<S>(select?: (value: T) => S): T | S {
+    const read = () => (select === undefined ? value : select(value));
+    return useSyncExternalStore(subscribe, read, read);
+  }
   return {
     get,
     set: (next) => {
       if (same(value, next)) return;
       value = next;
+      // A copy: a listener may unsubscribe and subscribe again while it runs.
       for (const listener of [...listeners]) listener();
     },
     subscribe,
-    use: () => useSyncExternalStore(subscribe, get, get),
+    use,
   };
 }

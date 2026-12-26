@@ -1,6 +1,6 @@
 import type { SessionSummary } from "../../../ipc/catalog";
 import type { DataFilters } from "./filters";
-import { localIsoDate } from "./format";
+import { localIsoDate } from "../../../state/format";
 
 /** A `SessionSummary` field this module facets/filters over, sans `view` and
  *  sort (those reorder, never filter) — matches `DataFilters`'s

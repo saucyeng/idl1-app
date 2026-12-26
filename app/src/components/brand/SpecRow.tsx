@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /** idl0's `SpecRow`: NATOPS-style `KEY .... VALUE`. The leader dots are a
@@ -10,7 +10,7 @@ export function SpecRow({
   value,
   className,
   ...props
-}: React.ComponentProps<"div"> & { label: React.ReactNode; value: React.ReactNode }) {
+}: ComponentProps<"div"> & { label: ReactNode; value: ReactNode }) {
   return (
     <div className={cn("flex items-baseline gap-2 font-mono text-sm", className)} {...props}>
       <span className="shrink-0 text-fg-dim">{label}</span>

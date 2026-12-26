@@ -1,6 +1,6 @@
 /**
  * A pure, line-oriented tokenizer for the C2 §3.1/§3.2 math grammar
- * (`docs/superpowers/specs/2026-09-03-idl1-c2-workbook-v3.md`), assigned to
+ * (`docs/specs/c2-workbook.md`), assigned to
  * this lane by C2 §8-4's open question 4 ("CodeMirror math-mode
  * tokenizer"). It exists to drive a CodeMirror `StreamLanguage`
  * highlighter — `CodePane.tsx` wraps {@link tokenizeMath} in a

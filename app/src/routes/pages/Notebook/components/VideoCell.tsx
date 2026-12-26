@@ -6,13 +6,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { reestimateVideoOffset, setVideoOffset, unlinkVideo, videoUrl, type SessionVideo } from "../../../../ipc/video";
 import { formatLocalTime, pickAndLinkVideos } from "../../../../state/addVideos";
+import { linkErrorText } from "../../../../state/videoLinkText";
 import { formatPlaybackTime } from "../interaction/playback";
 import { mediaTimeToSessionUs, seekFor } from "../interaction/videoClock";
 import {
   alignedOffsetS,
   deleteFileByDefault,
   formatVideoSize,
-  linkErrorText,
   nudgedOffsetS,
   playbackErrorText,
   steppedVideoTimeS,

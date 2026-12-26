@@ -60,7 +60,7 @@ import { MENU_COMMAND_IDS } from "../../../shell/menuModel";
 import { publishMemoryUse } from "../../../shell/memoryBudget";
 import { ColumnPlaceholder } from "../../../shell/ColumnPlaceholder";
 import { resolveRegister, type PaperTheme, type ThemeChoice } from "../Settings/theme";
-import { createPrefsStore, localStorageBackend } from "../Settings/prefsStore";
+import { prefsStore } from "@/state/prefs";
 import CellFrame from "./components/CellFrame";
 import { cellStatus, type CellStatus } from "./model/cellStatus";
 import { workbookConstants } from "./model/sourcePalette";
@@ -404,21 +404,6 @@ const PAPER_UNPRINTED_APP_VERSION = "not applicable on screen";
  *  own: `Date.now()` here would make each rebuild produce a document that
  *  differs from the last even when nothing about the workbook changed. */
 const PAPER_UNPRINTED_GENERATED_AT_MS = 0;
-
-/**
- * A second {@link PrefsStore} instance over the same `localStorage`-backed
- * document `Settings/prefsStore.ts`'s own module-scope instance reads and
- * writes (UI-7 brief Open Question 1: "UI-10 reads it through
- * `prefsStore.ts`'s `PrefsBackend` rather than a third storage key" — the
- * recommendation the lead's UI-10 dispatch proceeded on). This is a second
- * *object*, not a second *storage key*: both instances wrap the identical
- * `idl1.settings.prefs.v1` document, so a register change from either tab
- * is visible to the other the next time it reads. `Settings/index.tsx`'s
- * own instance is not exported and is not imported here — constructing a
- * second one from the same exported factory avoids a cross-page singleton
- * import while landing on the same underlying key.
- */
-const notebookPrefsStore = createPrefsStore(localStorageBackend());
 
 /** Tracks `window.innerWidth`, for `model/editorPlacement.ts`'s
  *  `editorPlacement`/`model/outputRegister.ts`'s `registerMetrics` and
@@ -1274,7 +1259,7 @@ export default function NotebookPage() {
   const timelineSlotNode = useTimelineSlotNode();
 
   // The notebook output register (decision 31) -- stored in `UiPrefs`
-  // (UI-7 Q1), read/written through `notebookPrefsStore` above. `null`
+  // (UI-7 Q1), read/written through `prefsStore`. `null`
   // means "no explicit choice yet"; `resolveRegister` then defaults to
   // paper on narrow / studio on wide.
   const [storedRegister, setStoredRegister] = useState<"paper" | "studio" | null>(null);
@@ -1292,17 +1277,11 @@ export default function NotebookPage() {
    *  default). Nothing on the canvas depends on it — shape and glyph carry
    *  the kind — so an unread or failed preference simply means no stripes. */
   const [colourCodeNodes, setColourCodeNodes] = useState(false);
-  // Re-read on every transition into visibility, not only on mount: the
-  // Settings tab writes these two through its *own* `PrefsStore` instance
-  // over the same backend, so this page's instance never hears that store's
-  // `subscribe` notification. Routes are mounted-and-hidden (decision 13),
-  // so "the user came back from Settings" is exactly `routeVisible` going
-  // true -- which is when a changed paper theme has to be picked up, or the
-  // toggle would appear to do nothing until the app restarted.
+  // Read again each time this screen shows: Settings may have changed them.
   useEffect(() => {
     if (!routeVisible) return;
     let cancelled = false;
-    void notebookPrefsStore.get().then((prefs) => {
+    void prefsStore.get().then((prefs) => {
       if (cancelled) return;
       setStoredRegister(prefs.ui.output_register);
       setPaperTheme(prefs.ui.paper_theme);
@@ -1318,7 +1297,7 @@ export default function NotebookPage() {
 
   function handleRegisterChange(next: "paper" | "studio"): void {
     setStoredRegister(next);
-    void notebookPrefsStore.get().then((current) => notebookPrefsStore.set({ ui: { ...current.ui, output_register: next } }));
+    prefsStore.setUi({ output_register: next });
   }
 
   /** Which cells currently have their raw source revealed in the output

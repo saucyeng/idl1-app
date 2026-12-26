@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { DenseRow, TableHeader as BrandTableHeader } from "../../../components/brand/DenseRow";
 import { listTracks, type TrackSummary } from "../../../ipc/catalog";
-import { useCatalogRevision } from "../../../state/catalogRevision";
-import { describeIpcError } from "./errors";
 import { compareTracks, type SortField } from "./sort";
 import { toTrackRow } from "./trackRow";
 import { TrackDetailPane } from "./TrackDetailPane";
+import { useCatalogList } from "./useCatalogList";
+
+const NO_TRACKS: TrackSummary[] = [];
 
 /** Props for [[TrackResults]]. */
 interface TrackResultsProps {
@@ -21,57 +22,11 @@ interface TrackResultsProps {
   onEditGates: (trackId: string) => void;
 }
 
-type State =
-  | { status: "loading" }
-  | { status: "ready"; tracks: TrackSummary[] }
-  | { status: "error"; text: string };
-
-type Action = { type: "loaded"; tracks: TrackSummary[] } | { type: "failed"; text: string };
-
-function reducer(_state: State, action: Action): State {
-  switch (action.type) {
-    case "loaded":
-      return { status: "ready", tracks: action.tracks };
-    case "failed":
-      return { status: "error", text: action.text };
-  }
-}
-
-/** The Data tab's tracks result table, over `list_tracks` (C3 §3.2). Loads
- *  on mount and on every `catalog_changed`, flat and unfiltered — R53 Data Q2/R54 drop any facet or
- *  session-linkage view over tracks at wave 2. Row selection opens
- *  [[TrackDetailPane]] on explicit click, settle-bound (`get_track`,
- *  C3 §4) — never on hover. Sorting is local recomputation over the
- *  already-fetched list, driven by `sortField`/`sortAscending` from the
- *  shared sort control in `index.tsx` (`sortFieldsForView("tracks")`). */
+/** The library's tracks, with the clicked one's detail beside them. */
 export function TrackResults({ sortField, sortAscending, onRescanSessions, onEditGates }: TrackResultsProps) {
-  const [state, dispatch] = useReducer(reducer, { status: "loading" });
+  const state = useCatalogList(listTracks);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
-
-  const loadTracks = useCallback((isCancelled: () => boolean) => {
-    listTracks()
-      .then((tracks) => {
-        if (isCancelled()) return;
-        dispatch({ type: "loaded", tracks });
-      })
-      .catch((e: unknown) => {
-        if (isCancelled()) return;
-        dispatch({ type: "failed", text: describeIpcError(e).text });
-      });
-  }, []);
-
-  // On mount and on every `catalog_changed` (a track saved or deleted here
-  // or in the track editor, a rebuild, a sync).
-  const catalogRev = useCatalogRevision();
-  useEffect(() => {
-    let cancelled = false;
-    loadTracks(() => cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [loadTracks, catalogRev]);
-
-  const tracks = state.status === "ready" ? state.tracks : [];
+  const tracks = state.status === "ready" ? state.value : NO_TRACKS;
 
   const rows = useMemo(
     () => [...tracks].sort((a, b) => compareTracks(a, b, sortField, sortAscending)).map(toTrackRow),

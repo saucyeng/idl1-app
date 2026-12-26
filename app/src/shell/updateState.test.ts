@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clampPct,
   dismissUpdate,
-  getUpdateState,
   LAUNCH_CHECK_DELAY_MS,
   RECHECK_INTERVAL_MS,
   restartToUpdate,
-  resetUpdateStateForTests,
   runUpdateCheck,
   startUpdateChecker,
   updateChipLabel,
+  updatePanelOpen,
+  updateState,
   versionLabel,
   type UpdateIO,
 } from "./updateState";
@@ -26,7 +26,8 @@ function fakeIo(overrides: Partial<UpdateIO> = {}): UpdateIO {
 }
 
 beforeEach(() => {
-  resetUpdateStateForTests();
+  updateState.set({ kind: "idle" });
+  updatePanelOpen.set(false);
 });
 
 describe("clampPct", () => {
@@ -88,7 +89,7 @@ describe("runUpdateCheck", () => {
     await runUpdateCheck(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "idle" });
+    expect(updateState.get()).toEqual({ kind: "idle" });
   });
 
   it("an in-place update found — downloaded in the background with progress, ends ready", async () => {
@@ -97,9 +98,9 @@ describe("runUpdateCheck", () => {
     const io = fakeIo({
       checkForUpdate: vi.fn().mockResolvedValue({ version: "0.2.0", notes: "### Added", date: "2026-09-11" }),
       downloadUpdate: vi.fn(async (onProgress: (pct: number) => void) => {
-        seen.push(getUpdateState());
+        seen.push(updateState.get());
         onProgress(50);
-        seen.push(getUpdateState());
+        seen.push(updateState.get());
       }),
     });
 
@@ -109,7 +110,7 @@ describe("runUpdateCheck", () => {
     // Assert
     expect(seen).toEqual([{ kind: "downloading", pct: 0 }, { kind: "downloading", pct: 50 }]);
     expect(io.installUpdate).not.toHaveBeenCalled();
-    expect(getUpdateState()).toEqual({ kind: "ready" });
+    expect(updateState.get()).toEqual({ kind: "ready" });
   });
 
   it("the background download rejects — error with the message", async () => {
@@ -123,7 +124,7 @@ describe("runUpdateCheck", () => {
     await runUpdateCheck(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "error", message: "disk full" });
+    expect(updateState.get()).toEqual({ kind: "error", message: "disk full" });
   });
 
   it("the check rejects — error with the message, never throws", async () => {
@@ -134,7 +135,7 @@ describe("runUpdateCheck", () => {
     await runUpdateCheck(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "error", message: "network down" });
+    expect(updateState.get()).toEqual({ kind: "error", message: "network down" });
   });
 
   it("state is downloading — does not run (never interrupts an in-flight download)", async () => {
@@ -144,14 +145,14 @@ describe("runUpdateCheck", () => {
       downloadUpdate: vi.fn(() => new Promise<void>(() => {})), // never resolves — stays "downloading"
     });
     void runUpdateCheck(firstIo);
-    await vi.waitFor(() => expect(getUpdateState().kind).toBe("downloading"));
+    await vi.waitFor(() => expect(updateState.get().kind).toBe("downloading"));
     const recheckIo = fakeIo({ checkForUpdate: vi.fn().mockResolvedValue({ version: "0.3.0", notes: "", date: null }) });
 
     // Act
     await runUpdateCheck(recheckIo);
 
     // Assert
-    expect(getUpdateState().kind).toBe("downloading");
+    expect(updateState.get().kind).toBe("downloading");
     expect(recheckIo.checkForUpdate).not.toHaveBeenCalled();
   });
 
@@ -164,7 +165,7 @@ describe("runUpdateCheck", () => {
     await runUpdateCheck(recheckIo);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "ready" });
+    expect(updateState.get()).toEqual({ kind: "ready" });
     expect(recheckIo.checkForUpdate).not.toHaveBeenCalled();
   });
 });
@@ -178,7 +179,7 @@ describe("restartToUpdate", () => {
     await restartToUpdate(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "idle" });
+    expect(updateState.get()).toEqual({ kind: "idle" });
     expect(io.installUpdate).not.toHaveBeenCalled();
   });
 
@@ -188,7 +189,7 @@ describe("restartToUpdate", () => {
     let stateDuringInstall = "";
     const io = fakeIo({
       installUpdate: vi.fn(async () => {
-        stateDuringInstall = getUpdateState().kind;
+        stateDuringInstall = updateState.get().kind;
       }),
     });
 
@@ -209,7 +210,7 @@ describe("restartToUpdate", () => {
     await restartToUpdate(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "error", message: "password prompt dismissed" });
+    expect(updateState.get()).toEqual({ kind: "error", message: "password prompt dismissed" });
     expect(io.relaunchApp).not.toHaveBeenCalled();
   });
 });
@@ -224,7 +225,7 @@ describe("dismissUpdate", () => {
     dismissUpdate();
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "idle" });
+    expect(updateState.get()).toEqual({ kind: "idle" });
   });
 
   it("ready — stays ready (the download is kept)", async () => {
@@ -235,7 +236,7 @@ describe("dismissUpdate", () => {
     dismissUpdate();
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "ready" });
+    expect(updateState.get()).toEqual({ kind: "ready" });
   });
 
   it("idle — no-op", () => {
@@ -243,7 +244,7 @@ describe("dismissUpdate", () => {
     dismissUpdate();
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "idle" });
+    expect(updateState.get()).toEqual({ kind: "idle" });
   });
 });
 
@@ -355,7 +356,7 @@ describe("channel-check releases", () => {
     await runUpdateCheck(io);
 
     // Assert
-    expect(getUpdateState()).toEqual({ kind: "available", version: "build 19", notes: "", date: null, link: "https://example.invalid/a.apk" });
+    expect(updateState.get()).toEqual({ kind: "available", version: "build 19", notes: "", date: null, link: "https://example.invalid/a.apk" });
     expect(io.downloadUpdate).not.toHaveBeenCalled();
   });
 

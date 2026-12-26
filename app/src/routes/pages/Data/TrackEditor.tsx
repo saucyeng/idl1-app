@@ -10,10 +10,10 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { getTrack, saveTrack, type Gate, type SaveTrackResult, type TrackDetail } from "../../../ipc/catalog";
 import { fetchMapTile, fetchSessionFixes, MAP_MAX_ZOOM, previewTrackRuns, type LatLonTrace, type TrackRunsPreview } from "../../../ipc/trackEditor";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 import { lapKindMark } from "../../../state/lapKind";
 import { formatRescanSessionsLabel } from "./trackDetailFormat";
-import { useLibraryVenues, useNearbyVenue, VenueField } from "./VenueField";
+import { useLibraryVenues, useNearbyVenue, VenueField } from "../../../components/VenueField";
 import {
   formatRunDuration,
   formatSessionTime,
@@ -149,7 +149,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         dispatch({ type: "LOAD", state: initialEditorState(t) });
         setLoaded(true);
       })
-      .catch((e: unknown) => !cancelled && setLoadError(describeIpcError(e).text));
+      .catch((e: unknown) => !cancelled && setLoadError(describeLibraryError(e)));
     return () => {
       cancelled = true;
     };
@@ -165,7 +165,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         setTrace(t);
         if (t.ts.length > 0) setRange([t.ts[0], t.ts[t.ts.length - 1]]);
       })
-      .catch((e: unknown) => !cancelled && setLoadError(describeIpcError(e).text));
+      .catch((e: unknown) => !cancelled && setLoadError(describeLibraryError(e)));
     return () => {
       cancelled = true;
     };
@@ -293,7 +293,8 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
   }, [state.start, state.finish, state.outLap, state.inLap, state.sectors, state.placing, trace]);
 
   // What the gates catch on the ride.
-  const timing = lapTimingOf(state);
+  const { start, finish, outLap, inLap } = state;
+  const timing = useMemo(() => lapTimingOf({ start, finish, outLap, inLap }), [start, finish, outLap, inLap]);
   useEffect(() => {
     if (sessionId === null || state.placing !== null) return;
     let cancelled = false;
@@ -305,15 +306,13 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
           setPreview(p);
           setPreviewError(null);
         })
-        .catch((e: unknown) => !cancelled && setPreviewError(describeIpcError(e).text));
+        .catch((e: unknown) => !cancelled && setPreviewError(describeLibraryError(e)));
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(id);
     };
-    // `timing` is derived from the start, finish, out-lap and in-lap gates, listed instead.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, state.start, state.finish, state.outLap, state.inLap, state.sectors, state.placing]);
+  }, [sessionId, timing, state.sectors, state.placing]);
 
   const previewPending = sessionId !== null && preview === null && previewError === null && timing !== null;
   const blocker = previewPending ? "Checking the gates against the ride…" : saveBlocker(state, sessionId === null || timing === null ? null : (preview?.runs.length ?? null));
@@ -327,7 +326,7 @@ export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, on
         setBase(result.track);
         onSaved(result);
       })
-      .catch((e: unknown) => setSaveError(describeIpcError(e).text))
+      .catch((e: unknown) => setSaveError(describeLibraryError(e)))
       .finally(() => setSaving(false));
   };
 

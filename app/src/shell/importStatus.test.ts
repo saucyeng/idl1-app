@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionSummary } from "../ipc/catalog";
 import type { ImportOutcome } from "../ipc/import";
-import { importQueueReducer, initialImportQueueState, type ImportQueueState } from "../routes/pages/Data/importQueue";
-import { DONE_CHIP_LINGER_MS, fileNameOf, importChip } from "./importStatus";
+import { importQueueReducer, initialImportQueueState, type ImportQueueState } from "../state/ImportQueue";
+import { DONE_CHIP_LINGER_MS, importChip } from "./importStatus";
 
 const sampleSession: SessionSummary = {
   session_id: "s1",
@@ -36,20 +36,6 @@ function queued(paths: string[]): ImportQueueState {
     initialImportQueueState,
   );
 }
-
-describe("fileNameOf", () => {
-  it("fileNameOf — a Windows path — returns the file's own name", () => {
-    expect(fileNameOf("C:\\rides\\2026\\ride-03.idl0")).toBe("ride-03.idl0");
-  });
-
-  it("fileNameOf — a POSIX path — returns the file's own name", () => {
-    expect(fileNameOf("/home/isaac/rides/ride-03.idl0")).toBe("ride-03.idl0");
-  });
-
-  it("fileNameOf — a bare name with no separator — returns it unchanged", () => {
-    expect(fileNameOf("ride-03.idl0")).toBe("ride-03.idl0");
-  });
-});
 
 describe("importChip", () => {
   it("importChip — an empty queue — no chip", () => {

@@ -1,6 +1,7 @@
+import { plural } from "../../../state/format";
 import type { RescanReport } from "../../../ipc/catalog";
 import type { RebuildRunSummary } from "../../../ipc/rebuild_job";
-import { describeIpcError } from "./errors";
+import { describeLibraryError } from "../../../state/libraryErrors";
 
 /** The toolbar's overflow menu runs one long-running maintenance action at
  *  a time (`rebuild_catalog`, a track write's follow-up rescan, etc.) and
@@ -47,12 +48,6 @@ export function maintenanceReducer(state: MaintenanceState, action: MaintenanceA
   }
 }
 
-/** "1 session" / "42 sessions" — [[summarizeRebuildReport]] never says "1
- *  sessions". */
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
 /** Turns a finished rebuild's counts (C3 §3.2 `RebuildRunSummary`) into the
  *  toolbar's summary line, e.g. "Indexed 42 sessions, 3 workbooks, 1 track
  *  in 1.2 s." An all-zero report (an empty store, or a rebuild that found
@@ -71,11 +66,11 @@ export function summarizeRebuildReport(report: RebuildRunSummary): string {
 }
 
 /** Text for a failed maintenance action. Every rejection routes through
- *  `describeIpcError` (CLAUDE.md §5: route on kind, never on message) —
- *  `describeIpcError` itself never throws, regardless of what shape the
+ *  `describeLibraryError` (CLAUDE.md §5: route on kind, never on message) —
+ *  `describeLibraryError` itself never throws, regardless of what shape the
  *  rejection turns out to be (C3 §5: kinds are additive). */
 function describeMaintenanceError(error: unknown): string {
-  return describeIpcError(error).text;
+  return describeLibraryError(error);
 }
 
 /** Starts `run` for `actionName` and dispatches its outcome — `START`
@@ -203,7 +198,7 @@ export function summarizeRescanSessionsReport(reports: RescanReport[]): string {
 }
 
 /** One session id's outcome from a `runRescanSessions` batch: either the
- *  real `RescanReport` it produced, or the [[describeIpcError]] text its
+ *  real `RescanReport` it produced, or the [[describeLibraryError]] text its
  *  rejection described. */
 export interface RescanSessionOutcome {
   sessionId: string;

@@ -3,21 +3,11 @@ import { useEffect, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { readShowOccasional, writeShowOccasional } from "@/shell/ribbonPrefs";
-import type { PrefsStore } from "./prefsStore";
-import { resolveRegister, themeAttribute, type OutputRegister, type PaperTheme, type ThemeChoice } from "./theme";
+import { showOccasional } from "@/shell/ribbonPrefs";
+import { windowWidth } from "@/state/windowWidth";
+import { prefsStore } from "@/state/prefs";
+import { resolveRegister, themeAttribute, type OutputRegister, type PaperTheme, type ThemeChoice } from "@/state/theme";
 
-/** Props for {@link ThemeSection}. */
-export interface ThemeSectionProps {
-  /** The prefs store this section reads from and writes to. */
-  store: PrefsStore;
-}
-
-/** Reads the live `(prefers-color-scheme: light)` match, for `"system"`
- *  (`theme.ts`'s {@link themeAttribute}). `window.matchMedia` is read
- *  directly here rather than through an injected dependency — this is a
- *  synchronous media-query read, not IPC or `postMessage`, so the
- *  IPC-effects rule does not apply. */
 function usePrefersLight(): boolean {
   const [prefersLight, setPrefersLight] = useState<boolean>(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: light)").matches,
@@ -33,51 +23,12 @@ function usePrefersLight(): boolean {
   return prefersLight;
 }
 
-/** The current viewport width, for {@link resolveRegister}. Width-dependent
- *  layout stays in the pure `resolveRegister`; this hook is only the resize
- *  listener that feeds it (per the lane's effects rule). */
-function useViewportWidth(): number {
-  const [widthPx, setWidthPx] = useState<number>(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
-
-  useEffect(() => {
-    const onResize = () => setWidthPx(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  return widthPx;
-}
-
-/** The Theme section: the app's dark / follow-OS choice, the paper view's
- *  own theme (ruling R185 item 3), and the notebook output
- *  register (UI-DIRECTION decision 5, 31; R92/R93). Both are `ui` keys
- *  (`prefs.ts`'s `UiPrefs.theme` / `output_register`) written through
- *  {@link PrefsStore}. The register's effective value ({@link resolveRegister})
- *  is shown here for reference; UI-10's worksheet bar reads and can also
- *  change the same stored value through the same store. */
-export default function ThemeSection({ store }: ThemeSectionProps) {
-  const [theme, setTheme] = useState<ThemeChoice>("dark");
-  const [outputRegister, setOutputRegister] = useState<OutputRegister | null>(null);
-  const [paperTheme, setPaperTheme] = useState<PaperTheme>("app");
-  const [graphNodeColour, setGraphNodeColour] = useState(false);
-  const [showOccasional, setShowOccasional] = useState(readShowOccasional);
+/** The app's theme, the notebook paper's, its output register, and what else
+ *  changes how this screen looks. */
+export default function ThemeSection() {
+  const { theme, output_register: outputRegister, paper_theme: paperTheme, graph_node_colour } = prefsStore.use().ui;
   const prefersLight = usePrefersLight();
-  const widthPx = useViewportWidth();
-
-  useEffect(() => {
-    let cancelled = false;
-    void store.get().then((prefs) => {
-      if (!cancelled) {
-        setTheme(prefs.ui.theme);
-        setOutputRegister(prefs.ui.output_register);
-        setPaperTheme(prefs.ui.paper_theme);
-        setGraphNodeColour(prefs.ui.graph_node_colour);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [store]);
+  const widthPx = windowWidth.use();
 
   useEffect(() => {
     const attribute = themeAttribute(theme, prefersLight);
@@ -88,50 +39,6 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
     }
   }, [theme, prefersLight]);
 
-  function handleThemeChange(value: string): void {
-    const next = value === "system" ? "system" : "dark";
-    setTheme(next);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, theme: next } }));
-  }
-
-  /** Ruling R185 item 3's second toggle. Unlike {@link handleThemeChange}
-   *  this stamps nothing on the document: paper's theme is scoped to the
-   *  paper view itself (`PaperView`'s `data-paper-theme` and
-   *  `Notebook/model/report/paperPalette.ts`), never to the whole app. */
-  function handlePaperThemeChange(value: string): void {
-    if (value !== "app" && value !== "light" && value !== "dark") {
-      return;
-    }
-    setPaperTheme(value);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, paper_theme: value } }));
-  }
-
-  /** Ruling R214 item 1's optional colour cue for the maths graph. Off by
-   *  default and purely additive: the node kinds are already told apart by
-   *  card shape, header glyph and type face, so nothing breaks when this is
-   *  off and nothing new is stated when it is on. */
-  function handleGraphNodeColourChange(next: boolean): void {
-    setGraphNodeColour(next);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, graph_node_colour: next } }));
-  }
-
-  /** Ruling R225 item 4's ribbon density switch. Renderer-only and per
-   *  machine (`shell/ribbonPrefs.ts`), so unlike its neighbours here it is
-   *  not a `UiPrefs` key: which controls this machine wants on screen is
-   *  not a document value and is never synced. */
-  function handleShowOccasionalChange(next: boolean): void {
-    setShowOccasional(next);
-    writeShowOccasional(next);
-  }
-
-  function handleRegisterChange(value: string): void {
-    if (value !== "paper" && value !== "studio") {
-      return;
-    }
-    setOutputRegister(value);
-    void store.get().then((current) => store.set({ ui: { ...current.ui, output_register: value } }));
-  }
-
   const effectiveRegister = resolveRegister(outputRegister, widthPx);
 
   return (
@@ -140,7 +47,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         <label htmlFor="idl1-settings-theme" className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">
           Appearance
         </label>
-        <Select value={theme} onValueChange={handleThemeChange}>
+        <Select value={theme} onValueChange={(value) => prefsStore.setUi({ theme: value as ThemeChoice })}>
           <SelectTrigger id="idl1-settings-theme" className="w-48">
             <SelectValue />
           </SelectTrigger>
@@ -158,7 +65,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         <label htmlFor="idl1-settings-paper-theme" className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">
           Paper view
         </label>
-        <Select value={paperTheme} onValueChange={handlePaperThemeChange}>
+        <Select value={paperTheme} onValueChange={(value) => prefsStore.setUi({ paper_theme: value as PaperTheme })}>
           <SelectTrigger id="idl1-settings-paper-theme" className="w-48">
             <SelectValue />
           </SelectTrigger>
@@ -180,7 +87,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         <ToggleGroup
           type="single"
           value={effectiveRegister}
-          onValueChange={(value) => value && handleRegisterChange(value)}
+          onValueChange={(value) => value && prefsStore.setUi({ output_register: value as OutputRegister })}
         >
           <ToggleGroupItem value="paper">Paper</ToggleGroupItem>
           <ToggleGroupItem value="studio">Studio</ToggleGroupItem>
@@ -198,8 +105,8 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         </label>
         <Switch
           id="idl1-settings-graph-node-colour"
-          checked={graphNodeColour}
-          onCheckedChange={handleGraphNodeColourChange}
+          checked={graph_node_colour}
+          onCheckedChange={(checked) => prefsStore.setUi({ graph_node_colour: checked })}
         />
         <p className="font-mono text-xs text-fg-faint">
           Adds a coloured stripe per node kind on the Notebook&apos;s maths graph. Sources, derived values and charts are already
@@ -211,7 +118,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
         <label htmlFor="idl1-settings-ribbon-occasional" className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">
           Show occasional commands as buttons
         </label>
-        <Switch id="idl1-settings-ribbon-occasional" checked={showOccasional} onCheckedChange={handleShowOccasionalChange} />
+        <Switch id="idl1-settings-ribbon-occasional" checked={showOccasional.use()} onCheckedChange={showOccasional.set} />
         <p className="font-mono text-xs text-fg-faint">
           The Notebook ribbon shows the commands you reach for constantly and keeps the rest behind each button&apos;s chevron. Turn
           this on to put Export report, Rescan library and Rebuild catalog on the row as small buttons too.

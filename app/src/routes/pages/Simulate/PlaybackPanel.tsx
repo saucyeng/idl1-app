@@ -7,6 +7,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { NumberField } from "@/components/ui/number-field";
 import { SelectField } from "@/components/ui/select-field";
 import { listSessions, type SessionSummary } from "@/ipc/catalog";
+import { toIpcError } from "@/ipc/ipcError";
 import { useCatalogRevision } from "@/state/catalogRevision";
 import type { BumpTrain, ReplayRequest, RideShape, SimRun } from "@/ipc/simulate";
 
@@ -97,7 +98,7 @@ export function PlaybackPanel(props: PlaybackPanelProps) {
         if (!cancelled) setSessions([...s].sort((a, b) => b.timestamp_utc_ms - a.timestamp_utc_ms));
       })
       .catch((e: unknown) => {
-        if (!cancelled) setSessionsError(String((e as { message?: string })?.message ?? e));
+        if (!cancelled) setSessionsError(toIpcError(e).message);
       });
     return () => {
       cancelled = true;

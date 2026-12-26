@@ -2,8 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getDataDir, setDataDir } from "../ipc/app";
-import { setDataRootPath } from "./dataRootPath";
-import { pickLibraryFolder } from "../routes/pages/Settings/moveLibrary";
+import { libraryRoot } from "./libraryRoot";
+import { pickFolder } from "../state/pickFolder";
 import { describeMissingDataRoot, missingDataRootFrom, type MissingDataRoot } from "./missingDataRoot";
 
 /** Props for {@link DataRootGate}. */
@@ -49,7 +49,7 @@ export default function DataRootGate({ children }: DataRootGateProps) {
           // call already had to happen before the app could start, so
           // publishing its answer here is what lets the panel show the
           // path without a second `get_data_dir` of its own.
-          setDataRootPath(info.resolved_path);
+          libraryRoot.set(info.resolved_path);
           setState({ status: "open" });
         }
       })
@@ -59,7 +59,7 @@ export default function DataRootGate({ children }: DataRootGateProps) {
         }
         // A root this process could not resolve is not shown at all,
         // rather than shown stale.
-        setDataRootPath(null);
+        libraryRoot.set(null);
         const root = missingDataRootFrom(error);
         // Any other rejection is not this condition, and blocking the app on
         // it would hide a working library behind the wrong diagnosis.
@@ -95,7 +95,7 @@ export default function DataRootGate({ children }: DataRootGateProps) {
 
   function handleChooseFolder(root: MissingDataRoot): void {
     setState({ status: "missing", root, busy: true, note: null });
-    void pickLibraryFolder(root.path)
+    void pickFolder(root.path)
       .then((chosen) => {
         if (chosen === null) {
           setState({ status: "missing", root, busy: false, note: null });

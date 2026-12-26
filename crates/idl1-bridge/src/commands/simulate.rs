@@ -1,5 +1,5 @@
-//! Drivetrain simulator commands (C3 §3.15, drivetrain sim spec
-//! `2026-11-19-idl1-drivetrain-sim-DRAFT.md`): thin glue over `idl_rs::sim`
+//! Drivetrain simulator commands (C3 §3.15,
+//! `docs/specs/drivetrain-sim.md`): thin glue over `idl_rs::sim`
 //! and the bike file's `linkage` and `drivetrain` sections.
 //!
 //! The Simulate tab works on the bike's photo, in pixels. Every pixel ↔

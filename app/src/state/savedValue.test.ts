@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asBoolean, asRecord, savedValue } from "./savedValue";
+import { asBoolean, asRecord, asText, savedStore, savedValue } from "./savedValue";
 
 function storage(seed: Record<string, string> = {}) {
   const items = new Map(Object.entries(seed));
@@ -37,11 +37,42 @@ describe("savedValue", () => {
     expect(id).toBe("AA:BB");
   });
 
+  it("asText — text stored without quotes that reads as a number or a boolean — the text as stored; quoted text — unquoted", () => {
+    storage({ digits: "1e5", word: "true", plain: "IA", quoted: '"12"' });
+
+    const read = ["digits", "word", "plain", "quoted"].map((key) => savedValue(key, "", asText).read());
+
+    expect(read).toEqual(["1e5", "true", "IA", "12"]);
+  });
+
   it("read and write — the webview refuses storage — fall back without throwing", () => {
     vi.stubGlobal("window", { get localStorage(): Storage { throw new Error("denied"); } });
     const saved = savedValue<number>("k", 7, () => undefined);
 
     expect(saved.read()).toBe(7);
     expect(saved.write(8)).toBe(false);
+  });
+});
+
+describe("savedStore", () => {
+  it("set — a new value — is saved and told to subscribers", () => {
+    const items = storage({ k: "false" });
+    const store = savedStore(savedValue("k", true, asBoolean));
+    const listener = vi.fn();
+    store.subscribe(listener);
+
+    store.set(true);
+
+    expect(items.get("k")).toBe("true");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("set — the webview refuses storage — still holds the new value", () => {
+    vi.stubGlobal("window", { get localStorage(): Storage { throw new Error("denied"); } });
+    const store = savedStore(savedValue("k", false, asBoolean));
+
+    store.set(true);
+
+    expect(store.get()).toBe(true);
   });
 });

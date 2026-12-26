@@ -15,7 +15,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
-    /* shadcn's `@/*` import alias (docs/vendor/shadcn/vite.mdx, existing-project path).
+    /* shadcn's `@/*` import alias.
      * TypeScript 7's `tsgo` line removed `baseUrl` (TS5102) — `paths` alone resolves
      * relative to this file's directory, which is `app/`, so `./src/*` is unchanged. */
     "paths": {
