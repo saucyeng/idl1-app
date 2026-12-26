@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { publishMemoryUse } from "../../../../shell/memoryBudget";
 import { bindDataChart } from "../charts";
 import type { Definitions } from "../charts/chartType";
+import { PLAYBACK_SETTLE_MS, type SettleOrigin } from "../components/ChartCell";
 import type { SandboxHost } from "../host/SandboxHost";
 import { ChartDataLoop } from "../model/chartDataLoop";
 import { resolveChartWidthPx } from "../model/chartWidth";
@@ -36,8 +37,10 @@ export interface ChartData {
   /** CSS px, as the charts are fetched and drawn. */
   widthPx: number;
   measureWidth: (cellId: string, widthPx: number) => void;
-  /** A gesture on one chart ended: every chart follows it. */
-  settle: (cellId: string, window: ChartWindow) => void;
+  /** The selected windows' keys. */
+  windowKeys: ReadonlySet<string>;
+  /** One chart came to rest, or playback moved it on: every chart follows. */
+  settle: (cellId: string, window: ChartWindow, origin: SettleOrigin) => void;
 }
 
 /** Keeps the data behind every chart in the notebook current. */
@@ -99,12 +102,21 @@ export function useChartData({ host, cells, windows, workbookId, definitions, is
     if (view !== null) void timeCharts.update(timeCells, view);
   }, [timeCharts, timeCells, view]);
 
-  const settle = (cellId: string, window: ChartWindow) => {
+  const windowKeys = useMemo(() => new Set(windows.map((w) => w.key)), [windows]);
+
+  const lastPlaybackSettleMs = useRef(Number.NEGATIVE_INFINITY);
+  const settle = (cellId: string, window: ChartWindow, origin: SettleOrigin) => {
+    // Playback moves every chart alike, so the first to report speaks for all.
+    if (origin === "playback") {
+      const nowMs = performance.now();
+      if (nowMs - lastPlaybackSettleMs.current < PLAYBACK_SETTLE_MS / 2) return;
+      lastPlaybackSettleMs.current = nowMs;
+    }
     const { startUs, endUs } = window.viewport;
     timeCharts.setWindow(cellId, window);
     setSharedViewport({ startUs, endUs });
     if (view !== null) void timeCharts.show(timeCells, { ...view, range: { startUs, endUs } });
   };
 
-  return { bindings, timeCharts, revision, errors, sharedViewport, widthPx, measureWidth, settle };
+  return { bindings, timeCharts, revision, errors, sharedViewport, widthPx, measureWidth, windowKeys, settle };
 }

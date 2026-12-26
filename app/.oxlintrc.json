@@ -113,48 +113,6 @@
       "rules": {
         "no-restricted-imports": "off"
       }
-    },
-    {
-      "files": [
-        "src/routes/pages/Notebook/components/PropertiesForm.tsx",
-        "src/routes/pages/Notebook/index.tsx",
-        "src/routes/pages/Notebook/plotForm/parse.ts"
-      ],
-      "rules": {
-        "max-lines": "off"
-      }
-    },
-    {
-      "files": [
-        "src/routes/pages/Notebook/components/CanvasPanel.tsx",
-        "src/routes/pages/Notebook/components/NotebookToolbar.tsx"
-      ],
-      "rules": {
-        "no-restricted-imports": "off"
-      }
-    },
-    {
-      "files": [
-        "src/routes/pages/Notebook/components/CanvasPanel.tsx",
-        "src/routes/pages/Notebook/model/denseMode.ts",
-        "src/routes/pages/Notebook/model/notebookColumns.ts",
-        "src/routes/pages/Notebook/model/notebookPrefs.ts"
-      ],
-      "rules": {
-        "no-restricted-properties": "off"
-      }
-    },
-    {
-      "files": [
-        "src/routes/pages/Notebook/components/CodePane.tsx",
-        "src/routes/pages/Notebook/components/ProseEditor.tsx",
-        "src/routes/pages/Notebook/components/SolveBar.tsx",
-        "src/routes/pages/Notebook/components/WorkbookCodePane.tsx",
-        "src/routes/pages/Notebook/index.tsx"
-      ],
-      "rules": {
-        "react/exhaustive-deps": "off"
-      }
     }
   ]
 }

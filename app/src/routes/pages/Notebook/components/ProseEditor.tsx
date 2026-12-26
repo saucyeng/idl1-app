@@ -119,9 +119,7 @@ export default function ProseEditor({ source, status, error, onCommit, onCancel 
       view.destroy();
       viewRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `source`
-    // seeds the initial document only; a rejected commit keeps the user's
-    // own draft on screen rather than reverting it to the file's text.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `source` is only the text it opens with: a refused commit keeps the draft
   }, []);
 
   // A commit that was refused leaves the editor open (R226 item 3), so the

@@ -1,7 +1,7 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { RebuildReport } from "../../../../ipc/catalog";
 import type { IpcError } from "../../../../ipc/workbook";
-import type { OutputRegister } from "../model/outputRegister";
+import type { OutputRegister } from "../../../../state/theme";
 import type { WorkbookEntry } from "../model/workbookEntry";
 
 /**

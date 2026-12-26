@@ -83,11 +83,7 @@ export default function CodePane({ kind, code, onChange, channelIds, definitionN
   definitionNamesRef.current = definitionNames;
   onChangeRef.current = onChange;
 
-  // One EditorView per (container, kind): the language extension is fixed
-  // at construction, so a kind change tears down and rebuilds the view
-  // rather than reconfiguring it in place (a cell's kind does not change
-  // while it is open in practice — C2 §2.1's fence language is part of the
-  // fence-open line, edited by replacing the fence, not by this pane).
+  // The language is fixed when the view is built, so a new kind rebuilds it.
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) {
@@ -100,21 +96,11 @@ export default function CodePane({ kind, code, onChange, channelIds, definitionN
       doc: code,
       extensions: [
         lineNumbers(),
-        // The pane is now hosted in the studio's properties column (R108),
-        // which is ~320 px wide -- far narrower than the wide-layout pane it
-        // was built for, so an unwrapped line hides its own tail behind a
-        // horizontal scrollbar. Wrapping is unconditional rather than
-        // column-only: a wrapped long line reads the same in every
-        // placement, and a renderer-only parameter would be a P-rule
-        // violation (CLAUDE.md: no renderer-only parameters).
         EditorView.lineWrapping,
         history(),
         syntaxHighlighting(brandHighlightStyle(read)),
         brandEditorTheme(read),
-        // `F1` opens the bundled reference in the sidebar, scrolled to the
-        // builtin under the caret when there is one and to the top of the
-        // document otherwise (ruling R222 item 2). Bound before the default
-        // keymap so nothing downstream claims the key.
+        // Ahead of the default keymap, so nothing else claims F1.
         keymap.of([
           {
             key: "F1",
@@ -127,10 +113,6 @@ export default function CodePane({ kind, code, onChange, channelIds, definitionN
           },
         ]),
         keymap.of([...defaultKeymap, ...historyKeymap]),
-        // Hover help on a builtin's name. Added for every cell kind rather
-        // than only `math`: a `js` cell names the same functions in its
-        // prose and comments, and a hover that only sometimes works is a
-        // worse rule than one that always does.
         builtinHover(),
         completionExtension(channelIdsRef, definitionNamesRef),
         languageFor(kind),
@@ -159,10 +141,7 @@ export default function CodePane({ kind, code, onChange, channelIds, definitionN
       view.destroy();
       viewRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `code` seeds
-    // the initial doc only; external updates are applied by the effect
-    // below rather than by rebuilding the view on every keystroke's own
-    // resulting `code` prop change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `code` is only the text it opens with; the effect below applies later ones
   }, [kind]);
 
   // Keep the editor's document in sync with an externally changed `code`

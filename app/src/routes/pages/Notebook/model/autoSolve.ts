@@ -6,7 +6,7 @@
  */
 import { getSession } from "../../../../ipc/catalog";
 import { physicsCoverage, solvePhysics } from "../../../../ipc/physics";
-import { prefsStore } from "../../Settings/appPrefsStore";
+import { prefsStore } from "../../../../state/prefs";
 import { coveredFraction, lapSolveSpans, needsSolve } from "./physicsSolve";
 
 let queue: Promise<unknown> = Promise.resolve();

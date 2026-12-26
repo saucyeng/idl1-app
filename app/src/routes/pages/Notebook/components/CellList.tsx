@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { CellOutput } from "../../../../ipc/workbook";
 import type { ProseBlock as ProseBlockData } from "../model/proseBlocks";
-import type { ScannedCell, ScannedDoc } from "../model/cells";
+import type { ScannedCell } from "../model/cells";
 import CellPendingSlot from "./CellPendingSlot";
 import MathCell from "./MathCell";
 import { mathAwaitsSelection, mathRowsAwaitingSelection } from "../model/mathAwaitsSelection";
@@ -18,7 +18,7 @@ function identityFrame(_cell: ScannedCell, output: ReactNode, _index: number): R
 /** Props for {@link CellList}. */
 export interface CellListProps {
   /** This document's non-authoritative fence scan (`model/cells.ts`). */
-  doc: ScannedDoc;
+  cells: readonly ScannedCell[];
   /** Every prose block this document has right now, keyed by `blockId` (`model/proseBlocks.ts`'s `"{cellId}::before"`/`"{cellId}::after"`) — computed once by `Notebook/index.tsx` from `state.cells`/`state.markdown`/`state.outputs` rather than re-decoded here. */
   proseBlocks: ReadonlyMap<string, ProseBlockData>;
   /** The last `evalWorkbook` result, by `cell_id` — a cell with no entry has not yet evaluated. */
@@ -131,7 +131,7 @@ export interface CellListProps {
  * component.
  */
 export default function CellList({
-  doc,
+  cells,
   proseBlocks,
   outputs,
   inlineResults,
@@ -167,7 +167,7 @@ export default function CellList({
 
   return (
     <div className="cell-list" data-dense={dense ? "true" : "false"}>
-      {doc.cells.map((cell, index) => {
+      {cells.map((cell, index) => {
         const key = cell.id ?? `unresolved-${index}`;
         const before = cell.id !== null ? proseBlocks.get(`${cell.id}::before`) : undefined;
         const after = cell.id !== null ? proseBlocks.get(`${cell.id}::after`) : undefined;

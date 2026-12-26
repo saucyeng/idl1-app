@@ -78,7 +78,7 @@ export function sessionText(sessionId: string, detail: SessionDetail | null): st
  * @param windows `AppState.selection`, unmodified.
  * @param detailsByWindow `Notebook/index.tsx`'s `sessionDetailsByWindow` — keyed by `windowKey`, `null` for a window whose detail has not landed.
  */
-export function windowChipGroups(windows: readonly SelectionWindow[], detailsByWindow: Map<string, SessionDetail | null>): WindowChipGroup[] {
+export function windowChipGroups(windows: readonly SelectionWindow[], detailsByWindow: ReadonlyMap<string, SessionDetail | null>): WindowChipGroup[] {
   const groups: WindowChipGroup[] = [];
 
   for (const window of windows) {

@@ -92,22 +92,9 @@ export interface WorkbookCodePaneProps {
   definitionNames: string[];
 }
 
-/**
- * The Properties/Code column's code pane: **the whole workbook in one
- * CodeMirror instance** (ruling R214 item 3), markdown-highlighted with
- * each cell's body in its own fence language, folding per cell, and a
- * two-way selection tie to the rest of the Notebook — selecting a graph
- * node, a subgraph frame, an output chart or a cell in the Cells column
- * scrolls the document to that cell and bands its range; placing the caret
- * inside a cell's range selects that cell everywhere else.
- *
- * Replaces the per-cell `CodePane` in that column only. The per-cell
- * editors in the Cells column (`JsCellFrame`) are untouched, and `CodePane`
- * itself still serves them and the narrow sheet.
- *
- * Rendering only; not unit-tested (CLAUDE.md §4) — the decisions behind
- * every offset here are `model/documentRanges.ts`'s, which is.
- */
+/** The whole workbook in one editor, with each cell's body in its own language
+ *  and folding per cell. The selected cell's part is highlighted and scrolled
+ *  to; placing the caret in a cell selects it. */
 export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCell, onChange, channelIds, definitionNames }: WorkbookCodePaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -124,8 +111,6 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
   onSelectCellRef.current = onSelectCell;
   selectedCellIdRef.current = selectedCellId;
 
-  // One EditorView for the pane's whole life: unlike `CodePane`, there is
-  // no `kind` to rebuild for — the document is the document.
   useEffect(() => {
     const container = containerRef.current;
     if (container === null) return;
@@ -145,10 +130,7 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
         bandTheme,
         syntaxHighlighting(brandHighlightStyle(read)),
         brandEditorTheme(read),
-        // `F1` on a builtin opens its entry in the Docs panel, and hovering
-        // one shows its catalog line (ruling R222 item 2) -- the same two
-        // extensions `CodePane` carries, since this pane is the code column
-        // wherever there is room for the whole document.
+        // Ahead of the default keymap, so nothing else claims F1.
         keymap.of([
           {
             key: "F1",
@@ -170,10 +152,7 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
             const nextMarkdown = update.state.doc.toString();
             debounceRef.current = setTimeout(() => onChangeRef.current(nextMarkdown), CODE_CHANGE_DEBOUNCE_MS);
           }
-          // The caret's own half of the two-way tie. `selectionSet` alone
-          // would also fire for the selection a document replacement
-          // carries, which is why the "same cell as the prop already
-          // names" guard below matters more than a cheap early return.
+          // Replacing the document also moves the selection; the comparison below drops that.
           if (!update.selectionSet && !update.docChanged) return;
           const ranges = documentCellRanges(update.state.doc.toString());
           const cellId = cellIdAtOffset(ranges, update.state.selection.main.head);
@@ -191,9 +170,7 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
       view.destroy();
       viewRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `markdown`
-    // seeds the initial doc only; external updates are applied by the
-    // effect below rather than by rebuilding the view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `markdown` is only the text it opens with; the effect below applies later ones
   }, []);
 
   // An externally changed document (a graph edit, a watch event, a

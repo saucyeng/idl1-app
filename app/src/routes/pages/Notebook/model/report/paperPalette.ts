@@ -19,7 +19,7 @@
  * DOM-free: the `CssVarReader` is injected, so every branch below is
  * testable with no browser.
  */
-import type { PaperTheme, ThemeChoice } from "../../../Settings/theme";
+import type { PaperTheme, ThemeChoice } from "../../../../../state/theme";
 import type { CssVarReader } from "../../theme/series";
 import type { PlotThemeOptions } from "../../theme/plotTheme";
 import type { PrintPalette } from "./printPalette";

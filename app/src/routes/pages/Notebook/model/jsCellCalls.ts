@@ -1,3 +1,4 @@
+import { CHART_FORMATS } from "../plotForm/formats";
 import { callArgs, tokenize, type Cursor, type DataCall, type Reader } from "../plotForm/grammar";
 import { readChannelCall, type ChannelCall } from "../plotForm/formats/time";
 
@@ -46,4 +47,12 @@ export function extractCalls<A extends unknown[]>(code: string, call: DataCall<A
 /** Every `channel(...)` call a cell makes. */
 export function extractChannelCalls(code: string): ChannelCall[] {
   return callsTo(code, "channel", readChannelCall);
+}
+
+/** Whether a cell asks for ride data at all. */
+export function readsData(code: string): boolean {
+  return (
+    extractChannelCalls(code).length > 0 ||
+    Object.values(CHART_FORMATS).some(({ dataCall }) => dataCall !== null && extractCalls(code, dataCall as DataCall<unknown[]>).length > 0)
+  );
 }
