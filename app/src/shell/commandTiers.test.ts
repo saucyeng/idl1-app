@@ -70,7 +70,7 @@ describe("the core tier", () => {
     expect(labels).toEqual(["Notebook", "Maths", "Code", "Open", "Save", "Import", "View"]);
   });
 
-  it("core tier — the three panels — use R225's full words, never Graph, Properties or Cells", () => {
+  it("core tier — the three panels — use full words, never Graph, Properties or Cells", () => {
     const panels = coreCommands("panels").map((entry) => entry.label);
 
     expect(panels).toEqual(["Notebook", "Maths", "Code"]);

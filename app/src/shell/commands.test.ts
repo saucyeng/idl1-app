@@ -59,7 +59,7 @@ describe("tieredPaletteCommands", () => {
 });
 
 describe("helpPaletteCommands", () => {
-  it("helpPaletteCommands — the three R249 entries registered — listed under Help, in order", () => {
+  it("helpPaletteCommands — the three documentation entries registered — listed under Help, in order", () => {
     const available = new Set<string>([
       COMMAND_IDS.helpWorkbookReference,
       COMMAND_IDS.helpCliReference,

@@ -30,7 +30,7 @@ describe("selectionChips", () => {
     expect(chips[0].label).toBe("session-s1 · Lap 3");
   });
 
-  it("selectionChips — two windows over the same session (R117 item 2) — two distinct chips, distinct keys", () => {
+  it("selectionChips — two windows over the same session — two distinct chips, distinct keys", () => {
     const selection: SelectionWindow[] = [
       { sessionId: "s1", span: { kind: "lap", lapNumber: 1 }, colour: "--chart-1" },
       { sessionId: "s1", span: { kind: "lap", lapNumber: 2 }, colour: "--chart-2" },
@@ -86,7 +86,7 @@ describe("removeWindowAt", () => {
     expect(next).toEqual([{ sessionId: "s2", span: { kind: "session" }, colour: "--chart-2" }]);
   });
 
-  it("removeWindowAt — two windows sharing a windowKey (R117 item 2) — removes only the targeted one", () => {
+  it("removeWindowAt — two windows sharing a windowKey — removes only the targeted one", () => {
     const windows: SelectionWindow[] = [
       { sessionId: "s1", span: { kind: "lap", lapNumber: 1 }, colour: "--chart-1" },
       { sessionId: "s1", span: { kind: "lap", lapNumber: 1 }, colour: "--chart-2" },

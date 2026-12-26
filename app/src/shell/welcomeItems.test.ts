@@ -26,7 +26,7 @@ describe("welcomeContent", () => {
     expect(content.sections.map((section) => section.id)).toEqual(["start", "panels", "learn"]);
   });
 
-  it("welcomeContent — a recent workbook — Recent sits second, in R244's order", () => {
+  it("welcomeContent — a recent workbook — Recent sits second", () => {
     const content = welcomeContent(inputs({ recent: [entry()] }));
 
     expect(content.sections.map((section) => section.id)).toEqual(["start", "recent", "panels", "learn"]);
@@ -42,7 +42,7 @@ describe("welcomeContent", () => {
     }
   });
 
-  it("welcomeContent — the Panels section — reopens Notebook, Maths and Code under R225's words", () => {
+  it("welcomeContent — the Panels section — reopens Notebook, Maths and Code", () => {
     const content = welcomeContent(inputs());
 
     const panels = content.sections.find((section) => section.id === "panels")!;
@@ -63,7 +63,7 @@ describe("welcomeContent", () => {
     expect(start.items.map((item) => item.command)).toContain(COMMAND_IDS.libraryRevealFolder);
   });
 
-  it("welcomeContent — the Learn section — R249's three new rows in R244's order, before the existing two", () => {
+  it("welcomeContent — the Learn section — its rows, in order", () => {
     const content = welcomeContent(inputs());
 
     const learn = content.sections.find((section) => section.id === "learn")!;

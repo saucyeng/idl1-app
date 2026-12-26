@@ -155,7 +155,7 @@ describe("the shell's own layout source", () => {
     expect(uses).toHaveLength(contentRegions().length);
   });
 
-  it("invariant — the Notebook toolbar row — no longer carries R161's patch", () => {
+  it("invariant — the Notebook toolbar row — carries no z-index of its own", () => {
     const toolbar = withoutComments(
       readFileSync(join(SHELL_DIR, "..", "routes", "pages", "Notebook", "components", "NotebookToolbar.tsx"), "utf-8")
     );

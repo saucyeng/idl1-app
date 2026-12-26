@@ -264,7 +264,7 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
     expect(compressed).toEqual([]);
   });
 
-  it("below the floor the two non-collapsing groups stay and the row clips them, per R212 rule 4", () => {
+  it("below the floor the two non-collapsing groups stay and the row clips them", () => {
     // Arrange
     const specs = withMeasuredGroupWidths(MEASURED);
 
@@ -278,7 +278,7 @@ describe("toolbarLayout — groups wider than their nominal footprints — never
   });
 });
 
-describe("packedSpans — two sibling buttons inside one group — never overlap (R225 item 3)", () => {
+describe("packedSpans — two sibling buttons inside one group — never overlap", () => {
   /**
    * One group's contents: big buttons 36 px unlabelled and about 64 px labelled, a split button's chevron adding 16 px,
    * at the Notebook's 6 px control gap. As siblings with the default `flex-shrink: 1` these would overlap.
