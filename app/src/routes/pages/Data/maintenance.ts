@@ -121,8 +121,7 @@ export function runRebuildCatalog(
 }
 
 /**
- * Structurally matches the `delete_session` stub (`ipcStubs.ts`) — injected for the same reason as
- * [[RebuildCatalogFn]].
+ * Structurally matches `deleteSession` (`ipc/catalog.ts`) — injected for the same reason as [[RebuildCatalogFn]].
  */
 export type DeleteSessionFn = (sessionId: string, deleteBlob: boolean) => Promise<void>;
 
