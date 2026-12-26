@@ -5,20 +5,17 @@ import { cn } from "@/lib/utils";
 import { openAgentTerminal, type AgentContext } from "../ipc/docs";
 
 /**
- * "Ask an agent" (ruling R222 item 3): spawns the user's terminal in the
- * data root, running the configured agent command with a prompt naming what
- * the app was showing.
+ * "Ask an agent": spawns the user's terminal in the data root, running the configured agent command with a prompt
+ * naming what the app was showing.
  *
- * One component, three placements — the code column, the Data tab's session
- * detail, and the status bar — differing only in the context they pass and
- * whether they show a label. The prompt itself is built in Rust, so the
- * three placements cannot word it differently.
+ * One component, three placements — the code column, the Data tab's session detail, and the status bar — differing only
+ * in the context they pass and whether they show a label. The prompt itself is built in Rust, so the three placements
+ * cannot word it differently.
  *
- * Nothing is piped back. Once the terminal is up it is the user's process,
- * and this button's only job after that is to stop showing a spinner.
+ * Nothing is piped back. Once the terminal is up it is the user's process, and this button's only job after that is to
+ * stop showing a spinner.
  *
- * Not unit-tested (CLAUDE.md §4: UI rendering is not unit-tested); the
- * command it calls is covered on the Rust side.
+ * Not unit-tested (UI rendering is not unit-tested); the command it calls is covered on the Rust side.
  */
 
 /** Props for {@link AskAnAgentButton}. */

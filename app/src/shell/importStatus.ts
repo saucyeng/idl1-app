@@ -6,10 +6,11 @@ import type { JobStatus } from "../ipc/library_jobs";
  *  user who was on another tab. */
 export const DONE_CHIP_LINGER_MS = 60_000;
 
-/** What the shell's import chip shows, or `null` for "show no chip"
- *  (nothing has been imported, or the done chip has lingered its minute).
- *  A pure projection of the queue — the chip component adds the pixels and
- *  the click, nothing else (CLAUDE.md §2). */
+/**
+ * What the shell's import chip shows, or `null` for "show no chip" (nothing has been imported, or the done chip has
+ * lingered its minute). A pure projection of the queue — the chip component adds the pixels and the click, nothing
+ * else.
+ */
 export interface ImportChip {
   /** The whole chip text, e.g. `"Importing 12 / 193 · ride-03.idl0"` or
    *  `"Import done · 190 ok, 3 failed"`. */
@@ -24,14 +25,14 @@ export interface ImportChip {
   tone: "running" | "done" | "failed";
 }
 
-/** The chip for `state`, `msSinceDrain` milliseconds after the queue last
- *  drained (`null` when it has never drained, or has been refilled since).
+/**
+ * The chip for `state`, `msSinceDrain` milliseconds after the queue last drained (`null` when it has never drained, or
+ * has been refilled since).
  *
- *  Counting: the "12" of "Importing 12 / 193" is the file being worked on —
- *  the number of finished items plus one — not the number finished, so the
- *  chip reads the way a person counts a stack of files. Progress inside the
- *  chip is the running file's own fraction, per R201 item 3; the panel's
- *  own bar (`overallPercent`) remains the whole-queue view. */
+ * Counting: the "12" of "Importing 12 / 193" is the file being worked on — the number of finished items plus one — not
+ * the number finished, so the chip reads the way a person counts a stack of files. Progress inside the chip is the
+ * running file's own fraction; the panel's own bar (`overallPercent`) remains the whole-queue view.
+ */
 export function importChip(state: ImportQueueState, msSinceDrain: number | null): ImportChip | null {
   if (state.items.length === 0) return null;
 

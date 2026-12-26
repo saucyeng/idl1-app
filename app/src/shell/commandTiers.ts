@@ -1,35 +1,26 @@
 /**
- * The one command-tier table (ruling R225 item 1). Isaac, 2026-09-11: "the
- * save, export, new, create, rescan, mouse, time/distance buttons all
- * overlap; a CAD-style deal where they can be both big buttons and
- * dropdowns that extend to other big buttons, small buttons and nested
- * dropdowns; think through the tiers: what gets used all the time,
- * occasionally, and the bare minimum that won't overwhelm a new user".
+ * The one command-tier table. Isaac, 2026-09-11: "the save, export, new, create, rescan, mouse, time/distance buttons
+ * all overlap; a CAD-style deal where they can be both big buttons and dropdowns that extend to other big buttons,
+ * small buttons and nested dropdowns; think through the tiers: what gets used all the time, occasionally, and the bare
+ * minimum that won't overwhelm a new user".
  *
- * Every notebook command is declared here exactly once, with the tier that
- * decides where it appears:
+ * Every notebook command is declared here exactly once, with the tier that decides where it appears:
  *
- * - **core** — a big labelled button, always on the ribbon. This is also
- *   the new-user minimum (R225 item 4): open a document, save it, import
- *   data, see which windows are selected, show or hide the three panels.
- * - **occasional** — one level down, inside the dropdown half of the core
- *   button it hangs off ({@link TieredCommand.parent}). Promoted to
- *   visible small buttons by the "Show occasional commands as buttons"
- *   preference (`shell/ribbonPrefs.ts`).
- * - **rare** — maintenance, diagnostics and dev toggles, nested one level
- *   further inside the same dropdown.
+ * - **core** — a big labelled button, always on the ribbon. This is also the new-user minimum: open a document, save
+ *   it, import data, see which windows are selected, show or hide the three panels.
+ * - **occasional** — one level down, inside the dropdown half of the core button it hangs off ({@link
+ *   TieredCommand.parent}). Promoted to visible small buttons by the "Show occasional commands as buttons" preference
+ *   (`shell/ribbonPrefs.ts`).
+ * - **rare** — maintenance, diagnostics and dev toggles, nested one level further inside the same dropdown.
  *
- * The ribbon (`Notebook/components/NotebookToolbar.tsx`), the menu bar
- * (`shell/menuModel.ts`, R220) and the command palette (`shell/commands.ts`)
- * all render from this table, so a command's label, icon and shortcut are
- * written once and cannot drift between the three places it appears.
+ * The ribbon (`Notebook/components/NotebookToolbar.tsx`), the menu bar (`shell/menuModel.ts`) and the command palette
+ * (`shell/commands.ts`) all render from this table, so a command's label, icon and shortcut are written once and cannot
+ * drift between the three places it appears.
  *
- * Pure and dependency-free (`toolbarLayout.ts`'s pattern): no `react`, no
- * DOM, no store import. Whether a command can run *right now* is not a
- * property of the table — it is whether `shell/commandRegistry.ts` holds a
- * handler for the id, which is R220 item 1's rule: a command with no
- * registration renders disabled rather than absent, so "this does not exist
- * yet" is said out loud instead of by a control that silently does nothing.
+ * Pure and dependency-free (`toolbarLayout.ts`'s pattern): no `react`, no DOM, no store import. Whether a command can
+ * run *right now* is not a property of the table — it is whether `shell/commandRegistry.ts` holds a handler for the id,
+ * which is R220 item 1's rule: a command with no registration renders disabled rather than absent, so "this does not
+ * exist yet" is said out loud instead of by a control that silently does nothing.
  */
 
 /** A keyboard binding, as a menu or a ribbon tooltip prints it. `key` is a
@@ -57,12 +48,12 @@ export interface Shortcut {
 export const COMMAND_IDS = {
   workbookNew: "workbook.new",
   workbookOpen: "workbook.open",
-  /** Ruling R244/R249: opens a specific workbook by its catalog id, the
-   *  argument `runCommand`/`useCommand` now carry through
-   *  (`commandRegistry.ts`). Not in {@link COMMAND_TIERS} — an argument-
-   *  taking command has no sensible no-argument invocation from a ribbon
-   *  button, a menu item or the palette, all three of which call a command
-   *  with none; the Welcome panel's Recent rows are its one caller. */
+  /**
+   * Opens a specific workbook by its catalog id, the argument `runCommand`/`useCommand` now carry through
+   * (`commandRegistry.ts`). Not in {@link COMMAND_TIERS} — an argument-taking command has no sensible no-argument
+   * invocation from a ribbon button, a menu item or the palette, all three of which call a command with none; the
+   * Welcome panel's Recent rows are its one caller.
+   */
   workbookOpenPath: "workbook.openPath",
   workbookSave: "workbook.save",
   workbookExportReport: "workbook.exportReport",
@@ -101,25 +92,27 @@ export const COMMAND_IDS = {
   goSettings: "go.settings",
   helpAbout: "help.about",
   helpCheckForUpdates: "help.checkForUpdates",
-  /** Ruling R244: opens the Welcome panel from the Help menu. The **one**
-   *  id this ruling adds, and it had to be added — R244's "no new command
-   *  surface" is about the panel's own buttons, every one of which runs an
-   *  id that already existed, and it also asks for the panel to be
-   *  "reachable from Help", which is a command by definition. */
+  /**
+   * Opens the Welcome panel from the Help menu. The **one** id this ruling adds, and it had to be added — R244's "no
+   * new command surface" is about the panel's own buttons, every one of which runs an id that already existed, and it
+   * also asks for the panel to be "reachable from Help", which is a command by definition.
+   */
   helpWelcome: "help.welcome",
-  /** Ruling R244/R249: opens the Docs panel at the bundled workbook
-   *  reference (`docsPanelStore.ts`'s `openDocs(null, "workbook")`).
-   *  Registered by `AppShell.tsx`, alongside `F1`/the code column's own
-   *  "Docs" button, which open the same panel by calling `openDocs`
-   *  directly rather than through the registry. */
+  /**
+   * Opens the Docs panel at the bundled workbook reference (`docsPanelStore.ts`'s `openDocs(null, "workbook")`).
+   * Registered by `AppShell.tsx`, alongside `F1`/the code column's own "Docs" button, which open the same panel by
+   * calling `openDocs` directly rather than through the registry.
+   */
   helpWorkbookReference: "help.workbookReference",
-  /** Ruling R244/R249: opens the Docs panel at the bundled CLI reference —
-   *  a second document `DocsPanel.tsx` now reads by name, alongside the
-   *  workbook reference `help.workbookReference` opens. */
+  /**
+   * Opens the Docs panel at the bundled CLI reference — a second document `DocsPanel.tsx` now reads by name, alongside
+   * the workbook reference `help.workbookReference` opens.
+   */
   helpCliReference: "help.cliReference",
-  /** Ruling R244/R249: opens the release-notes panel `updateState.ts`
-   *  already owns, without the periodic checker's network round trip
-   *  `help.checkForUpdates` performs. */
+  /**
+   * Opens the release-notes panel `updateState.ts` already owns, without the periodic checker's network round trip
+   * `help.checkForUpdates` performs.
+   */
   helpReleaseNotes: "help.releaseNotes",
   /** Opens a new feedback issue in the browser (`shell/feedback.ts`). */
   helpSendFeedback: "help.sendFeedback",
@@ -128,8 +121,7 @@ export const COMMAND_IDS = {
 /** Every id in {@link COMMAND_IDS}. */
 export type CommandId = (typeof COMMAND_IDS)[keyof typeof COMMAND_IDS];
 
-/** How often a command is reached for, and therefore how prominent it is
- *  (R225 item 2). */
+/** How often a command is reached for, and therefore how prominent it is. */
 export type CommandTier = "core" | "occasional" | "rare";
 
 /** The ribbon's four command groups, left to right. The window chip and the
@@ -186,7 +178,7 @@ export interface TieredCommand {
  * dropdown's shape depend on state and hide that the capability exists.
  */
 export const COMMAND_TIERS: readonly TieredCommand[] = [
-  // --- panels: the three columns, in full words (R225 item 2) ---
+  // --- panels: the three columns, in full words ---
   {
     id: COMMAND_IDS.viewToggleCells,
     label: "Notebook",
@@ -305,7 +297,7 @@ export const COMMAND_TIERS: readonly TieredCommand[] = [
     shortcut: { key: "i", mod: true, shift: true },
   },
   {
-    // Ruling R244/R249: reveal `<data>` in the OS file manager.
+    // Reveal `<data>` in the OS file manager.
     id: COMMAND_IDS.libraryRevealFolder,
     label: "Open library folder",
     icon: "FolderSearch2",
@@ -419,15 +411,15 @@ export function coreCommands(group: RibbonGroupId): TieredCommand[] {
   return COMMAND_TIERS.filter((entry) => entry.group === group && entry.tier === "core");
 }
 
-/** Every core command, in ribbon group order — the exact set a first run
- *  shows as buttons (R225 item 4). */
+/** Every core command, in ribbon group order — the exact set a first run shows as buttons. */
 export function coreTier(): TieredCommand[] {
   return RIBBON_GROUP_ORDER.flatMap((group) => coreCommands(group));
 }
 
-/** The entries hanging inside `parent`'s dropdown at `tier`, in table
- *  order. `"occasional"` is the dropdown's first block, `"rare"` the nested
- *  one below it (R225 item 2). */
+/**
+ * The entries hanging inside `parent`'s dropdown at `tier`, in table order. `"occasional"` is the dropdown's first
+ * block, `"rare"` the nested one below it.
+ */
 export function childrenOf(parent: CommandId, tier: Exclude<CommandTier, "core">): TieredCommand[] {
   return COMMAND_TIERS.filter((entry) => entry.parent === parent && entry.tier === tier);
 }

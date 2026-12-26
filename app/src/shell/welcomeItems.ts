@@ -1,34 +1,27 @@
 /**
- * What the Welcome panel offers (ruling R244), as a value.
+ * What the Welcome panel offers, as a value.
  *
- * R244's hard rule is that **every button runs an existing command id from
- * the one command registry**: no new command surface, and no logic in the
- * panel. This module is where that rule is enforceable — it builds the
- * sections and their items from `commandTiers.ts`'s id table and from the
- * registry's own view of what is registered *right now*, and
+ * R244's hard rule is that **every button runs an existing command id from the one command registry**: no new command
+ * surface, and no logic in the panel. This module is where that rule is enforceable — it builds the sections and their
+ * items from `commandTiers.ts`'s id table and from the registry's own view of what is registered *right now*, and
  * `WelcomePanel.tsx` does nothing but render what comes back.
  *
- * An item whose command has no handler registered is kept and marked
- * {@link WelcomeItem.enabled} `false` rather than dropped, which is R220
- * item 1's own convention: a capability that exists but cannot run right
- * now says so, instead of the panel's shape changing under the user.
+ * An item whose command has no handler registered is kept and marked {@link WelcomeItem.enabled} `false` rather than
+ * dropped, which is R220 item 1's own convention: a capability that exists but cannot run right now says so, instead of
+ * the panel's shape changing under the user.
  *
- * Pure and dependency-free (`layoutPresets.ts`'s pattern): no `react`
- * import, no DOM, no storage. The caller passes the registry snapshot, the
- * recent list and the data root in; nothing is read from the world here.
+ * Pure and dependency-free (`layoutPresets.ts`'s pattern): no `react` import, no DOM, no storage. The caller passes the
+ * registry snapshot, the recent list and the data root in; nothing is read from the world here.
  *
  * ## The four items R244 named that the dockview lane left out
  *
- * "Open library folder", "Workbook reference", "CLI reference" and
- * "Release notes" had no command id when the dockview lane shipped (see the
- * dockview lane's completion report) — this lane (Welcome-commands, R249)
- * adds the four: `library.revealFolder` (`AppShell.tsx`, the opener plugin's
- * `revealItemInDir`), `help.workbookReference`/`help.cliReference`
- * (`AppShell.tsx`, `docsPanelStore.ts`'s two documents) and
- * `help.releaseNotes` (`AppShell.tsx`, `openUpdatePanel` alone — no check).
- * "Ask an agent" is still not in this table: it is an existing *component*
- * (`AskAnAgentButton.tsx`) with its own IPC and busy state, and the panel
- * embeds that component directly.
+ * "Open library folder", "Workbook reference", "CLI reference" and "Release notes" had no command id when the dockview
+ * lane shipped (see the dockview lane's completion report) — this lane (Welcome-commands) adds the four:
+ * `library.revealFolder` (`AppShell.tsx`, the opener plugin's `revealItemInDir`),
+ * `help.workbookReference`/`help.cliReference` (`AppShell.tsx`, `docsPanelStore.ts`'s two documents) and
+ * `help.releaseNotes` (`AppShell.tsx`, `openUpdatePanel` alone — no check). "Ask an agent" is still not in this table:
+ * it is an existing *component* (`AskAnAgentButton.tsx`) with its own IPC and busy state, and the panel embeds that
+ * component directly.
  */
 
 import { COMMAND_IDS, type CommandId } from "./commandTiers";
@@ -204,17 +197,14 @@ function withAvailability(items: readonly Omit<WelcomeItem, "enabled">[], regist
 /**
  * One row per recent workbook, newest first.
  *
- * Each runs `workbook.openPath` with the entry's catalog id (ruling
- * R244/R249) — the id argument the registry now carries through
- * `runCommand`, rather than `workbook.open`'s bare picker dialog a Recent
- * row would otherwise have to reopen and then click through. The row's
- * detail carries the file name so the user can tell two same-named
- * workbooks apart, and a workbook whose file is missing renders disabled
- * with a reason rather than vanishing (R244: "missing files greyed").
+ * Each runs `workbook.openPath` with the entry's catalog id — the id argument the registry now carries through
+ * `runCommand`, rather than `workbook.open`'s bare picker dialog a Recent row would otherwise have to reopen and then
+ * click through. The row's detail carries the file name so the user can tell two same-named workbooks apart, and a
+ * workbook whose file is missing renders disabled with a reason rather than vanishing ("missing files greyed").
  *
  * @param entries The stored list, newest first (`recentWorkbooks.ts`).
- * @param missingIds Ids whose file is known to be gone. Callers that have
- *   not checked pass an empty set, and every row is enabled.
+ * @param missingIds Ids whose file is known to be gone. Callers that have not checked pass an empty set, and every row
+ *   is enabled.
  * @param registered The command registry's current ids.
  */
 export function recentWorkbookItems(

@@ -89,9 +89,10 @@ export type UpdateCheckIO = Pick<UpdateIO, "checkForUpdate" | "downloadUpdate">;
 export interface UpdateCheckerOptions {
   /** Delay before the first check; default {@link LAUNCH_CHECK_DELAY_MS}. */
   launchDelayMs?: number;
-  /** Interval between later checks; default {@link RECHECK_INTERVAL_MS}.
-   *  `null` checks at launch only — the channel check (Isaac, 2026-10-15:
-   *  launch plus the Settings button is enough). */
+  /**
+   * Interval between later checks; default {@link RECHECK_INTERVAL_MS}. `null` checks at launch only — the channel
+   * check (launch plus the Settings button is enough).
+   */
   recheckIntervalMs?: number | null;
 }
 
@@ -123,10 +124,9 @@ export async function runUpdateCheck(io: UpdateCheckIO): Promise<void> {
 }
 
 /**
- * Starts the launch (+30 s) and every-4-h checker (item 2 of the brief).
- * Timers only — never invoked from a render or an interaction handler, so
- * a check never lands on the interaction path (CLAUDE.md §3). Returns a
- * stop function; `AppShell.tsx` calls it from its mount effect's cleanup.
+ * Starts the launch (+30 s) and every-4-h checker (item 2 of the brief). Timers only — never invoked from a render or
+ * an interaction handler, so a check never lands on the interaction path. Returns a stop function; `AppShell.tsx` calls
+ * it from its mount effect's cleanup.
  */
 export function startUpdateChecker(io: UpdateCheckIO, options: UpdateCheckerOptions = {}): () => void {
   const recheckMs = options.recheckIntervalMs === undefined ? RECHECK_INTERVAL_MS : options.recheckIntervalMs;

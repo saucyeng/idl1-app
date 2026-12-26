@@ -26,10 +26,11 @@ export const DOCK_PANEL_TITLES: Readonly<Record<DockPanelId, string>> = {
   cells: "Notebook",
 };
 
-/** The `contentComponent` every panel is registered under in
- *  `DockFrame.tsx`'s component map. One component serves all three (each
- *  panel is an empty slot container, R109), so the id is the panel's own
- *  and the component reads which slot it is from `props.api.id`. */
+/**
+ * The `contentComponent` every panel is registered under in `DockFrame.tsx`'s component map. One component serves all
+ * three (each panel is an empty slot container), so the id is the panel's own and the component reads which slot it is
+ * from `props.api.id`.
+ */
 export const DOCK_PANEL_COMPONENT = "slot";
 
 /** Raised when a stored layout's meaning changes; one with another number
@@ -117,23 +118,19 @@ function dockview(root: SerializedDockview["grid"]["root"], ids: readonly DockPa
 }
 
 /**
- * The four named layouts (R239: "the R218/R227 aspect-ratio presets become
- * named saved layouts applied through the same serialiser"), keyed by the
- * preset id they replace so `layoutPresets.ts`'s cycle, picker and
- * per-class defaults keep working unchanged.
+ * The four named layouts ("the R218/R227 aspect-ratio presets become named saved layouts applied through the same
+ * serialiser"), keyed by the preset id they replace so `layoutPresets.ts`'s cycle, picker and per-class defaults keep
+ * working unchanged.
  *
  * Each reproduces the arrangement `ColumnFrame.tsx` built for that preset:
  *
- * - **Output** — the Notebook alone, full width. Maths and Code are absent
- *   from the tree, which is what R213 item 1's "notebook output full
- *   width" means and what `visibleColumnIds` did by dropping the column.
- * - **Maths** — Maths | Code | Notebook left to right, the Notebook at
- *   {@link OUTPUT_COLUMN_MIN_WIDTH_PX} ("output narrow (min width, still
- *   live)").
- * - **Split** — the same three, the Notebook taking the width the other
- *   two do not.
- * - **Stacked** — Code beside, and Maths as a row above the Notebook
- *   ({@link STACKED_MATHS_ROW_HEIGHT_PX}) rather than a column beside it.
+ * - **Output** — the Notebook alone, full width. Maths and Code are absent from the tree, which is what R213 item 1's
+ *   "notebook output full width" means and what `visibleColumnIds` did by dropping the column.
+ * - **Maths** — Maths | Code | Notebook left to right, the Notebook at {@link OUTPUT_COLUMN_MIN_WIDTH_PX} ("output
+ *   narrow (min width, still live)").
+ * - **Split** — the same three, the Notebook taking the width the other two do not.
+ * - **Stacked** — Code beside, and Maths as a row above the Notebook ({@link STACKED_MATHS_ROW_HEIGHT_PX}) rather than
+ *   a column beside it.
  */
 export function namedDockLayout(id: LayoutPresetId): SerializedDockview {
   switch (id) {
@@ -214,16 +211,13 @@ function asSize(raw: unknown): number | undefined {
 const MAX_GRID_DEPTH = 32;
 
 /**
- * Walks a grid node, collecting the panel ids its leaves name, and returns
- * `false` the moment anything is not a node this build can construct: an
- * unknown `type`, a branch with no children, a leaf with no views, a view
- * that is not a {@link DockPanelId}, or the same panel in two leaves
- * (Dockview would build one and silently drop the other).
+ * Walks a grid node, collecting the panel ids its leaves name, and returns `false` the moment anything is not a node
+ * this build can construct: an unknown `type`, a branch with no children, a leaf with no views, a view that is not a
+ * {@link DockPanelId}, or the same panel in two leaves (Dockview would build one and silently drop the other).
  *
- * Recursion is bounded by {@link MAX_GRID_DEPTH} rather than trusting the
- * document to be a tree: a hand-edited file is the input this function
- * exists for, and a cyclic one would otherwise hang the render thread
- * (R201 — nothing blocks the main thread).
+ * Recursion is bounded by {@link MAX_GRID_DEPTH} rather than trusting the document to be a tree: a hand-edited file is
+ * the input this function exists for, and a cyclic one would otherwise hang the render thread (nothing blocks the main
+ * thread).
  */
 function collectPanelIds(node: unknown, found: Set<DockPanelId>, depth: number): boolean {
   if (depth > MAX_GRID_DEPTH) return false;
@@ -246,13 +240,12 @@ function collectPanelIds(node: unknown, found: Set<DockPanelId>, depth: number):
 }
 
 /**
- * The panels a layout actually shows, in {@link DOCK_PANEL_IDS} order, or
- * `null` when the layout is not one this build can construct.
+ * The panels a layout actually shows, in {@link DOCK_PANEL_IDS} order, or `null` when the layout is not one this build
+ * can construct.
  *
- * This is what the ribbon's three toggles read: "the toggles reflect panel
- * presence" (R239, brief item 2) is this function applied to the live
- * layout, so a panel dragged shut by its tab and one closed from the
- * ribbon leave the toggles saying the same thing.
+ * This is what the ribbon's three toggles read: "the toggles reflect panel presence" (brief item 2) is this function
+ * applied to the live layout, so a panel dragged shut by its tab and one closed from the ribbon leave the toggles
+ * saying the same thing.
  */
 export function dockLayoutPanelIds(layout: unknown): DockPanelId[] | null {
   const record = asRecord(layout);

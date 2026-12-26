@@ -23,10 +23,10 @@ export const CHIP_COLLAPSE_THRESHOLD = 4;
  *  `AppState.selection` entry, keyed by its position so a dismiss click can
  *  find its way back to `state/selection.ts`'s array. */
 export interface SelectionChip {
-  /** React key: `windowKey` is not unique alone (R117 item 2: the same
-   *  session/lap may be selected twice, in two colours), so this combines
-   *  it with the entry's array index, the same convention `windowKey`'s own
-   *  doc comment calls for. */
+  /**
+   * React key: `windowKey` is not unique alone (the same session/lap may be selected twice, in two colours), so this
+   * combines it with the entry's array index, the same convention `windowKey`'s own doc comment calls for.
+   */
   key: string;
   label: string;
   /** The window's `colour` token (`--chart-1…8`) — the chip's own accent,
@@ -38,13 +38,10 @@ export interface SelectionChip {
 }
 
 /**
- * Projects `selection` into the top bar's chips, in selection order
- * (decision 61/R111: order is meaningful — it is the same order every
- * other consumer reads `AppState.selection` in). `sessionNameFor` resolves
- * each window's `sessionId` to a display name — **the caller's
- * responsibility**: a raw 32-char session id must never reach a label
- * (`state/selection.ts`'s `describeWindow` takes the same contract), so
- * this module has no path to leak one even if `sessionNameFor` is wired
+ * Projects `selection` into the top bar's chips, in selection order (order is meaningful — it is the same order every
+ * other consumer reads `AppState.selection` in). `sessionNameFor` resolves each window's `sessionId` to a display name
+ * — **the caller's responsibility**: a raw 32-char session id must never reach a label (`state/selection.ts`'s
+ * `describeWindow` takes the same contract), so this module has no path to leak one even if `sessionNameFor` is wired
  * wrong upstream — the worst it can do is pass a bad string through.
  */
 export function selectionChips(selection: Selection, sessionNameFor: (sessionId: string) => string): SelectionChip[] {

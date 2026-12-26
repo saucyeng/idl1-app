@@ -10,14 +10,12 @@ export interface AboutDialogProps {
 }
 
 /**
- * `Help ▸ About idl1` (ruling R220 item 1). Says the two things a bug
- * report needs and nothing else: which app this is, and which engine it is
- * talking to.
+ * `Help ▸ About idl1`. Says the two things a bug report needs and nothing else: which app this is, and which engine it
+ * is talking to.
  *
- * The engine version is already in `AppState` — the shell fetches it once
- * at mount — so this dialog performs no IPC of its own. A `null` version is
- * printed as such rather than hidden: "the engine did not answer" is
- * exactly what a user filing a bug needs to be able to say.
+ * The engine version is already in `AppState` — the shell fetches it once at mount — so this dialog performs no IPC of
+ * its own. A `null` version is printed as such rather than hidden: "the engine did not answer" is exactly what a user
+ * filing a bug needs to be able to say.
  */
 export default function AboutDialog({ open, onOpenChange, engineVersion }: AboutDialogProps) {
   return (

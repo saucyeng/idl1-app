@@ -1,25 +1,18 @@
 /**
- * The title bar's menu tree (ruling R220 item 1): File, Edit, View, Go,
- * Help, each a dropdown of the commands that actually exist in the app
+ * The title bar's menu tree: File, Edit, View, Go, Help, each a dropdown of the commands that actually exist in the app
  * today, each with its shortcut label.
  *
- * Pure and dependency-free (`aspectClass.ts`'s pattern): no `react`, no
- * DOM, no store import. The tree here names *command ids* only; whether a
- * command can run right now is the caller's question, answered by handing
- * {@link resolveMenus} the set of ids currently registered in
- * `shell/commandRegistry.ts`. That is what enforces R220 item 1's "nothing
- * invents a command that does not exist": an id with no registered handler
- * renders disabled (VS Code's own behaviour for a command whose context is
- * not active), and a menu whose every item is disabled still renders,
- * because a menu that appeared and disappeared with the active tab would be
- * a moving target.
+ * Pure and dependency-free (`aspectClass.ts`'s pattern): no `react`, no DOM, no store import. The tree here names
+ * *command ids* only; whether a command can run right now is the caller's question, answered by handing {@link
+ * resolveMenus} the set of ids currently registered in `shell/commandRegistry.ts`. That is what enforces R220 item 1's
+ * "nothing invents a command that does not exist": an id with no registered handler renders disabled (VS Code's own
+ * behaviour for a command whose context is not active), and a menu whose every item is disabled still renders, because
+ * a menu that appeared and disappeared with the active tab would be a moving target.
  *
- * **Amended by ruling R225 item 1.** Every notebook command's id, label and
- * shortcut now come from `shell/commandTiers.ts`, the one table the ribbon
- * renders from too, so the menu bar cannot print a label or a keystroke the
- * ribbon disagrees with. Only Edit, Go and Help — which are the editor's
- * undo history, the activity bar's destinations and the About dialog, none
- * of them notebook commands — are still declared here.
+ * **Amended.** Every notebook command's id, label and shortcut now come from `shell/commandTiers.ts`, the one table the
+ * ribbon renders from too, so the menu bar cannot print a label or a keystroke the ribbon disagrees with. Only Edit, Go
+ * and Help — which are the editor's undo history, the activity bar's destinations and the About dialog, none of them
+ * notebook commands — are still declared here.
  */
 import type { RouteId } from "../routes/types";
 import { COMMAND_IDS, commandById, type CommandId, type Shortcut } from "./commandTiers";
@@ -75,13 +68,12 @@ export interface ResolvedMenu {
   items: readonly ResolvedMenuItem[];
 }
 
-/** The command ids the menu bar names. One namespace, shared with the
- *  ribbon: `shell/commandTiers.ts`'s {@link COMMAND_IDS}, re-exported under
- *  the name the shell and the Notebook page already import (R225 item 1 —
- *  one table, not two that must be kept in step). `helpCheckForUpdates`
- *  (ruling R231) lives in that table too, since it is a plain `command()`
- *  entry rather than a `tiered()` one — the table is the id namespace for
- *  every command whether or not the ribbon renders it. */
+/**
+ * The command ids the menu bar names. One namespace, shared with the ribbon: `shell/commandTiers.ts`'s {@link
+ * COMMAND_IDS}, re-exported under the name the shell and the Notebook page already import (one table, not two that must
+ * be kept in step). `helpCheckForUpdates` lives in that table too, since it is a plain `command()` entry rather than a
+ * `tiered()` one — the table is the id namespace for every command whether or not the ribbon renders it.
+ */
 export const MENU_COMMAND_IDS = COMMAND_IDS;
 
 /** Every id in {@link MENU_COMMAND_IDS}. */
@@ -91,10 +83,11 @@ function command(id: MenuCommandId, label: string, shortcut: Shortcut | null): M
   return { kind: "command", id, label, shortcut };
 }
 
-/** A menu entry for a command the tier table already describes: its label
- *  and its shortcut are read from there rather than written a second time
- *  (R225 item 1). Throws at module load if the id is not in the table,
- *  which is a build-time failure, never a silently mislabelled item. */
+/**
+ * A menu entry for a command the tier table already describes: its label and its shortcut are read from there rather
+ * than written a second time. Throws at module load if the id is not in the table, which is a build-time failure, never
+ * a silently mislabelled item.
+ */
 function tiered(id: MenuCommandId): MenuCommandItem {
   const entry = commandById(id);
   if (entry === undefined) throw new Error(`menuModel: ${id} is not in COMMAND_TIERS`);
@@ -106,19 +99,14 @@ function separator(id: string): MenuSeparatorItem {
 }
 
 /**
- * The menu bar, left to right (R220 item 1). Every command here is one the
- * app already performs from some other control: File's five are the
- * Notebook toolbar's document and actions groups plus the Data tab's
- * import buttons, View's are the toolbar's view group plus the sidebar and
- * the palette, Go's four are the activity bar's own destinations, and
- * Edit's are the code editor's own undo history plus "Insert video cell"
- * (lead ruling 2026-10-18, E2: added here first, since a notebook has no
- * other insert control yet). Otherwise nothing here is a
- * feature this menu introduces.
+ * The menu bar, left to right. Every command here is one the app already performs from some other control: File's five
+ * are the Notebook toolbar's document and actions groups plus the Data tab's import buttons, View's are the toolbar's
+ * view group plus the sidebar and the palette, Go's four are the activity bar's own destinations, and Edit's are the
+ * code editor's own undo history plus "Insert video cell" (lead ruling 2026-10-18, E2: added here first, since a
+ * notebook has no other insert control yet). Otherwise nothing here is a feature this menu introduces.
  *
- * `Ctrl+1..4` for Go matches R220 item 1's activity-bar keys; `Ctrl+B` for
- * the sidebar and `Ctrl+K` for the palette are the bindings the shell
- * already owns.
+ * `Ctrl+1..4` for Go matches R220 item 1's activity-bar keys; `Ctrl+B` for the sidebar and `Ctrl+K` for the palette are
+ * the bindings the shell already owns.
  */
 export const MENUS: readonly Menu[] = [
   {
@@ -182,12 +170,10 @@ export const MENUS: readonly Menu[] = [
     id: "help",
     label: "Help",
     items: [
-      // Ruling R244: the Welcome panel is also what an empty dock and a
-      // workbook-less Notebook panel show, so this is the way back to it
-      // once something has taken its place.
+      // The Welcome panel is also what an empty dock and a workbook-less Notebook panel show, so this is the way back
+      // to it once something has taken its place.
       command(MENU_COMMAND_IDS.helpWelcome, "Welcome", null),
-      // Ruling R244/R249: not `tiered()` — neither has a ribbon home, the
-      // same reason `helpAbout`/`helpCheckForUpdates` below are plain
+      // Not `tiered()` — neither has a ribbon home, the same reason `helpAbout`/`helpCheckForUpdates` below are plain
       // `command()` entries rather than `COMMAND_TIERS` rows.
       command(MENU_COMMAND_IDS.helpWorkbookReference, "Workbook reference", null),
       command(MENU_COMMAND_IDS.helpCliReference, "CLI reference", null),

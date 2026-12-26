@@ -154,9 +154,8 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
         </StatusItem>
       )}
 
-      {/* Ruling R250: where this workbook has got to, in one line, and a
-          click that opens the map showing it per node. Absent rather than
-          zeroed when there is nothing to report (`describeEvalSummary`). */}
+      {/* Where this workbook has got to, in one line, and a click that opens the map showing it per node. Absent
+          rather than zeroed when there is nothing to report (`describeEvalSummary`). */}
       {evalSummaryText !== null && (
         <StatusItem
           onClick={() => setStudioColumnVisible("graph", true)}

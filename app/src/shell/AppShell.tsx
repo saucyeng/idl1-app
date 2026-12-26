@@ -42,17 +42,14 @@ import { openDocs } from "./docsPanelStore";
 import { libraryRoot } from "./libraryRoot";
 
 /**
- * The viewport's aspect class, both published into `shell/layoutPreset.ts`
- * (so a window moved to a differently-shaped monitor recalls that shape's
- * layout preset, R213 item 2) and returned, because the sidebar's width and
- * collapsed state are remembered per class too (R220 item 2).
+ * The viewport's aspect class, both published into `shell/layoutPreset.ts` (so a window moved to a differently-shaped
+ * monitor recalls that shape's layout preset) and returned, because the sidebar's width and collapsed state are
+ * remembered per class too.
  *
- * The debounce is the ruling's own ("re-evaluated on resize with a 200 ms
- * debounce and never flips during a gesture"): a window dragged between
- * monitors, or a maximise animation, crosses several ratios on the way, and
- * only where it comes to rest names the arrangement the user wants back.
- * Measured once on mount un-debounced, so the first frame is already the
- * right class rather than a default that then flips.
+ * The debounce is the ruling's own ("re-evaluated on resize with a 200 ms debounce and never flips during a gesture"):
+ * a window dragged between monitors, or a maximise animation, crosses several ratios on the way, and only where it
+ * comes to rest names the arrangement the user wants back. Measured once on mount un-debounced, so the first frame is
+ * already the right class rather than a default that then flips.
  */
 function useAspectClass(): AspectClass {
   const [cls, setCls] = useState<AspectClass>(() =>
@@ -60,12 +57,10 @@ function useAspectClass(): AspectClass {
   );
 
   useEffect(() => {
-    // The first measurement restores unconditionally, every later one
-    // publishes a *change*. `setAspectClass` is a no-op for the class the
-    // layout store already believes it is in, and that is usually `wide` —
-    // its own pre-measurement default — so without this the commonest
-    // machine of all would open at `wide`'s default layout with its stored
-    // one left on disk (ruling R239: layout is per-machine state).
+    // The first measurement restores unconditionally, every later one publishes a *change*. `setAspectClass` is a no-op
+    // for the class the layout store already believes it is in, and that is usually `wide` — its own pre-measurement
+    // default — so without this the commonest machine of all would open at `wide`'s default layout with its stored one
+    // left on disk (layout is per-machine state).
     let first = true;
     const publish = () => {
       const next = resolveAspectClass(window.innerWidth, window.innerHeight);
@@ -95,22 +90,16 @@ function useAspectClass(): AspectClass {
 }
 
 /**
- * The app frame, VS Code's anatomy at R212's density (ruling R220): a title
- * bar carrying the menus and the window controls, a 48 px activity bar of
- * four icons, a resizable sidebar holding the active activity's own
- * navigation, the editor area (the Notebook toolbar row plus `RouteHost`),
- * and a 22 px status bar.
+ * The app frame, VS Code's anatomy at R212's density: a title bar carrying the menus and the window controls, a 48 px
+ * activity bar of four icons, a resizable sidebar holding the active activity's own navigation, the editor area (the
+ * Notebook toolbar row plus `RouteHost`), and a 22 px status bar.
  *
- * Narrow layouts (R220 item 3) keep the paper/sheet behaviour R184 set:
- * no activity bar and no sidebar, the four activities as a bottom tab bar
- * with the status folded into it, and the menus behind one "⋯" button in
- * the title strip.
+ * Narrow layouts keep the paper/sheet behaviour R184 set: no activity bar and no sidebar, the four activities as a
+ * bottom tab bar with the status folded into it, and the menus behind one "⋯" button in the title strip.
  *
- * The shell registers only the commands it owns — navigation, the sidebar,
- * the preset cycle, the palette, About. Everything else in the menus is
- * registered by the page that owns the state it acts on
- * (`shell/commandRegistry.ts`), so a menu entry is enabled exactly when the
- * thing behind it can actually run.
+ * The shell registers only the commands it owns — navigation, the sidebar, the preset cycle, the palette, About.
+ * Everything else in the menus is registered by the page that owns the state it acts on (`shell/commandRegistry.ts`),
+ * so a menu entry is enabled exactly when the thing behind it can actually run.
  */
 export default function AppShell() {
   useDeepLinkPairing();
@@ -122,27 +111,21 @@ export default function AppShell() {
   const aspectClass = useAspectClass();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  // Ruling R244: Help ▸ Welcome. The same panel an empty dock and a
-  // workbook-less Notebook panel show, in the shell's own dialog frame
-  // (`AboutDialog.tsx`'s pattern) rather than as a fourth dock panel — a
-  // dock panel would have to join `dockLayout.ts`'s three ids, every named
-  // layout and every stored document, to be shown for a moment and closed.
+  // Help ▸ Welcome. The same panel an empty dock and a workbook-less Notebook panel show, in the shell's own dialog
+  // frame (`AboutDialog.tsx`'s pattern) rather than as a fourth dock panel — a dock panel would have to join
+  // `dockLayout.ts`'s three ids, every named layout and every stored document, to be shown for a moment and closed.
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const commandGlyph = typeof navigator !== "undefined" && usesCommandGlyph(navigator.userAgent);
   const activePreset = useActiveLayoutPreset();
   const deviceLink = links.use(deviceLinkOf);
-  // `library.revealFolder` (ruling R244/R249) needs a resolved root before
-  // it can register at all — see the owned-commands effect below.
+  // `library.revealFolder` needs a resolved root before it can register at all — see the owned-commands effect below.
   const dataRootPath = libraryRoot.use();
 
-  // The sidebar's state for *this* viewport shape (R220 item 2). Held in
-  // React state and mirrored to `localStorage`, rather than read from
-  // storage on every render: a drag moves it sixty times a second and a
-  // write per frame is a write per frame.
-  // Every launch starts with it open, at the remembered width: a sidebar
-  // collapsed last session (perhaps while a tab's sidebar was empty) hid
-  // the tree a returning user looks for first. Collapsing still holds for
-  // the session, and a later change of shape keeps what was stored.
+  // The sidebar's state for *this* viewport shape. Held in React state and mirrored to `localStorage`, rather than read
+  // from storage on every render: a drag moves it sixty times a second and a write per frame is a write per frame.
+  // Every launch starts with it open, at the remembered width: a sidebar collapsed last session (perhaps while a tab's
+  // sidebar was empty) hid the tree a returning user looks for first. Collapsing still holds for the session, and a
+  // later change of shape keeps what was stored.
   const [sidebar, setSidebar] = useState<SidebarState>(DEFAULT_SIDEBAR_STATE);
   const launched = useRef(false);
   useEffect(() => {
@@ -173,11 +156,9 @@ export default function AppShell() {
     fetchEngineVersion().then((v) => dispatch({ type: "SET_ENGINE_VERSION", version: v }));
   }, [dispatch]);
 
-  // Update checker (ruling R231; channel check 2026-10-15, `updateWiring`):
-  // timers only — never on the interaction path (CLAUDE.md
-  // §3). Registered unconditionally; a check that fails (the updater plugin
-  // never registered, the feed unreachable) is an `error` state the chrome
-  // never shows (`updateChipLabel`), so nothing here needs its own guard.
+  // Update checker (channel check 2026-10-15, `updateWiring`): timers only — never on the interaction path. Registered
+  // unconditionally; a check that fails (the updater plugin never registered, the feed unreachable) is an `error` state
+  // the chrome never shows (`updateChipLabel`), so nothing here needs its own guard.
   const updateWired = useMemo(updateWiring, []);
   const updateIo = updateWired.io;
   useEffect(() => {
@@ -224,17 +205,15 @@ export default function AppShell() {
           void runUpdateCheck(updateIo);
         },
       ],
-      // Ruling R244/R249: opens the release-notes panel from whatever it
-      // last had to show, without `helpCheckForUpdates`'s own network
+      // Opens the release-notes panel from whatever it last had to show, without `helpCheckForUpdates`'s own network
       // round trip — `openUpdatePanel` alone.
       [MENU_COMMAND_IDS.helpReleaseNotes, () => openUpdatePanel()],
-      // Ruling R244/R249: the Docs panel's two documents.
+      // The Docs panel's two documents.
       [MENU_COMMAND_IDS.helpWorkbookReference, () => openDocs(null, "workbook")],
       [MENU_COMMAND_IDS.helpCliReference, () => openDocs(null, "cli")],
     ];
-    // Ruling R244/R249: `library.revealFolder` needs a resolved `<data>`
-    // root to reveal — registered only once `dataRootPath` has one
-    // (R220 item 1: unregistered rather than a no-op button).
+    // `library.revealFolder` needs a resolved `<data>` root to reveal — registered only once `dataRootPath` has one
+    // (unregistered rather than a no-op button).
     if (dataRootPath !== null) {
       owned.push([
         MENU_COMMAND_IDS.libraryRevealFolder,
@@ -253,14 +232,11 @@ export default function AppShell() {
     };
   }, [onNavigate, toggleSidebar, updateIo, dataRootPath, state.route, state.engineVersion]);
 
-  // The View menu's three toggles (maths graph, properties, dense output)
-  // are *not* registered here. They are the Notebook toolbar's own
-  // controls, and its handlers carry R213 item 3's bookkeeping — a column
-  // thrown by hand moves the active preset to `"custom"`. Registering a
-  // bare `setStudioColumnVisible` from the shell would let the status bar
-  // print a preset name the columns no longer match. The Notebook page
-  // registers all three (`routes/pages/Notebook/index.tsx`), which is also
-  // where the state they read lives (R109).
+  // The View menu's three toggles (maths graph, properties, dense output) are *not* registered here. They are the
+  // Notebook toolbar's own controls, and its handlers carry R213 item 3's bookkeeping — a column thrown by hand moves
+  // the active preset to `"custom"`. Registering a bare `setStudioColumnVisible` from the shell would let the status
+  // bar print a preset name the columns no longer match. The Notebook page registers all three
+  // (`routes/pages/Notebook/index.tsx`), which is also where the state they read lives.
 
   // One keydown handler for every menu shortcut, resolved through
   // `menuModel.ts` so the key a menu prints and the key that fires can
@@ -278,10 +254,8 @@ export default function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // The palette is the third renderer of the one command-tier table
-  // (ruling R225 item 1), after the ribbon and the menu bar: the four
-  // tab-switch commands, then every notebook command that currently has a
-  // handler, each under its tier's heading.
+  // The palette is the third renderer of the one command-tier table, after the ribbon and the menu bar: the four
+  // tab-switch commands, then every notebook command that currently has a handler, each under its tier's heading.
   const registeredCommands = useRegisteredCommands();
   const commands = useMemo(
     () => [
@@ -331,12 +305,10 @@ export default function AppShell() {
           one. `w-full`, not `w-screen`: `100vw` counts the scrollbar's
           width and overflows the window by it. */
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-bg text-fg">
-      {/* One 32 px title bar at every width (R220 items 1 and 3). Narrow
-          layouts have no room for five menu titles beside the window
-          controls, so the bar names the screen and carries its "⋯" and
-          Settings (`PHONE_SCREENS`) rather than disappearing — the strip is also where a window with
-          `decorations: false` is dragged, maximized and closed, and where
-          the ruling puts the narrow layout's commands. */}
+      {/* One 32 px title bar at every width. Narrow layouts have no room for five menu titles beside the window
+          controls, so the bar names the screen and carries its "⋯" and Settings (`PHONE_SCREENS`) rather than
+          disappearing — the strip is also where a window with `decorations: false` is dragged, maximized and closed,
+          and where the ruling puts the narrow layout's commands. */}
       <TitleBar phone={narrow ? { route: state.route, onNavigate } : undefined} />
 
       <div className="flex min-h-0 flex-1">

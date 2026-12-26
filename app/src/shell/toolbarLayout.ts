@@ -3,17 +3,13 @@
  *  playback controls always stay. */
 
 /**
- * The six ribbon groups, left to right (ruling R225 item 3, replacing
- * R212's own six).
+ * The six ribbon groups, left to right (replacing R212's own six).
  *
- * The four command groups are `shell/commandTiers.ts`'s `RibbonGroupId` —
- * `panels`, `file`, `library`, `view` — and the two that are not commands
- * at all are `window` (which windows are selected) and `transport` (play,
- * speed, follow mode). The old `columns`/`document`/`actions` trio is gone:
- * `columns` became `panels` under full words, and `document` and `actions`
- * were the two groups whose loose buttons overlapped, now split between
- * `file` and `library` as core buttons with their occasional commands
- * behind a chevron.
+ * The four command groups are `shell/commandTiers.ts`'s `RibbonGroupId` — `panels`, `file`, `library`, `view` — and the
+ * two that are not commands at all are `window` (which windows are selected) and `transport` (play, speed, follow
+ * mode). The old `columns`/`document`/`actions` trio is gone: `columns` became `panels` under full words, and
+ * `document` and `actions` were the two groups whose loose buttons overlapped, now split between `file` and `library`
+ * as core buttons with their occasional commands behind a chevron.
  */
 export type ToolbarGroupId = "panels" | "file" | "library" | "view" | "window" | "transport";
 
@@ -30,21 +26,16 @@ export const TOOLBAR_GROUP_ORDER: readonly ToolbarGroupId[] = ["panels", "file",
 export const TOOLBAR_COLLAPSE_ORDER: readonly ToolbarGroupId[] = ["view", "library", "file", "panels"];
 
 /**
- * One group's two footprints, in CSS pixels at the `--nb-*` density scale
- * (`tokens.css`): what it occupies with its 11 px text labels showing, and
- * what it occupies once labels are hidden and only icons, values and the
- * chips' own text remain.
+ * One group's two footprints, in CSS pixels at the `--nb-*` density scale (`tokens.css`): what it occupies with its 11
+ * px text labels showing, and what it occupies once labels are hidden and only icons, values and the chips' own text
+ * remain.
  *
- * {@link NOTEBOOK_TOOLBAR_GROUPS} declares a **nominal** pair per group,
- * used only until the row has measured that group for the first time.
- * Ruling R216 item 4: nominal widths on their own were the overlap bug —
- * the presets picker (R213) and the `document` group grew past the numbers
- * declared here, `toolbarLayout` kept reporting "it fits", and the row's
- * flex shrink compressed each group's box below its content so neighbouring
- * groups painted over one another. The row now measures every rendered
- * group with a `ResizeObserver` and feeds the real widths back through
- * {@link withMeasuredGroupWidths}; the nominal pair is the first-frame
- * fallback and nothing more.
+ * {@link NOTEBOOK_TOOLBAR_GROUPS} declares a **nominal** pair per group, used only until the row has measured that
+ * group for the first time. Nominal widths on their own were the overlap bug — the presets picker and the `document`
+ * group grew past the numbers declared here, `toolbarLayout` kept reporting "it fits", and the row's flex shrink
+ * compressed each group's box below its content so neighbouring groups painted over one another. The row now measures
+ * every rendered group with a `ResizeObserver` and feeds the real widths back through {@link withMeasuredGroupWidths};
+ * the nominal pair is the first-frame fallback and nothing more.
  */
 export interface ToolbarGroupSpec {
   id: ToolbarGroupId;
@@ -108,12 +99,10 @@ function rowWidth(ids: readonly ToolbarGroupId[], specs: readonly ToolbarGroupSp
 /**
  * The one-row layout for a toolbar `availableWidth` CSS pixels wide.
  *
- * `availableWidth` is the measured inner width of the row itself, not the
- * window's (R212). A width of `0` — what a `ResizeObserver` reports for one
- * frame before first layout, and what a hidden row reports forever — yields
- * the tightest layout rather than an empty one: the two non-collapsing
- * groups, unlabelled. The row is never blank and never wrong-by-omission
- * while it waits for a real measurement.
+ * `availableWidth` is the measured inner width of the row itself, not the window's. A width of `0` — what a
+ * `ResizeObserver` reports for one frame before first layout, and what a hidden row reports forever — yields the
+ * tightest layout rather than an empty one: the two non-collapsing groups, unlabelled. The row is never blank and never
+ * wrong-by-omission while it waits for a real measurement.
  *
  * @param availableWidth Measured inner width of the toolbar row, in CSS px.
  * @param specs The groups to lay out; defaults to {@link NOTEBOOK_TOOLBAR_GROUPS}.
@@ -148,11 +137,11 @@ export function toolbarLayout(availableWidth: number, specs: readonly ToolbarGro
   return { labelled: false, inline: all.filter((id) => !overflow.includes(id)), overflow };
 }
 
-/** A group's measured footprint in one label state, as the row reports it
- *  (ruling R216 item 4). Both fields are optional because a group is only
- *  ever rendered in one label state at a time: the row learns a group's
- *  labelled width the first time it renders labelled, and its compact width
- *  the first time it renders compact. */
+/**
+ * A group's measured footprint in one label state, as the row reports it. Both fields are optional because a group is
+ * only ever rendered in one label state at a time: the row learns a group's labelled width the first time it renders
+ * labelled, and its compact width the first time it renders compact.
+ */
 export interface MeasuredGroupWidth {
   /** px measured with text labels showing, or `undefined` if never seen. */
   labelledWidth?: number;
@@ -161,14 +150,11 @@ export interface MeasuredGroupWidth {
 }
 
 /**
- * `specs` with every measured width substituted for its nominal one
- * (ruling R216 item 4).
+ * `specs` with every measured width substituted for its nominal one.
  *
- * Field by field, not spec by spec: a group the row has only ever rendered
- * labelled keeps its nominal *compact* width until it is first seen
- * compact, rather than falling back to nominal for both. A measurement of
- * `0` — what a hidden or not-yet-laid-out element reports — is ignored,
- * because a zero-width group would make every layout "fit" and bring the
+ * Field by field, not spec by spec: a group the row has only ever rendered labelled keeps its nominal *compact* width
+ * until it is first seen compact, rather than falling back to nominal for both. A measurement of `0` — what a hidden or
+ * not-yet-laid-out element reports — is ignored, because a zero-width group would make every layout "fit" and bring the
  * overlap straight back.
  *
  * Pure: the caller owns the `ResizeObserver` and the map it fills.

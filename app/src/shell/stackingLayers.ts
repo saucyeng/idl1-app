@@ -1,47 +1,34 @@
 /**
- * The window's stacking model (ruling R221.1): **all chrome in one layer,
- * above one content container, and content never declares a z-index.**
+ * The window's stacking model (ruling R221.1): **all chrome in one layer, above one content container, and content
+ * never declares a z-index.**
  *
- * The bug this replaces: the Notebook's sandbox iframe host is
- * `position: fixed` with an explicit `zIndex: 0`, so a chart scrolled up the
- * page paints above every static in-flow element around it. Each time
- * something turned out to be underneath it, that one element was given
- * `relative z-10` — the top bar (R209), then the Notebook toolbar row
- * (R161), and the timeline strip was next in line. Patching one element at
- * a time cannot terminate: every new piece of chrome starts underneath and
- * is found by a user.
+ * The bug this replaces: the Notebook's sandbox iframe host is `position: fixed` with an explicit `zIndex: 0`, so a
+ * chart scrolled up the page paints above every static in-flow element around it. Each time something turned out to be
+ * underneath it, that one element was given `relative z-10` — the top bar, then the Notebook toolbar row, and the
+ * timeline strip was next in line. Patching one element at a time cannot terminate: every new piece of chrome starts
+ * underneath and is found by a user.
  *
- * The model instead: every chrome region carries {@link CHROME_Z_INDEX} and
- * nothing else does. The content region is one container with
- * `isolation: isolate`, which makes it a stacking context — so the iframe
- * host, and every z-index *inside* a route's own content (a sticky table
- * header, a cell's overlay chrome), is scoped to that context and can never
- * out-stack a chrome region, whatever value it picks.
+ * The model instead: every chrome region carries {@link CHROME_Z_INDEX} and nothing else does. The content region is
+ * one container with `isolation: isolate`, which makes it a stacking context — so the iframe host, and every z-index
+ * *inside* a route's own content (a sticky table header, a cell's overlay chrome), is scoped to that context and can
+ * never out-stack a chrome region, whatever value it picks.
  *
- * **Why `isolation: isolate` and not `contain: paint`.** R221.1 offered
- * either. `contain: paint` would also clip the host, which is tidier, but
- * it makes the container a *containing block for fixed descendants*: the
- * host's `inset: 0` would then mean the content box rather than the
- * viewport, and every chart iframe — positioned from a viewport-relative
- * `getBoundingClientRect` by `ChartCell.tsx`'s `sendLayout` — would be
- * offset by the activity bar's and title bar's own size. `isolation:
- * isolate` creates the stacking context without touching the containing
- * block, so the coordinates every chart is positioned with stay the ones
- * they were measured in. Clipping is not needed for correctness here:
- * chrome and content tile the window, so anything the host paints outside
- * the content box is painted under a chrome region.
+ * **Why `isolation: isolate` and not `contain: paint`.** R221.1 offered either. `contain: paint` would also clip the
+ * host, which is tidier, but it makes the container a *containing block for fixed descendants*: the host's `inset: 0`
+ * would then mean the content box rather than the viewport, and every chart iframe — positioned from a
+ * viewport-relative `getBoundingClientRect` by `ChartCell.tsx`'s `sendLayout` — would be offset by the activity bar's
+ * and title bar's own size. `isolation: isolate` creates the stacking context without touching the containing block, so
+ * the coordinates every chart is positioned with stay the ones they were measured in. Clipping is not needed for
+ * correctness here: chrome and content tile the window, so anything the host paints outside the content box is painted
+ * under a chrome region.
  *
- * The module carries R221.1's other half too: {@link SHELL_ROOT_SCROLLS}
- * and {@link SHELL_REGION_SCROLLS} state that the window is a frame rather
- * than a page — the content container is the only region that scrolls, and
- * nothing at the document level overflows at all. The two halves belong
- * together because they are the same mistake twice: a shell that scrolls
- * and a chart that paints over a bar are both the window behaving like a
- * document.
+ * The module carries R221.1's other half too: {@link SHELL_ROOT_SCROLLS} and {@link SHELL_REGION_SCROLLS} state that
+ * the window is a frame rather than a page — the content container is the only region that scrolls, and nothing at the
+ * document level overflows at all. The two halves belong together because they are the same mistake twice: a shell that
+ * scrolls and a chart that paints over a bar are both the window behaving like a document.
  *
- * Pure and dependency-free (`aspectClass.ts`'s pattern): no React, no DOM.
- * This module is the model the shell's classes and this lane's invariant
- * test are both written against.
+ * Pure and dependency-free (`aspectClass.ts`'s pattern): no React, no DOM. This module is the model the shell's classes
+ * and this lane's invariant test are both written against.
  */
 
 /** One region of the window, in the stacking model. */

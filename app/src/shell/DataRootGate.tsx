@@ -22,21 +22,18 @@ type GateState =
   | { status: "missing"; root: MissingDataRoot; busy: boolean; note: string | null }
   | { status: "restart"; message: string };
 
-/** Blocks the whole app when the configured `<data>` root is unavailable
- *  (C4 §1 "Missing root", ruling R196).
+/**
+ * Blocks the whole app when the configured `<data>` root is unavailable (C4 §1 "Missing root").
  *
- *  The engine refuses to open a missing override rather than falling back to
- *  the platform default, so the alternative to this screen is not "a working
- *  app" — it is an app whose every screen is empty and whose next import
- *  writes a second library somewhere the user did not choose. The probe is
- *  `getDataDir`, which re-resolves the override and rejects with `io` +
- *  `detail.reason === "missing_root"` for exactly this case.
+ * The engine refuses to open a missing override rather than falling back to the platform default, so the alternative to
+ * this screen is not "a working app" — it is an app whose every screen is empty and whose next import writes a second
+ * library somewhere the user did not choose. The probe is `getDataDir`, which re-resolves the override and rejects with
+ * `io` + `detail.reason === "missing_root"` for exactly this case.
  *
- *  Both recoveries end at "restart", deliberately. `<data>` is resolved once
- *  at startup and cached for the process lifetime, and the library
- *  subsystems that would have used it (the inbox watcher, LAN sync) were not
- *  started this launch. Waving the user back into a half-started app to save
- *  one relaunch is not worth the class of bug it invites. */
+ * Both recoveries end at "restart", deliberately. `<data>` is resolved once at startup and cached for the process
+ * lifetime, and the library subsystems that would have used it (the inbox watcher, LAN sync) were not started this
+ * launch. Waving the user back into a half-started app to save one relaunch is not worth the class of bug it invites.
+ */
 export default function DataRootGate({ children }: DataRootGateProps) {
   const [state, setState] = useState<GateState>({ status: "checking" });
 
@@ -45,10 +42,8 @@ export default function DataRootGate({ children }: DataRootGateProps) {
     getDataDir()
       .then((info) => {
         if (!cancelled) {
-          // Ruling R244: the Welcome panel prints the resolved root. This
-          // call already had to happen before the app could start, so
-          // publishing its answer here is what lets the panel show the
-          // path without a second `get_data_dir` of its own.
+          // The Welcome panel prints the resolved root. This call already had to happen before the app could start, so
+          // publishing its answer here is what lets the panel show the path without a second `get_data_dir` of its own.
           libraryRoot.set(info.resolved_path);
           setState({ status: "open" });
         }

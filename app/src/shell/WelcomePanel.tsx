@@ -9,32 +9,25 @@ import { recentWorkbooks } from "./recentWorkbooks";
 import { welcomeContent, type WelcomeItem } from "./welcomeItems";
 
 /**
- * The Welcome panel (ruling R244): what to do when there is nothing on
- * screen yet.
+ * The Welcome panel: what to do when there is nothing on screen yet.
  *
  * Shown in three places, all rendering this one component:
  *
- * 1. **An empty dock** — Dockview's watermark slot (`DockFrame.tsx`).
- *    R244 supersedes the lead's same-day "the last panel is not closable":
- *    every panel may close, and what is behind them is this, never a
- *    blank.
- * 2. **No workbook open** — the Notebook panel's own content, portalled by
- *    `routes/pages/Notebook/index.tsx`, which otherwise rendered nothing
- *    at all until a workbook was picked.
- * 3. **Help ▸ Welcome** — the same panel in the shell's dialog
- *    (`AppShell.tsx`), for a user who dismissed it and wants it back.
+ * 1. **An empty dock** — Dockview's watermark slot (`DockFrame.tsx`). R244 supersedes the lead's same-day "the last
+ *   panel is not closable": every panel may close, and what is behind them is this, never a blank.
+ * 2. **No workbook open** — the Notebook panel's own content, portalled by `routes/pages/Notebook/index.tsx`, which
+ *   otherwise rendered nothing at all until a workbook was picked.
+ * 3. **Help ▸ Welcome** — the same panel in the shell's dialog (`AppShell.tsx`), for a user who dismissed it and wants
+ *   it back.
  *
- * **It contains no logic.** Every row runs an existing command id, and
- * which rows exist is decided by the pure `welcomeItems.ts` — R244's own
- * rule, and the reason this component is not unit-tested (CLAUDE.md §4:
- * UI rendering is not unit-tested; the decisions are, next door).
+ * **It contains no logic.** Every row runs an existing command id, and which rows exist is decided by the pure
+ * `welcomeItems.ts` — R244's own rule, and the reason this component is not unit-tested (UI rendering is not
+ * unit-tested; the decisions are, next door).
  *
- * Not `#[tauri::command]`-adjacent in any way: nothing here touches the
- * filesystem or the network, so R201 has nothing to bite on. The one
- * exception is "Ask an agent", which is the existing
- * {@link AskAnAgentButton} component with its own async handling and busy
- * state — embedded rather than reimplemented, so it cannot word its prompt
- * differently from the other three places it already appears.
+ * Not `#[tauri::command]`-adjacent in any way: nothing here touches the filesystem or the network, so R201 has nothing
+ * to bite on. The one exception is "Ask an agent", which is the existing {@link AskAnAgentButton} component with its
+ * own async handling and busy state — embedded rather than reimplemented, so it cannot word its prompt differently from
+ * the other three places it already appears.
  */
 
 /** Props for {@link WelcomePanel}. */
@@ -88,12 +81,10 @@ export default function WelcomePanel({ className }: WelcomePanelProps) {
   // created it (reviewer, 2026-09-20).
   const recent = recentWorkbooks.use();
 
-  // No missing-file check is issued from here: `exists` would be a new
-  // filesystem round trip per row on every render of an idle panel, and
-  // R244 scopes the panel to existing commands. A row is greyed when the
-  // caller already knows the file is gone; nothing does yet, so the set is
-  // empty and every recent row is live. Stated rather than silently
-  // dropped (CLAUDE.md §1).
+  // No missing-file check is issued from here: `exists` would be a new filesystem round trip per row on every render of
+  // an idle panel, and R244 scopes the panel to existing commands. A row is greyed when the caller already knows the
+  // file is gone; nothing does yet, so the set is empty and every recent row is live. Stated rather than silently
+  // dropped.
   const content = useMemo(
     () => welcomeContent({ registered, recent, missingIds: new Set<string>(), dataRootPath }),
     [registered, recent, dataRootPath]

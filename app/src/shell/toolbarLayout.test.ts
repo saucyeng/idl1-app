@@ -197,12 +197,12 @@ describe("withMeasuredGroupWidths — a measured group — replaces its nominal 
 });
 
 describe("toolbarLayout — groups wider than their nominal footprints — never overlap on the row", () => {
-  /** The reported bug's own shape (ruling R216 item 4, carried forward to
-   *  R225's groups): the presets picker and the split buttons grow past the
-   *  nominal widths declared in the module, so a layout decided on the
-   *  nominals keeps reporting "it fits" and the row's flex shrink
-   *  compresses each group's box below its contents. These are what the row
-   *  actually measures once it measures. */
+  /**
+   * The reported bug's own shape (carried forward to R225's groups): the presets picker and the split buttons grow past
+   * the nominal widths declared in the module, so a layout decided on the nominals keeps reporting "it fits" and the
+   * row's flex shrink compresses each group's box below its contents. These are what the row actually measures once it
+   * measures.
+   */
   const MEASURED = new Map<ToolbarGroupId, MeasuredGroupWidth>([
     ["panels", { labelledWidth: 236, compactWidth: 144 }],
     ["file", { labelledWidth: 232, compactWidth: 152 }],

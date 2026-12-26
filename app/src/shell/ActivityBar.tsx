@@ -16,18 +16,14 @@ export interface ActivityBarProps {
 }
 
 /**
- * The 48 px activity bar down the left edge (ruling R220 item 1): four
- * icons, the active one carrying a left accent bar, and live badges from
- * `shell/activityBadges.ts`.
+ * The 48 px activity bar down the left edge: four icons, the active one carrying a left accent bar, and live badges
+ * from `shell/activityBadges.ts`.
  *
- * The accent bar is the load-bearing piece of the whole strip — at 48 px
- * there is no room for a label, so "which activity am I in" has to be
- * carried by one high-contrast mark. It is `--hivis`, the same amber
- * `BottomBar.tsx` already uses for the active destination, so the wide and
- * narrow layouts agree about what "active" looks like.
+ * The accent bar is the load-bearing piece of the whole strip — at 48 px there is no room for a label, so "which
+ * activity am I in" has to be carried by one high-contrast mark. It is `--hivis`, the same amber `BottomBar.tsx`
+ * already uses for the active destination, so the wide and narrow layouts agree about what "active" looks like.
  *
- * Badges are decided in the pure module; this component only maps a tone to
- * a token and prints the number.
+ * Badges are decided in the pure module; this component only maps a tone to a token and prints the number.
  */
 export default function ActivityBar({ activeRoute, onNavigate, badges, shortcutLabels }: ActivityBarProps) {
   return (

@@ -17,8 +17,7 @@ export function navPlacement(layout: ShellLayout): "bottom" | "top" {
   return layout === "narrow" ? "bottom" : "top";
 }
 
-/** Whether the wide dockable column frame is used at all — only the `wide`
- *  layout gets the multi-column studio (UI-DIRECTION decision 11). */
+/** Whether the wide dockable column frame is used at all — only the `wide` layout gets the multi-column studio. */
 export function usesColumns(layout: ShellLayout): boolean {
   return layout === "wide";
 }

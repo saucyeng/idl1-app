@@ -1,8 +1,8 @@
-/** The launch-time "the library is not there" condition (C4 §1 "Missing
- *  root", ruling R196), as the frontend sees it: the engine refuses to open
- *  a `settings.json` override that is absent or unwritable, rather than
- *  silently falling back to the platform default and showing an empty
- *  library. The recovery is UI, so the window opens and this blocks it. */
+/**
+ * The launch-time "the library is not there" condition (C4 §1 "Missing root"), as the frontend sees it: the engine
+ * refuses to open a `settings.json` override that is absent or unwritable, rather than silently falling back to the
+ * platform default and showing an empty library. The recovery is UI, so the window opens and this blocks it.
+ */
 export interface MissingDataRoot {
   /** The override path exactly as `settings.json` spells it — shown to the
    *  user, because "D:\race-data" is the whole diagnosis when D: is

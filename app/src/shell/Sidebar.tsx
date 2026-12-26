@@ -26,20 +26,16 @@ export interface SidebarProps {
 }
 
 /**
- * The resizable sidebar (ruling R220 item 1): 200–480 px, collapsible with
- * `Ctrl+B`, holding the active activity's own list and navigation.
+ * The resizable sidebar: 200–480 px, collapsible with `Ctrl+B`, holding the active activity's own list and navigation.
  *
- * The divider is a 1 px rule with a 5 px pointer target straddling it — the
- * rule is what you see, the target is what you hit. That is the whole
- * visual treatment: no grip dots, no hover fill. The panel beside it is
- * already bounded by `--rule` on two sides, and a divider that announces
- * itself would be the third piece of chrome competing with the content it
- * separates.
+ * The divider is a 1 px rule with a 5 px pointer target straddling it — the rule is what you see, the target is what
+ * you hit. That is the whole visual treatment: no grip dots, no hover fill. The panel beside it is already bounded by
+ * `--rule` on two sides, and a divider that announces itself would be the third piece of chrome competing with the
+ * content it separates.
  *
- * Keyboard resizing is deliberately present (`ArrowLeft`/`ArrowRight` on
- * the focused separator, 16 px a press, `Home`/`End` for the bounds): a
- * drag handle reachable only by pointer is a control that some users simply
- * do not have.
+ * Keyboard resizing is deliberately present (`ArrowLeft`/`ArrowRight` on the focused separator, 16 px a press,
+ * `Home`/`End` for the bounds): a drag handle reachable only by pointer is a control that some users simply do not
+ * have.
  */
 export default function Sidebar({
   activeRoute,
@@ -101,11 +97,9 @@ export default function Sidebar({
   );
 
   const activeLabel = ROUTES.find((route) => route.id === activeRoute)?.label ?? "";
-  // The Docs panel takes the sidebar's content area while it is open
-  // (ruling R222 item 2). The route panels stay mounted and hidden beneath
-  // it, so closing Docs returns each list with its scroll position and
-  // selection intact -- the same reason they are hidden rather than
-  // unmounted on an activity switch.
+  // The Docs panel takes the sidebar's content area while it is open. The route panels stay mounted and hidden beneath
+  // it, so closing Docs returns each list with its scroll position and selection intact -- the same reason they are
+  // hidden rather than unmounted on an activity switch.
   const docs = docsPanel.use();
 
   return (
