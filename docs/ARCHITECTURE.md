@@ -38,3 +38,18 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 
 `app/.oxlintrc.json` turns the rules above into errors. The file lists at its end are older violations: remove a file
 from its list when you clean it, and never add one.
+
+## More
+
+Why things are this way: [DECISIONS.md](DECISIONS.md). The logger: [LOGGER_SPEC.md](LOGGER_SPEC.md).
+
+| Contract | Covers |
+|---|---|
+| [C1](specs/c1-session-schema.md) | a session on disk: `data.parquet`, `session.json` |
+| [C2](specs/c2-workbook.md) | the workbook file and its maths language |
+| [C3](specs/c3-ipc.md) | the commands between the UI and Rust |
+| [C4](specs/c4-data-directory.md) | the data folder, track files, the catalog and sync |
+| [C6](specs/c6-cli.md) | the rules every `idl-rs` command follows |
+| [.idl1](specs/idl1-file-format.md) | the IDL1 logger's file |
+
+The other files in [specs/](specs/) are designs with work left in them; each says at the top what is built.
