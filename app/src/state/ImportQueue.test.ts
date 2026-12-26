@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { SessionSummary } from "../../../ipc/catalog";
-import type { ImportOutcome, Progress } from "../../../ipc/import";
+import type { SessionSummary } from "../ipc/catalog";
+import type { ImportOutcome, Progress } from "../ipc/import";
 import {
   canStopAfterCurrent,
   importQueueReducer,
+  isDrained,
   initialImportQueueState,
   overallPercent,
   type ImportQueueState,
-} from "./importQueue";
+} from "./ImportQueue";
 
 function withOneQueued(path = "C:/rides/one.idl0"): ImportQueueState {
   return importQueueReducer(initialImportQueueState, { type: "ENQUEUE", path, importerId: null });
@@ -224,5 +225,35 @@ describe("STOP_AFTER_CURRENT", () => {
     state = importQueueReducer(state, { type: "START", id: 0 });
 
     expect(canStopAfterCurrent(state)).toBe(false);
+  });
+});
+
+describe("isDrained", () => {
+  it("isDrained — every item done or failed — true", () => {
+    let state = importQueueReducer(initialImportQueueState, { type: "ENQUEUE", path: "a.gpx", importerId: null });
+    state = importQueueReducer(state, { type: "ENQUEUE", path: "b.idl0", importerId: null });
+    state = importQueueReducer(state, { type: "START", id: state.items[0].id });
+    state = importQueueReducer(state, {
+      type: "FAILED",
+      id: state.items[0].id,
+      error: { kind: "io", message: "x" },
+    });
+    state = importQueueReducer(state, { type: "START", id: state.items[1].id });
+    state = importQueueReducer(state, { type: "SUCCEEDED", id: state.items[1].id, outcome: sampleOutcome });
+
+    expect(isDrained(state)).toBe(true);
+  });
+
+  it("isDrained — empty queue — false", () => {
+    expect(isDrained(initialImportQueueState)).toBe(false);
+  });
+
+  it("isDrained — one item still queued — false", () => {
+    let state = importQueueReducer(initialImportQueueState, { type: "ENQUEUE", path: "a.gpx", importerId: null });
+    state = importQueueReducer(state, { type: "ENQUEUE", path: "b.idl0", importerId: null });
+    state = importQueueReducer(state, { type: "START", id: state.items[0].id });
+    state = importQueueReducer(state, { type: "SUCCEEDED", id: state.items[0].id, outcome: sampleOutcome });
+
+    expect(isDrained(state)).toBe(false);
   });
 });

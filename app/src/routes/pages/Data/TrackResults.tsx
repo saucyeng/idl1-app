@@ -8,6 +8,8 @@ import { compareTracks, type SortField } from "./sort";
 import { toTrackRow } from "./trackRow";
 import { TrackDetailPane } from "./TrackDetailPane";
 
+const NO_TRACKS: TrackSummary[] = [];
+
 /** Props for [[TrackResults]]. */
 interface TrackResultsProps {
   sortField: SortField;
@@ -71,7 +73,7 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
     };
   }, [loadTracks, catalogRev]);
 
-  const tracks = state.status === "ready" ? state.tracks : [];
+  const tracks = state.status === "ready" ? state.tracks : NO_TRACKS;
 
   const rows = useMemo(
     () => [...tracks].sort((a, b) => compareTracks(a, b, sortField, sortAscending)).map(toTrackRow),

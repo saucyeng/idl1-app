@@ -145,13 +145,10 @@
         "src/shell/deepLinkPairing.test.ts",
         "src/shell/deviceLink.ts",
         "src/shell/feedback.ts",
-        "src/shell/importStatus.test.ts",
-        "src/shell/importStatus.ts",
         "src/shell/links.ts",
         "src/shell/loggerLink.ts",
         "src/shell/rideFlow.ts",
         "src/shell/rideFormModel.ts",
-        "src/state/ImportQueue.tsx",
         "src/state/addVideos.ts"
       ],
       "rules": {
@@ -175,17 +172,13 @@
     },
     {
       "files": [
-        "src/routes/pages/Data/ImportPanel.tsx",
-        "src/routes/pages/Data/TrackResults.tsx",
         "src/routes/pages/Data/index.tsx",
         "src/routes/pages/Device/index.tsx",
         "src/routes/pages/Notebook/components/CodePane.tsx",
         "src/routes/pages/Notebook/components/ProseEditor.tsx",
         "src/routes/pages/Notebook/components/SolveBar.tsx",
         "src/routes/pages/Notebook/components/WorkbookCodePane.tsx",
-        "src/routes/pages/Notebook/index.tsx",
-        "src/shell/DocsPanel.tsx",
-        "src/shell/StatusBar.tsx"
+        "src/routes/pages/Notebook/index.tsx"
       ],
       "rules": {
         "react/exhaustive-deps": "off"

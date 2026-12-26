@@ -1,4 +1,4 @@
-import type { ImportQueueState } from "../routes/pages/Data/importQueue";
+import type { ImportQueueState } from "../state/ImportQueue";
 import type { IndexProgressEvent } from "../ipc/index_job";
 
 /** How long the "Import done" chip stays up after the queue drains, in

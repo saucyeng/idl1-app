@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SessionSummary } from "../ipc/catalog";
 import type { ImportOutcome } from "../ipc/import";
-import { importQueueReducer, initialImportQueueState, type ImportQueueState } from "../routes/pages/Data/importQueue";
+import { importQueueReducer, initialImportQueueState, type ImportQueueState } from "../state/ImportQueue";
 import { DONE_CHIP_LINGER_MS, fileNameOf, importChip } from "./importStatus";
 
 const sampleSession: SessionSummary = {

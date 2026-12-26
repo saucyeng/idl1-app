@@ -26,8 +26,7 @@ import {
   type ScanPreviewRow,
 } from "./libraryPanel";
 import { nextItemToStart, runImport } from "./importDriver";
-import { canStopAfterCurrent, overallPercent, type ImportItem, type ImportQueueAction } from "./importQueue";
-import { useImportQueue } from "../../../state/ImportQueue";
+import { canStopAfterCurrent, overallPercent, type ImportItem, useImportQueue, type ImportQueueAction } from "../../../state/ImportQueue";
 import { useVideoDrop, VideoRideChooser } from "./VideoRideChooser";
 import { isPhotoPath } from "@/routes/pages/Simulate/model";
 import { isVideoPath } from "./videoDrop";
@@ -74,33 +73,21 @@ function ImportRow({ item, onDismiss }: { item: ImportItem; onDismiss: () => voi
   );
 }
 
-/** Shows `toastFor`'s descriptor (UI-DIRECTION decision 21) via `sonner`'s
- *  `toast`, picking sonner's method from the descriptor's tone. The only
- *  toast call site in the Data tab — an import failure, fired once per
- *  failed item from the queue-driving effect's own dispatch wrapper below,
- *  never from `importQueue.ts`/`importDriver.ts` themselves (neither module
- *  knows about toasts). */
 function showImportFailedToast(fileName: string, message: string): void {
   const descriptor = toastFor({ kind: "importFailed", fileName, message });
   const show = descriptor.tone === "accent" ? toast.error : descriptor.tone === "good" ? toast.success : toast.info;
   show(descriptor.title, { description: descriptor.detail });
 }
 
-/** The "Import folder…" preview's own fetch state (C3 §3.3 `scan_folder`).
- *  Independent of the import queue: a scan failure narrows the panel to its
- *  other entry points rather than disturbing files already queued. */
+/** The "Import folder…" preview. */
 type ScanState =
   | { status: "idle" }
   | { status: "scanning"; folder: string }
   | { status: "ready"; folder: string; rows: ScanPreviewRow[]; selected: string[] }
   | { status: "error"; text: string };
 
-/** One preview row: a checkbox, name, size, importer, header-peek start
- *  and the already-imported column. An unsupported file is greyed and has
- *  no checkbox at all — shown rather than hidden, because "what is in this
- *  folder" is the question the preview answers. Every importable row is
- *  individually checkable and starts checked (ruling R201 item 4: a bulk
- *  import is not all-or-nothing). */
+/** One preview row. A file nothing can import is shown greyed, without a
+ *  checkbox: the preview answers "what is in this folder". */
 function ScanPreviewLine({ row, checked, onToggle }: { row: ScanPreviewRow; checked: boolean; onToggle: () => void }) {
   return (
     <li className={`flex items-center gap-2 border-b border-rule py-1 last:border-b-0 ${row.importable ? "text-fg" : "text-fg-dim"}`}>
@@ -118,22 +105,9 @@ function ScanPreviewLine({ row, checked, onToggle }: { row: ScanPreviewRow; chec
   );
 }
 
-/** The Data tab's import entry point over C3 §3.3's `import_file`/
- *  `list_importers`. Two ways in, per lead ruling R55/R77.1
- *  (2026-09-06): the "Paste a file path" field's `Import` button imports
- *  that text directly and verbatim, no dialog round trip (the original
- *  wave-2 contract, restored); the separate `Browse…` button opens the
- *  native file dialog (`FilePicker.ts`'s `pickImportFile` seam, now backed
- *  by `@tauri-apps/plugin-dialog`'s `open()`) filtered to the four importer
- *  extensions, optionally seeded from whatever is currently pasted as its
- *  starting folder. A third way in is a native OS file drop anywhere over
- *  the window (Tauri's own `onDragDropEvent`, C3 has no wire shape here —
- *  this is a desktop windowing event, not an IPC command): every dropped
- *  path enqueues exactly like a pasted path, through the same
- *  `importQueueReducer`/`runImport` this component already drives — no
- *  second queue. Files run **one at a time, serialised** (R13: this machine
- *  is memory-bound, import is CPU/I/O-heavy) — the driving effect below
- *  never starts a second `importFile` call while one is `"running"`. */
+/** The Data screen's way in for files: a pasted path, the file and folder
+ *  pickers, and files dropped anywhere on the window. All of them feed one
+ *  queue, which this panel runs one file at a time. */
 export function ImportPanel({ phone = false }: { phone?: boolean }) {
   const [state, dispatch] = useImportQueue();
   const [importers, setImporters] = useState<ImporterInfo[]>([]);
@@ -149,9 +123,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
   const handleVideosRef = useRef(videoDrop.handleVideos);
   handleVideosRef.current = videoDrop.handleVideos;
 
-  // Populates the forced-importer override menu. A rejection here (e.g.
-  // `list_importers` not yet landed) only disables the override, never the
-  // panel — `null` (auto-detect) still works.
+  // Without this list only the choice of importer is missing; auto-detect works.
   useEffect(() => {
     let cancelled = false;
 
@@ -170,12 +142,7 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
     };
   }, []);
 
-  // The window-level native file drop (no per-element DOM drop target — a
-  // Tauri `DragDropEvent` fires for the whole webview, not a specific
-  // node, so the results panel's "drop target" is this component's overlay
-  // rendered while `dragActive`, not a scoped `onDrop` handler). Mount-only
-  // subscription, unlistened on unmount; `importerIdRef` avoids
-  // resubscribing every time the override menu selection changes.
+  // A Tauri drop is for the whole window, so there is no element to drop on.
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
@@ -204,29 +171,17 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
         }
       })
       .catch(() => {
-        // No webview to listen on (e.g. this build isn't running inside
-        // Tauri) — drag-and-drop just isn't available; paste/Browse still
-        // work.
+        // Outside Tauri there is nothing to drop on; the other ways in work.
       });
 
     return () => {
       cancelled = true;
       unlisten?.();
     };
-  }, []);
+  }, [dispatch]);
 
-  // Drives the queue: starts the next "queued" item whenever nothing is
-  // "running". Lists of sessions reload on their own when an import lands
-  // (`catalog_changed`, `state/catalogRevision.ts`). Deliberately has no cleanup that cancels an
-  // in-flight `runImport` call: this effect's own `START`/`PROGRESS`/
-  // `SUCCEEDED`/`FAILED` dispatches all change `state`, which re-runs this
-  // very effect, and an effect that tears down "the import I'm babysitting"
-  // on every dependency change can never let one complete (review-task5
-  // Critical) — `nextItemToStart` already refuses to start a second item
-  // while one is `"running"`, which is all the guarding this needs. The
-  // dispatch wrapper below is the toast call site (decision 21): a `FAILED`
-  // action still reaches the real reducer unchanged, `showImportFailedToast`
-  // is only ever additional to that.
+  // Starts the next file whenever none is running. No cleanup: each dispatch
+  // re-runs this effect, so cancelling here would cancel every import.
   useEffect(() => {
     const item = nextItemToStart(state);
     if (item === null) return;
@@ -239,11 +194,8 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
     };
 
     runImport(item, importFile, dispatchAndToast);
-  }, [state]);
+  }, [state, dispatch]);
 
-  /** "Import" click: the pasted path, trimmed and used verbatim — no
-   *  dialog round trip. Synchronous and infallible ([[resolvePastedPath]]
-   *  only trims text), unlike [[handleBrowseClick]] below. */
   const handleImportClick = () => {
     const path = resolvePastedPath(pastedPath);
     if (path === null) return;
@@ -251,13 +203,10 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
     setPastedPath("");
   };
 
-  /** "Browse…" click: opens the native file dialog, optionally seeded from
-   *  whatever is currently pasted, and enqueues the chosen file. Resolving
-   *  to `null` means the user cancelled — not an error, nothing to enqueue. */
   const handleBrowseClick = () => {
     pickImportFile(pastedPath)
       .then((path) => {
-        if (path === null) return; // user cancelled the native dialog
+        if (path === null) return; // cancelled
         dispatch({ type: "ENQUEUE", path, importerId });
         setPastedPath("");
       })
@@ -266,15 +215,10 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
       });
   };
 
-  /** "Import folder…" click: picks a folder, scans it (C3 §3.3
-   *  `scan_folder` — non-recursive, nothing imported yet) and shows the
-   *  preview with every importable row checked. The scan hashes nothing
-   *  and reads no file body, so it returns effectively instantly however
-   *  large the folder is (ruling R201 item 2). */
   const handleFolderClick = () => {
     pickImportFolder(pastedPath)
       .then((folder) => {
-        if (folder === null) return; // user cancelled the native dialog
+        if (folder === null) return; // cancelled
         setScanState({ status: "scanning", folder });
         return scanFolder(folder).then((entries) => {
           const rows = toScanPreviewRows(entries);
@@ -286,22 +230,12 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
       });
   };
 
-  // `File ▸ Import files` and `File ▸ Import folder` (ruling R220 item 1).
-  // Registered here rather than in the shell because these two handlers
-  // close over the import queue's dispatch, the importer override and the
-  // scan preview -- all of it state that lives in this panel (R109). The
-  // panel is mounted from launch (mount-and-hide, R93), so both menu
-  // entries are live whichever tab is showing.
+  // The File menu's entries, live from launch because every screen stays mounted.
   useCommand(MENU_COMMAND_IDS.libraryImportFiles, true, handleBrowseClick);
   useCommand(MENU_COMMAND_IDS.libraryImportFolder, true, handleFolderClick);
 
-  /** Enqueues the *checked* rows of the current preview, one
-   *  `import_file` per file through the queue this panel already drives
-   *  (C3 §3.3 has no bulk-import command by design, R191: progress and
-   *  errors stay per file; R201 item 4: the selection is per row, so a
-   *  folder can be imported in pieces). Each row goes in with the importer the scan
-   *  detected for that file, never the panel's single-file override menu —
-   *  one dropdown cannot describe a folder holding two formats. */
+  /** Each row keeps the importer its scan found; the single-file choice above
+   *  can't describe a folder of two formats. */
   const handleImportPreviewClick = () => {
     if (scanState.status !== "ready") return;
     for (const row of selectedRows(scanState.rows, scanState.selected)) {
@@ -310,9 +244,6 @@ export function ImportPanel({ phone = false }: { phone?: boolean }) {
     setScanState({ status: "idle" });
   };
 
-  /** One preview checkbox. Rebuilds only the `selected` list — the scanned
-   *  rows themselves never change, so the table does not re-shape under the
-   *  user mid-selection. */
   const handleToggleRow = (path: string) => {
     setScanState((prev) => (prev.status === "ready" ? { ...prev, selected: togglePath(prev.selected, path) } : prev));
   };

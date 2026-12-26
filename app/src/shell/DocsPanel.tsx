@@ -6,25 +6,6 @@ import { readCliReference, readWorkbookReference } from "../ipc/docs";
 import { closeDocs, docsPanel, type DocsPanelDoc } from "./docsPanelStore";
 import { filterBlocks, parseDocsMarkdown, type Block, type Inline } from "./docsMarkdown";
 
-/**
- * The Docs panel: the bundled workbook reference or CLI reference, rendered
- * in the sidebar (ruling R222 item 2, extended to a second document by
- * ruling R244/R249's `help.cliReference`).
- *
- * It shows in the sidebar rather than in a modal or a new window because
- * the reader is reading it *while* writing a cell — a dialog you must
- * dismiss to type is the wrong shape for a reference. The code column
- * stays visible and editable beside it.
- *
- * Each document is fetched once, on its first open, and kept — a small
- * per-document cache rather than one `markdown` field, since switching from
- * `help.workbookReference` to `help.cliReference` and back must not refetch
- * bytes that cannot have changed.
- *
- * Not unit-tested (CLAUDE.md §4: UI rendering is not unit-tested) — its
- * pure pieces are `docsMarkdown.ts` and `docsPanelStore.ts`, both tested.
- */
-
 /** `doc`'s reader, and the words its loading/error states use. */
 const DOC_SOURCES: Record<DocsPanelDoc, { read: () => Promise<string>; label: string }> = {
   workbook: { read: readWorkbookReference, label: "the workbook reference" },
@@ -146,13 +127,10 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
-/** The panel itself. Mounted by `Sidebar.tsx` whenever the store says it is
- *  open. */
+/** The bundled workbook or CLI reference, in the sidebar so that it can be
+ *  read while a cell is being written. */
 export default function DocsPanel() {
   const { doc, anchor, nonce } = docsPanel.use();
-  // One slot per document rather than one `markdown` field: switching
-  // documents must not blank what the other one already fetched, and must
-  // not refetch it either.
   const [cache, setCache] = useState<Partial<Record<DocsPanelDoc, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -185,19 +163,11 @@ export default function DocsPanel() {
   const blocks = useMemo(() => (markdown === null ? [] : parseDocsMarkdown(markdown)), [markdown]);
   const shown = useMemo(() => filterBlocks(blocks, query), [blocks, query]);
 
-  // Scroll to the requested anchor once the document is on screen. Depends
-  // on `nonce` as well as `anchor` so pressing F1 twice on the same word
-  // scrolls both times (see `docsPanelStore.ts`).
+  // `nonce` so that asking twice for the same word scrolls twice.
   useEffect(() => {
     if (anchor === null || markdown === null) return;
-    // A search in progress can have filtered the target out from under the
-    // request; clearing it is the only way the anchor exists to scroll to.
-    if (query !== "") setQuery("");
-    const target = scrollRef.current?.querySelector(`#${CSS.escape(anchor)}`);
-    target?.scrollIntoView({ block: "start" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `query` is
-    // written here, not read as a dependency; adding it would re-run the
-    // scroll on every keystroke in the search box.
+    setQuery(""); // a search may have filtered the target out
+    scrollRef.current?.querySelector(`#${CSS.escape(anchor)}`)?.scrollIntoView({ block: "start" });
   }, [anchor, nonce, markdown]);
 
   return (

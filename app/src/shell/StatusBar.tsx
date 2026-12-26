@@ -74,23 +74,9 @@ function StatusItem({
   );
 }
 
-/**
- * The 22 px status bar along the bottom (ruling R220 item 1): the session
- * chip moved down from the toolbar, the device link, the background-job
- * chip moved down from the shell's own strip, the chart memory meter, and
- * the layout preset's name.
- *
- * Reading order is VS Code's, and the reason is the same: what you are
- * working *on* sits on the left, and what the machine is doing sits on the
- * right, so a job starting or finishing never shifts the thing you are
- * reading. Everything here is one line, ellipsised rather than wrapped —
- * the band's height is a layout constant the rest of the shell measures
- * against.
- *
- * Sync has no item. R220 item 1 names one, but there is no sync state in
- * the app to read (see `activityBadges.ts`'s note); an item that always
- * said the same thing would be furniture, not status.
- */
+/** The bar along the bottom: what you are working on at the left, what the
+ *  machine is doing at the right, so a job that starts or ends doesn't shift
+ *  what you are reading. */
 export default function StatusBar({ selection, activePreset, onCyclePreset, onNavigate }: StatusBarProps) {
   const [sessionNamesById, setSessionNamesById] = useState<Map<string, string>>(new Map());
   const deviceLink = useDeviceLink();
@@ -100,15 +86,8 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
   const evalSummaryText = describeEvalSummary(evalSummary);
   const updateLabel = updateChipLabel(updateState.use());
 
-  // The same fetch `TopBar` used to hold, moved with the chips it feeds
-  // (R220 item 1). Chip labels need each window's session name, which
-  // `AppState.selection` carries only as a `sessionId` — a raw 32-char id
-  // must never reach a label (R117 item 6). Refetched whenever the
-  // selection's window set changes (`state/selection.ts`'s `windowsKey`, a
-  // stable data key), so a session imported after launch still gets a real
-  // name the first time it is selected, and on every `catalog_changed` (a
-  // ride renamed or re-dated).
   const catalogRev = useCatalogRevision();
+  const windows = windowsKey(selection);
   useEffect(() => {
     let cancelled = false;
     listSessions()
@@ -124,7 +103,7 @@ export default function StatusBar({ selection, activePreset, onCyclePreset, onNa
     return () => {
       cancelled = true;
     };
-  }, [windowsKey(selection), catalogRev]);
+  }, [windows, catalogRev]);
 
   const chips = selectionChips(selection, (sessionId) => sessionNamesById.get(sessionId) ?? sessionId);
   const collapsed = shouldCollapseChips(chips.length);
