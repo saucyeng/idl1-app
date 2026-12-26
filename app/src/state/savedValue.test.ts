@@ -39,7 +39,7 @@ describe("savedValue", () => {
 
   it("read and write — the webview refuses storage — fall back without throwing", () => {
     vi.stubGlobal("window", { get localStorage(): Storage { throw new Error("denied"); } });
-    const saved = savedValue("k", 7, () => undefined);
+    const saved = savedValue<number>("k", 7, () => undefined);
 
     expect(saved.read()).toBe(7);
     expect(saved.write(8)).toBe(false);
