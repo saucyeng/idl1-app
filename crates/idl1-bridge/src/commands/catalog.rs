@@ -885,7 +885,7 @@ pub fn delete_track(track_id: String, data_dir: tauri::State<'_, DataDir>) -> Re
     delete_track_via(&data_dir.0, &track_id)
 }
 
-/// C3 §3.2 `rescan_tracks`'s return (IDL0_SPEC §17.4 "Rescan Tracks").
+/// C3 §3.2 `rescan_tracks`'s return.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct RescanReport {
     pub session_id: String,
@@ -953,7 +953,7 @@ fn rescan_tracks_via(data_dir: &Path, session_id: &str) -> Result<RescanReport, 
     })
 }
 
-/// C3 §3.2 `rescan_tracks(session_id)` — IDL0_SPEC §17.4's "Rescan Tracks".
+/// C3 §3.2 `rescan_tracks(session_id)`.
 /// Re-runs visit and lap detection for one session against the current
 /// track library, rewrites its `session.json`, and re-indexes its catalog
 /// rows when a catalog exists.

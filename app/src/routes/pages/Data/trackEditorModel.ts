@@ -5,8 +5,7 @@
  *
  * A gate is placed with two clicks, one at each end, across the trail. A
  * start and a finish make the track point-to-point (a downhill); a start
- * alone makes it a circuit, the start being the start/finish line (IDL0_SPEC
- * §16.2.a). Sector gates are placed the same way, in order. A circuit can
+ * alone makes it a circuit, the start being the start/finish line. Sector gates are placed the same way, in order. A circuit can
  * also have an out-lap gate (pit exit) and an in-lap gate (pit entry), placed
  * the same way; a point-to-point track has neither.
  */

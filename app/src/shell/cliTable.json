@@ -341,6 +341,62 @@
       "writer": true
     },
     {
+      "args": [],
+      "core_fn": "idl_library::session_ops::set_session_bikes",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "JSON file of `{\"<session id>\": \"<bike id>\", ...}`",
+          "kind": "path",
+          "long": "from",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Also overwrite a session's bike when it has a different one",
+          "kind": null,
+          "long": "replace",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Report what would change and write nothing",
+          "kind": null,
+          "long": "dry-run",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Set the bike many sessions were ridden on, from a file; one that has a different bike is left alone",
+      "id": "session.setBikes",
+      "json_shape": "SessionBike[]",
+      "noun": "session",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "session set-bikes",
+      "verb": "set-bikes",
+      "writer": true
+    },
+    {
       "args": [
         {
           "choices": [],
@@ -642,14 +698,6 @@
         {
           "choices": [],
           "default": null,
-          "help": "Estimate the bike's attitude and velocity too (roll, pitch, heading, course, slip, speed, body accel; reads GPS). Experimental: being checked against the old estimator",
-          "kind": null,
-          "long": "nav",
-          "repeatable": false
-        },
-        {
-          "choices": [],
-          "default": null,
           "help": "Run the force model too: tyre loads and deflections, fork and shock forces, the rider's force and moment on the bike (`Physics ... (N)` channels); the dampers and the rider's springs are identified on a few windows first and printed. Needs the bike's linkage with shock eyes, masses and pressures. Experimental",
           "kind": null,
           "long": "forces",
@@ -688,7 +736,7 @@
           "repeatable": false
         }
       ],
-      "help": "Estimate travel, steer, fork bending and flex with the physics model (no drift: travel is seen through the pods' lever arms); fits the bike's geometry the first time and writes the channels to the session's derived files",
+      "help": "Estimate travel, steer, fork bending and flex with the physics model (no drift: travel is seen through the pods' lever arms), and with GPS lean, pitch, heading, course, slip, speed, acceleration and understeer; fits the bike's geometry the first time and writes the channels to the session's derived files",
       "id": "session.estimatePhysics",
       "json_shape": "PhysicsReport",
       "noun": "session",
@@ -770,7 +818,7 @@
       "args": [
         {
           "choices": [],
-          "help": "Path to an `.idl0wb` workbook",
+          "help": "Path to an `.idl1wb` workbook",
           "kind": "path",
           "name": "file",
           "repeatable": false,
@@ -835,7 +883,7 @@
       "args": [
         {
           "choices": [],
-          "help": "Path to an `.idl0wb` workbook",
+          "help": "Path to an `.idl1wb` workbook",
           "kind": "path",
           "name": "file",
           "repeatable": false,
@@ -876,7 +924,7 @@
       "args": [
         {
           "choices": [],
-          "help": "Path to an `.idl0wb` workbook",
+          "help": "Path to an `.idl1wb` workbook",
           "kind": "path",
           "name": "file",
           "repeatable": false,
@@ -957,7 +1005,7 @@
       "args": [
         {
           "choices": [],
-          "help": "Path to an `.idl0wb` workbook",
+          "help": "Path to an `.idl1wb` workbook",
           "kind": "path",
           "name": "file",
           "repeatable": false,
@@ -1054,7 +1102,7 @@
       "args": [
         {
           "choices": [],
-          "help": "Path to an `.idl0wb` workbook",
+          "help": "Path to an `.idl1wb` workbook",
           "kind": "path",
           "name": "file",
           "repeatable": false,
@@ -1555,7 +1603,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Session id of a ride: set the newest calibration's forward and steering zero so that ride's straight-line riding reads zero slip and zero steer, instead of fitting a new calibration",
+          "help": "Session id of a ride solved (`session estimate-physics`) with the newest calibration: set that calibration's forward and steering zero so that ride's straight-line riding reads zero slip and zero steer, instead of fitting a new calibration",
           "kind": "text",
           "long": "forward-from",
           "repeatable": false
@@ -1691,6 +1739,475 @@
       "usage": "bike set <bike_id>",
       "verb": "set",
       "writer": true
+    },
+    {
+      "args": [
+        {
+          "choices": [],
+          "help": "Bike id, as `bike list` prints it",
+          "kind": "text",
+          "name": "bike_id",
+          "repeatable": false,
+          "required": true
+        },
+        {
+          "choices": [],
+          "help": "The log entry that makes the change, as `bike note` prints it",
+          "kind": "text",
+          "name": "entry_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_library::prediction::predict",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "A maths expression that gives one number for a lap, e.g. `max([Rear travel (mm)])`",
+          "kind": "text",
+          "long": "metric",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The metric's unit; needed only when the engine doesn't know it",
+          "kind": "text",
+          "long": "unit",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The change expected, after less before",
+          "kind": "text",
+          "long": "expect-change",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Or the value expected after",
+          "kind": "text",
+          "long": "expect-value",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Half-width of the range expected with about 95 % confidence, in the metric's unit",
+          "kind": "text",
+          "long": "plus-minus",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Session id of the ride before the change to measure against",
+          "kind": "text",
+          "long": "baseline",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Only this lap of it; repeat for several. Default every counted lap before the change",
+          "kind": "integer",
+          "long": "baseline-lap",
+          "repeatable": true
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "What made the prediction: the command run, or a few words for a judgement",
+          "kind": "text",
+          "long": "model",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Id of the conversation holding the reasoning",
+          "kind": "text",
+          "long": "conversation",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Report what would change and write nothing",
+          "kind": null,
+          "long": "dry-run",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Write down what a setup change in a bike's log should do, before riding it",
+      "id": "bike.predict",
+      "json_shape": "Predicted",
+      "noun": "bike",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "bike predict <bike_id> <entry_id>",
+      "verb": "predict",
+      "writer": true
+    },
+    {
+      "args": [
+        {
+          "choices": [],
+          "help": "Bike id, as `bike list` prints it",
+          "kind": "text",
+          "name": "bike_id",
+          "repeatable": false,
+          "required": true
+        },
+        {
+          "choices": [],
+          "help": "The prediction, as `bike predict` and `bike show` print it",
+          "kind": "text",
+          "name": "prediction_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_library::prediction::check",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Only this ride after the change; repeat for several. Default every ride up to the bike's next setup change",
+          "kind": "text",
+          "long": "session",
+          "repeatable": true
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Measure a prediction against the laps ridden since: matched, missed, or not distinguishable from normal variation",
+      "id": "bike.check",
+      "json_shape": "Check",
+      "noun": "bike",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "bike check <bike_id> <prediction_id>",
+      "verb": "check",
+      "writer": false
+    },
+    {
+      "args": [
+        {
+          "choices": [],
+          "help": "Bike id, as `bike list` prints it",
+          "kind": "text",
+          "name": "bike_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_library::simulate::suspension",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "A what-if setup value as `key=value` in the bike log's own keys, e.g. `shock.psi=210`; repeat for several. The answer compares it with the bike as it is. A value the model does not use is an error",
+          "kind": "text",
+          "long": "set",
+          "repeatable": true
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Compare with this bike, e.g. a variant with another linkage or drivetrain",
+          "kind": "text",
+          "long": "versus",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The bike's setup as of this Unix epoch millisecond; default now",
+          "kind": "integer",
+          "long": "at",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Work out a bike's static sag and spring forces, fork and shock, beside its logged sag measurements",
+      "id": "sim.sag",
+      "json_shape": "SimReport",
+      "noun": "sim",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "sim sag <bike_id>",
+      "verb": "sag",
+      "writer": false
+    },
+    {
+      "args": [
+        {
+          "choices": [],
+          "help": "Bike id, as `bike list` prints it",
+          "kind": "text",
+          "name": "bike_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_library::simulate::gear_table",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Compare with this bike, e.g. a variant with another linkage or drivetrain",
+          "kind": "text",
+          "long": "versus",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The gear, as the cog's teeth; default the middle of the cassette",
+          "kind": "integer",
+          "long": "cog",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "9",
+          "help": "Travels to print, evenly spaced, 2 to 81",
+          "kind": "integer",
+          "long": "samples",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Print leverage, chain growth, kickback, cage angle and anti-squat through a bike's rear travel",
+      "id": "sim.kinematics",
+      "json_shape": "SimReport",
+      "noun": "sim",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "sim kinematics <bike_id>",
+      "verb": "kinematics",
+      "writer": false
+    },
+    {
+      "args": [
+        {
+          "choices": [],
+          "help": "Bike id, as `bike list` prints it",
+          "kind": "text",
+          "name": "bike_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_rs::sim::model::Model::run_bumps + run_recorded",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "A what-if setup value as `key=value` in the bike log's own keys, e.g. `shock.psi=210`; repeat for several. The answer compares it with the bike as it is. A value the model does not use is an error",
+          "kind": "text",
+          "long": "set",
+          "repeatable": true
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Compare with this bike, e.g. a variant with another linkage or drivetrain",
+          "kind": "text",
+          "long": "versus",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The bike's setup as of this Unix epoch millisecond; default now",
+          "kind": "integer",
+          "long": "at",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "The gear, as the cog's teeth; default the middle of the cassette",
+          "kind": "integer",
+          "long": "cog",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "80",
+          "help": "Each bump's height, mm; negative for a step down",
+          "kind": "integer",
+          "long": "bump-height-mm",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "600",
+          "help": "Each bump's length along the trail, mm",
+          "kind": "integer",
+          "long": "bump-length-mm",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "4",
+          "help": "Number of bumps, 1 to 200",
+          "kind": "integer",
+          "long": "count",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "350",
+          "help": "Time from one bump to the next, ms",
+          "kind": "integer",
+          "long": "spacing-ms",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "22",
+          "help": "Ground speed, km/h",
+          "kind": "integer",
+          "long": "speed-kmh",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "0",
+          "help": "Mean crank torque, N m; 0 coasts",
+          "kind": "integer",
+          "long": "pedal-nm",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": "80",
+          "help": "Cadence while pedalling, rpm",
+          "kind": "integer",
+          "long": "cadence-rpm",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Replay a stretch of this ride instead of bumps: its recorded motion drives the chain, so no setup value can be changed (`--set` is an error)",
+          "kind": "text",
+          "long": "session",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Start of the stretch, ms from the ride's first sample",
+          "kind": "integer",
+          "long": "from-ms",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "End of the stretch, at most 120 s later",
+          "kind": "integer",
+          "long": "to-ms",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "Ride a bike's rear end over bumps, or its chain over a recorded stretch, and sum up what the suspension and chain did",
+      "id": "sim.run",
+      "json_shape": "SimReport",
+      "noun": "sim",
+      "status": "current",
+      "tier": "occasional",
+      "usage": "sim run <bike_id>",
+      "verb": "run",
+      "writer": false
     },
     {
       "args": [],
@@ -2134,6 +2651,7 @@
     "workbook",
     "track",
     "bike",
+    "sim",
     "catalog",
     "library",
     "device",
@@ -2212,6 +2730,26 @@
     {
       "ruling": "R253",
       "verb": "copy"
+    },
+    {
+      "ruling": "R254",
+      "verb": "kinematics"
+    },
+    {
+      "ruling": "R254",
+      "verb": "run"
+    },
+    {
+      "ruling": "R254",
+      "verb": "sag"
+    },
+    {
+      "ruling": "R254",
+      "verb": "predict"
+    },
+    {
+      "ruling": "R254",
+      "verb": "set-bikes"
     }
   ]
 }

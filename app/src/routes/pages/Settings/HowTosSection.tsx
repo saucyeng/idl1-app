@@ -19,42 +19,35 @@ interface HowToArticle {
   Content: () => React.JSX.Element;
 }
 
-/** The four how-to articles, carried from idl0's `assets/howtos/*.md` and
- *  rewritten for idl1 as bundled TSX components (CLAUDE.md §3: no CDN,
- *  ever — four short documents do not justify a markdown renderer
- *  dependency). idl0's "Full reference" button, which pointed at an
- *  `example.com` placeholder, is not carried across. */
+/** The guides, bundled so they open offline. */
 const ARTICLES: readonly HowToArticle[] = [
   {
     id: "first-setup",
-    title: "First Setup",
-    subtitle: "Pair your device. Record your first session.",
+    title: "First setup",
+    subtitle: "Connect the logger, record a ride and see it.",
     Content: FirstSetup,
   },
   {
     id: "wifi-download",
-    title: "WiFi Download",
-    subtitle: "Connect to the device access point. Pull sessions over WiFi.",
+    title: "Downloading rides",
+    subtitle: "What happens over WiFi, and what to do if it stops.",
     Content: WifiDownload,
   },
   {
     id: "gps-lap-gate",
-    title: "GPS Lap Gate",
-    subtitle: "How gate-based lap detection is designed to work. Not yet available.",
+    title: "Tracks and laps",
+    subtitle: "Draw gates on a map so rides split into laps.",
     Content: GpsLapGate,
   },
   {
     id: "math-channels",
-    title: "Math Channels",
-    subtitle: "Derive new channels via math cells in the notebook.",
+    title: "Math channels",
+    subtitle: "Work out new signals and numbers in a workbook.",
     Content: MathChannels,
   },
 ];
 
-/** The How-tos section: a list of short guides, each opening inline below
- *  the list when selected (idl0 pushed a separate route per article; idl1
- *  keeps everything inside this one section since the tab already has its
- *  own detail pane). */
+/** The how-tos section: a list of short guides, each opening in place. */
 export default function HowTosSection() {
   const [openId, setOpenId] = useState<string | null>(null);
 

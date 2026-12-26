@@ -7,9 +7,7 @@ Open work only; finished work is in `CHANGELOG.md` and git. Specs are in [docs/s
 A rider who has never met us gets an IDL1, installs the app, records a ride, and gets a useful lap comparison without
 messaging anyone. Work that moves this goes first.
 
-- [ ] A sync started on the phone delivers the ride data. `handle_data_parquet_put` (`crates/idl1-transport/src/sync/server.rs`)
-      installs with an empty `InstallContext`, so the Parquet is refused for want of its versions. Tell the user when
-      items are refused.
+- [ ] Try a sync started on the phone, on real devices: it delivers the ride data in tests.
 - [ ] Every ride names its bike. Most old rides don't; Isaac will label them if given a quick one-off screen for it.
 - [ ] A setup guide for a rider: install, connect, record, download, compare laps.
 - [ ] Walk the whole test on the desktop app with an empty library, and list here what breaks.
@@ -53,6 +51,8 @@ messaging anyone. Work that moves this goes first.
 
 ## Workbooks and engine
 
+- [ ] Charts draw 640 px wide while the cursor uses the whole panel, so they misalign in a wider panel.
+- [ ] Changing the selection, or closing an editor pane, within 400 ms of an edit can lose the edit.
 - [ ] `"t:lap"` reductions (`mean(x, "t:lap")`).
 - [ ] Per-lap definitions in lap rows.
 - [ ] Events from a condition: `runs(cond)` with start, end and duration; then jumps and stops.
@@ -76,7 +76,9 @@ messaging anyone. Work that moves this goes first.
 
 ## Estimator
 
-- [ ] Finish retiring the old forward filter ([one-model-estimator.md](docs/specs/one-model-estimator.md) §10).
+- [ ] Check the solver on real rides now that the old filter is gone
+      ([one-model-estimator.md](docs/specs/one-model-estimator.md) §8), and solve again every ride worth keeping.
+- [ ] Estimates for a bike that is missing a pod (§6 of the same spec).
 - [ ] Calibration session on the bike, about 15 minutes, flat hard floor, pressures noted, o-rings at the seals, three
       top-tube knocks between segments.
       Bike alone: lifted 3 s; both-wheel drops from 5, 10 and 15 cm, three each; front-only and rear-only drops from
@@ -94,16 +96,16 @@ messaging anyone. Work that moves this goes first.
 
 ## Simulation
 
-- [ ] The loop: propose a setup change, predict it, ride it, compare
-      ([whole-bike-sim-loop.md](docs/specs/whole-bike-sim-loop.md)). Predictions can live in the agent's transcript.
+- [ ] Try the loop on a real change: `sim run --set`, `bike predict`, ride it, `bike check`
+      ([whole-bike-sim-loop.md](docs/specs/whole-bike-sim-loop.md)).
 - [ ] Measurements for the chain model ([drivetrain-sim.md](docs/specs/drivetrain-sim.md) §11), and a check against video.
 - [ ] Sag tests: 220 and 75 psi, then with 10 kg more.
 - [ ] Damping per click is a placeholder (8 % a click); identify it from rides.
 - [ ] Tyre: measure load against deflection.
 - [ ] Rider model, terrain from a recorded ride, frame pitch and the front end.
 - [ ] Linkage templates beyond Horst: single pivot, high pivot with idler, VPP, DW-link; and the lower idler.
+- [ ] Setting a bike on an older ride should re-divide the log entries already attached to newer rides.
 - [ ] Replay reuses the ride's solved travel instead of solving again for each bike.
-- [ ] CLI verbs `sim kinematics` and `sim run`.
 - [ ] Linkage photo tool in the app: photograph a bike, place the pivots, register it to the geometry table.
 - [ ] The geometry-table screenshot test is ignored: Windows OCR misreads the row labels.
 

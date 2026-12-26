@@ -12,13 +12,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use idl_library::bikelog;
+use idl_library::simulate::{suspension, Suspension};
 use idl_rs::calibration::drivetrain::{Body, ChainSide, ContactSurface, Derailleur, Drivetrain, DrivetrainPhoto, Roller, Span, SurfaceSide, CHAIN_PITCH_M};
 use idl_rs::calibration::linkage::{Linkage, LinkagePoints, PhotoFrame, P2};
 use idl_rs::sim::bike::SimBike;
-use idl_rs::sim::dynamics::{simulate, DynConfig, DynResult};
+use idl_rs::sim::dynamics::DynResult;
 use idl_rs::sim::excite::BumpTrain;
-use idl_rs::sim::kinematics::{anti_squat_pct, drawn_snapshot, gear_curves, snapshot_near, GearCurves, Snapshot};
-use idl_rs::sim::path::{chain_fit, chain_path};
+use idl_rs::sim::model::{BumpRide, BumpRun, Kinematics, Model, DEFAULT_COG_HEIGHT_M};
+use idl_rs::sim::path::chain_path;
 use idl_rs::sim::{SimError, SimErrorKind};
 use idl_rs::time::now_ms;
 
@@ -189,10 +190,6 @@ fn yes() -> bool {
 fn default_cog_height_m() -> f64 {
     DEFAULT_COG_HEIGHT_M
 }
-
-/// A rider and trail bike's centre of mass above the ground, m: a typical
-/// figure until the mass table gives one.
-const DEFAULT_COG_HEIGHT_M: f64 = 1.1;
 
 /// The shortest cage (pivot to lower jockey) the forces convert on, m.
 const MIN_CAGE_ARM_M: f64 = 0.01;
@@ -425,16 +422,6 @@ pub fn resolve(setup: &SetupPx, base: Option<&Linkage>, now: i64) -> Result<(Lin
     Ok((linkage, drivetrain, photo_links))
 }
 
-/// The centre of mass's height above the ground line (rear to front tyre
-/// contact, a wheel radius under each axle, topped out), m, when placed.
-fn centre_of_mass_height_m(linkage: &Linkage, r: f64) -> Option<f64> {
-    let p = &linkage.points_m;
-    let c = p.centre_of_mass?;
-    let (a, b) = ([p.rear_axle[0], p.rear_axle[1] - r], [p.front_axle[0], p.front_axle[1] - r]);
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    Some((dx * (c[1] - a[1]) - dy * (c[0] - a[0])) / dx.hypot(dy).max(1e-9))
-}
-
 fn check_bike(bike_id: &str) -> Result<(), IpcError> {
     if bikelog::is_valid_id(bike_id) {
         Ok(())
@@ -513,78 +500,26 @@ pub fn get_bike_photo(bike_id: String, file: String, data_dir: tauri::State<'_, 
 /// `sim_kinematics`'s return.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct KinematicsView {
-    /// Every gear's curves through travel.
-    pub gears: Vec<GearCurves>,
-    /// Gears that don't close the loop, with why.
-    pub failed: Vec<(usize, String)>,
-    /// Anti-squat, percent, per gear (as `gears`) and travel sample, at the
-    /// params' centre of mass height; null where the squat line is undefined.
-    pub anti_squat_pct: Vec<Vec<Option<f64>>>,
-    /// The centre of mass height anti-squat used, m: the placed point's, else the params'.
-    pub cog_height_m: f64,
-    /// The chosen gear drawn at each travel sample where the loop closes, in metres.
-    pub snapshots: Vec<Snapshot>,
-    /// The travels (mm) where the chosen gear's loop doesn't close, with why.
-    pub unclosed: Vec<(f64, String)>,
-    /// The chain's links used: the photo's when `chain_from_photo`.
-    pub chain_links: u32,
+    /// The curves and drawings.
+    #[serde(flatten)]
+    pub kinematics: Kinematics,
     /// The chain the photo implies, links (fractional), when it can be drawn.
     pub photo_links: Option<f64>,
-    /// The bike as photographed (topped out, the photo's gear, the cage at
-    /// its drawn angle), for the setup view; null when it can't be drawn.
-    pub drawn: Option<Snapshot>,
-    /// Chain lengths (links) that fit every gear through travel.
-    pub chain_fit: Option<(f64, f64)>,
     /// The photo frame the metres are in (to draw them on the photo).
     pub frame: PhotoFrame,
+}
+
+/// The photo frame of a resolved setup, from its axles.
+fn frame_of(setup: &SetupPx) -> PhotoFrame {
+    PhotoFrame { rear_axle_px: setup.points["rear_axle"], front_axle_px: setup.points["front_axle"], wheelbase_m: setup.wheelbase_m }
 }
 
 /// The kinematics of an (unsaved) setup.
 pub fn sim_kinematics_via(setup: &SetupPx, gear: usize, samples: usize) -> Result<KinematicsView, IpcError> {
     let (linkage, drivetrain, photo_links) = resolve(setup, None, 0)?;
-    let frame = drivetrain.photo.as_ref().map(|p| p.frame).unwrap_or(PhotoFrame {
-        rear_axle_px: setup.points["rear_axle"],
-        front_axle_px: setup.points["front_axle"],
-        wheelbase_m: setup.wheelbase_m,
-    });
-    let bike = SimBike::new(&linkage, &drivetrain)?;
-    let enabled = |i: usize| drivetrain.rollers[i].enabled;
-    let samples = samples.clamp(2, 81);
-    let mut gears = Vec::new();
-    let mut failed = Vec::new();
-    for g in 0..drivetrain.cassette_teeth.len() {
-        match gear_curves(&bike, g, samples, &enabled) {
-            Ok(c) => gears.push(c),
-            Err(e) => failed.push((g, e.message)),
-        }
-    }
-    let gear = gear.min(drivetrain.cassette_teeth.len() - 1);
-    let mut snapshots: Vec<Snapshot> = Vec::with_capacity(samples);
-    let mut unclosed = Vec::new();
-    for k in 0..samples {
-        let s = bike.travel_max_m * k as f64 / (samples - 1) as f64;
-        let near = snapshots.last().map(|p| p.cage_deg.to_radians()).unwrap_or(0.0);
-        match snapshot_near(&bike, s, gear, near, &enabled) {
-            Ok(snap) => snapshots.push(snap),
-            Err(e) => unclosed.push((s * 1000.0, e.message)),
-        }
-    }
-    let drawn = drawn_snapshot(&bike, &enabled).ok();
-    let cog_height_m = centre_of_mass_height_m(&linkage, drivetrain.wheel_radius_m).unwrap_or(setup.params.cog_height_m);
-    let anti_squat_pct = gears.iter().map(|g| g.squat_angle_deg.iter().map(|a| a.map(|a| anti_squat_pct(a, cog_height_m, setup.wheelbase_m))).collect()).collect();
-    Ok(KinematicsView {
-        gears,
-        failed,
-        anti_squat_pct,
-        cog_height_m,
-        snapshots,
-        unclosed,
-        drawn,
-        chain_links: drivetrain.chain_links,
-        photo_links,
-        chain_fit: chain_fit(&bike, &enabled),
-        frame,
-    })
+    let model = Model::new(&linkage, &drivetrain, setup.params.cog_height_m)?;
+    let frame = drivetrain.photo.as_ref().map_or_else(|| frame_of(setup), |p| p.frame);
+    Ok(KinematicsView { kinematics: model.kinematics(gear, samples), photo_links, frame })
 }
 
 /// C3 §3.15 `sim_kinematics(setup, gear, samples)` (async): every gear's
@@ -690,109 +625,21 @@ fn default_cadence() -> f64 {
     80.0
 }
 
-/// The rear end from a bike's parameters and the drawing, with the
-/// defaults that stood in for missing ones, in words.
-pub fn rear_end_of(p: &idl_rs::calibration::params::Params, bike: &SimBike, cog_x_m: f64, wheelbase_m: f64) -> Result<(idl_rs::sim::ride::RearEnd, Vec<String>), IpcError> {
-    use idl_rs::calibration::params::{mass_table, number};
-    use idl_rs::sim::ride::{Damper, RearEnd};
-    use idl_rs::sim::tyre::{Insert, Tyre};
-    use idl_rs::sim::suspension::{air_spring, shock_stroke, wheel_loads_n, End, G, PSI_PA};
-    let mut assumed = Vec::new();
-    let mut or = |key: &str, default: f64, what: &str| {
-        number(p, key).unwrap_or_else(|| {
-            assumed.push(format!("{what}: {default}"));
-            default
-        })
-    };
-    let st = shock_stroke(bike, bike.travel_max_m).filter(|s| *s > 1e-3).ok_or_else(|| IpcError::new(IpcErrorKind::InvalidArgument, "riding needs the shock: place both shock eyes"))?;
-    let mass = or("mass.bike_kg", 16.0, "bike mass (kg)") + or("rider.mass_kg", 75.0, "rider mass in kit (kg)");
-    let m = mass_table(p);
-    let unsprung = if m.rear_unsprung_kg > 0.5 { m.rear_unsprung_kg } else { or("", 4.5, "rear unsprung mass (kg)") };
-    let (_, rear_n) = wheel_loads_n(mass, cog_x_m, wheelbase_m);
-    let psi = or("shock.psi", 200.0, "shock pressure (psi)");
-    let tyre_psi = or("rear_tyre.psi", 25.0, "rear tyre (psi)");
-    let width_in = or("rear_tyre.width_in", 2.4, "rear tyre width (in)");
-    // a DH-type casing from the model's name; the casing and insert stiffnesses are assumed
-    let dh = p.get("rear_tyre.model").and_then(|v| v.as_str()).is_some_and(|m| ["dh", "dd", "downhill", "double down", "super gravity"].iter().any(|k| m.to_lowercase().contains(k)));
-    let insert_mm = number(p, "rear_tyre.insert_height_mm").unwrap_or(if number(p, "rear_tyre.insert_kg").unwrap_or(0.0) > 0.0 { 25.0 } else { 0.0 });
-    let mut rear_tyre = Tyre::mtb_29(width_in, tyre_psi, dh, false);
-    if insert_mm > 0.0 {
-        rear_tyre.insert = Some(Insert { height_m: insert_mm / 1000.0, stiffness_n_m: 60_000.0 });
-    }
-    assumed.push(format!("tyre: {} casing{}, its stiffness and the insert's assumed", if dh { "DH" } else { "trail" }, if insert_mm > 0.0 { format!(", a {insert_mm:.0} mm insert") } else { String::new() }));
-    // clicks from closed open the damper about 8 % each from twice the
-    // default when closed: a placeholder curve until the shock is identified
-    let scale = |key: &str| number(p, key).map_or(1.0, |c| 2.0 * 0.92_f64.powf(c.max(0.0)) / (2.0 * 0.92_f64.powf(8.0)));
-    let d = Damper::default();
-    let damper = Damper { lsc_ns_m: d.lsc_ns_m * scale("shock.lsc"), hsc_ns_m: d.hsc_ns_m * scale("shock.hsc"), lsr_ns_m: d.lsr_ns_m * scale("shock.lsr"), hsr_ns_m: d.hsr_ns_m * scale("shock.hsr"), knee_mps: d.knee_mps };
-    assumed.push("damping from clicks: a placeholder curve (8 % per click, 8 clicks = typical)".into());
-    let rear = RearEnd {
-        sprung_kg: (rear_n / G - unsprung).max(1.0),
-        unsprung_kg: unsprung,
-        spring: air_spring(p, End::Shock, st),
-        gauge_pa: psi * PSI_PA,
-        damper,
-        tyre: rear_tyre,
-    };
-    Ok((rear, assumed))
-}
-
 /// Runs the dynamics for an (unsaved) setup and encodes it.
 pub fn run_drivetrain_sim_via(setup: &SetupPx, gear: usize, input: &BumpTrain, ride: Option<(&RideRequest, &Path)>, progress: &mut dyn FnMut(f64)) -> Result<Vec<u8>, IpcError> {
     let (linkage, drivetrain, _) = resolve(setup, None, 0)?;
-    let frame = PhotoFrame { rear_axle_px: setup.points["rear_axle"], front_axle_px: setup.points["front_axle"], wheelbase_m: setup.wheelbase_m };
-    let bike = SimBike::new(&linkage, &drivetrain)?;
-    let enabled = |i: usize| drivetrain.rollers[i].enabled;
-    let bad = |m: &str| IpcError::new(IpcErrorKind::InvalidArgument, m.to_string());
-    if !(input.count >= 1 && input.count <= 200 && input.spacing_s > 0.0 && input.compress_s > 0.0 && input.rebound_s > 0.0 && input.depth_m <= linkage.rear_travel_m + 1e-9 && input.sag_m >= 0.0) {
-        return Err(bad("the bumps need 1-200 hits, positive times, and a depth within the travel"));
-    }
-    if input.duration_s() > 120.0 {
-        return Err(bad("a run is at most 120 s"));
-    }
-    let gear = gear.min(drivetrain.cassette_teeth.len() - 1);
+    let frame = frame_of(setup);
+    let model = Model::new(&linkage, &drivetrain, setup.params.cog_height_m)?;
+    let bike = &model.bike;
     let Some((req, root)) = ride else {
-        let exc = input.excitation(1000.0);
-        let r = simulate(&bike, gear, &enabled, &exc, &DynConfig::default(), &mut |f| {
-            progress(f);
-            true
-        })?;
-        return Ok(encode_run(&r, &bike, &frame, input));
+        return Ok(encode_run(&model.run_prescribed(gear, input, progress)?, bike, &frame, input));
     };
     // ride the rear end over the bumps; the chain runs on the travel that gives
-    use idl_rs::sim::ride::Terrain;
-    if !(req.bump_length_m > 0.05 && req.bump_height_m.abs() <= 1.0) {
-        return Err(bad("a bump needs a length over 5 cm and a height within a metre"));
-    }
     let file = bikelog::read_bike_file(root, &req.bike_id)?;
-    let p = bikelog::effective_parameters(&file, now_ms());
-    let cog_x = linkage.points_m.centre_of_mass.map_or(0.4 * linkage.wheelbase_m, |c| c[0]);
-    let (rear, _) = rear_end_of(&p, &bike, cog_x, linkage.wheelbase_m)?;
-    let terrain = Terrain::bumps(input.count, req.bump_height_m, req.bump_length_m, input.spacing_s * input.speed_mps, input.lead_s * input.speed_mps);
-    // pedalling: the gear's anti-squat through travel decides how much the drive squats the rear
-    let pedal = if req.pedal_torque_nm > 0.0 {
-        let cog_h = centre_of_mass_height_m(&linkage, drivetrain.wheel_radius_m).unwrap_or(setup.params.cog_height_m);
-        let curves = gear_curves(&bike, gear, 17, &enabled)?;
-        let anti_squat = curves.travel_mm.iter().zip(&curves.squat_angle_deg).filter_map(|(t, a)| a.map(|a| (t / 1000.0, anti_squat_pct(a, cog_h, linkage.wheelbase_m)))).collect();
-        Some(idl_rs::sim::ride::Pedalling {
-            torque_nm: req.pedal_torque_nm,
-            cadence_rpm: req.cadence_rpm.clamp(10.0, 200.0),
-            chainring_teeth: drivetrain.chainring_teeth,
-            cog_teeth: drivetrain.cassette_teeth[gear],
-            wheel_radius_m: drivetrain.wheel_radius_m,
-            cog_height_m: cog_h,
-            wheelbase_m: linkage.wheelbase_m,
-            anti_squat,
-        })
-    } else {
-        None
-    };
-    let out = idl_rs::sim::ride::ride_pedalling(&bike, &rear, &terrain, input.speed_mps, input.duration_s() + 0.3, 1000.0, pedal.as_ref())?;
-    let r = simulate(&bike, gear, &enabled, &out.excitation, &DynConfig::default(), &mut |f| {
-        progress(f);
-        true
-    })?;
-    let mut result = run_result(&r, &bike, &frame, &BumpTrain { sag_m: out.sag_m, ..*input }, &|d| terrain.height(d), out.sag_m);
+    let (rear, _) = model.rear_end(&bikelog::effective_parameters(&file, now_ms()))?;
+    let bumps = BumpRide { height_m: req.bump_height_m, length_m: req.bump_length_m, pedal_torque_nm: req.pedal_torque_nm, cadence_rpm: req.cadence_rpm };
+    let BumpRun { ride: out, terrain, chain: r } = model.run_bumps(gear, &rear, input, &bumps, progress)?;
+    let mut result = run_result(&r, bike, &frame, &BumpTrain { sag_m: out.sag_m, ..*input }, &|d| terrain.height(d), out.sag_m);
     // the ride's own channels, at the run's frames
     let at = |v: &[f64], t: f64| {
         let i = ((t * 1000.0).round() as usize).min(v.len() - 1);
@@ -842,25 +689,16 @@ fn physics_error(e: idl_library::physics::PhysicsError) -> IpcError {
 /// the phase and, while simulating, the fraction done.
 pub fn run_replay_via(setup: &SetupPx, gear: usize, req: &ReplayRequest, root: &Path, progress: &mut dyn FnMut(&str, Option<f64>)) -> Result<Vec<u8>, IpcError> {
     let (linkage, drivetrain, _) = resolve(setup, None, 0)?;
-    let frame = PhotoFrame { rear_axle_px: setup.points["rear_axle"], front_axle_px: setup.points["front_axle"], wheelbase_m: setup.wheelbase_m };
-    let bike = SimBike::new(&linkage, &drivetrain)?;
-    let enabled = |i: usize| drivetrain.rollers[i].enabled;
-    let gear = gear.min(drivetrain.cassette_teeth.len() - 1);
+    let frame = frame_of(setup);
+    let model = Model::new(&linkage, &drivetrain, setup.params.cog_height_m)?;
     let cutoff = req.cutoff_hz.unwrap_or(idl_rs::sim::replay::DEFAULT_CUTOFF_HZ);
-    let rp = idl_library::replay::replay(root, &req.session_id, req.from_s, req.to_s, cutoff, &mut |p| progress(p, None)).map_err(physics_error)?;
-    let mut exc = rp.excitation;
-    for s in &mut exc.travel_m {
-        *s = s.min(linkage.rear_travel_m);
-    }
-    let r = simulate(&bike, gear, &enabled, &exc, &DynConfig::default(), &mut |f| {
-        progress("simulating", Some(f));
-        true
-    })?;
+    let rp = idl_library::replay::replay(root, &req.session_id, req.from_s, req.to_s, cutoff, false, &mut |p| progress(p, None)).map_err(physics_error)?;
+    let (exc, r) = model.run_recorded(gear, &rp.excitation, &mut |f| progress("simulating", Some(f)))?;
     let mut sorted = exc.travel_m.clone();
     sorted.sort_by(f64::total_cmp);
     let sag = sorted[sorted.len() / 2];
     let input = BumpTrain { speed_mps: rp.mean_speed_mps.max(0.1), sag_m: sag, depth_m: sag, count: 1, ..BumpTrain::default() };
-    let mut result = run_result(&r, &bike, &frame, &input, &|_| 0.0, sag);
+    let mut result = run_result(&r, &model.bike, &frame, &input, &|_| 0.0, sag);
     let speed = result.frame_t_s.iter().map(|&t| exc.at(t as f64).speed_mps as f32).collect();
     result.tracks.push(Track { name: "Speed".into(), component: "drivetrain".into(), kind: TrackKind::Scalar, count: 1, unit: "m/s".into(), labels: None, values: speed });
     if let Some(d) = result.components.get_mut("drivetrain").and_then(|c| c.as_object_mut()) {
@@ -893,256 +731,15 @@ pub fn run_drivetrain_sim(setup: SetupPx, gear: usize, input: BumpTrain, ride: O
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// One end's spring as fitted to the logged sag measurements.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct SpringFitView {
-    /// Air piston area, cm².
-    pub piston_area_cm2: f64,
-    /// Positive chamber at top-out with no spacers, cc.
-    pub positive_volume_cc: f64,
-    /// Negative chamber at top-out, cc.
-    pub negative_volume_cc: f64,
-    /// Root-mean-square miss between measured and predicted sag, mm.
-    pub rms_mm: f64,
-    /// 1: the area only (one measurement); 2: area and positive volume.
-    pub unknowns: usize,
-    /// The fitted values as parameters, ready for `set_bike_parameters`.
-    pub values: idl_rs::calibration::params::Params,
-}
-
-/// One logged sag measurement beside what the springs predict for it now.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct SagTestView {
-    /// When it was measured, UTC ms.
-    pub at_ms: i64,
-    /// "fork" or "shock".
-    pub end: &'static str,
-    /// Pressure then, psi.
-    pub psi: f64,
-    /// Carried mass then, kg.
-    pub carried_kg: f64,
-    /// Measured sag (stroke), mm.
-    pub measured_mm: f64,
-    /// Predicted by the current parameters, mm.
-    pub predicted_mm: f64,
-    /// Predicted by the fit, mm.
-    pub fitted_mm: Option<f64>,
-}
-
-/// One end's predicted sag.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct SagView {
-    /// Stroke at sag, mm (the shaft or the stanchion, what a rider measures).
-    pub stroke_mm: f64,
-    /// As a share of the stroke, %.
-    pub pct: f64,
-    /// Rear only: the wheel's travel at sag, mm.
-    pub wheel_mm: Option<f64>,
-}
-
-/// C3 §3.15 `sim_suspension` result: the springs, the static loads and the
-/// sag they give, and the springs fitted to the logged sag measurements.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct SuspensionView {
-    /// Rear wheel travel samples, mm.
-    pub travel_mm: Vec<f64>,
-    /// Shock stroke at each travel, mm; empty without both shock eyes.
-    pub shock_stroke_mm: Vec<f64>,
-    /// Leverage ratio at each travel.
-    pub leverage: Vec<f64>,
-    /// Rear wheel force at each travel, N, static (slow).
-    pub rear_force_n: Vec<f64>,
-    /// The same over a bump (fast, adiabatic), N.
-    pub rear_force_fast_n: Vec<f64>,
-    /// Fork stroke samples, mm.
-    pub fork_mm: Vec<f64>,
-    /// Fork force along its legs at each stroke, N, static.
-    pub fork_force_n: Vec<f64>,
-    /// The same over a bump, N.
-    pub fork_force_fast_n: Vec<f64>,
-    /// Rider and bike, kg (no pack: a sag test's pack stays out of the bike as ridden).
-    pub mass_kg: f64,
-    /// Static load on each wheel less its unsprung weight, N (front, rear).
-    pub sprung_load_n: [f64; 2],
-    /// The share of the weight on the rear wheel, %.
-    pub rear_pct: f64,
-    /// Rear sag at the current shock pressure.
-    pub rear_sag: Option<SagView>,
-    /// Fork sag at the current fork pressure.
-    pub fork_sag: Option<SagView>,
-    /// Every logged sag measurement.
-    pub tests: Vec<SagTestView>,
-    /// The fork's spring fitted to its measurements.
-    pub fork_fit: Option<SpringFitView>,
-    /// The shock's.
-    pub shock_fit: Option<SpringFitView>,
-    /// Assumptions standing in for missing parameters, in words.
-    pub assumed: Vec<String>,
-}
-
-/// A logged measurement turned into a fit input, with its psi and carried mass.
-type LoggedSag = (i64, idl_rs::sim::suspension::SagTest, f64, f64);
-
 /// The suspension at the drawing `setup` with bike `bike_id`'s parameters
 /// and log (see [`sim_suspension`]).
-pub fn sim_suspension_via(data_root: &Path, bike_id: &str, setup: &SetupPx, now: i64) -> Result<SuspensionView, IpcError> {
-    use idl_rs::calibration::params::{mass_table, number, Params};
-    use idl_rs::sim::suspension::{air_spring, fit, fork_axial_share, leverage_ratio, rear_sag_travel_m, rear_wheel_force_n, shock_stroke, wheel_loads_n, AirSpring, End, SagTest, G, N_DYNAMIC, N_STATIC, PSI_PA};
-
+pub fn sim_suspension_via(data_root: &Path, bike_id: &str, setup: &SetupPx, now: i64) -> Result<Suspension, IpcError> {
     let file = bikelog::read_bike_file(data_root, bike_id)?;
     let (linkage, drivetrain, _) = resolve(setup, None, now)?;
-    let bike = SimBike::new(&linkage, &Drivetrain { chain_links: drivetrain.chain_links.max(100), ..drivetrain })?;
-    let p = bikelog::effective_parameters(&file, now);
-    let assumed: std::cell::RefCell<Vec<String>> = std::cell::RefCell::new(Vec::new());
-    let note = |what: String| {
-        let mut a = assumed.borrow_mut();
-        if !a.contains(&what) {
-            a.push(what);
-        }
-    };
-    let or = |p: &Params, key: &str, default: f64, what: &str| {
-        number(p, key).unwrap_or_else(|| {
-            note(format!("{what}: {default}"));
-            default
-        })
-    };
-    let wb = linkage.wheelbase_m;
-    let cog_x = match linkage.points_m.centre_of_mass {
-        Some(c) => c[0],
-        None => {
-            note("centre of mass 40 % of the wheelbase ahead of the rear axle (place the centre of mass point)".into());
-            0.4 * wb
-        }
-    };
-    let hta = or(&p, "geometry.head_angle_deg", 64.0, "head angle (°)");
-    let fork_stroke = or(&p, "fork.travel_mm", 160.0, "fork travel (mm)") / 1000.0;
-    let rear_stroke = shock_stroke(&bike, bike.travel_max_m).filter(|s| *s > 1e-3);
-    // the sprung load on each wheel from the parameters of a day, with what
-    // the rider carried for a sag test (the log keeps the last test's pack,
-    // so the bike as ridden now leaves it out)
-    let loads = |p: &Params, carried: bool| {
-        let m = mass_table(p);
-        let pack = if carried { number(p, "rider.carried_kg").unwrap_or(0.0) } else { 0.0 };
-        let mass = or(p, "mass.bike_kg", 16.0, "bike mass (kg)") + or(p, "rider.mass_kg", 75.0, "rider mass in kit (kg)") + pack;
-        let (f, r) = wheel_loads_n(mass, cog_x, wb);
-        (mass, (f - m.front_unsprung_kg * G).max(0.0), (r - m.rear_unsprung_kg * G).max(0.0))
-    };
-    let (mass_kg, front_n, rear_n) = loads(&p, false);
-    let shock_psi = or(&p, "shock.psi", 200.0, "shock pressure (psi)");
-    let fork_psi = or(&p, "fork.psi", 80.0, "fork pressure (psi)");
-    let fork = air_spring(&p, End::Fork, fork_stroke);
-    let axial = fork_axial_share(hta);
-
-    let n = 41;
-    let travel: Vec<f64> = (0..n).map(|i| bike.travel_max_m * i as f64 / (n - 1) as f64).collect();
-    let fork_x: Vec<f64> = (0..n).map(|i| fork_stroke * i as f64 / (n - 1) as f64).collect();
-    let fx = fork.stroke_under(fork_psi * PSI_PA, front_n * axial);
-    let mut view = SuspensionView {
-        travel_mm: travel.iter().map(|t| t * 1000.0).collect(),
-        shock_stroke_mm: Vec::new(),
-        leverage: Vec::new(),
-        rear_force_n: Vec::new(),
-        rear_force_fast_n: Vec::new(),
-        fork_mm: fork_x.iter().map(|x| x * 1000.0).collect(),
-        fork_force_n: fork_x.iter().map(|&x| fork.force_n(fork_psi * PSI_PA, x, N_STATIC)).collect(),
-        fork_force_fast_n: fork_x.iter().map(|&x| fork.force_n(fork_psi * PSI_PA, x, N_DYNAMIC)).collect(),
-        mass_kg,
-        sprung_load_n: [front_n, rear_n],
-        rear_pct: 100.0 * (1.0 - cog_x / wb).clamp(0.0, 1.0),
-        rear_sag: None,
-        fork_sag: Some(SagView { stroke_mm: fx * 1000.0, pct: 100.0 * fx / fork_stroke, wheel_mm: None }),
-        tests: Vec::new(),
-        fork_fit: None,
-        shock_fit: None,
-        assumed: Vec::new(),
-    };
-
-    let shock = rear_stroke.map(|st| air_spring(&p, End::Shock, st));
-    if let (Some(shock), Some(st)) = (shock, rear_stroke) {
-        for &t in &travel {
-            view.shock_stroke_mm.push(shock_stroke(&bike, t).unwrap_or(0.0) * 1000.0);
-            view.leverage.push(leverage_ratio(&bike, t).unwrap_or(f64::NAN));
-            view.rear_force_n.push(rear_wheel_force_n(&bike, &shock, shock_psi * PSI_PA, t, N_STATIC).unwrap_or(f64::NAN));
-            view.rear_force_fast_n.push(rear_wheel_force_n(&bike, &shock, shock_psi * PSI_PA, t, N_DYNAMIC).unwrap_or(f64::NAN));
-        }
-        if let Some(t) = rear_sag_travel_m(&bike, &shock, shock_psi * PSI_PA, rear_n) {
-            let x = shock_stroke(&bike, t).unwrap_or(0.0);
-            view.rear_sag = Some(SagView { stroke_mm: x * 1000.0, pct: 100.0 * x / st, wheel_mm: Some(t * 1000.0) });
-        }
-    }
-
-    // the logged measurements, each with the parameters of its day
-    let mut fork_tests: Vec<LoggedSag> = Vec::new();
-    let mut shock_tests: Vec<LoggedSag> = Vec::new();
-    for m in bikelog::sag_measurements(&file) {
-        let (_, f_n, r_n) = loads(&m.params, true);
-        let carried = number(&m.params, "rider.carried_kg").unwrap_or(0.0);
-        if let (true, Some(sag), Some(psi)) = (m.fork, number(&m.params, "fork.sag_mm"), number(&m.params, "fork.psi")) {
-            let spacers = number(&m.params, "fork.volume_reducers").unwrap_or(0.0);
-            fork_tests.push((m.at_ms, SagTest { gauge_pa: psi * PSI_PA, load_n: f_n * axial, stroke_m: sag / 1000.0, spacers }, psi, carried));
-        }
-        if let (true, Some(sag), Some(psi), Some(st)) = (m.shock, number(&m.params, "shock.sag_mm"), number(&m.params, "shock.psi"), rear_stroke) {
-            // the wheel's travel at the measured stroke, then the shock's force there through the leverage
-            let x = (sag / 1000.0).min(st);
-            let (mut a, mut b) = (0.0, bike.travel_max_m);
-            for _ in 0..60 {
-                let mid = 0.5 * (a + b);
-                if shock_stroke(&bike, mid).unwrap_or(0.0) < x {
-                    a = mid;
-                } else {
-                    b = mid;
-                }
-            }
-            let lr = leverage_ratio(&bike, 0.5 * (a + b)).unwrap_or(1.0);
-            let spacers = number(&m.params, "shock.volume_spacers").unwrap_or(0.0);
-            shock_tests.push((m.at_ms, SagTest { gauge_pa: psi * PSI_PA, load_n: r_n * lr, stroke_m: x, spacers }, psi, carried));
-        }
-    }
-
-    // fit each end, and set each measurement beside the current and fitted predictions
-    let spacer_m3 = |key: &str, default_cc: f64| number(&p, key).unwrap_or(default_cc) * 1e-6;
-    let ends: [(End, Option<AirSpring>, &Vec<LoggedSag>, f64, &str); 2] = [
-        (End::Fork, Some(fork), &fork_tests, spacer_m3("fork.reducer_cc", 10.0), "fork.volume_reducers"),
-        (End::Shock, shock, &shock_tests, spacer_m3("shock.spacer_cc", 3.0), "shock.volume_spacers"),
-    ];
-    for (end, spring, tests, per, spacers_key) in ends {
-        let Some(spring) = spring else { continue };
-        let ts: Vec<SagTest> = tests.iter().map(|t| t.1).collect();
-        let fitted = fit(&spring, &ts, per);
-        let now_spacers = number(&p, spacers_key).unwrap_or(0.0);
-        for (at_ms, t, psi, carried) in tests {
-            let at = |s: &AirSpring, base: f64| AirSpring { positive_m3: s.positive_m3 - (t.spacers - base) * per, ..*s }.stroke_under(t.gauge_pa, t.load_n) * 1000.0;
-            view.tests.push(SagTestView {
-                at_ms: *at_ms,
-                end: end.prefix(),
-                psi: *psi,
-                carried_kg: *carried,
-                measured_mm: t.stroke_m * 1000.0,
-                predicted_mm: at(&spring, now_spacers),
-                fitted_mm: fitted.map(|f| at(&f.spring, ts[0].spacers)),
-            });
-        }
-        let Some(f) = fitted else { continue };
-        let k = end.prefix();
-        let positive = f.spring.positive_m3 + ts[0].spacers * per;
-        let round = |v: f64, places: i32| (v * 10f64.powi(places)).round() / 10f64.powi(places);
-        let values: Params = [
-            (format!("{k}.piston_area_cm2"), serde_json::json!(round(f.spring.area_m2 * 1e4, 2))),
-            (format!("{k}.positive_volume_cc"), serde_json::json!(round(positive * 1e6, 1))),
-            (format!("{k}.negative_volume_cc"), serde_json::json!(round(f.spring.negative_m3 * 1e6, 1))),
-        ]
-        .into();
-        let v = SpringFitView { piston_area_cm2: f.spring.area_m2 * 1e4, positive_volume_cc: positive * 1e6, negative_volume_cc: f.spring.negative_m3 * 1e6, rms_mm: f.rms_m * 1000.0, unknowns: f.unknowns, values };
-        match end {
-            End::Fork => view.fork_fit = Some(v),
-            End::Shock => view.shock_fit = Some(v),
-        }
-    }
-    if rear_stroke.is_none() {
-        note("no rear spring: place both shock eyes".into());
-    }
-    view.assumed = assumed.into_inner();
-    Ok(view)
+    // the springs don't need a chain that reaches: a short one mustn't stop them
+    let drivetrain = Drivetrain { chain_links: drivetrain.chain_links.max(100), ..drivetrain };
+    let model = Model::new(&linkage, &drivetrain, setup.params.cog_height_m)?;
+    Ok(suspension(&file, &model, &bikelog::effective_parameters(&file, now)))
 }
 
 /// C3 §3.15 `sim_suspension(bike_id, setup)` (async): the shock's stroke
@@ -1153,7 +750,7 @@ pub fn sim_suspension_via(data_root: &Path, bike_id: &str, setup: &SetupPx, now:
 /// (`fork.sag_mm`, `shock.sag_mm` notes). Errors: `NotFound` for an
 /// unknown bike, `InvalidArgument` for a drawing that isn't a linkage.
 #[tauri::command(async)]
-pub fn sim_suspension(bike_id: String, setup: SetupPx, data_dir: tauri::State<'_, DataDir>) -> Result<SuspensionView, IpcError> {
+pub fn sim_suspension(bike_id: String, setup: SetupPx, data_dir: tauri::State<'_, DataDir>) -> Result<Suspension, IpcError> {
     sim_suspension_via(&data_dir.0, &bike_id, &setup, now_ms())
 }
 
@@ -1237,8 +834,8 @@ mod tests {
 
         // Assert
         let l = k.photo_links.unwrap();
-        assert_eq!(k.chain_links, ((l / 2.0).round() * 2.0) as u32, "{l}");
-        assert!(k.unclosed.len() + k.snapshots.len() == 3);
+        assert_eq!(k.kinematics.chain_links, ((l / 2.0).round() * 2.0) as u32, "{l}");
+        assert!(k.kinematics.unclosed.len() + k.kinematics.snapshots.len() == 3);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1247,7 +844,7 @@ mod tests {
         // Arrange: a centre of mass 1.0 m over the ground line
         let root = temp_root();
         let mut setup = gt_setup(&root);
-        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().chain_fit.unwrap();
+        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().kinematics.chain_fit.unwrap();
         setup.params.chain_links = (((fit.0 + fit.1) / 4.0).round() * 2.0) as u32;
         setup.params.chain_from_photo = false;
         let f = frame();
@@ -1258,7 +855,7 @@ mod tests {
         let k = sim_kinematics_via(&setup, 5, 3).unwrap();
 
         // Assert
-        assert!((k.cog_height_m - 1.0).abs() < 1e-6, "{}", k.cog_height_m);
+        assert!((k.kinematics.cog_height_m - 1.0).abs() < 1e-6, "{}", k.kinematics.cog_height_m);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1267,7 +864,7 @@ mod tests {
         // Arrange
         let root = temp_root();
         let mut setup = gt_setup(&root);
-        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().chain_fit.unwrap();
+        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().kinematics.chain_fit.unwrap();
         setup.params.chain_links = (((fit.0 + fit.1) / 4.0).round() * 2.0) as u32;
         setup.params.chain_from_photo = false;
 
@@ -1275,13 +872,13 @@ mod tests {
         let k = sim_kinematics_via(&setup, 5, 5).unwrap();
 
         // Assert
-        assert_eq!(k.gears.len() + k.failed.len(), 12);
-        assert_eq!(k.snapshots.len(), 5);
-        assert_eq!(k.anti_squat_pct.len(), k.gears.len());
-        assert!(k.anti_squat_pct.iter().all(|g| g.len() == 5 && g.iter().all(|v| v.is_some_and(f64::is_finite))));
-        let drawn = k.drawn.unwrap();
+        assert_eq!(k.kinematics.gears.len() + k.kinematics.failed.len(), 12);
+        assert_eq!(k.kinematics.snapshots.len(), 5);
+        assert_eq!(k.kinematics.anti_squat_pct.len(), k.kinematics.gears.len());
+        assert!(k.kinematics.anti_squat_pct.iter().all(|g| g.len() == 5 && g.iter().all(|v| v.is_some_and(f64::is_finite))));
+        let drawn = k.kinematics.drawn.unwrap();
         assert_eq!(drawn.cage_deg, 0.0);
-        assert!(k.snapshots[0].pins.len() as u32 + 1 >= setup.params.chain_links, "{} pins", k.snapshots[0].pins.len());
+        assert!(k.kinematics.snapshots[0].pins.len() as u32 + 1 >= setup.params.chain_links, "{} pins", k.kinematics.snapshots[0].pins.len());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1290,7 +887,7 @@ mod tests {
         // Arrange
         let root = temp_root();
         let mut setup = gt_setup(&root);
-        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().chain_fit.unwrap();
+        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().kinematics.chain_fit.unwrap();
         setup.params.chain_links = (((fit.0 + fit.1) / 4.0).round() * 2.0) as u32;
         setup.params.chain_from_photo = false;
         let input = BumpTrain { count: 1, lead_s: 0.05, ..BumpTrain::default() };
@@ -1320,16 +917,16 @@ mod tests {
         // Arrange
         let root = temp_root();
         let mut setup = gt_setup(&root);
-        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().chain_fit.unwrap();
+        let fit = sim_kinematics_via(&setup, 5, 3).unwrap().kinematics.chain_fit.unwrap();
         setup.params.chain_links = (((fit.0 + fit.1) / 4.0).round() * 2.0) as u32;
         setup.params.chain_from_photo = false;
         let input = BumpTrain { count: 1, lead_s: 0.05, ..BumpTrain::default() };
         let (linkage, drivetrain) = from_px(&setup, None, 0).unwrap();
-        let bike = SimBike::new(&linkage, &drivetrain).unwrap();
-        let r = simulate(&bike, 5, &|i| drivetrain.rollers[i].enabled, &input.excitation(1000.0), &DynConfig::default(), &mut |_| true).unwrap();
+        let model = Model::new(&linkage, &drivetrain, DEFAULT_COG_HEIGHT_M).unwrap();
+        let r = model.run_prescribed(5, &input, &mut |_| {}).unwrap();
 
         // Act
-        let res = run_result(&r, &bike, &frame(), &input, &|d| input.ground_height(d), input.sag_m);
+        let res = run_result(&r, &model.bike, &frame(), &input, &|d| input.ground_height(d), input.sag_m);
 
         // Assert: the middle ground point is under the axle, a wheel radius down
         let ground = res.tracks.iter().find(|t| t.name == "ground").unwrap();

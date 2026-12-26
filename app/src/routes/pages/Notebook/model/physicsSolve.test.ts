@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest";
 import { coveredFraction, lapSolveSpans, needsSolve, readsSolverChannels, solveBarText, solvedText } from "./physicsSolve";
 
 describe("readsSolverChannels", () => {
-  it("readsSolverChannels — builtins and plain channel names — true", () => {
-    expect(readsSolverChannels('t = wheel_travel("front")')).toBe(true);
-    expect(readsSolverChannels('s = attitude("steer")')).toBe(true);
+  it("readsSolverChannels — the solver's channels — true", () => {
+    expect(readsSolverChannels("t = [Front travel (mm)]")).toBe(true);
+    expect(readsSolverChannels("s = [Steer needed (deg)]")).toBe(true);
+    expect(readsSolverChannels("r = [Heading (deg)] - [Course (deg)]")).toBe(true);
     expect(readsSolverChannels("x = [Rear travel (mm)] * 2")).toBe(true);
     expect(readsSolverChannels('Readout.number("Front travel (mm)", {})')).toBe(true);
     expect(readsSolverChannels("b = [Fork bend lateral (deg)]")).toBe(true);
   });
 
-  it("readsSolverChannels — other channels and the old filter's — false", () => {
-    expect(readsSolverChannels('r = attitude("roll")')).toBe(false);
-    expect(readsSolverChannels("x = [IEKF front travel (mm)]")).toBe(false);
+  it("readsSolverChannels — other channels — false", () => {
+    expect(readsSolverChannels("x = [Speed]")).toBe(false);
     expect(readsSolverChannels("x = [GPS_SpeedKmh]")).toBe(false);
     expect(readsSolverChannels(null)).toBe(false);
   });

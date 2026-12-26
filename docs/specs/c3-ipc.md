@@ -3263,9 +3263,7 @@ every opener (this bridge's `load_lazy_session_handle`, the CLI's
 `idl_library::estimated::apply_estimated_channels`: `Physics front travel (mm)`
 on disk reads as `Front travel (mm)`. Several solves of one ride merge, the
 newest winning where they overlap, with a `NaN` each side of a gap between
-solved stretches. `wheel_travel` and `attitude("steer")` read these
-channels and never the older filter (IEKF), whose own outputs are renamed
-`IEKF front travel (mm)` etc. The evaluation cache key includes the ride's
+solved stretches. A workbook reads them like any other channel. The evaluation cache key includes the ride's
 derived file names, so a solve re-evaluates.
 
 | Command | Args | Returns | Notes |

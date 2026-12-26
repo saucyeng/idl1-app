@@ -4,9 +4,11 @@
  * itself is `components/SolveBar.tsx`.
  */
 
-/** The solver's channels and the builtins that read them (`idl_library::estimated`). */
+/**
+ * The solver's channels (`idl_library::estimated`), in a definition (`[Roll (deg)]`) or named as text in a cell's code.
+ */
 const SOLVER_REFERENCE =
-  /wheel_travel\s*\(|attitude\s*\(\s*"steer"|\[(Front travel|Rear travel|Steer|Fork bend[^\]]*|Rear flex[^\]]*|Frame flex[^\]]*|Airborne)\b[^\]]*\]|"(Front travel|Rear travel|Steer) \(/;
+  /["[](Front travel|Rear travel|Front velocity|Rear velocity|Steer|Understeer|Roll|Pitch|Heading|Course|Slip|Long accel|Lat accel|Speed(?= \(m\/s\))|Fork (bend|twist|force)|Shock force|Rear flex|Frame flex|(Front|Rear) tyre|Rider (force|moment|pump)|Ground(?= \(mm\))|Airborne)\b[^"\]]*["\]]/;
 
 /** Whether `markdown` reads anything the physics solver makes, so the bar is worth showing. */
 export function readsSolverChannels(markdown: string | null): boolean {

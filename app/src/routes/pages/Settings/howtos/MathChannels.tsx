@@ -1,17 +1,10 @@
-/** "Math Channels" how-to article — deriving new channels via expressions.
- *
- * Carried from idl0's `assets/howtos/math_channels.md`, rewritten for
- * idl1's workbook model (`docs/specs/c2-workbook.md`):
- * idl0's separate "Maths" tab with a dedicated expression editor is gone —
- * math channels are now `math` cells written directly in the notebook
- * document that opens with each session (the Notebook tab, L6), mixed with
- * prose and charts rather than kept in a separate screen. */
 import { HOWTO_ARTICLE_CLASSES } from "./proseClasses";
 
+/** "Math channels": writing definitions in a workbook. */
 export default function MathChannels() {
   return (
     <article className={HOWTO_ARTICLE_CLASSES}>
-      <h3>Math Channels</h3>
+      <h3>Math channels</h3>
       <p>
         Math channels let you create derived signals by writing expressions over the raw sensor channels.
         Results are computed on demand and can be charted alongside raw data in the notebook.
@@ -42,20 +35,20 @@ export default function MathChannels() {
         </thead>
         <tbody>
           <tr>
-            <td><code>Fork velocity = integrate([IMU0_AccelZ])</code></td>
-            <td>Fork velocity (mm/s) from Z-axis accelerometer</td>
+            <td><code>{'speed = [GPS_SpeedKmh]'}</code></td>
+            <td>GPS speed, km/h</td>
           </tr>
           <tr>
-            <td><code>Shock travel = integrate(integrate([IMU1_AccelZ]))</code></td>
-            <td>Shock travel (mm) via double integration</td>
+            <td><code>{'smooth = butter(2, 5, "low", [IMU0_AccelZ])'}</code></td>
+            <td>The frame sensor&apos;s Z axis with everything above 5 Hz filtered out</td>
           </tr>
           <tr>
-            <td><code>Speed kmh = [GPS_SpeedKmh]</code></td>
-            <td>GPS speed, already in km/h</td>
+            <td><code>{'top = max([GPS_SpeedKmh])'}</code></td>
+            <td>One number: the highest speed in the lap</td>
           </tr>
           <tr>
-            <td><code>Lateral G squared = [IMU0_AccelX]^2 + [IMU0_AccelY]^2</code></td>
-            <td>Lateral + longitudinal G squared</td>
+            <td><code>{'fork_p95 = percentile([Front travel (mm)], 95)'}</code></td>
+            <td>Fork travel exceeded 5 % of the time, mm, once the ride is solved</td>
           </tr>
         </tbody>
       </table>

@@ -57,7 +57,7 @@ function coalesceVisitedTracks(detail: SessionDetail, tracksById: Map<string, Tr
 }
 
 /** The Data tab's nine-field session metadata editor (idl0
- *  `metadata_editor.dart`, IDL0_SPEC §24.10), over `save_session_metadata`
+ *  `metadata_editor.dart`), over `save_session_metadata`
  *  (C3 §3.2, ruling R59). Save is settle-bound (explicit button press,
  *  never on keystroke, CLAUDE.md §2). On success, `onSaved` hands the
  *  re-read `SessionDetail` back up so the owning pane redraws from

@@ -453,10 +453,6 @@ a lap the session no longer carries is `NoLapContext` too, never a
 neighbouring lap's answer.
 | `lap_delta_time` | `lap_delta_time(ch)` | Lap delta | same units as `ch` (main − overlay, time-matched; mean across every `overlay_laps` entry when more than one, R73) | `SameAsArg(0)` — a difference of two `[ch]` series, not a time | Implemented | yes |
 | `lap_delta_dist` | `lap_delta_dist(ch)` | Lap delta | same units as `ch` (main − overlay, arc-length-matched; mean across every `overlay_laps` entry when more than one, R73) | `SameAsArg(0)` — a difference of two `[ch]` series, not a distance | Implemented | yes |
-| `attitude` | `attitude("roll"\|"pitch")` | Estimator (diagnostic) | degrees | `Fixed(deg)` | Implemented | yes |
-| `body_accel` | `body_accel("long"\|"lat")` | Estimator (diagnostic) | g | `Fixed(g)` | Implemented | yes |
-| `wheel_travel` | `wheel_travel("front"\|"rear")` | Estimator | mm | `Fixed(mm)` | Implemented | yes |
-| `wheel_velocity` | `wheel_velocity("front"\|"rear")` | Estimator | mm/s | `Fixed(mm/s)` | Implemented | yes |
 | `vec` | `vec(x, y, z)` | Vector | Vec3 (intermediate; units of `x`/`y`/`z`, must match) | `AllMatch(0, 1, 2)` — the Vec3's single unit; mismatched components are a diagnostic and yield `unknown` | Implemented | **no** |
 | `vx` `vy` `vz` | `vx(v)` etc. | Vector | same units as `v`'s components | `SameAsArg(0)` | Implemented | **no** |
 | `vadd` `vsub` | `vadd(a, b)` / `vsub(a, b)` | Vector | same units as operands (must match) | `AllMatch(0, 1)` | Implemented | **no** |
@@ -525,8 +521,7 @@ the mapping) — `butter`, `sosfilt`,
 `round`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`,
 `cosh`, `tanh`, `deg2rad`, `rad2deg`, `where`, `current_lap`,
 `lap_start_time`, `lap_start_distance`, `sector_number`, `lap_delta_time`,
-`lap_delta_dist`, `wheel_travel`, `wheel_velocity`, `attitude`,
-`body_accel` — appears in the table above. None omitted.
+`lap_delta_dist` — appears in the table above. None omitted.
 
 ### 3.3.1 The unit rule vocabulary
 
@@ -588,7 +583,7 @@ and never fails the evaluation. `deg` and `rad` are different atoms, so
 **Constants** (§3.2's four universal names): `pi`, `tau`, `e` are
 `dimensionless`; **`g` is `known(m/s²)`** (R162 — it survives parsing as a
 named constant precisely so inference can see it; treating it as
-dimensionless would mislabel `[body_accel] / g`). A numeric literal is a
+dimensionless would mislabel `[Long accel (g)] / g`). A numeric literal is a
 *scalar*, which adopts the other operand's unit under `+ - min max clip
 where` and is dimensionless under `* /`; scalar is an internal state and
 never crosses the wire — a top-level scalar result reports `dimensionless`.
@@ -936,8 +931,7 @@ no data must not break the definition, §3.5.B).
 
 **Every other §3.3 entry is unchanged** and accepts rank ≤ 1 only —
 `current_lap`, `lap_start_time`, `lap_start_distance`, `sector_number`,
-`lap_delta_time`, `lap_delta_dist`, `attitude`, `body_accel`, `wheel_travel`,
-`wheel_velocity`, `cross`, `dot`, `norm`, `normalize`, `angle_between`,
+`lap_delta_time`, `lap_delta_dist`, `cross`, `dot`, `norm`, `normalize`, `angle_between`,
 `rotate_mat`, `rotate_axis`, `rotate_euler`. Passing a rank ≥ 2 value to one
 of them is a `ShapeMismatch`, never a silent flatten.
 
@@ -971,7 +965,7 @@ begins with `label:` is therefore unchanged in every respect, including one
 whose label text happens to contain the word `shape`. Both together read:
 
 ```math
-fork_spec = spectrogram(wheel_travel("front"), 2048, 1024, "hann", "mean", "magnitude")  # shape: [t,f] label: Fork spectrogram
+fork_spec = spectrogram([Front travel (mm)], 2048, 1024, "hann", "mean", "magnitude")  # shape: [t,f] label: Fork spectrogram
 ```
 
 The scan is ordered: `shape:` first, then `unit:`, then `label:` (free text
@@ -1075,7 +1069,7 @@ and written here to be read.
 
 ```math id=7f3c9a12
 # Fork spectrogram and the peak-frequency line derived from it.
-fork_spec        = spectrogram(wheel_travel("front"), 2048, 1024, "hann", "mean", "magnitude")  # shape: [t,f] label: Fork spectrogram
+fork_spec        = spectrogram([Front travel (mm)], 2048, 1024, "hann", "mean", "magnitude")  # shape: [t,f] label: Fork spectrogram
 peak_freq        = argmax([fork_spec], "f")                        # shape: [t] label: Peak fork frequency
 peak_mag         = max([fork_spec], "f")                           # shape: [t] label: Peak magnitude
 peak_freq_smooth = butter(2, 1.5, "low", [peak_freq])              # shape: [t]
@@ -1095,7 +1089,7 @@ Shape at each step, and why:
 
 | Line | Shape | Notes |
 |---|---|---|
-| `wheel_travel("front")` | `[t]`, unit mm | Estimator over the session's sample-rate time axis. Origin **A**. |
+| `[Front travel (mm)]` | `[t]`, unit mm | The physics solver's channel, on its own output times. Origin **A**. |
 | `fork_spec` | `[t,f]` | `t`: one entry per STFT frame (hop 1024 samples), centre times in seconds — a **new** origin **B**, not A. `f`: 1025 bins, `k · rate / 2048` Hz. |
 | `peak_freq` | `[t]`, unit Hz | `f` reduced away by `argmax`, which returns the *coordinate*: the frequency of the strongest bin in each frame. Time axis is B. |
 | `peak_mag` | `[t]`, unit mm | Same reduction with `max`, keeping the magnitude instead. Time axis B. |
@@ -1124,7 +1118,7 @@ axes, both on time axis B, which is why they align without an `align` call.
 **The error this design is here to produce.** Writing
 
 ```math
-bad = [peak_freq] * wheel_travel("front")
+bad = [peak_freq] * [Front travel (mm)]
 ```
 
 is a `ShapeMismatch`: both operands are `[t]`, but their time axes have
@@ -1134,7 +1128,7 @@ own node and its dependents, and every sibling definition still evaluates. The
 fix is explicit:
 
 ```math
-good = [peak_freq] * align(wheel_travel("front"), [peak_freq])   # shape: [t]
+good = [peak_freq] * align([Front travel (mm)], [peak_freq])   # shape: [t]
 ```
 
 #### 3.6.8 What changes for existing workbooks

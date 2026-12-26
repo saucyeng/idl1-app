@@ -1,5 +1,4 @@
-//! Local crash reports (`docs/superpowers/specs/2026-10-21-idl1-crash-reports.md`,
-//! C3 §3.13). A panic hook writes a text report into `<app data dir>/crash/`
+//! Local crash reports (C3 §3.13). A panic hook writes a text report into `<app data dir>/crash/`
 //! before the default hook runs; the next launch lists the reports and the UI
 //! offers to share them. Nothing leaves the device unless the user shares it.
 //! A dismissed report moves to `crash/seen/`; nothing is deleted.

@@ -945,9 +945,7 @@ fn evaluate_planned(
 /// seam-correction versions, read from `data.parquet`'s footer), the bytes of
 /// the session's `session.json` bytes, passed in with the window so the key and
 /// the lap context come from one read (its laps and sectors reach the
-/// evaluator as the lap context), the bike calibration the session uses (it
-/// feeds the estimator builtins, [`crate::session_source::calibration_key_part`]),
-/// the physics solves the session has ([`idl_library::estimated::solves_key_part`]),
+/// evaluator as the lap context), the physics solves the session has ([`idl_library::estimated::solves_key_part`]),
 /// and the engine version. A change in any of them is a new key, so the next
 /// call evaluates again.
 ///
@@ -967,19 +965,16 @@ fn evaluation_key(
         Some((w, _)) => idl_library::estimated::solves_key_part(data_dir, &w.session_id),
         None => String::new(),
     };
-    let (identity, session_json, calibration) = match window {
+    let (identity, session_json) = match window {
         Some((w, json)) => {
             let dir = session_dir(data_dir, &w.session_id);
-            let (identity, calibration) = match idl_rs::store::parquet::read_session_metadata(&dir.join("data.parquet")) {
-                Ok(m) => (
-                    format!("{}|{}|{}", m.blob_sha256, m.importer_version, m.seam_correction_version),
-                    crate::session_source::calibration_key_part(data_dir, json, m.timestamp_utc_ms),
-                ),
-                Err(e) => (format!("unreadable: {e:?}"), String::new()),
+            let identity = match idl_rs::store::parquet::read_session_metadata(&dir.join("data.parquet")) {
+                Ok(m) => format!("{}|{}|{}", m.blob_sha256, m.importer_version, m.seam_correction_version),
+                Err(e) => format!("unreadable: {e:?}"),
             };
-            (identity, json, calibration)
+            (identity, json)
         }
-        None => (String::new(), &[][..], String::new()),
+        None => (String::new(), &[][..]),
     };
     crate::eval_registry::EvalKey::from_parts(&[
         markdown.as_bytes(),
@@ -987,7 +982,6 @@ fn evaluation_key(
         span.as_bytes(),
         identity.as_bytes(),
         session_json,
-        calibration.as_bytes(),
         solves.as_bytes(),
         idl_rs::VERSION.as_bytes(),
     ])

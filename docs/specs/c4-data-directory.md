@@ -135,6 +135,8 @@ It is never rewritten to drop an
 entry or a version: saving merges with the copy on disk. Its sync class is
 in §6.
 
+`predictions` (optional) lists what setup changes were expected to do: `prediction_id`, `entry_id`, `created_at_ms`, `metric`, `unit`, `expected` (`{"change": n}` or `{"value": n}`), `uncertainty`, `baseline` (`session_id`, `laps`), `model` (`command`, `engine_version`) and an optional `conversation_id`. A prediction is never changed once written. A build from before this field reads the file but drops `predictions` when it saves; the next merge with a device that has them brings them back.
+
 **Inbox.** `<data>/inbox/` is
 a drop folder: a `.idl0`/`.fit`/`.gpx`/`.csv` file placed there is imported
 by the running app as if chosen in the import dialog. On success the file is
@@ -636,7 +638,7 @@ conflict rule):
 | Workbook | `workbooks/<name>.idl1wb` | `workbook_id` (front matter, C2 — **not** `file_name`; a rename is not a new workbook) | `workbook_id`, `file_name`, `sha256`, `size_bytes`, `updated_at_ms` | Per-cell merge against the last-synced base  — computed after both full files are fetched, not from the manifest alone. A `file_name` mismatch for a known `workbook_id` is a rename to reconcile locally, id wins. |
 | Track | `tracks/<id>.idl1t` (or legacy `.idl0t`) | `track_id` | `track_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`**. |
 | Profile | `profiles/<id>.idl0p` | `profile_id` | `profile_id`, `sha256`, `size_bytes`, `updated_at_ms` | **Last-write-wins by `updated_at_ms`**, same class as Track. *Added post-sign, 2026-09-06, L11 Task 1.* |
-| Bike | `bikes/<id>.json` | `bike_id` | `bike_id`, `sha256`, `size_bytes` | A bike and its whole log. One side only: copy across. Both, bytes differ: the receiver fetches the peer's copy and merges it: name and fields part by part (newer `*_updated_at_ms` wins), the log as a union of entries and, within each, of versions, so no note is lost and the sides converge. Route `/idl1/v1/bike/{id}`. Manifest key `bikes`. *Added 2026-10-16, Isaac (bike-log spec §4).* |
+| Bike | `bikes/<id>.json` | `bike_id` | `bike_id`, `sha256`, `size_bytes` | A bike and its whole log. One side only: copy across. Both, bytes differ: the receiver fetches the peer's copy and merges it: name and fields part by part (newer `*_updated_at_ms` wins), the log as a union of entries and, within each, of versions, the predictions as a union by `prediction_id`, so no note is lost and the sides converge. Route `/idl1/v1/bike/{id}`. Manifest key `bikes`. *Added 2026-10-16, Isaac (bike-log spec §4).* |
 
 *Added 2026-10-16:* `bikes` is `#[serde(default)]`: an older
 peer's manifest lacks it and reads as empty, and an older peer ignores

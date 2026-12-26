@@ -251,8 +251,7 @@ export interface FilterRailProps {
 /** The Data tab's filter rail: one facet group per row-affecting `DataFilters`
  *  field, in the order the brief names (date, bike, rider, tag, venue, lap
  *  time, source), plus a "Clear all" when any facet is active. Ported from
- *  idl0's `FilterRail` (semantics, not the widget tree) — see
- *  `docs/IDL0_SPEC.md` §24.4. Has-gates, has-GPS and Track are absent (R53
+ *  idl0's `FilterRail` (semantics, not the widget tree). Has-gates, has-GPS and Track are absent (R53
  *  Data Q2, R54) — there is no group for any of the three, stubbed or
  *  otherwise: a `SessionSummary` carries no track linkage, so a Track group
  *  could only ever exclude every row, which R54 rules is a trap rather than

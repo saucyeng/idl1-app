@@ -17,7 +17,7 @@ operations.
 
 ### 1.1 Nouns (closed)
 
-`session`, `workbook`, `track`, `bike`, `catalog`, `library`, `device`, `docs`.
+`session`, `workbook`, `track`, `bike`, `sim`, `catalog`, `library`, `device`, `docs`.
 
 `device` is reserved for commands that talk to a logger and has no rows yet. A noun outside this list fails a test.
 
@@ -27,7 +27,8 @@ operations.
 `fold-in`, `index`, `rebuild`, `verify`, `delete`, and the narrower ones in
 `VERBS_RULED` where a general verb would mislead: `set-start`, `set-meta`,
 `cells`, `data`, `detect`, `laps`, `stale`, `workbook`, `cli`, `synth`,
-`calibrate`, `note`, `estimate-physics`, `copy`.
+`calibrate`, `note`, `estimate-physics`, `copy`, `kinematics`, `run`, `sag`,
+`predict`, `set-bikes`.
 
 A test enumerates every row and fails on a noun or a verb outside these
 lists. Use an existing verb where one fits; adding one is a contract change.
@@ -117,6 +118,7 @@ test enforces it.
 | `session laps <id>` | Each lap's number and time, `track_id` and `track_name` (`null` outside any track visit), `kind`, `ignored`, and its start and end as UTC ms and session seconds. |
 | `session set-start <id> <utc-ms>` | |
 | `session set-meta <id>` | `--venue --rider --bike --event --event-session --notes --tag`. `--notes` writes `session.json`'s `long_comment`. An empty string clears a field, which is how C1 §6 spells "not set". |
+| `session set-bikes` | `--from <json> --replace`. The file is `{"<session id>": "<bike id>", ...}`. Every id is checked before anything is written. A session with a different bike is left alone and listed, unless `--replace`. `--dry-run` writes nothing. |
 | `session import <file>` | |
 | `session calibrate` | `<file> --truth`. Fits the rigid-body IMU calibration (`docs/specs/rigid-body-calibration.md`) to one held-in-the-air session and prints the `calibration.*` record, the excitation diagnostics and, with `--truth`, the error against a `session synth` ground truth. Reads only — a calibration is a reading, not an edit — so it takes no `--dry-run` and no `--data-dir`: it works on a log file, and storing the result on a setup sheet is a separate step. A motion too poor to fit anything is a typed error naming every gate it failed; a motion poor in part is a thinner record plus `quality.shortfalls`. |
 | `session synth` | `--out --laps --lap-length-m --rate-hz --gps-hz --seed --noise --imu-count --protocol`. Writes a real `.idl0` log plus a `<out>.truth.json` ground truth beside it; contract C1 §9 is the whole specification. Takes no `--data-dir`: it writes a log file, and importing it afterwards is `session import` like any other. `--noise` is `text` rather than an integer because the table has no floating-point value kind. `--protocol calibration` swaps the loop for the two-body steering-hinge manoeuvre `session calibrate` fits (C1 §9.9). |
@@ -176,7 +178,21 @@ outputs only the sandbox can produce, so `workbook export` offers `md` and `json
 `bike list`, `show`, `note`, `set`, `copy`, `calibrate`. `note` adds one entry to a bike's log through the log's own
 merge, which is how an agent records a setup change; nothing hand-edits `bikes/<id>.json`.
 
-### 4.4 `track`, `catalog`, `library`, `docs`
+`predict` stores what a log entry's setup change should do: a metric (a maths expression giving one number per lap), the change or value expected with its ±, the baseline ride and laps, and what made the prediction. `show` lists predictions. `check` compares the counted laps ridden after the change, and before the bike's next one, with the baseline laps.
+
+The measured change is the difference of the lap means, with a 95 % Student t interval from one lap spread pooled over both sides. The verdict is `missed` when that interval and the predicted range don't overlap; `matched` when they do and the laps are precise enough to have shown the expected effect; otherwise `not distinguishable`, always so with one lap a side. Cautions name what the interval can't cover: different days, other setup changes, an unknown track, a prediction written after the ride.
+
+### 4.4 `sim`
+
+| Command | Notes |
+| --- | --- |
+| `sim sag <bike>` | `--set --versus --at`. Static sag and spring forces, fork and shock. |
+| `sim kinematics <bike>` | `--versus --cog --samples`. Leverage, chain growth, kickback, cage angle and anti-squat through travel. It reads only the linkage and drivetrain, so it has no `--set`. |
+| `sim run <bike>` | `--set --versus --at --cog`, a bump train (`--bump-height-mm --bump-length-mm --count --spacing-ms --speed-kmh --pedal-nm --cadence-rpm`), or a recorded stretch (`--session --from-ms --to-ms`). |
+
+`--set key=value` uses the bike log's keys and compares the bike with and without the change in one call. A key the model doesn't use is an error naming those it does. A stretch replays recorded travel, so `--set` with `--session` is an error. Every answer says what the model covers, what it assumed, and which setup values it did not use: `sim run` is the rear end and the chain, with no fork, pitch or rider movement. Nothing is written.
+
+### 4.5 `track`, `catalog`, `library`, `docs`
 
 | Command | Notes |
 | --- | --- |

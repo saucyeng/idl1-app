@@ -1,6 +1,6 @@
 # One model: attitude, velocity and GPS in the physics estimator
 
-**Status:** built, except the last step: the old forward filter (`estimate/iekf` and what only it uses) still has to go (§10).
+**Status:** built, and the old forward filter is deleted (§10). The real-ride checks in §8 have not been run on the version without it.
 
 ## 1. Why
 
@@ -177,15 +177,8 @@ spline uses Exp/Log with small-angle series, no f64-only tricks).
    with whatever pattern we've been using for the solver"). No library workbook uses them (checked).
 2. Uncalibrated bikes: no frame-only mode for now ("maybe hold off for now?").
 
-## 10. Retirement order
+## 10. Retirement
 
-1. Attitude + velocity + GPS in the objective, behind the version bump; IEKF untouched.
-2. Acceptance (§8): simulated truth and the physics checks, not agreement with the IEKF.
-3. Port the remaining IEKF users to the model: `bike calibrate --forward-from` (forward trim and steer
-   zero from the model's slip and steer), `SessionHandle`'s estimate (`handle.rs` ~591), the builtins
-   (per §9 Q1), examples (`estimator_regression`, `estimate_trace`, `compare_sag`, `diag_coupling`),
-   `tests_ahrs.rs`.
-4. Delete `iekf.rs`, `process.rs`, `smooth.rs`, `state.rs`, `schema.rs`, `ledger.rs`, `noise.rs`,
-   `measurements/`, the IEKF half of `run.rs` (keep `EstimatorInput`, `GpsSample`, the GPS channel
-   reader, which the physics pipeline uses), and the README's IEKF sections. Keep `orient.rs`,
-   `detect.rs`, `attitude.rs` (conventions), `geometry.rs` as used.
+Done in order: the outputs added to the solver, its users moved over (`bike calibrate --forward-from` reads a solved
+ride), the old filter and the four functions deleted. Not built: solving a bike that is missing a pod (§6), so such a
+bike gets no estimates.

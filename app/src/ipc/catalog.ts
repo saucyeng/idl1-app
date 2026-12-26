@@ -447,8 +447,7 @@ export async function deleteSession(sessionId: string, deleteBlob: boolean): Pro
   return invoke<void>("delete_session", { sessionId, deleteBlob });
 }
 
-/** `rescan_tracks`'s return (C3 §3.2, ruling R83/L2b Task 8) — IDL0_SPEC
- *  §17.4's "Rescan Tracks". */
+/** `rescan_tracks`'s return (C3 §3.2, ruling R83). */
 export interface RescanReport {
   session_id: string;
   /** u32 */

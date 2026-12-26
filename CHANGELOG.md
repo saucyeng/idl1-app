@@ -32,8 +32,20 @@ for its version, or `Unreleased` when there is none.
   `session estimate-physics`, and a time window and chosen definitions for `workbook data`.
 - **IDL1 GPS settings:** constellations, filters and rates up to 18 Hz.
 
+- **`idl-rs sim`:** sag, linkage curves and a run over bumps for a saved bike, with a setup change beside the bike as it
+  is.
+- **`idl-rs bike predict` and `bike check`:** write down what a setup change should do, then compare it with the laps
+  ridden after, against how much laps vary anyway.
+- **`idl-rs session set-bikes`** names the bike of many rides from a file.
+
 ### Changed
 
+- **The physics solver is the only source of lean, pitch, heading and acceleration.** A ride needs a solve first, and a
+  calibrated bike with both pods. Rides solved before this need solving again.
+- `attitude()`, `body_accel()`, `wheel_travel()` and `wheel_velocity()` are gone: read `[Roll (deg)]`,
+  `[Front travel (mm)]` and the solver's other channels.
+- `idl-rs math --workbook` and `.idl0wb` workbooks are gone.
+- The How-tos describe the app as it is.
 - **Automatic download is off by default.**
 - **Track files are `.idl1t`.** Existing `.idl0t` files are renamed once and still read.
 - **A table row reads the ride and lap it names,** not the open ride.
@@ -43,6 +55,11 @@ for its version, or `Unreleased` when there is none.
 
 ### Fixed
 
+- A sync started from the phone delivers the ride data, and says so when something was refused.
+- Pairing is remembered on both devices, and a sync ends when the other device goes silent.
+- The logger reconnects and downloads through one queue, so a screen can't start a second transfer or undo a disconnect.
+- Changing a setting no longer gets undone by the Workbook tab.
+- Every kind of chart says when its data failed to load, and switching layouts opens the right panels.
 - Long rides import, evaluate and sync without running out of memory.
 - A sync notices when the other device drops off, and names any ride that arrived without its data.
 - Rebuild repairs a ride whose import never finished.
