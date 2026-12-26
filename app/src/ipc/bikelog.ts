@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-/** One bike (C3 §3.11, bike-log spec §4). */
+/** One bike (C3 §3.11). */
 export interface Bike {
   bike_id: string;
   name: string;
@@ -29,7 +29,7 @@ export interface BikeModel {
   size?: string;
 }
 
-/** The parts of a new bike's id and name (whole-bike sim spec §12). */
+/** The parts of a new bike's id and name (docs/specs/whole-bike-sim-loop.md §12). */
 export interface BikeNaming {
   initials: string;
   year: number | null;

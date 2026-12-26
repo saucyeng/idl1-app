@@ -110,9 +110,10 @@ export async function matchVideos(paths: string[]): Promise<VideoMatch[]> {
   return invoke<VideoMatch[]>("match_videos", { paths });
 }
 
-/** Sets an entry's offset by hand (C3 §3.12, video spec §5.4). `offsetS` in
- *  s, `session_time_s = video_time_s + offsetS`. Resolves with the entry,
- *  `sync_method: "manual"`. */
+/**
+ * Sets an entry's offset by hand (C3 §3.12). `offsetS` in s, `session_time_s = video_time_s + offsetS`. Resolves with
+ * the entry, `sync_method: "manual"`.
+ */
 export async function setVideoOffset(sessionId: string, blobSha256: string, offsetS: number): Promise<VideoLink> {
   return invoke<VideoLink>("set_video_offset", { sessionId, blobSha256, offsetS });
 }

@@ -36,9 +36,10 @@ export interface HostChannelRef {
    *  ({@link AxisKind}: 0 none, 1 seconds, 2 hertz, 3 lap number). Always 0
    *  when `has_t` is false. */
   axis_kind: AxisKindValue;
-  /** The value itself when the definition is rank 0 (one value on no axis),
-   *  so it binds without a `fetch_host_channel_v2` call (session-sets spec
-   *  §5.2). Absent for every other shape. */
+  /**
+   * The value itself when the definition is rank 0 (one value on no axis), so it binds without a
+   * `fetch_host_channel_v2` call (docs/specs/session-sets.md §5.2). Absent for every other shape.
+   */
   scalar?: number;
 }
 

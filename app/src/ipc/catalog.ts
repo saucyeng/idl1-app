@@ -286,9 +286,8 @@ export type LapTiming =
   | { kind: "point_to_point"; start: Gate; finish: Gate };
 
 /**
- * The full `.idl0t` artifact content — the engine's `track_artifact::model::Track` (`idl-rs` core) serialised (C3
- * §3.2). **REVISED** — the four fields C3 §6 open question 10 left `unknown` are now typed, decimal degrees on the
- * wire.
+ * The full `.idl0t` artifact content: the engine's `track_artifact::model::Track` serialised (C3 §3.2). Coordinates are
+ * decimal degrees on the wire.
  */
 export interface TrackDetail {
   track_id: string;

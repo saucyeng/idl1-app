@@ -1,13 +1,10 @@
 /**
- * The track editor's commands (track editor spec §3): the session's GPS line
- * in degrees for the satellite map, what a set of gates catches before the
- * track is saved, and the map's tiles. Saving is `saveTrack` (`ipc/catalog`).
+ * The track editor's commands: the session's GPS line in degrees for the satellite map, what a set of gates catches
+ * before the track is saved, and the map's tiles. Saving is `saveTrack` (`ipc/catalog`).
  *
- * **Degrees, not metres.** Unlike the notebook's map cell (C2 §5.3), the
- * editor draws over a satellite basemap in Web Mercator, and gates are stored
- * in degrees, so latitude and longitude cross here (spec §2). Projection to
- * pixels is Leaflet's; every number a track's behaviour depends on comes from
- * Rust.
+ * **Degrees, not metres.** Unlike the notebook's map cell (C2 §5.3), the editor draws over a satellite basemap in Web
+ * Mercator, and gates are stored in degrees, so latitude and longitude cross here. Projection to pixels is Leaflet's;
+ * every number a track's behaviour depends on comes from Rust.
  */
 import { invoke } from "@tauri-apps/api/core";
 
@@ -28,10 +25,11 @@ export interface LatLonTrace {
   cs: Float64Array | null;
 }
 
-/** Decodes `IDLL` v1 bytes: the `IDLG` v1 layout with `x` = longitude and
- *  `y` = latitude (spec §3).
+/**
+ * Decodes `IDLL` v1 bytes: the `IDLG` v1 layout with `x` = longitude and `y` = latitude.
  *
- *  @throws Error on bad magic, version, or a short buffer. */
+ * @throws Error on bad magic, version, or a short buffer.
+ */
 export function decodeLatLonTrace(buf: ArrayBuffer): LatLonTrace {
   const t = decodeTraceLayout(buf, "IDLL");
   return { lons: t.xs, lats: t.ys, ts: t.ts, cs: t.cs };
@@ -43,7 +41,7 @@ export async function fetchSessionFixes(window: Window, colourBy: string | null,
   return decodeLatLonTrace(buf);
 }
 
-/** One run a set of gates catches (spec §3). */
+/** One run a set of gates catches. */
 export interface TrackRun {
   /** Session-relative seconds. */
   start_secs: number;
@@ -54,7 +52,7 @@ export interface TrackRun {
   kind: LapKind;
 }
 
-/** `preview_track_runs`' return (spec §3). */
+/** `preview_track_runs`' return. */
 export interface TrackRunsPreview {
   runs: TrackRun[];
   /** The reference run's fixes, every one; empty when there is no run. */
@@ -86,7 +84,7 @@ export async function suggestVenue(latDeg: number, lonDeg: number, excludeTrackI
   return invoke<VenueSuggestion | null>("suggest_venue", { latDeg, lonDeg, excludeTrackId });
 }
 
-/** The basemap sources the map knows (spec §4). */
+/** The basemap sources the map knows. */
 export type MapTileSource = "esri_world_imagery";
 
 /** The deepest zoom the basemap serves. */
