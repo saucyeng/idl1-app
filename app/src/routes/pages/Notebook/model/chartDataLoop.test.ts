@@ -148,7 +148,7 @@ describe("ChartDataLoop — what is no longer drawn", () => {
 
     update("fft x", [loopWindow("b")]);
 
-    expect(sent.at(-1)).toEqual({ name: "fft:x", data: [["b", "B"]] });
+    expect(sent[sent.length - 1]).toEqual({ name: "fft:x", data: [["b", "B"]] });
     expect(fetches).toHaveLength(2);
   });
 
@@ -201,7 +201,7 @@ describe("ChartDataLoop — what is no longer drawn", () => {
     update("fft bad");
 
     expect(fetches).toHaveLength(1);
-    expect(sent.at(-1)?.data).toEqual([]);
+    expect(sent[sent.length - 1].data).toEqual([]);
   });
 });
 
