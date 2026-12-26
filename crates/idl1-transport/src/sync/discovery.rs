@@ -1,12 +1,5 @@
-//! mDNS advertise and browse for `_idl1._tcp` (PLAN §3, this task's brief).
-//! TXT-record encode/decode is kept pure (`build_txt`/`parse_txt`) so the
-//! peer-compatibility decision is unit-tested without a network; the
-//! `mdns-sd` socket work around it is kept as thin as possible and does not
-//! run in the test filter (only the `#[ignore]`d loopback test touches it).
-//!
-//! This crate never creates a tokio runtime (see `ble_transport::scan`'s
-//! doc comment) — `browse`'s channel is fed by a task spawned onto whichever
-//! runtime is already driving the call.
+//! mDNS advertise and browse for `_idl1._tcp`: who else on this network runs
+//! idl1, and who has left. Everything but the socket work is pure.
 
 use std::net::{SocketAddr, SocketAddrV6};
 
@@ -14,13 +7,23 @@ use mdns_sd::{ScopedIp, ServiceDaemon, ServiceEvent, ServiceInfo};
 use tokio::sync::mpsc;
 
 use super::wire::PROTOCOL_VERSION;
-use crate::error::{TransportError, TransportErrorKind};
+use super::sync_error;
+use crate::error::TransportError;
 
 /// The service type this app advertises and browses.
 pub const SERVICE_TYPE: &str = "_idl1._tcp.local.";
 
-/// A peer seen on the LAN. Says nothing about whether we have paired with
-/// it — that decision belongs to later tasks (Task 10/12), not here.
+/// What a browse reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sighting {
+    /// A device is there, or answered again with the same or new details.
+    Seen(DiscoveredPeer),
+    /// The device with this `peer_id` said goodbye, or its announcement ran
+    /// out unrenewed (about two minutes after it went).
+    Left(String),
+}
+
+/// A device seen on the LAN, paired or not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredPeer {
     /// Stable identifier for the peer app instance (matches `Peer::peer_id`
@@ -65,13 +68,8 @@ pub fn parse_txt(txt: &[(String, String)], addr: SocketAddr) -> Option<Discovere
     Some(DiscoveredPeer { peer_id, name, protocol_version, addr })
 }
 
-fn sync_error(message: impl Into<String>) -> TransportError {
-    TransportError::new(TransportErrorKind::Sync, message.into())
-}
-
 /// Converts a `mdns-sd` [`ScopedIp`] into a [`SocketAddr`], preserving the
-/// IPv6 zone/scope id (review-task9 Minor). `ScopedIp::to_ip_addr` drops it,
-/// which makes a link-local IPv6 peer (`fe80::1`) ambiguous on a
+/// IPv6 zone/scope id. `ScopedIp::to_ip_addr` drops it, which makes a link-local IPv6 peer (`fe80::1`) ambiguous on a
 /// multi-interface host — a subsequent connect can pick the wrong NIC or
 /// fail outright. IPv4 addresses have no scope concept and pass through
 /// unchanged.
@@ -92,8 +90,7 @@ fn scoped_addr_to_socket_addr(addr: &ScopedIp, port: u16) -> SocketAddr {
 /// (any home or pit-lane LAN has it, and it always forms a valid URL), then
 /// routable IPv6, then loopback (a peer on this same host), and an IPv6
 /// link-local address last — its zone id (`fe80::1%4`) cannot be written
-/// into an `http://` URL, so a connect to it fails before it is sent
-/// ("builder error", seen 2026-10-27). `None` for an empty list. Pure — no
+/// into an `http://` URL, so a connect to it fails before it is sent. `None` for an empty list. Pure — no
 /// network, so it is directly testable.
 pub fn preferred_addr(addrs: &[SocketAddr]) -> Option<SocketAddr> {
     fn rank(addr: &SocketAddr) -> u8 {
@@ -128,11 +125,8 @@ impl Drop for Advertisement {
 
 /// Advertises this instance as `_idl1._tcp` until the returned
 /// [`Advertisement`] is dropped. `peer_id`/`name` become the TXT record
-/// (`build_txt`); `port` is this instance's sync server port (PLAN §3).
-///
-/// Errors typed [`TransportErrorKind::Sync`] — no multicast on this network
-/// or another local failure to start the daemon or register the service —
-/// never a panic.
+/// (`build_txt`); `port` is this instance's sync server port.
+/// Fails when this network has no multicast.
 pub fn advertise(peer_id: &str, name: &str, port: u16) -> Result<Advertisement, TransportError> {
     let daemon =
         ServiceDaemon::new().map_err(|e| sync_error(format!("starting mDNS daemon: {e}")))?;
@@ -155,27 +149,10 @@ pub fn advertise(peer_id: &str, name: &str, port: u16) -> Result<Advertisement, 
     Ok(Advertisement { daemon, fullname })
 }
 
-/// Browses for `_idl1._tcp` peers. The receiver is fed from a task spawned
-/// on the caller's own runtime — this crate never creates one (see
-/// `ble_transport::scan`'s doc comment). A record this build cannot parse
-/// (`parse_txt` returning `None`) is skipped, not surfaced as an error.
-///
-/// Errors typed [`TransportErrorKind::Sync`] — no multicast on this
-/// network, a firewall, or another local failure to start the daemon or
-/// begin the browse — never a panic.
-pub fn browse() -> Result<mpsc::Receiver<DiscoveredPeer>, TransportError> {
-    let (rx, _handle) = browse_with_handle()?;
-    Ok(rx)
-}
-
-/// Same as [`browse`], but also returns the spawned task's
-/// [`tokio::task::JoinHandle`] so a test can await its completion. Not part
-/// of the public API surface a caller needs — `browse` is — kept
-/// `pub(crate)` purely so `mod tests` below can prove the task exits
-/// promptly once the receiver is dropped (review-task9 Important), which
-/// isn't observable from `browse`'s signature alone.
-pub(crate) fn browse_with_handle()
--> Result<(mpsc::Receiver<DiscoveredPeer>, tokio::task::JoinHandle<()>), TransportError> {
+/// Browses for `_idl1._tcp` devices until the receiver is dropped. A record
+/// this build cannot parse is skipped. Fails when this network has no
+/// multicast.
+pub fn browse() -> Result<mpsc::Receiver<Sighting>, TransportError> {
     let daemon =
         ServiceDaemon::new().map_err(|e| sync_error(format!("starting mDNS daemon: {e}")))?;
     let events = daemon
@@ -183,45 +160,45 @@ pub(crate) fn browse_with_handle()
         .map_err(|e| sync_error(format!("browsing for {SERVICE_TYPE}: {e}")))?;
 
     let (tx, rx) = mpsc::channel(32);
-    let handle = tokio::spawn(async move {
-        // `daemon` is moved into this task so it (and the underlying
-        // browse) stays alive for as long as anyone holds the receiver;
-        // `drain_events` returning (either the channel closing or the
-        // receiver dropping) ends this task and lets `_daemon` drop,
-        // tearing the mDNS daemon down.
+    tokio::spawn(async move {
+        // The browse lives as long as its daemon.
         let _daemon = daemon;
-        drain_events(events, tx).await;
+        forward_sightings(events, tx).await;
     });
-    Ok((rx, handle))
+    Ok(rx)
 }
 
-/// Turns raw `mdns-sd` events into [`DiscoveredPeer`]s on `tx` until either
-/// side closes: `events` closing (the daemon shut down), or `tx` closing
-/// (the caller dropped its receiver). `tokio::select!`'s `biased` ordering
-/// checks `tx.closed()` first each iteration, so a dropped receiver ends
-/// this loop on its own without waiting on the next mDNS event — the fix
-/// for review-task9's Important finding, where the old single-armed
-/// `while let Ok(event) = events.recv_async().await` only noticed a
-/// dropped receiver from inside a successful `tx.send`, never on its own.
-async fn drain_events(events: mdns_sd::Receiver<ServiceEvent>, tx: mpsc::Sender<DiscoveredPeer>) {
+/// What an mDNS event says about a device, `None` when it says nothing.
+fn sighting(event: ServiceEvent) -> Option<Sighting> {
+    match event {
+        ServiceEvent::ServiceResolved(info) => {
+            let addrs: Vec<SocketAddr> =
+                info.get_addresses().iter().map(|a| scoped_addr_to_socket_addr(a, info.get_port())).collect();
+            let txt: Vec<(String, String)> =
+                info.get_properties().iter().map(|p| (p.key().to_string(), p.val_str().to_string())).collect();
+            parse_txt(&txt, preferred_addr(&addrs)?).map(Sighting::Seen)
+        }
+        // The instance name is the peer id (`advertise`).
+        ServiceEvent::ServiceRemoved(ty, fullname) => {
+            Some(Sighting::Left(fullname.strip_suffix(&ty)?.trim_end_matches('.').to_string()))
+        }
+        _ => None,
+    }
+}
+
+/// Forwards each [`sighting`] until either side closes. Waiting on `tx` too
+/// ends it on a quiet network, where no event would show the receiver gone.
+async fn forward_sightings(events: mdns_sd::Receiver<ServiceEvent>, tx: mpsc::Sender<Sighting>) {
     loop {
         tokio::select! {
             biased;
             _ = tx.closed() => break,
             event = events.recv_async() => {
                 let Ok(event) = event else { break };
-                let ServiceEvent::ServiceResolved(info) = event else { continue };
-                let addrs: Vec<SocketAddr> =
-                    info.get_addresses().iter().map(|a| scoped_addr_to_socket_addr(a, info.get_port())).collect();
-                let Some(socket_addr) = preferred_addr(&addrs) else { continue };
-                let txt: Vec<(String, String)> = info
-                    .get_properties()
-                    .iter()
-                    .map(|p| (p.key().to_string(), p.val_str().to_string()))
-                    .collect();
-                let Some(peer) = parse_txt(&txt, socket_addr) else { continue };
-                if tx.send(peer).await.is_err() {
-                    break;
+                if let Some(sighting) = sighting(event) {
+                    if tx.send(sighting).await.is_err() {
+                        break;
+                    }
                 }
             }
         }
@@ -381,48 +358,58 @@ mod tests {
         assert_eq!(keys, vec!["pid", "name", "v"]);
     }
 
-    /// review-task9 fix: proves `drain_events` ends promptly when the
-    /// caller drops the `DiscoveredPeer` receiver, even though no mDNS
-    /// event ever arrives on the (synthetic, no-daemon) event channel — the
-    /// exact "quiet LAN" scenario the Important finding described. Uses a
-    /// bare `flume` channel rather than a real `ServiceDaemon` so it needs
-    /// no multicast and runs in the gate.
     #[tokio::test]
-    async fn drain_events_receiver_dropped_no_event_arrives_task_ends() {
+    async fn forward_sightings_receiver_dropped_no_event_arrives_task_ends() {
         // Arrange
         let (_events_tx, events_rx) = flume::unbounded::<ServiceEvent>();
-        let (tx, rx) = mpsc::channel::<DiscoveredPeer>(1);
-        let handle = tokio::spawn(drain_events(events_rx, tx));
+        let (tx, rx) = mpsc::channel(1);
+        let handle = tokio::spawn(forward_sightings(events_rx, tx));
 
         // Act
         drop(rx);
-        let result =
-            tokio::time::timeout(std::time::Duration::from_secs(2), handle).await;
+        let result = tokio::time::timeout(std::time::Duration::from_secs(2), handle).await;
 
         // Assert
-        result.expect("drain_events ends without waiting on an event").expect("task did not panic");
+        result.expect("ends without waiting on an event").expect("task did not panic");
     }
 
-    /// Manual-only: advertises and browses on the real loopback interface.
-    /// Not run in the gate — mDNS multicast is not guaranteed to work in a
-    /// CI/sandbox network namespace. Run with
+    #[test]
+    fn sighting_a_resolve_then_a_removal_of_one_device_name_the_same_peer() {
+        // Arrange
+        let txt = build_txt("peer-abc", "Phone");
+        let properties: Vec<(&str, &str)> = txt.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let info = ServiceInfo::new(SERVICE_TYPE, "peer-abc", "peer-abc.local.", "192.168.1.7", 9000, &properties[..]).unwrap();
+        let removed = ServiceEvent::ServiceRemoved(SERVICE_TYPE.to_string(), info.get_fullname().to_string());
+
+        // Act
+        let (seen, left) = (sighting(ServiceEvent::ServiceResolved(Box::new(info.as_resolved_service()))), sighting(removed));
+
+        // Assert
+        let Some(Sighting::Seen(peer)) = seen else { panic!("{seen:?}") };
+        assert_eq!((peer.peer_id.as_str(), peer.addr), ("peer-abc", "192.168.1.7:9000".parse().unwrap()));
+        assert_eq!(left, Some(Sighting::Left("peer-abc".to_string())));
+    }
+
+    /// Needs multicast, which CI may not have. Run with
     /// `cargo test -p idl1-transport sync::discovery -- --ignored`.
     #[tokio::test]
     #[ignore]
-    async fn advertise_and_browse_round_trip_on_loopback() {
+    async fn advertise_and_browse_a_device_is_seen_then_leaves() {
         // Arrange
-        let _advertisement = advertise("peer-loopback", "Loopback peer", 4242)
-            .expect("advertise starts the mDNS daemon");
-        let mut peers = browse().expect("browse starts the mDNS daemon");
+        let advertisement = advertise("peer-loopback", "Loopback peer", 4242).expect("advertise starts");
+        let mut sightings = browse().expect("browse starts");
+        let mut next = async || tokio::time::timeout(std::time::Duration::from_secs(5), sightings.recv()).await.ok().flatten();
 
         // Act
-        let found = tokio::time::timeout(std::time::Duration::from_secs(5), peers.recv())
-            .await
-            .ok()
-            .flatten();
+        let seen = next().await;
+        drop(advertisement);
+        let mut left = next().await;
+        while matches!(left, Some(Sighting::Seen(_))) {
+            left = next().await;
+        }
 
         // Assert
-        let found = found.expect("saw at least one peer within 5s");
-        assert_eq!(found.peer_id, "peer-loopback");
+        assert!(matches!(seen, Some(Sighting::Seen(p)) if p.peer_id == "peer-loopback"));
+        assert_eq!(left, Some(Sighting::Left("peer-loopback".to_string())));
     }
 }

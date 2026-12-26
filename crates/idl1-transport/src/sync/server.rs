@@ -23,6 +23,7 @@ use idl_library::sync::manifest::build_manifest;
 
 use crate::error::{TransportError, TransportErrorKind};
 
+use super::client::IDLE_TIMEOUT;
 use super::items::{self, chunks, IMPORTER_VERSION_HEADER, MAX_RIDE_FILE_BYTES, SEAM_VERSION_HEADER};
 use super::pairing::PairingState;
 use super::range::{parse_range, RangeErrorKind};
@@ -37,7 +38,21 @@ struct ServerState {
     name: String,
     pairing: Arc<Mutex<PairingState>>,
     peers: Arc<Mutex<Vec<Peer>>>,
+    on_event: OnServerEvent,
 }
+
+/// What a peer did to this device through its server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ServerEvent {
+    /// A device redeemed this one's code: `peers` now lists it.
+    Paired,
+    /// A peer's file for this session was installed.
+    SessionReceived(String),
+}
+
+/// Told of each [`ServerEvent`] on the task serving the request, so it must
+/// not block.
+pub type OnServerEvent = Arc<dyn Fn(ServerEvent) + Send + Sync>;
 
 /// Configuration for [`SyncServer::start`].
 pub struct SyncServerConfig {
@@ -50,6 +65,7 @@ pub struct SyncServerConfig {
     pub bind_addr: std::net::IpAddr,
     pub peer_id: String,
     pub name: String,
+    pub on_event: OnServerEvent,
 }
 
 /// A running sync server. Dropping it stops serving (the background task
@@ -68,7 +84,7 @@ impl SyncServer {
         pairing: Arc<Mutex<PairingState>>,
         peers: Arc<Mutex<Vec<Peer>>>,
     ) -> Result<Self, TransportError> {
-        let state = ServerState { data_root: config.data_root, peer_id: config.peer_id, name: config.name, pairing, peers };
+        let state = ServerState { data_root: config.data_root, peer_id: config.peer_id, name: config.name, pairing, peers, on_event: config.on_event };
 
         let app = build_router(state);
 
@@ -218,6 +234,7 @@ async fn handle_pair(State(state): State<ServerState>, body: axum::body::Bytes) 
     let token = uuid::Uuid::new_v4().to_string();
     {
         let mut peers = state.peers.lock().unwrap_or_else(|e| e.into_inner());
+        peers.retain(|p| p.peer_id != req.peer_id);
         peers.push(Peer {
             peer_id: req.peer_id.clone(),
             name: req.name.clone(),
@@ -227,6 +244,7 @@ async fn handle_pair(State(state): State<ServerState>, body: axum::body::Bytes) 
             auto_sync: crate::sync::wire::AutoSync::Off,
         });
     }
+    (state.on_event)(ServerEvent::Paired);
 
     let response =
         PairResponse { peer_id: state.peer_id.clone(), name: state.name.clone(), token, protocol_version: PROTOCOL_VERSION };
@@ -361,7 +379,8 @@ impl Drop for PartFile {
 }
 
 /// Streams a request body to a new file under `tmp/`, never holding it in
-/// memory: `413` past `cap` bytes, `400` when the stream breaks.
+/// memory: `413` past `cap` bytes, `400` when the stream breaks, `408` when the
+/// sender stops.
 async fn receive_part(data_root: &Path, body: Body, cap: u64) -> Result<PartFile, StatusCode> {
     use futures::StreamExt;
     use tokio::io::AsyncWriteExt;
@@ -372,7 +391,7 @@ async fn receive_part(data_root: &Path, body: Body, cap: u64) -> Result<PartFile
     let mut file = tokio::fs::File::create(&part.0).await.map_err(internal)?;
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
-    while let Some(chunk) = stream.next().await {
+    while let Some(chunk) = tokio::time::timeout(IDLE_TIMEOUT, stream.next()).await.map_err(|_| StatusCode::REQUEST_TIMEOUT)? {
         let chunk = chunk.map_err(|_| StatusCode::BAD_REQUEST)?;
         total += chunk.len() as u64;
         if total > cap {
@@ -414,6 +433,7 @@ async fn handle_item_put(State(state): State<ServerState>, uri: axum::http::Uri,
         Ok(part) => part,
         Err(status) => return status.into_response(),
     };
+    let (session_id, on_event) = (item.session_id.clone(), state.on_event.clone());
     let installed = tokio::task::spawn_blocking(move || {
         if item.class == SyncClass::Workbook {
             // The sender's name for it is not on the wire: keep ours, or for a
@@ -425,7 +445,12 @@ async fn handle_item_put(State(state): State<ServerState>, uri: axum::http::Uri,
     })
     .await;
     match installed {
-        Ok(Ok(_)) => StatusCode::OK.into_response(),
+        Ok(Ok(_)) => {
+            if let Some(id) = session_id {
+                on_event(ServerEvent::SessionReceived(id));
+            }
+            StatusCode::OK.into_response()
+        }
         Ok(Err(e)) => (StatusCode::UNPROCESSABLE_ENTITY, e.message).into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
@@ -451,6 +476,7 @@ mod tests {
             bind_addr: Ipv4Addr::LOCALHOST.into(),
             peer_id: "server-peer".to_string(),
             name: "Server".to_string(),
+            on_event: Arc::new(|_| {}),
         };
         let server = SyncServer::start(config, pairing, peers.clone()).await.unwrap();
         (server, peers)
@@ -818,6 +844,7 @@ mod tests {
             bind_addr: Ipv4Addr::LOCALHOST.into(),
             peer_id: "server-peer".to_string(),
             name: "Server".to_string(),
+            on_event: Arc::new(|_| {}),
         };
         let server = SyncServer::start(config, pairing, peers).await.unwrap();
         let client = reqwest::Client::new();
@@ -858,6 +885,7 @@ mod tests {
             bind_addr: Ipv4Addr::LOCALHOST.into(),
             peer_id: "server-peer".to_string(),
             name: "Server".to_string(),
+            on_event: Arc::new(|_| {}),
         };
         let server = SyncServer::start(config, pairing, peers).await.unwrap();
         let client = reqwest::Client::new();

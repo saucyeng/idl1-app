@@ -1,18 +1,6 @@
-//! Task 11 — the loopback two-peer proof (this lane's brief, PLAN §7): two
-//! `<data>` roots, two real `SyncServer`s, paired over a genuine
-//! `POST /pair` handshake (no mDNS — addresses come from `local_addr()`,
-//! PLAN §7's stated bypass), driving [`super::sync_with_peer`] both ways.
-//! Every fixture is seeded through `idl-rs`'s own writers
-//! (`write_blob`/`write_session_parquet`/`write_session_json`/`write_track`,
-//! and — since there is no single dedicated workbook writer — the same
-//! `write_atomic`/`base_cache::write_base` primitives `core::store::sync`
-//! itself uses to persist a workbook and its merge base) so nothing here
-//! bypasses the store's own conventions.
-//!
-//! Each test's doc comment names the acceptance sentence it proves. Three
-//! come from the design doc's own L11 row: "Phone → desktop blob sync and
-//! desktop → phone workbook sync on a home LAN; two-sided edits to
-//! different cells merge with no conflict."
+//! Two whole instances in one process: two `<data>` roots and two real
+//! [`SyncServer`]s, paired over a real `POST /pair` (no mDNS), syncing both
+//! ways. Fixtures are written with the engine's own writers.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -84,6 +72,7 @@ async fn start_instance(tag: &str) -> Instance {
         bind_addr: Ipv4Addr::LOCALHOST.into(),
         peer_id: peer_id.clone(),
         name: tag.to_string(),
+        on_event: Arc::new(|_| {}),
     };
     let server = SyncServer::start(config, pairing.clone(), peers.clone()).await.unwrap();
     Instance { data_root, peer_id, name: tag.to_string(), server, pairing, peers }
@@ -127,7 +116,7 @@ fn peer_of(from: &Instance, to_peer_id: &str) -> Peer {
 /// `Peer` record `pair` set up on `from`'s own list.
 async fn run_sync(from: &Instance, to: &Instance, now_ms: i64) -> super::SyncRunResult {
     let peer = peer_of(from, &to.peer_id);
-    sync_with_peer(&from.data_root, &peer, to.addr(), now_ms, &SyncSelection::everything(), &no_progress).await.unwrap()
+    sync_with_peer(&from.data_root, &peer, to.addr(), now_ms, &SyncSelection::everything(), &tokio::sync::Notify::new(), &no_progress).await.unwrap()
 }
 
 /// Writes a workbook file through the store's own atomic-write primitive
@@ -199,7 +188,7 @@ async fn two_peers_a_session_imported_on_a_only_its_blob_data_parquet_and_sessio
     let result = run_sync(&b, &a, 1000).await;
 
     // Assert
-    assert_eq!(result.sessions_updated, 1);
+    assert_eq!(result.sessions_touched.len(), 1);
     assert_eq!(result.blobs_transferred, 1);
     assert_eq!(std::fs::read(blob_path(&b.data_root, &blob_sha)).unwrap(), std::fs::read(blob_path(&a.data_root, &blob_sha)).unwrap());
     assert_eq!(sha256_hex(&std::fs::read(blob_path(&b.data_root, &blob_sha)).unwrap()), blob_sha);
@@ -297,7 +286,7 @@ async fn two_peers_a_session_whose_data_parquet_fails_the_rest_arrives_and_the_s
     let failed: Vec<_> = result.sessions_failed.iter().map(|f| (f.session_id.as_str(), f.class)).collect();
     assert_eq!(failed, vec![(session_id, idl_library::sync::diff::SyncClass::DataParquet)]);
     assert!(!result.sessions_failed[0].reason.is_empty());
-    assert_eq!(result.failed_items, 1);
+    assert_eq!(result.failed_items, 0, "it is counted once, in sessions_failed");
     assert!(blob_path(&b.data_root, &blob_sha).is_file());
     assert!(b.data_root.join("sessions").join(session_id).join("session.json").is_file());
     let leftovers = std::fs::read_dir(b.data_root.join("tmp")).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "part")).count();
@@ -625,6 +614,7 @@ async fn two_peers_a_server_killed_mid_transfer_then_restarted_the_resumed_run_c
         bind_addr: Ipv4Addr::LOCALHOST.into(),
         peer_id: a_peer_id.clone(),
         name: "a".to_string(),
+        on_event: Arc::new(|_| {}),
     };
     let restarted_pairing = Arc::new(Mutex::new(PairingState::default()));
     let restarted_server = SyncServer::start(restarted_config, restarted_pairing, a_peers).await.unwrap();
@@ -633,7 +623,7 @@ async fn two_peers_a_server_killed_mid_transfer_then_restarted_the_resumed_run_c
 
     // Act
     let peer = peer_of(&b, &a_peer_id);
-    let result = sync_with_peer(&b.data_root, &peer, restarted_addr, 1000, &SyncSelection::everything(), &no_progress).await.unwrap();
+    let result = sync_with_peer(&b.data_root, &peer, restarted_addr, 1000, &SyncSelection::everything(), &tokio::sync::Notify::new(), &no_progress).await.unwrap();
 
     // Assert
     assert_eq!(result.blobs_transferred, 1);
@@ -745,7 +735,7 @@ async fn two_peers_after_every_scenario_neither_tmp_holds_leftovers_and_neither_
     // Assert
     assert!(result.blobs_transferred >= 1);
     assert!(result.workbooks_merged >= 1);
-    assert!(result.sessions_updated >= 1);
+    assert!(result.sessions_touched.len() >= 1);
     assert!(result.tracks_updated >= 1);
 
     for root in [&a.data_root, &b.data_root] {
