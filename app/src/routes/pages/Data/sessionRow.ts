@@ -72,15 +72,12 @@ export function modifierFromClick(e: ClickModifiers): SelectionModifier {
   return "replace";
 }
 
-/** Computes the next `AppState.selection` when a session row (the whole
- *  session, `{ kind: "session" }`) is clicked, per `modifier`. All the
- *  combination logic — replace/add/toggle, de-duplication on toggle — lives
- *  in `state/selection.ts`'s `nextWindows`; this function is only "which
- *  window does a session-row click mint" (S1 Task 12, R117 item 2: a
- *  session already selected via a lap window and now clicked as a whole
- *  session is a second, legal window, not a collapse). A freshly minted
- *  window's colour comes from `assignColour(current)`; a window being
- *  toggled off is dropped by `nextWindows` and never needs one. */
+/**
+ * Computes the next `AppState.selection` when a session row (the whole session, `{ kind: "session" }`) is clicked, per
+ * `modifier`. The combination logic lives in `state/selection.ts`'s `nextWindows`; a session already selected via a lap
+ * window and now clicked as a whole session is a second, legal window. A freshly minted window's colour comes from
+ * `assignColour(current)`.
+ */
 export function sessionRowClicked(
   current: readonly SelectionWindow[],
   sessionId: string,
@@ -96,10 +93,9 @@ export function sessionRowClicked(
 }
 
 /**
- * Drops every window in `windows` whose `sessionId` is no longer in `existingSessionIds` — R117 item 5: a session
- * removed from the catalog (deleted, forgotten, or missing after a rebuild) takes its windows with it, silently from
- * the selection's point of view but never silently from the user's (the caller surfaces `droppedCount`.5, as the Data
- * tab's one-time notice). Pure set difference — no IPC, no knowledge of *why* a session is gone.
+ * Drops every window in `windows` whose `sessionId` is no longer in `existingSessionIds`: a session removed from the
+ * catalog (deleted, forgotten, or missing after a rebuild) takes its windows with it. The caller surfaces
+ * `droppedCount` as the Data tab's one-time notice.
  */
 export function dropDeletedSessionWindows(
   windows: readonly SelectionWindow[],

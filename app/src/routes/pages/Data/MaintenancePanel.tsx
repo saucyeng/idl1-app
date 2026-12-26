@@ -141,7 +141,7 @@ export function MaintenancePanel() {
   }, [loadQuarantine]);
 
   const handleResolve = (entryId: string, action: "restore" | "discard") => {
-    // TODO(idl0): replace window.confirm() with the shell's in-app modal once one exists
+    // TODO: replace window.confirm() with the shell's in-app modal once one exists
     if (action === "discard" && !window.confirm("Discard this quarantined file permanently? This cannot be undone.")) {
       return;
     }

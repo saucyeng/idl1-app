@@ -13,10 +13,10 @@ const NO_TRACKS: TrackSummary[] = [];
 interface TrackResultsProps {
   sortField: SortField;
   sortAscending: boolean;
-  /** Forwarded to [[TrackDetailPane]]'s "Rescan N sessions" action
-   *  (`stale_session_ids`, C3 §3.2 ruling R86) — the Tracks view has no
-   *  maintenance-action state of its own, so this delegates to the shared
-   *  toolbar driver `index.tsx` owns. */
+  /**
+   * Forwarded to [[TrackDetailPane]]'s "Rescan N sessions" action (`stale_session_ids`, C3 §3.2) — the Tracks view has
+   * no maintenance-action state of its own, so this delegates to the shared toolbar driver `index.tsx` owns.
+   */
   onRescanSessions: (sessionIds: string[]) => void;
   /** Forwarded to [[TrackDetailPane]]'s "Edit gates on map". */
   onEditGates: (trackId: string) => void;

@@ -36,8 +36,8 @@ function rasterRecord(frame: RasterFramePayload) {
 
 /** The frame as a PNG `data:` URL, since the sandbox's opaque origin can't
  *  load the page's `blob:` URLs. Empty for a frame with no area. */
-// TODO(idl0): encodes on the main thread, longer than a frame for a full-size
-// raster; it runs once per fetch, never during a gesture.
+// TODO: encodes on the main thread, longer than a frame for a full-size raster; it runs once per fetch, never during a
+// gesture.
 function rasterDataUrl({ pixelWidth, pixelHeight, pixels }: RasterFramePayload): string {
   const rgba = new Uint8ClampedArray(pixels);
   const size = pixelWidth * pixelHeight * 4;

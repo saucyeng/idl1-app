@@ -15,9 +15,9 @@ import {
 } from "./defaults";
 
 /**
- * `idl0_config.json` as the app models it. Field names, defaults and units are the spec's; nothing here is invented.
- * Keys the app does not know are preserved in `unknown` and re-emitted verbatim on serialise — SPEC §8's "firmware
- * ignores unknown JSON fields" cuts both ways.
+ * `idl0_config.json` as the app models it. Field names, defaults and units are the spec's (LOGGER_SPEC §8). Keys the
+ * app does not know are preserved in `unknown` and re-emitted verbatim on serialise, as the firmware ignores unknown
+ * JSON fields.
  */
 export interface DeviceConfig {
   /** App-managed, read-only in the UI. */
@@ -36,8 +36,10 @@ export interface DeviceConfig {
   unknown: Record<string, unknown>;
 }
 
-/** SPEC §8's `imu` block. Shared IMU settings plus the three per-slot
- *  sub-blocks (§8, "Per-IMU range resolution"). */
+/**
+ * LOGGER_SPEC §8's `imu` block. Shared IMU settings plus the three per-slot sub-blocks (§8, "Per-IMU range
+ * resolution").
+ */
 export interface ImuBlock {
   /** Hz. Shared across all three IMUs — the SPI bus reads them in lockstep. */
   sample_rate_hz: number;
@@ -57,7 +59,7 @@ export interface ImuBlock {
   imu0: ImuSlot;
   imu1: ImuSlot;
   imu2: ImuSlot;
-  /** Per-IMU mounting rotation, row-major 3x3 (SPEC §8 worked example). */
+  /** Per-IMU mounting rotation, row-major 3x3 (LOGGER_SPEC §8 worked example). */
   orientation?: { imu0_rotation_matrix: number[][]; imu1_rotation_matrix: number[][]; imu2_rotation_matrix: number[][] };
   /** Per-IMU calibration offsets: [accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z]. */
   bias?: { imu0: number[]; imu1: number[]; imu2: number[] };
@@ -78,13 +80,14 @@ export interface ImuSlot {
   hg_enabled?: boolean;
 }
 
-/** A SPEC §8 `gps.constellations` entry (IDL1). */
+/** A LOGGER_SPEC §8 `gps.constellations` entry (IDL1). */
 export type GpsConstellation = "GPS" | "GALILEO" | "BEIDOU" | "GLONASS";
 
-/** SPEC §8's `gps` block: the u-blox MAX-M10S (IDL0) or SAM-M10Q (IDL1)
- *  settings. The optional fields are IDL1's advanced settings (SPEC §8
- *  "SAM-M10Q (IDL1)"): absent means the module's factory value, and an
- *  absent field is not written back, so the logger keeps that value. */
+/**
+ * LOGGER_SPEC §8's `gps` block: the u-blox MAX-M10S (IDL0) or SAM-M10Q (IDL1) settings. The optional fields are IDL1's
+ * advanced settings (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"): absent means the module's factory value, and an absent field is
+ * not written back, so the logger keeps that value.
+ */
 export interface GpsBlock {
   /** Hz, integer 1..10 (IDL0) or 1..18 (IDL1, capped by `constellations`). */
   sample_rate_hz: number;
@@ -119,11 +122,11 @@ export interface GpsBlock {
 export interface AnalogChannel {
   key: string;
   label: string;
-  /** `null` means unassigned — a draft channel the user has not wired to a
-   *  physical pin yet. SPEC §8 states no valid `adc_pin` range,
-   *  so the app never invents one or auto-selects a pin; `validateConfig`
-   *  treats an unassigned pin as a push-blocking error. Omitted entirely on
-   *  serialise when `null` — the schema itself has no null-pin shape. */
+  /**
+   * `null` means unassigned — a draft channel the user has not wired to a physical pin yet. LOGGER_SPEC §8 states no
+   * valid `adc_pin` range, so the app never invents one or auto-selects a pin; `validateConfig` treats an unassigned
+   * pin as a push-blocking error. Omitted entirely on serialise when `null` — the schema itself has no null-pin shape.
+   */
   adc_pin: number | null;
   units: string;
   scale: number;
@@ -153,9 +156,10 @@ export interface WheelSlot {
   wheel_circumference_mm: number;
 }
 
-/** SPEC §8's `heart_rate_monitor` block. Absence is equivalent to
- *  `enabled: false` and is modelled as `DeviceConfig.heart_rate_monitor`
- *  being `undefined`, never as this shape with `enabled: false` filled in. */
+/**
+ * LOGGER_SPEC §8's `heart_rate_monitor` block. Absence is equivalent to `enabled: false` and is modelled as
+ * `DeviceConfig.heart_rate_monitor` being `undefined`, never as this shape with `enabled: false` filled in.
+ */
 export interface HrmBlock {
   enabled: boolean;
   /** 6-byte BLE public address, colon-separated uppercase hex. */
@@ -164,11 +168,11 @@ export interface HrmBlock {
   device_name: string;
 }
 
-/** One field `parseConfig` could not read as SPEC §8 specifies: a malformed
- *  value a default replaced, or — for a SPEC-stated valid-value set such as
- *  `imu.sample_rate_hz`'s ODR list — a value kept exactly as read despite
- *  being off that list. Never a silent fix; every repair is reported so the
- *  user (Task 3's validator surfaces these) can decide what to do. */
+/**
+ * One field `parseConfig` could not read as LOGGER_SPEC §8 specifies: a malformed value a default replaced, or — for a
+ * spec-stated valid-value set such as `imu.sample_rate_hz`'s ODR list — a value kept exactly as read despite being off
+ * that list. Never a silent fix; every repair is reported so the user can decide what to do.
+ */
 export interface Repair {
   /** Dot/bracket path into the config, e.g. `"analog.channels[2]"` or `"device_id"`. */
   path: string;
@@ -176,9 +180,10 @@ export interface Repair {
   reason: string;
 }
 
-/** `parseConfig`'s return: the best-effort typed config plus every repair
- *  it had to make getting there. Zero `repairs` means the input matched
- *  SPEC §8 field-for-field. */
+/**
+ * `parseConfig`'s return: the best-effort typed config plus every repair it had to make getting there. Zero `repairs`
+ * means the input matched LOGGER_SPEC §8 field-for-field.
+ */
 export interface ParseResult {
   config: DeviceConfig;
   repairs: Repair[];
@@ -191,11 +196,13 @@ export interface ParseResult {
  */
 const VALID_IMU_ODR_HZ = new Set([15, 30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 1.6, 12.5, 26, 52, 104, 208, 416, 833, 1666]);
 
-/** SPEC §8's `gps.dynamic_model` valid-value set. */
+/** LOGGER_SPEC §8's `gps.dynamic_model` valid-value set. */
 const VALID_GPS_DYNAMIC_MODELS = new Set(["portable", "stationary", "pedestrian", "automotive", "sea", "airborne", "airborne_2g", "airborne_4g"]);
 
-/** SPEC §8's `digital.channels[].kind` valid-value set (`level`/`pwm` are
- *  reserved in the schema but not yet exposed in the app's picker). */
+/**
+ * LOGGER_SPEC §8's `digital.channels[].kind` valid-value set (`level`/`pwm` are reserved in the schema but not yet
+ * exposed in the app's picker).
+ */
 const VALID_DIGITAL_KINDS = new Set(["marker", "level", "pwm"]);
 
 /** A short, human-readable description of `value`'s runtime type, for
@@ -207,16 +214,16 @@ function describeType(value: unknown): string {
   return typeof value;
 }
 
-/** True for a JSON object (not `null`, not an array) — the shape every
- *  SPEC §8 block is expected to be. */
+/** True for a JSON object (not `null`, not an array) — the shape every LOGGER_SPEC §8 block is expected to be. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Reads `value` as a nested config block. An absent block (`undefined`) is
- *  valid per SPEC §8 ("a config file that omits the per-IMU sub-blocks
- *  entirely is valid") and returns `{}` with no repair; a present value of
- *  the wrong type is malformed and is replaced with `{}` plus a `Repair`. */
+/**
+ * Reads `value` as a nested config block. An absent block (`undefined`) is valid per LOGGER_SPEC §8 ("a config file
+ * that omits the per-IMU sub-blocks entirely is valid") and returns `{}` with no repair; a present value of the wrong
+ * type is malformed and is replaced with `{}` plus a `Repair`.
+ */
 function objectOrDefault(value: unknown, path: string, repairs: Repair[]): Record<string, unknown> {
   if (value === undefined) return {};
   if (isPlainObject(value)) return value;
@@ -224,10 +231,11 @@ function objectOrDefault(value: unknown, path: string, repairs: Repair[]): Recor
   return {};
 }
 
-/** Reads `obj[key]` as a string. Absence silently falls back to `fallback`
- *  (the field simply was not set); a present wrong-typed value is a
- *  `Repair`. Use `readRequiredString` for a field SPEC §8 marks read-only,
- *  where absence itself is worth reporting. */
+/**
+ * Reads `obj[key]` as a string. Absence silently falls back to `fallback` (the field simply was not set); a present
+ * wrong-typed value is a `Repair`. Use `readRequiredString` for a field LOGGER_SPEC §8 marks read-only, where absence
+ * itself is worth reporting.
+ */
 function readString(obj: Record<string, unknown>, key: string, fallback: string, path: string, repairs: Repair[]): string {
   const value = obj[key];
   if (value === undefined) return fallback;
@@ -254,8 +262,10 @@ function readBoolean(obj: Record<string, unknown>, key: string, fallback: boolea
   return fallback;
 }
 
-/** Reads `obj[key]` as a required string (SPEC §8 read-only field): absence
- *  is itself reported, since the app must never invent this value. */
+/**
+ * Reads `obj[key]` as a required string (LOGGER_SPEC §8 read-only field): absence is itself reported, since the app
+ * must never invent this value.
+ */
 function readRequiredString(obj: Record<string, unknown>, key: string, path: string, repairs: Repair[]): string {
   const value = obj[key];
   if (typeof value === "string") return value;
@@ -269,8 +279,7 @@ function readRequiredString(obj: Record<string, unknown>, key: string, path: str
   return "";
 }
 
-/** Reads `obj[key]` as a required, app-managed number (SPEC §8 read-only
- *  field): absence is itself reported. */
+/** Reads `obj[key]` as a required, app-managed number (LOGGER_SPEC §8 read-only field): absence is itself reported. */
 function readRequiredNumber(obj: Record<string, unknown>, key: string, fallback: number, path: string, repairs: Repair[]): number {
   const value = obj[key];
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -318,9 +327,10 @@ function readNumberArray(obj: Record<string, unknown>, key: string, fallback: nu
   return value as number[];
 }
 
-/** Reads `value` as a 3x3 rotation matrix, falling back to the identity
- *  matrix (no reorientation) on anything else — SPEC §8's worked example
- *  shows identity for an IMU mounted flat with the board's own axes. */
+/**
+ * Reads `value` as a 3x3 rotation matrix, falling back to the identity matrix (no reorientation) on anything else —
+ * LOGGER_SPEC §8's worked example shows identity for an IMU mounted flat with the board's own axes.
+ */
 function readRotationMatrix(value: unknown, path: string, repairs: Repair[]): number[][] {
   const identity = [
     [1, 0, 0],
@@ -401,8 +411,10 @@ function readImuSlot(value: unknown, defaultAccelRangeG: number, defaultGyroRang
   };
 }
 
-/** Reads `imu.orientation`, absent entirely by default (SPEC §8 states no
- *  default rotation matrix; only the worked example shows one). */
+/**
+ * Reads `imu.orientation`, absent entirely by default (LOGGER_SPEC §8 states no default rotation matrix; only the
+ * worked example shows one).
+ */
 function readOrientation(value: unknown, path: string, repairs: Repair[]): ImuBlock["orientation"] {
   if (value === undefined) return undefined;
   const obj = objectOrDefault(value, path, repairs);
@@ -512,12 +524,12 @@ function readGps(value: unknown, path: string, repairs: Repair[]): GpsBlock {
   return gps;
 }
 
-/** Reads `obj[key]` as a physical pin number (`adc_pin`/`gpio_pin`): absence
- *  is a legal draft state — unassigned, `null`, no `Repair` —
- *  since SPEC §8 states no default pin and the app never invents one; a
- *  present value that is not an integer is malformed and is repaired to
- *  `null` (unassigned) rather than to a guessed pin number, so a malformed
- *  pin never silently becomes a real-looking one. */
+/**
+ * Reads `obj[key]` as a physical pin number (`adc_pin`/`gpio_pin`): absence is a legal draft state — unassigned,
+ * `null`, no `Repair` — since LOGGER_SPEC §8 states no default pin and the app never invents one; a present value that
+ * is not an integer is malformed and is repaired to `null` (unassigned) rather than to a guessed pin number, so a
+ * malformed pin never silently becomes a real-looking one.
+ */
 function readPin(obj: Record<string, unknown>, key: string, path: string, repairs: Repair[]): number | null {
   const value = obj[key];
   if (value === undefined) return null;
@@ -609,10 +621,11 @@ function readBikeProfile(value: unknown, path: string, repairs: Repair[]): Devic
   };
 }
 
-/** Reads `heart_rate_monitor`. Absent is SPEC §8's stated equivalent of
- *  `enabled: false` and is modelled as `undefined` — never invented as a
- *  filled-in `{ enabled: false, ... }` object — so a round trip through
- *  `serializeConfig` omits the key rather than writing it back in. */
+/**
+ * Reads `heart_rate_monitor`. Absent is LOGGER_SPEC §8's stated equivalent of `enabled: false` and is modelled as
+ * `undefined` — never invented as a filled-in `{ enabled: false, ... }` object — so a round trip through
+ * `serializeConfig` omits the key rather than writing it back in.
+ */
 function readHrm(value: unknown, path: string, repairs: Repair[]): HrmBlock | undefined {
   if (value === undefined) return undefined;
   const obj = objectOrDefault(value, path, repairs);
@@ -638,14 +651,11 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
 ]);
 
 /**
- * Parses `json` (typically `JSON.parse`d `idl0_config.json`) into a typed
- * `DeviceConfig`, leniently: a malformed field falls back to its SPEC §8
- * default and is recorded as a `Repair` rather than throwing. A value that
- * is the right type but off a SPEC-stated valid set (`imu.sample_rate_hz`'s
- * ODR list) is kept exactly as read and reported as a `Repair` instead of
- * being snapped to the nearest valid value — see `readImuSampleRate`'s doc
- * comment for why. `json` that is not an object at all returns
- * `defaultConfig("")` with a single `Repair`; it never throws.
+ * Parses `json` (typically `JSON.parse`d `idl0_config.json`) into a typed `DeviceConfig`, leniently: a malformed field
+ * falls back to its LOGGER_SPEC §8 default and is recorded as a `Repair` rather than throwing. A value that is the
+ * right type but off a spec-stated valid set (`imu.sample_rate_hz`'s ODR list) is kept exactly as read and reported as
+ * a `Repair` instead of being snapped to the nearest valid value — see `readImuSampleRate`'s doc comment for why.
+ * `json` that is not an object at all returns `defaultConfig("")` with a single `Repair`; it never throws.
  */
 export function parseConfig(json: unknown): ParseResult {
   const repairs: Repair[] = [];
@@ -688,11 +698,10 @@ export function parseConfig(json: unknown): ParseResult {
   return { config, repairs };
 }
 
-/** Serialises one `AnalogChannel`, omitting `adc_pin` entirely when
- *  unassigned (`null`) — SPEC §8's schema has no null-pin shape, so an
- *  unassigned channel is written the same way idl0 wrote a channel that
- *  had never had the field set at all. Field order matches
- *  SPEC §8's worked example. */
+/**
+ * Serialises one `AnalogChannel`, omitting `adc_pin` entirely when unassigned (`null`): LOGGER_SPEC §8's schema has no
+ * null-pin shape. Field order matches LOGGER_SPEC §8's worked example.
+ */
 function serializeAnalogChannel(channel: AnalogChannel): Record<string, unknown> {
   const out: Record<string, unknown> = { key: channel.key, label: channel.label };
   if (channel.adc_pin !== null) out.adc_pin = channel.adc_pin;
@@ -715,12 +724,10 @@ function serializeDigitalChannel(channel: DigitalChannel): Record<string, unknow
 }
 
 /**
- * Serialises `config` back to the `idl0_config.json` text `push_config`
- * accepts. `unknown` keys are re-emitted verbatim at the top level, and a
- * `heart_rate_monitor` block is included only when `config.heart_rate_monitor`
- * is set — SPEC §8's stated equivalence between an absent block and
- * `enabled: false` is kept minimal rather than writing the block back in.
- * Never re-orders or drops a key `parseConfig` read.
+ * Serialises `config` back to the `idl0_config.json` text `push_config` accepts. `unknown` keys are re-emitted verbatim
+ * at the top level, and a `heart_rate_monitor` block is included only when `config.heart_rate_monitor` is set —
+ * LOGGER_SPEC §8's stated equivalence between an absent block and `enabled: false` is kept minimal rather than writing
+ * the block back in. Never re-orders or drops a key `parseConfig` read.
  */
 export function serializeConfig(config: DeviceConfig): string {
   const out: Record<string, unknown> = {

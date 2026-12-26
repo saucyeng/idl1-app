@@ -24,9 +24,8 @@ export interface ConflictBannerProps {
 const RELOAD_DISCARDS_EDITS_MESSAGE =
   "Reload from disk? This discards your unsaved edits in this document.";
 
-// TODO(idl0): replace this banner's two buttons with L11's per-cell merge
-// UI (C4 §4, design §7) once it lands -- reload-or-overwrite is a coarse
-// stand-in, not the final conflict-resolution surface.
+// TODO: replace this banner's two buttons with L11's per-cell merge UI (C4 §4, design §7) once it lands --
+// reload-or-overwrite is a coarse stand-in, not the final conflict-resolution surface.
 export default function ConflictBanner({ onReloadFromDisk, onOverwrite }: ConflictBannerProps) {
   function handleReloadFromDisk() {
     if (window.confirm(RELOAD_DISCARDS_EDITS_MESSAGE)) {

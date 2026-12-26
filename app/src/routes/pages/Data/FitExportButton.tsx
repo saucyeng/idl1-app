@@ -12,14 +12,11 @@ import { describeLibraryError } from "../../../state/libraryErrors";
 import { withFitExtension } from "./fitExport";
 
 /**
- * "Export .fit" (C3 §3.2 `export_sessions_fit`): idl0's `FitExportControls`,
- * ported, and since 2026-12-01 for several sessions at once, written as one
- * activity. Asks where to save, then Rust writes the FIT file there; a "Show
- * in folder" button follows a successful export. Renders nothing on Android,
- * where the save dialog hands back a content URI the engine cannot write to:
- * phone export is a later step. The caller decides whether the sessions can
- * be exported (the detail pane hides it for a ride without GPS; a
- * multi-session export leaves those out and says so).
+ * "Export .fit" (C3 §3.2 `export_sessions_fit`), for one session or several written as one activity. Asks where to
+ * save, then Rust writes the FIT file there; a "Show in folder" button follows a successful export. Renders nothing on
+ * Android, where the save dialog hands back a content URI the engine cannot write to. The caller decides whether the
+ * sessions can be exported (the detail pane hides it for a ride without GPS; a multi-session export leaves those out
+ * and says so).
  */
 export function FitExportButton({
   sessionIds,

@@ -1,13 +1,10 @@
 import type { LapNeutralZoneVisit, LapSector } from "../../../ipc/catalog";
 
 /**
- * Pure display formatters for `session.json`'s typed `sectors[]`/ `neutral_zone_visits[]` (C3 §6 item 11, closed
- * 2026-09-06). No IPC, no engine computation ("Rust = numbers, JS = pictures").
+ * Pure display formatters for `session.json`'s typed `sectors[]`/`neutral_zone_visits[]`.
  *
- * `null` means "the session-side lap this row draws from is absent" (`DetailLapRow.sectors`/`neutralZoneVisits` is null
- * only for a catalog-only lap, R53 Data Q3/Q4) and reads as "—" — an honest "no data to show". An empty array means the
- * lap really has no sectors/neutral zone visits and reads as "" (blank), never a fabricated "—" placeholder where data
- * now genuinely exists (R53 Data Q4/Q5).
+ * `null` means the session-side lap this row draws from is absent (a catalog-only lap) and reads as "—". An empty array
+ * means the lap really has no sectors/neutral zone visits and reads as "" (blank).
  */
 
 /** One sector's duration in seconds, from its UTC-ms bounds. */

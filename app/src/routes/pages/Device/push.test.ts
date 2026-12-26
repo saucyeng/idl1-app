@@ -70,8 +70,8 @@ describe("preparePush", () => {
   });
 
   it("preparePush — a config with only warnings — ok: warnings never block a push", () => {
-    // Arrange — imu0 enabled with every axis off is a warning (SPEC §8's
-    // ODR/range values are otherwise untouched, so no error fires).
+    // Arrange — imu0 enabled with every axis off is a warning (LOGGER_SPEC §8's ODR/range values are otherwise
+    // untouched, so no error fires).
     const config = defaultConfig("aabbccddeeff");
     config.imu.imu0.enabled = true;
 

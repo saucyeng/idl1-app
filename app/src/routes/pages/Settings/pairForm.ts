@@ -3,10 +3,9 @@ import type { ValidationIssue } from "./dataDir";
 import { validatePairCode } from "./pairCode";
 
 /**
- * Validates a peer id typed into the pairing form. C3 §3.9's `pair_peer` takes `(peer_id, code)`. `SyncSection.tsx`'s
- * "Nearby devices" list can prefill this field from a discovered sighting, but never pairs on click — the field stays a
- * user-editable value the code confirms against, not a value the app trusts on its own. R104 forbids guessing it, which
- * this satisfies: there is no default and no fallback, only "empty is an error".
+ * Validates a peer id typed into the pairing form (C3 §3.9's `pair_peer` takes `(peer_id, code)`). `SyncSection.tsx`'s
+ * "Nearby devices" list can prefill this field from a discovered sighting, but never pairs on click: the field stays a
+ * user-editable value the code confirms against, with no default.
  *
  * @param peerId - The raw peer-id field value.
  * @returns Zero or more issues. Empty means non-blank.

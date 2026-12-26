@@ -5,26 +5,21 @@
  */
 
 /**
- * Compiles `code` into a function of `inputNames`. It tries the common case
- * first, a single implicit-return expression (`Plot.plot({...})`). If that
- * does not parse, it treats `code` as a statement body that needs an
- * explicit `return`, the way a multi-statement cell must be written.
+ * Compiles `code` into a function of `inputNames`. It tries the common case first, a single implicit-return expression
+ * (`Plot.plot({...})`). If that does not parse, it treats `code` as a statement body that needs an explicit `return`,
+ * the way a multi-statement cell must be written.
  *
- * The statement body is wrapped in a block, so a cell may declare a local
- * with a host variable's name (`const breaks = …` in a workbook that
- * defines `breaks`): the local shadows the input, as in any JS function.
- * Without the block, the declaration redeclares a parameter, which is a
- * SyntaxError (found 2026-11-05 in the Lower Broken Bomber workbook).
+ * The statement body is wrapped in a block, so a cell may declare a local with a host variable's name (`const breaks =
+ * …` in a workbook that defines `breaks`): the local shadows the input, as in any JS function. Without the block, the
+ * declaration redeclares a parameter, which is a SyntaxError (found 2026-11-05 in the Lower Broken Bomber workbook).
  *
- * When both forms fail, the statement form's error is thrown: a cell that
- * fails as an expression is usually a statement body, and the expression
- * form's error ("Unexpected token 'const'") would point at the wrong thing.
+ * When both forms fail, the statement form's error is thrown: a cell that fails as an expression is usually a statement
+ * body, and the expression form's error ("Unexpected token 'const'") would point at the wrong thing.
  *
- * // TODO(idl0): this has no free-identifier analysis — every cell receives
- * // every currently bound host-variable name as an input regardless of
- * // whether its code uses it, and cells cannot reference each other by
- * // name. A real Observable-style compiler (AST-based free-variable
- * // extraction) is out of scope until cross-cell references are needed.
+ * // TODO: this has no free-identifier analysis — every cell receives // every currently bound host-variable name as an
+ * input regardless of // whether its code uses it, and cells cannot reference each other by // name. A real
+ * Observable-style compiler (AST-based free-variable // extraction) is out of scope until cross-cell references are
+ * needed.
  *
  * @param inputNames The cell's inputs, each a legal identifier.
  * @param code The cell's fenced source text.

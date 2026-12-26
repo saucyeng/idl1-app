@@ -4,8 +4,7 @@ import { defaultConfig } from "./defaults";
 import { parseConfig, serializeConfig } from "./model";
 import type { DeviceConfig } from "./model";
 
-/** SPEC §8's own worked-example `idl0_config.json`, verbatim — the fixture
- *  every "golden" test below parses. */
+/** LOGGER_SPEC §8's own worked-example `idl0_config.json`, verbatim — the fixture every "golden" test below parses. */
 const SPEC_WORKED_EXAMPLE = {
   config_version: 1,
   device_id: "XXXXXXXXXXXX",

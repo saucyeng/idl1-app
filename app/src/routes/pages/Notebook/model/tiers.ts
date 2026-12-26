@@ -5,11 +5,11 @@
  * for, and how many points a line mark may render.
  */
 
-/** Raw samples per bucket at tier 0 (`TIER_BASE.pow(0) = 1`); bucket size at
- *  tier `k` is `TIER_BASE ** k`. Mirrors `TIER_BASE` in
- *  `rust/core/src/chart_decimation.rs` — duplicated here per that module's
- *  own `// TODO(idl0):` note in case it ever needs to come from the engine
- *  dynamically instead of being a literal on both sides. */
+/**
+ * Raw samples per bucket at tier 0 (`TIER_BASE.pow(0) = 1`); bucket size at tier `k` is `TIER_BASE ** k`. Mirrors
+ * `TIER_BASE` in `rust/core/src/chart_decimation.rs` — duplicated here per that module's own `// TODO:` note in case it
+ * ever needs to come from the engine dynamically instead of being a literal on both sides.
+ */
 export const TIER_BASE = 8;
 
 /** Number of decimation buckets spanned by one tile, at any tier. Mirrors

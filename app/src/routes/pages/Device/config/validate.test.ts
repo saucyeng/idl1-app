@@ -4,10 +4,11 @@ import { parseConfig } from "./model";
 import type { DeviceConfig } from "./model";
 import { gpsRateLimitHz, hardwareFromName, isPushable, validateConfig } from "./validate";
 
-/** SPEC §8's own worked-example `idl0_config.json`, verbatim — the fixture
- *  every zero-issue test below parses. A local copy, not imported from
- *  `model.test.ts`, so this file's fixture data cannot drift silently out
- *  of step with a change made only on the model side. */
+/**
+ * LOGGER_SPEC §8's own worked-example `idl0_config.json`, verbatim — the fixture every zero-issue test below parses. A
+ * local copy, not imported from `model.test.ts`, so this file's fixture data cannot drift silently out of step with a
+ * change made only on the model side.
+ */
 const SPEC_WORKED_EXAMPLE = {
   config_version: 1,
   device_id: "XXXXXXXXXXXX",

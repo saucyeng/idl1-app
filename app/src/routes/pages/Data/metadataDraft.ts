@@ -1,10 +1,10 @@
 import type { SessionDetail, SessionSummary, TrackSummary } from "../../../ipc/catalog";
 import { resolveDisplayVenue } from "./trackRow";
 
-/** The Data tab's editable session-metadata draft — exactly C1 §6's nine
- *  `session.json` metadata fields (`runs/2026-09-05/lanes/l7/IPC-NEEDS.md`
- *  need 1's `SessionMetadataPatch`, field for field). `""` is the only
- *  "not set" representation for any of them; there is no null. */
+/**
+ * The Data tab's editable session-metadata draft: exactly C1 §6's nine `session.json` metadata fields. `""` is the only
+ * "not set" representation for any of them; there is no null.
+ */
 export interface MetadataDraft {
   rider: string;
   bike: string;
@@ -55,13 +55,12 @@ function toVenueLookupSession(detail: SessionDetail): SessionSummary {
   };
 }
 
-/** Builds the metadata form's starting draft from one `get_session` result
- *  (C3 §3.2) and the full track list (C3 §3.2 `list_tracks`). `venue_name`
- *  is pre-filled from [[resolveDisplayVenue]] (idl0 §24.10's rule) rather
- *  than copied verbatim from `detail.venue_name`, so saving the form
- *  persists the venue the card already shows — including a venue resolved
- *  from a visited track — instead of leaving the session's own field
- *  blank. */
+/**
+ * Builds the metadata form's starting draft from one `get_session` result (C3 §3.2) and the full track list (C3 §3.2
+ * `list_tracks`). `venue_name` is pre-filled from [[resolveDisplayVenue]] rather than copied verbatim from
+ * `detail.venue_name`, so saving the form persists the venue the card already shows — including a venue resolved from a
+ * visited track — instead of leaving the session's own field blank.
+ */
 export function initialDraft(detail: SessionDetail, tracks: TrackSummary[]): MetadataDraft {
   const tracksById = new Map(tracks.map((t) => [t.track_id, t]));
   const venueName = resolveDisplayVenue(toVenueLookupSession(detail), detail.track_visits, tracksById);

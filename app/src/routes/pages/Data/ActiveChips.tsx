@@ -13,24 +13,21 @@ interface Chip {
   onDismiss: () => void;
 }
 
-/** `Date: <day>` when the range is a single day, else `Date: start → end` —
- *  idl0's `_ActiveChipRow._dateLabel`. */
+/** `Date: <day>` when the range is a single day, else `Date: start → end`. */
 function dateChipLabel(range: { startMs: number; endMs: number }): string {
   const start = formatDateMs(range.startMs);
   const end = formatDateMs(range.endMs);
   return start === end ? `Date: ${start}` : `Date: ${start} → ${end}`;
 }
 
-/** `Lap <mm:ss>–<mm:ss>` (or `h:mm:ss` past an hour) — idl0's
- *  `_ActiveChipRow._formatMs`, reusing `formatDurationMs` rather than a
- *  second clock formatter. */
+/** `Lap <mm:ss>–<mm:ss>` (or `h:mm:ss` past an hour). */
 function lapTimeChipLabel(range: { startMs: number; endMs: number }): string {
   return `Lap ${formatDurationMs(range.startMs)}–${formatDurationMs(range.endMs)}`;
 }
 
 /**
  * Builds the ordered chip list for the currently active facets — one chip per active facet value, in the same section
- * order `FilterRail` renders (idl0's `_ActiveChipRow`). No Track chips — there is no Track facet at wave 2.
+ * order `FilterRail` renders.
  */
 function buildChips(filters: DataFilters, dispatch: Dispatch<FilterAction>): Chip[] {
   const chips: Chip[] = [];
@@ -110,12 +107,10 @@ export interface ActiveChipsProps {
   dispatch: Dispatch<FilterAction>;
 }
 
-/** One dismissible chip per active facet value plus "Clear all" — idl0's
- *  `_ActiveChipRow` semantics, including the `mm:ss`-family lap-range label
- *  and the `start → end` date label. Renders nothing when no facet is
- *  active (the caller only mounts this row when `hasAnyActiveFilter`, same
- *  as idl0). "Clear all" resets every facet but leaves `view` and sort
- *  untouched (`CLEAR_ALL`). */
+/**
+ * One dismissible chip per active facet value plus "Clear all", which resets every facet but leaves `view` and sort
+ * untouched (`CLEAR_ALL`). Renders nothing when no facet is active.
+ */
 export function ActiveChips({ filters, dispatch }: ActiveChipsProps) {
   const chips = buildChips(filters, dispatch);
   if (chips.length === 0) return null;

@@ -39,14 +39,12 @@ export interface ScanPreviewRow {
   alreadyText: string;
 }
 
-/** Shapes one folder scan into preview rows, in the order `scanFolder`
- *  returned them (already sorted by file name). A file the scan reports as
- *  already imported is shown, not hidden: the user asked what is in the
- *  folder, and "already imported" is the useful answer (C4 §3 — importing
- *  it again would be a no-op anyway). Since ruling R201 item 2 the scan
- *  never decides that question (`already_imported: null`), so in practice
- *  every row with an importer is offered and the duplicate, if any, is
- *  caught by the content-hash de-duplication `import_file` already does. */
+/**
+ * Shapes one folder scan into preview rows, in the order `scanFolder` returned them (already sorted by file name). A
+ * file the scan reports as already imported is shown, not hidden. The scan itself doesn't decide that question
+ * (`already_imported: null`), so in practice every row with an importer is offered and a duplicate is caught by
+ * `import_file`'s content-hash de-duplication (C4 §3).
+ */
 export function toScanPreviewRows(entries: ScanEntry[]): ScanPreviewRow[] {
   return entries.map((entry) => {
     const skipReason =
@@ -70,10 +68,11 @@ export function toScanPreviewRows(entries: ScanEntry[]): ScanPreviewRow[] {
   });
 }
 
-/** The rows "Import N files" enqueues: every importable row, in preview
- *  order. Already-imported and unsupported files are never enqueued. Each
- *  row carries its own [[ScanPreviewRow.importerId]], so a folder holding
- *  `.idl0` and `.gpx` side by side imports each with the right importer. */
+/**
+ * The rows "Import N files" enqueues: every importable row, in preview order. Already-imported and unsupported files
+ * are never enqueued. Each row carries its own [[ScanPreviewRow.importerId]], so a folder of mixed formats imports each
+ * with the right importer.
+ */
 export function importableRows(rows: ScanPreviewRow[]): ScanPreviewRow[] {
   return rows.filter((row) => row.importable);
 }

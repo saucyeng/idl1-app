@@ -2,11 +2,8 @@ import type { FirmwareChannel, FirmwareRelease } from "../../../ipc/device";
 
 /**
  * The catalog half of the Firmware section, as pure functions: comparing the device's running version to what a channel
- * publishes, and turning the comparison into the one line the card shows.
- *
- * The *fetch* is Rust's (`firmware_catalog`, C3 §3.8) and so is channel filtering — this module compares what came back
- * against the connected device, which is a UI verdict about a live link, not a number the sync model depends on
- * (CLAUDE.md §2's "Rust = numbers, JS = pictures").
+ * publishes, and turning the comparison into the one line the card shows. The fetch and the channel filtering are
+ * Rust's (`firmware_catalog`, C3 §3.8).
  *
  * The verdict is a function of the live device, never a value that stays true once computed: recompute it whenever the
  * connection or the device's reported version changes.
@@ -147,13 +144,7 @@ export function catalogVerdict(inputs: CatalogInputs): CatalogVerdict {
   return { kind: "up-to-date", latest, deviceVersion: inputs.deviceVersion };
 }
 
-/**
- * The one line the catalog card shows for `verdict`.
- *
- * The `update-available` and `ahead` strings are the Flutter app's own, kept verbatim ("verbatim strings from the
- * Flutter extract where they were good"); the rest are new, because idl0 had no disabled-catalog or never-checked state
- * to describe.
- */
+/** The one line the catalog card shows for `verdict`. */
 export function describeVerdict(verdict: CatalogVerdict): string {
   switch (verdict.kind) {
     case "disabled":
@@ -178,7 +169,7 @@ export function describeVerdict(verdict: CatalogVerdict): string {
 /**
  * The label of the button that starts a catalog push, or `null` when the verdict offers nothing to install. A device
  * that is behind is offered the update; one ahead of the channel (a development build) is offered the channel's
- * release, so a temporary build can be rolled back (amending SPEC §27.7's no-downgrade rule).
+ * release, so a temporary build can be rolled back.
  */
 export function updateButtonLabel(verdict: CatalogVerdict): string | null {
   switch (verdict.kind) {

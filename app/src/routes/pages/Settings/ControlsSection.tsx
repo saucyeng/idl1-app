@@ -6,11 +6,8 @@ import { CONTROL_GROUPS } from "./controls";
  * The Chart controls section: a read-only reference of the notebook chart's mouse-wheel, mouse and keyboard shortcuts
  * ({@link CONTROL_GROUPS}).
  *
- * **Partially provisional.** The visible banner below is required, not decorative — the "mouse wheel" and "mouse"
- * groups are still idl0's until they have a landed equivalent, and a settings screen listing shortcuts that might not
- * match the shipped chart is exactly the kind of confidently-wrong documentation this banner exists to prevent. The
- * "keyboard" group is no longer provisional: `controls.ts` generates it from the Notebook lane's landed
- * `interaction/keymap.ts` bindings.
+ * The banner is required: the "mouse wheel" and "mouse" groups are a hand-written list that may not match the shipped
+ * chart. The "keyboard" group is generated from `interaction/keymap.ts`'s bindings.
  */
 export default function ControlsSection() {
   return (

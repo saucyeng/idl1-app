@@ -62,11 +62,9 @@ function describeFirmwareError(error: unknown): string {
 }
 
 /**
- * The Firmware section (SPEC §27.7 as amended for idl1).
- *
- * A thin renderer over two pure modules: `firmwareCatalog.ts` decides what the catalog has to say about the connected
- * device, and `firmwareFlow.ts` turns the Rust-owned {@link OtaState} into a card. Nothing about the OTA sequence is
- * decided here — the app subscribes to `ota_state_changed` and draws whatever arrives.
+ * The Firmware section: a thin renderer over two pure modules. `firmwareCatalog.ts` decides what the catalog has to say
+ * about the connected device, and `firmwareFlow.ts` turns the Rust-owned {@link OtaState} into a card. Nothing about
+ * the OTA sequence is decided here — the app subscribes to `ota_state_changed` and draws whatever arrives.
  */
 export default function FirmwareSection({ store, showRepository = true }: FirmwareSectionProps) {
   const { firmware_repo: repo, firmware_channel: channel } = store.use().ui;

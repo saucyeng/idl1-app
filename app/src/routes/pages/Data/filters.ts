@@ -10,16 +10,12 @@ export interface MsRange {
 }
 
 /**
- * Faceted-search state for the Data tab's Sessions/Tracks result panel, ported field-for-field from idl0's
- * `DataFilters` (`data_filters_provider.dart`). Filters compose with AND across categories — a row matches when it
- * passes every active facet ([[matchesFilters]] in `facets.ts`). Within a multi-select facet, matching is "any of the
- * selected values" (logical OR). `null` / empty values mean the facet is inactive (passes through all rows). The empty
- * string in `bikes`, `riders`, `tags` and `venues` is the synthetic "(none)" pseudo-entry, matching a row whose field
- * is empty. Has-gates, has-GPS and Track facets from idl0 are dropped for wave 2 (R53 Data Q2) — there is no
- * `requireGates`/`requireGps`/`trackIds` field here. A `SessionSummary` carries no track linkage at all, so a Track
- * facet could only ever exclude every row rather than actually filter — R54 rules that a facet a viewer can select but
- * that can never match is a trap, not honesty, so it does not exist here even as a disabled placeholder. It returns
- * once a catalog amendment gives `SessionSummary` track linkage (wave 3, same item as has-GPS/has-gates).
+ * Faceted-search state for the Data tab's Sessions/Tracks result panel. Filters compose with AND across categories — a
+ * row matches when it passes every active facet ([[matchesFilters]] in `facets.ts`). Within a multi-select facet,
+ * matching is "any of the selected values" (logical OR). `null` / empty values mean the facet is inactive (passes
+ * through all rows). The empty string in `bikes`, `riders`, `tags` and `venues` is the synthetic "(none)" pseudo-entry,
+ * matching a row whose field is empty. There is no Track facet: a `SessionSummary` carries no track linkage, so one
+ * could only ever exclude every row.
  */
 export interface DataFilters {
   /** Inclusive session-timestamp range (`SessionSummary.timestamp_utc_ms`),
@@ -33,10 +29,10 @@ export interface DataFilters {
   tags: Set<string>;
   /** Active venue-name whitelist; empty = pass-through. `""` is "(none)". */
   venues: Set<string>;
-  /** Inclusive lap-time range in milliseconds, or `null` for no filter. At
-   *  wave 2 this keys off `SessionSummary.duration_ms` (there is no
-   *  per-lap time on a `SessionSummary` — R53 Data Q4: no wave-1 import
-   *  path populates the catalog's lap tables). */
+  /**
+   * Inclusive lap-time range in milliseconds, or `null` for no filter. Keys off `SessionSummary.duration_ms`: there is
+   * no per-lap time on a `SessionSummary`.
+   */
   lapTimeMs: MsRange | null;
   /** Active `source_format` whitelist; empty = pass-through. */
   sources: Set<SessionSummary["source_format"]>;
@@ -69,9 +65,7 @@ export const initialFilters: DataFilters = {
   sortAscending: defaultAscendingFor(sortFieldsForView("sessions")[0]),
 };
 
-/** State-changing gestures the filter rail, chip row, search box, view
- *  toggle and sort control dispatch — ported one-for-one from idl0's
- *  `DataFiltersNotifier` methods. */
+/** State-changing gestures the filter rail, chip row, search box, view toggle and sort control dispatch. */
 export type FilterAction =
   | { type: "SET_DATE_RANGE"; range: MsRange | null }
   | { type: "TOGGLE_BIKE"; bike: string }
@@ -86,9 +80,7 @@ export type FilterAction =
   | { type: "TOGGLE_SORT_DIRECTION" }
   | { type: "CLEAR_ALL" };
 
-/** Adds `value` to `set` if absent, removes it if present — the multi-select
- *  facet toggle idl0 shares across Bike/Rider/Tag/Venue. Returns a new
- *  `Set`; never mutates `set`. */
+/** Adds `value` to `set` if absent, removes it if present. Returns a new `Set`; never mutates `set`. */
 function toggled<T>(set: Set<T>, value: T): Set<T> {
   const next = new Set(set);
   if (next.has(value)) {
@@ -99,17 +91,16 @@ function toggled<T>(set: Set<T>, value: T): Set<T> {
   return next;
 }
 
-/** `requested` if `view` offers it, else that view's default (first) field —
- *  idl0's `DataFiltersNotifier._validFieldFor`, used by `SET_VIEW` so
- *  switching view never leaves an invalid field selected. */
+/**
+ * `requested` if `view` offers it, else that view's default (first) field, so switching view never leaves an invalid
+ * field selected.
+ */
 function validFieldFor(view: DataView, requested: SortField): SortField {
   const allowed = sortFieldsForView(view);
   return allowed.includes(requested) ? requested : allowed[0];
 }
 
-/** Pure reducer over [[DataFilters]] — every facet toggle/set/clear the
- *  filter rail, chip row, search box, view toggle and sort control can
- *  dispatch. Ported from idl0's `DataFiltersNotifier`. */
+/** Pure reducer over [[DataFilters]]. */
 export function filtersReducer(state: DataFilters, action: FilterAction): DataFilters {
   switch (action.type) {
     case "SET_DATE_RANGE":
@@ -143,14 +134,14 @@ export function filtersReducer(state: DataFilters, action: FilterAction): DataFi
   }
 }
 
-/** `true` when at least one row-affecting facet is active — excludes `view`
- *  and sort (those reorder, never filter). idl0's `DataFilters.hasAnyActiveFilter`. */
+/** `true` when at least one row-affecting facet is active — excludes `view` and sort (those reorder, never filter). */
 export function hasAnyActiveFilter(filters: DataFilters): boolean {
   return activeCount(filters) > 0;
 }
 
-/** Count of active row-affecting facets, ignoring `view` and sort — drives
- *  the narrow-layout "FILTERS (n)" bar badge. idl0's `DataFilters.activeCount`. */
+/**
+ * Count of active row-affecting facets, ignoring `view` and sort — drives the narrow-layout "FILTERS (n)" bar badge.
+ */
 export function activeCount(filters: DataFilters): number {
   let n = 0;
   if (filters.dateRange !== null) n++;

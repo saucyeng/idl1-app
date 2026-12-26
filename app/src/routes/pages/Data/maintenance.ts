@@ -3,12 +3,11 @@ import type { RescanReport } from "../../../ipc/catalog";
 import type { RebuildRunSummary } from "../../../ipc/library_jobs";
 import { describeLibraryError } from "../../../state/libraryErrors";
 
-/** The toolbar's overflow menu runs one long-running maintenance action at
- *  a time (`rebuild_catalog`, a track write's follow-up rescan, etc.) and
- *  shows its outcome. Unlike `importQueue.ts`, there is no queue: these are
- *  one-shot operator actions, not a batch of files, so a second `START`
- *  while one is `"running"` is refused rather than enqueued (Step 1's
- *  test). */
+/**
+ * The toolbar's overflow menu runs one long-running maintenance action at a time (`rebuild_catalog`, a track write's
+ * follow-up rescan, etc.) and shows its outcome. There is no queue: these are one-shot operator actions, so a second
+ * `START` while one is `"running"` is refused.
+ */
 export interface MaintenanceState {
   /** The C3/stub command name of the action last started (e.g.
    *  `"rebuild_catalog"`), or `""` before any action has ever run. */
@@ -126,11 +125,10 @@ export function runRebuildCatalog(
  *  [[RebuildCatalogFn]]. */
 export type DeleteSessionFn = (sessionId: string, deleteBlob: boolean) => Promise<void>;
 
-/** Wraps `deleteSession` as a `run` function. `deleteBlob: true` is idl0's
- *  "Delete session" (removes the immutable source blob too); `false` is
- *  idl0's "Forget session" ([[runForgetSession]]) — CLAUDE.md §3's "log
- *  files and blobs are immutable" is exactly why the two are separate
- *  destructive actions rather than one with a checkbox nobody notices. */
+/**
+ * Wraps `deleteSession` as a `run` function. `deleteBlob: true`: removes the immutable source blob too. Forgetting a
+ * session ([[runForgetSession]]) is a separate action rather than a checkbox nobody notices.
+ */
 export function runDeleteSession(deleteSession: DeleteSessionFn, sessionId: string, deleteBlob: boolean): () => Promise<string> {
   return () =>
     deleteSession(sessionId, deleteBlob).then(() =>
@@ -138,10 +136,7 @@ export function runDeleteSession(deleteSession: DeleteSessionFn, sessionId: stri
     );
 }
 
-/** idl0's non-blob-deleting "Forget session" — [[runDeleteSession]] with
- *  `deleteBlob: false`. There is no separate `forgetSession` IPC stub: the
- *  brief's own note that this may be simpler than a fourth stub function is
- *  the choice made here (see this task's report). */
+/** "Forget session": [[runDeleteSession]] with `deleteBlob: false`. */
 export function runForgetSession(deleteSession: DeleteSessionFn, sessionId: string): () => Promise<string> {
   return runDeleteSession(deleteSession, sessionId, false);
 }
@@ -235,12 +230,9 @@ export function summarizeRescanSessionsOutcomes(outcomes: RescanSessionOutcome[]
 
 /**
  * Wraps `rescanTracks` (C3 §3.2) as a `run` function that rescans every id in `sessionIds` — the "Rescan N sessions"
- * action `save_track`/`delete_track`'s `stale_session_ids` offers (C3 §3.2). Runs the rescans ONE AT A TIME: each opens
- * its session, and firing them all at once ran every session in parallel with no memory budget (out of memory on
- * 2026-11-08, 3.5 GB live). One session's failure (e.g. its directory vanished meanwhile) never discards the others'
- * `RescanReport`s (review `review-shell-data-writes.md` Important): the batch resolves honestly through
- * [[summarizeRescanSessionsOutcomes]] even when some, or all, sessions failed; [[startMaintenanceAction]]'s
- * one-in-flight rule is untouched.
+ * action `save_track`/`delete_track`'s `stale_session_ids` offers. Runs the rescans ONE AT A TIME: each opens its
+ * session, and all at once would run out of memory. One session's failure never discards the others' `RescanReport`s:
+ * the batch resolves through [[summarizeRescanSessionsOutcomes]] even when some, or all, sessions failed.
  */
 export function runRescanSessions(rescanTracks: RescanTracksFn, sessionIds: string[]): () => Promise<string> {
   return async () => {

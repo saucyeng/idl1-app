@@ -1,8 +1,10 @@
 import type { AnalogChannel, DeviceConfig, DigitalChannel, GpsBlock, GpsConstellation, HrmBlock, ImuBlock, ImuSlot, WheelSlot } from "./model";
 import { GPS_ADVANCED_FIELDS, GPS_CONSTELLATIONS, gpsRateLimitHz } from "./validate";
 
-/** The three `ImuBlock` sub-block keys (SPEC §8's per-IMU sub-blocks),
- *  shared by every IMU edit operation's `slot` parameter. */
+/**
+ * The three `ImuBlock` sub-block keys (LOGGER_SPEC §8's per-IMU sub-blocks), shared by every IMU edit operation's
+ * `slot` parameter.
+ */
 export type ImuSlotKey = "imu0" | "imu1" | "imu2";
 
 /** The two `wheel_speed` sub-block keys. */
@@ -11,8 +13,8 @@ export type WheelSide = "front" | "rear";
 /**
  * Sets `imu.sample_rate_hz` (Hz), the SPI-bus-shared IMU output data rate. Every other field of `config` — the three
  * per-IMU range/axis sub-blocks included — is carried over unchanged; the bus rate is orthogonal to each IMU's own
- * range and channel selection (SPEC §8's "Per-IMU range resolution"). Never validates or snaps `hz` against the ODR
- * table — `validateConfig` is the single place an off-list rate is reported, and only as an issue, never a silent
+ * range and channel selection (LOGGER_SPEC §8's "Per-IMU range resolution"). Never validates or snaps `hz` against the
+ * ODR table — `validateConfig` is the single place an off-list rate is reported, and only as an issue, never a silent
  * correction.
  */
 export function setImuRate(config: DeviceConfig, hz: number): DeviceConfig {
@@ -61,8 +63,7 @@ export function imuPartial(slot: ImuSlot): boolean {
   return slot.enabled && !Object.values(slot.channels).every(Boolean);
 }
 
-/** Turns an IMU's high-g accelerometer on or off (SPEC §8 `imuN.hg_enabled`;
- *  any IMU, off by default). */
+/** Turns an IMU's high-g accelerometer on or off (LOGGER_SPEC §8 `imuN.hg_enabled`; any IMU, off by default). */
 export function setImuHg(config: DeviceConfig, slot: ImuSlotKey, enabled: boolean): DeviceConfig {
   return setImuSlot(config, slot, { hg_enabled: enabled });
 }
@@ -87,12 +88,10 @@ export function setImuModeFlags(config: DeviceConfig, patch: Partial<Pick<ImuBlo
 }
 
 /**
- * Merges `patch` into `config.imu`'s top-level default ranges
- * (`accel_range_g` in g, `gyro_range_dps` in dps), leaving the mode flags,
- * `sample_rate_hz`, and every per-IMU slot's own range override untouched —
- * a slot's own `accel_range_g`/`gyro_range_dps` only take effect when set,
- * and this function never writes into `imu0`/`imu1`/`imu2` (SPEC §8's
- * "Per-IMU range resolution").
+ * Merges `patch` into `config.imu`'s top-level default ranges (`accel_range_g` in g, `gyro_range_dps` in dps), leaving
+ * the mode flags, `sample_rate_hz`, and every per-IMU slot's own range override untouched — a slot's own
+ * `accel_range_g`/`gyro_range_dps` only take effect when set, and this function never writes into `imu0`/`imu1`/`imu2`
+ * (LOGGER_SPEC §8's "Per-IMU range resolution").
  */
 export function setImuRanges(config: DeviceConfig, patch: Partial<Pick<ImuBlock, "accel_range_g" | "gyro_range_dps">>): DeviceConfig {
   return { ...config, imu: { ...config.imu, ...patch } };
@@ -114,10 +113,9 @@ export function setGps(config: DeviceConfig, patch: Partial<GpsBlock>): DeviceCo
 }
 
 /**
- * Turns one GPS constellation on or off (SPEC §8 "SAM-M10Q (IDL1)"). All
- * four on is written as absent (the factory set). When the new set holds a
- * lower rate than the config asks for, the rate comes down to that limit —
- * the slider shows it — rather than leaving a config that can't be sent.
+ * Turns one GPS constellation on or off (LOGGER_SPEC §8 "SAM-M10Q (IDL1)"). All four on is written as absent (the
+ * factory set). When the new set holds a lower rate than the config asks for, the rate comes down to that limit — the
+ * slider shows it — rather than leaving a config that can't be sent.
  */
 export function setGpsConstellation(config: DeviceConfig, constellation: GpsConstellation, on: boolean): DeviceConfig {
   const current = new Set(config.gps.constellations ?? GPS_CONSTELLATIONS);
@@ -201,9 +199,8 @@ export function removeDigitalChannel(config: DeviceConfig, key: string): DeviceC
 /**
  * Merges `patch` into `config.heart_rate_monitor`, creating the block (with `enabled: false` and empty
  * `device_address`/`device_name` defaults for any field `patch` does not supply) if it was previously absent. Use
- * {@link clearHrm} to remove the block entirely rather than setting `enabled: false` on it — SPEC §8 treats an absent
- * block and `enabled: false` as equivalent, but the app's own default-config convention never writes the `enabled:
- * false` shape back in.
+ * {@link clearHrm} to remove the block entirely rather than setting `enabled: false` on it: LOGGER_SPEC §8 treats the
+ * two as equivalent, and the app writes the block only when there is one.
  */
 export function setHrm(config: DeviceConfig, patch: Partial<HrmBlock>): DeviceConfig {
   const current: HrmBlock = config.heart_rate_monitor ?? { enabled: false, device_address: "", device_name: "" };
@@ -211,10 +208,9 @@ export function setHrm(config: DeviceConfig, patch: Partial<HrmBlock>): DeviceCo
 }
 
 /**
- * Removes `config.heart_rate_monitor` entirely (SPEC
- * §8: omitting the block is equivalent to `enabled: false`). Never leaves a
- * `{ enabled: false, ... }` shape behind; the key itself is gone from the
- * returned config, matching `serializeConfig`'s omission rule.
+ * Removes `config.heart_rate_monitor` entirely (LOGGER_SPEC §8: omitting the block is equivalent to `enabled: false`).
+ * Never leaves a `{ enabled: false, ... }` shape behind; the key itself is gone from the returned config, matching
+ * `serializeConfig`'s omission rule.
  */
 export function clearHrm(config: DeviceConfig): DeviceConfig {
   const { heart_rate_monitor: _omit, ...rest } = config;

@@ -1,12 +1,9 @@
 import type { Gate, LapTiming, NeutralZone, SectorGate } from "../../../ipc/catalog";
 
 /**
- * Pure display formatters for `TrackDetail`'s track-write fields (C3 §3.2, ruling R86:
- * `lap_timing`/`neutral_zones`/`sector_gates`/ `reference_polyline`, no longer `unknown`). No IPC, no engine
- * computation ("Rust = numbers, JS = pictures"). Every coordinate is decimal degrees on the wire — these formatters
- * render that unit explicitly (`°`) rather than a bare number, since a degree with six decimal places reads as an
- * arbitrary float otherwise. No map is drawn here — the map-based gate placement editor stays wave 3; this pane is
- * text-only.
+ * Pure display formatters for `TrackDetail`'s lap timing, neutral zones, sector gates and reference polyline (C3 §3.2).
+ * Every coordinate is decimal degrees on the wire, and these render the unit (`°`), since a bare number with six
+ * decimal places reads as an arbitrary float.
  */
 
 /** One coordinate to six decimal places with its unit, e.g. "51.500000°". */

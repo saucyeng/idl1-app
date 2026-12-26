@@ -6,10 +6,10 @@ import { compareVersions, type CatalogVerdict } from "../Settings/firmwareCatalo
  * Pure decision logic for the Logger dashboard's module grid: one home-screen-style tile per module on the logger —
  * battery, SD card, the two radios, GPS, each IMU, heart rate and every enabled analog, digital and wheel channel —
  * plus an Add tile. Each tile carries a health {@link ModuleTone} for the box around its icon and one or two short text
- * lines. No `@/components/*` import here: `ModuleGrid.tsx` draws the tiles, this module decides them.
+ * lines. `ModuleGrid.tsx` draws the tiles; this module decides them.
  *
- * SPEC §7.3 binds every live reading: an absent status line means "unknown", never zero. Before the first poll every
- * live tile reads {@link NOT_POLLED}; a poll that omitted the line reads {@link UNREPORTED}.
+ * LOGGER_SPEC §7.3 binds every live reading: an absent status line means "unknown", never zero. Before the first poll
+ * every live tile reads {@link NOT_POLLED}; a poll that omitted the line reads {@link UNREPORTED}.
  *
  * `config` is the logger's own configuration (with any unsent edits), or `null` before the read-back arrives or when it
  * failed; with `null` the grid shows live modules only and never invents a range or rate from defaults (a fabricated
@@ -63,10 +63,11 @@ export interface ModuleTileInputs {
   firmwareVerdict?: CatalogVerdict | null;
 }
 
-/** The oldest firmware this app works with fully: 0.2.0-beta.1
- *  is the first release with SPEC §7.3's battery-mV, SD-free, GPS and
- *  per-IMU status lines. Older firmware turns the Firmware tile red.
- *  Raise it when the app starts depending on something newer. */
+/**
+ * The oldest firmware this app works with fully: 0.2.0-beta.1 is the first release with LOGGER_SPEC §7.3's battery-mV,
+ * SD-free, GPS and per-IMU status lines. Older firmware turns the Firmware tile red. Raise it when the app starts
+ * depending on something newer.
+ */
 export const MIN_FIRMWARE = "0.2.0-beta.1";
 
 /**
@@ -119,9 +120,10 @@ const LIION_CURVE: readonly [number, number][] = [
   [3300, 0], [3600, 5], [3700, 15], [3750, 25], [3800, 40], [3900, 60], [4000, 75], [4100, 90], [4200, 100],
 ];
 
-/** Rough charge, percent 0–100, from a cell voltage in mV. A charger holding
- *  the cell node at its float voltage with no cell fitted reads 100 — the
- *  board has no charger status line to tell them apart (firmware F9). */
+/**
+ * Rough charge, percent 0–100, from a cell voltage in mV. A charger holding the cell node at its float voltage with no
+ * cell fitted reads 100 — the board has no charger status line to tell them apart.
+ */
 export function batteryPctFromMv(mv: number): number {
   if (mv <= LIION_CURVE[0][0]) return 0;
   for (let i = 1; i < LIION_CURVE.length; i++) {

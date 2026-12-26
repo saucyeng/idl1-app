@@ -7,10 +7,8 @@ import { isAndroid } from "../../../ipc/appUpdate";
 import { pickAndLinkVideos } from "../../../state/addVideos";
 
 /**
- * "Add video" on the session pane (video spec §4.1): pick MP4s and link them
- * to this session, then reload the session so its video count is current.
- * Desktop only, as the video cell's picker is: videos stay off the phone by
- * default (spec §10 item 3).
+ * "Add video" on the session pane: pick MP4s and link them to this session, then reload the session so its video count
+ * is current. Desktop only, as the video cell's picker is: videos stay off the phone by default.
  */
 export function AddVideoButton({ detail, onLinked }: { detail: SessionDetail; onLinked: (detail: SessionDetail) => void }) {
   const [busy, setBusy] = useState<string | null>(null);

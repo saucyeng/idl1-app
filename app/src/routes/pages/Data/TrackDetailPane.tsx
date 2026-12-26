@@ -42,10 +42,9 @@ type SaveState = { status: "idle" } | { status: "editing"; draft: TrackNameVenue
 
 /**
  * The Data tab's track detail pane, over one `get_track` result (C3 §3.2). Fetches on explicit open, settle-bound (C3
- * §4) — opening a track is a gesture settle, not a hot path. Renders every `TrackDetail` field (ruling R86 typed the
- * four that were `unknown`), and offers Name/Venue edit (`save_track`) and Delete (`delete_track`) — the map-based gate
- * placement editor stays wave 3, so lap timing/sectors/ neutral zones/reference polyline are read-only text here. Both
- * write paths surface `stale_session_ids` as a "Rescan N sessions" action.
+ * §4). Renders every `TrackDetail` field, and offers Name/Venue edit (`save_track`) and Delete (`delete_track`); lap
+ * timing, sectors, neutral zones and the reference polyline are read-only text here. Both write paths surface
+ * `stale_session_ids` as a "Rescan N sessions" action.
  */
 export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
   const [state, setState] = useState<FetchState>({ status: "loading" });
@@ -139,7 +138,7 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
   };
 
   const handleDelete = () => {
-    // TODO(idl0): replace window.confirm() with the shell's in-app modal once one exists
+    // TODO: replace window.confirm() with the shell's in-app modal once one exists
     if (!window.confirm(`Delete track "${detail.name}"? This cannot be undone.`)) return;
 
     deleteTrack(detail.track_id)

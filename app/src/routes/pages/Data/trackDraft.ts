@@ -2,8 +2,7 @@ import type { TrackDetail, TrackDraft } from "../../../ipc/catalog";
 
 /**
  * The Data tab's editable track fields — name and venue only. The lap-timing geometry
- * (`lap_timing`/`sector_gates`/`neutral_zones`/ `reference_polyline`) has no editor here: the map-based gate placement
- * UI stays wave 3.
+ * (`lap_timing`/`sector_gates`/`neutral_zones`/`reference_polyline`) has no editor here.
  */
 export interface TrackNameVenueDraft {
   name: string;
@@ -16,10 +15,10 @@ export function initialTrackDraft(detail: TrackDetail): TrackNameVenueDraft {
   return { name: detail.name, venue_name: detail.venue_name };
 }
 
-/** Trims both fields. `""` is a valid `venue_name` (idl0 leaves it blank
- *  often); `name` trimmed to `""` fails `save_track`'s own validation
- *  (C3 §3.2: "non-empty trimmed name") — this module does not duplicate
- *  that check, it only normalises whitespace before the IPC call makes it. */
+/**
+ * Trims both fields. `""` is a valid `venue_name`; `name` trimmed to `""` fails `save_track`'s own validation (C3 §3.2:
+ * "non-empty trimmed name"), which is not duplicated here.
+ */
 export function normalizeTrackDraft(draft: TrackNameVenueDraft): TrackNameVenueDraft {
   return { name: draft.name.trim(), venue_name: draft.venue_name.trim() };
 }
