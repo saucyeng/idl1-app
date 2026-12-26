@@ -1,7 +1,7 @@
 /**
- * The Properties form's logic for the overlay readouts (video overlay spec §7c, C2 §5.3 `readout_cell`): seeds for a
- * new readout, the channel a chart-type switch carries, and the gauge range's conversion between what is stored (the
- * channel's recorded unit) and what the form shows (the person's display units). Pure.
+ * The Properties form's logic for the overlay readouts (C2 §5.3 `readout_cell`): seeds for a new readout, the channel a
+ * chart-type switch carries, and the gauge range's conversion between what is stored (the channel's recorded unit) and
+ * what the form shows (the person's display units). Pure.
  */
 import type { ReadoutProps } from "../plotForm/readout";
 import { displayConversion, type DisplayUnits } from "../readout/units";
@@ -13,8 +13,7 @@ export interface ReadoutChannelOption {
   unit?: string;
 }
 
-/** Default typed ranges, in recorded units, by recorded unit (spec §7a:
- *  speed 0–40 mph, heart rate 60–200 bpm). Anything else starts at 0–100. */
+/** Default typed ranges, in recorded units, by recorded unit. Anything else starts at 0–100. */
 const DEFAULT_RANGES: Record<string, [number, number]> = {
   "km/h": [0, 64.37376],
   "m/s": [0, 17.8816],

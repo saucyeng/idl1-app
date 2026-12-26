@@ -12,9 +12,9 @@ import { readoutModule, type SpectroLookup } from "./module";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
- * The overlay theme's colours (spec §5), as the readouts' CSS variables: white ink with a dark outline on a dark
- * translucent plate, and a cyan accent: the complement of dirt and fallen leaves (the first amber was the colour of the
- * trail and could not be read). Inline on the layer's root, because a rasterised SVG sees no page stylesheet.
+ * The overlay theme's colours, as the readouts' CSS variables: white ink with a dark outline on a dark translucent
+ * plate, and a cyan accent: the complement of dirt and fallen leaves, readable against a trail. Inline on the layer's
+ * root, because a rasterised SVG sees no page stylesheet.
  */
 const OVERLAY_THEME =
   "--readout-fg:#ffffff;--readout-track:rgba(255,255,255,0.28);--readout-accent:#38d6ff;--readout-outline:rgba(0,0,0,0.9);--readout-plate:rgba(8,12,16,0.62);--readout-max-w:none;--readout-max-h:none";

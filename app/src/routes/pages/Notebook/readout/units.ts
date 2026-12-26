@@ -1,7 +1,7 @@
 /**
- * Display units for readouts (video overlay spec §7a). The engine stays metric; a readout converts the one value it
- * draws, at draw time, never a channel and never stored. Two choices, everything else metric: distance and speed (km or
- * mi), and temperature (C or F). Pure.
+ * Display units for readouts. The engine stays metric; a readout converts the one value it draws, at draw time, never a
+ * channel and never stored. Two choices, everything else metric: distance and speed (km or mi), and temperature (C or
+ * F). Pure.
  */
 
 /** The person's display-unit choices (C3 §3.10, after the split). */
@@ -48,8 +48,7 @@ export function applyConversion(value: number | null, c: DisplayConversion): num
   return value === null ? null : value * c.scale + c.offset;
 }
 
-/** The display units for today's single imperial/metric setting (C3
- *  §3.10), until it splits into the two choices (overlay spec §7a). */
+/** The display units for today's single imperial/metric setting (C3 §3.10), until it splits into the two choices. */
 export function displayUnitsFor(unitSystem: "imperial" | "metric"): DisplayUnits {
   return unitSystem === "imperial" ? { distance: "mi", temperature: "F" } : { distance: "km", temperature: "C" };
 }

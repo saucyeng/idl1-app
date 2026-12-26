@@ -18,7 +18,7 @@
 
 import { scanCells } from "./cells";
 
-/** The frame shapes (spec §7a). */
+/** The frame shapes. */
 export const CANVAS_SIZES = ["16:9", "9:16", "4:3", "1:1", "4:5"] as const;
 /** One frame shape. */
 export type CanvasSize = (typeof CANVAS_SIZES)[number];

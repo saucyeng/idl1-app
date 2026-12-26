@@ -56,7 +56,7 @@ export default function SubgraphFrameNode({ data }: NodeProps<Node<SubgraphFrame
 
   function commitRename(): void {
     setRenaming(false);
-    if (draft.trim() === displayName) return; // unchanged — no write, same no-op rule every other inline edit in this lane follows
+    if (draft.trim() === displayName) return; // unchanged: no write
     onRename(frame.cellId, draft);
   }
 

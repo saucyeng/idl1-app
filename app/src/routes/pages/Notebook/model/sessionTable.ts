@@ -1,7 +1,7 @@
 /**
- * The view of one session-row table (C2 §4 `rowSource: "sessions"`, session-sets spec §5.1): rows are the workbook's
- * session-set members in set order, drawn under one header per group, each row carrying its member's status so a reader
- * can tell a computed number from a cached one and see which sessions are not on this device.
+ * The view of one session-row table (C2 §4 `rowSource: "sessions"`, docs/specs/session-sets.md §5.1): rows are the
+ * workbook's session-set members in set order, drawn under one header per group, each row carrying its member's status
+ * so a reader can tell a computed number from a cached one and see which sessions are not on this device.
  *
  * Pure: the page fetches the {@link SessionSetResult} (`eval_session_set`); this module decides what to draw,
  * `components/SessionTableCell.tsx` how.

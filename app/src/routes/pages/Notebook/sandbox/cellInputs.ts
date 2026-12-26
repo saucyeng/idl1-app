@@ -1,23 +1,16 @@
 /**
  * Which host variables a `js` cell is given as inputs.
  *
- * A cell re-runs whenever one of its inputs changes, and the sandbox gives
- * every cell every bound name. That is tolerable for values that change on
- * a settle, and ruinous for one that changes on every video frame: the
- * overlay's `cursor` (video overlay spec §3) would re-draw every chart in
- * the notebook 60 times a second. So a **frame-rate** name is given only to
- * a cell whose source text mentions it; every other name goes to every
- * cell, as before.
+ * A cell re-runs whenever one of its inputs changes, and the sandbox gives every cell every bound name. That is
+ * tolerable for values that change on a settle, and ruinous for one that changes on every video frame: the overlay's
+ * `cursor` would re-draw every chart in the notebook 60 times a second. So a **frame-rate** name is given only to a
+ * cell whose source text mentions it; every other name goes to every cell.
  *
- * "Mentions" is a whole-word match anywhere in the source. That includes a
- * comment or a string, which costs a cell some re-runs and nothing else.
+ * "Mentions" is a whole-word match anywhere in the source. That includes a comment or a string, which costs a cell some
+ * re-runs and nothing else.
  *
- * Narrowing the other names the same way is wanted too (one channel's new
- * data re-draws every chart today), but a cell reading a spectrum, a scoped
- * channel or a GPS trace is keyed by a name that is not an identifier and
- * may rely on those re-runs; that needs its own check first.
- *
- * Pure: no DOM, no Runtime.
+ * The other names can't be narrowed the same way without checking first: a cell reading a spectrum, a scoped channel or
+ * a GPS trace is keyed by a name that is not an identifier and may rely on those re-runs.
  */
 
 /** Host variables that change at display rate. */

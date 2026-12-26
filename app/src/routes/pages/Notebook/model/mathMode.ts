@@ -1,33 +1,16 @@
 /**
- * A pure, line-oriented tokenizer for the C2 §3.1/§3.2 math grammar
- * (`docs/specs/c2-workbook.md`), assigned to
- * this lane by C2 §8-4's open question 4 ("CodeMirror math-mode
- * tokenizer"). It exists to drive a CodeMirror `StreamLanguage`
- * highlighter — `CodePane.tsx` wraps {@link tokenizeMath} in a
- * `StreamLanguage`/`LanguageSupport` (`@codemirror/language`); this file
- * has no CodeMirror import so it stays unit-testable in isolation.
+ * A pure, line-oriented tokenizer for the C2 §3.1/§3.2 math grammar. It drives a CodeMirror `StreamLanguage`
+ * highlighter (`CodePane.tsx`); this file has no CodeMirror import so it stays unit-testable in isolation.
  *
- * This is a highlighter, not the evaluator's parser: `rust/core/src/
- * math/{token,parse,eval}.rs` remains the sole authority on whether a
- * math cell is valid or what it evaluates to (C3 §3.4). A tokenizer that
- * mis-highlights a rare or malformed construct is a cosmetic bug here, not
- * a silent-wrong-value bug — this module never rejects a line, it just
- * does its best to classify each recognisable run of characters. Any
- * character this tokenizer does not recognise as the start of one of the
- * kinds below (whitespace, parentheses, commas, string-literal quotes, a
- * bare `.`) is simply skipped and produces no token; a caller wanting
- * complete line coverage does not get it from this module.
+ * This is a highlighter, not the evaluator's parser: `rust/core/src/math/{token,parse,eval}.rs` is the sole authority
+ * on whether a math cell is valid or what it evaluates to (C3 §3.4). This module never rejects a line. Any character it
+ * does not recognise as the start of one of the kinds below (whitespace, parentheses, commas, string-literal quotes, a
+ * bare `.`) is skipped and produces no token.
  *
- * **Offset convention.** {@link MathToken.start}/{@link MathToken.end} are
- * **UTF-16 code unit offsets into the single `line` string argument** —
- * *not* the UTF-8 byte offsets `Notebook/model/cells.ts` uses for
- * whole-document cell ranges. The two conventions are deliberately
- * different here: `tokenizeMath` operates one line at a time through
- * CodeMirror's own `StreamLanguage`/`StringStream` API, whose `pos`/`start`
- * fields are themselves JS-string (UTF-16) offsets into that one line, and
- * `CodePane.tsx` sets `stream.pos` directly from `MathToken.end` — so this
- * file matches `StringStream`'s own unit rather than `cells.ts`'s
- * document-wide byte-offset convention.
+ * **Offset convention.** {@link MathToken.start}/{@link MathToken.end} are **UTF-16 code unit offsets into the single
+ * `line` string argument** — *not* the UTF-8 byte offsets `Notebook/model/cells.ts` uses for whole-document cell ranges
+ * — because CodeMirror's `StringStream` counts in UTF-16 units within one line and `CodePane.tsx` sets `stream.pos`
+ * directly from `MathToken.end`.
  */
 
 import { MATH_FUNCTIONS } from "./functionCatalog";

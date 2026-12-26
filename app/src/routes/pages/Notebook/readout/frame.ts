@@ -1,10 +1,8 @@
 /**
- * From one per-frame readout answer to what each readout draws (video
- * overlay spec §7c). A `ReadoutFrame` is what the host binds as `Readout`'s
- * data each frame: the latest `read_readout` answer plus the handle's units
- * and extents and the person's display units. The view builders below pick
- * a name's value, convert it for display (§7a) and resolve the gauge range
- * (typed, or the whole ride's exact extent). Pure: no DOM.
+ * From one per-frame readout answer to what each readout draws. A `ReadoutFrame` is what the host binds as `Readout`'s
+ * data each frame: the latest `read_readout` answer plus the handle's units and extents and the person's display units.
+ * The view builders below pick a name's value, convert it for display (§7a) and resolve the gauge range (typed, or the
+ * whole ride's exact extent). Pure: no DOM.
  */
 import { applyConversion, displayConversion, type DisplayUnits } from "./units";
 import type { GaugeView, GgView, NumberView, TraceSeries, TraceView } from "./draw";
@@ -36,8 +34,7 @@ export const EMPTY_READOUT_FRAME: ReadoutFrame = {
   display: { distance: "km", temperature: "C" },
 };
 
-/** `Readout.gauge`'s options (spec §7c). `min`/`max` are in the channel's
- *  recorded unit; ignored when `range` is `"ride"`. */
+/** `Readout.gauge`'s options. `min`/`max` are in the channel's recorded unit; ignored when `range` is `"ride"`. */
 export interface GaugeOptions {
   min?: number;
   max?: number;
@@ -67,14 +64,14 @@ export interface TraceOptions {
   digits?: number;
 }
 
-/** `Readout.number`'s options (spec §7c). */
+/** `Readout.number`'s options. */
 export interface NumberOptions {
   label?: string;
   digits?: number;
   icon?: "heart";
 }
 
-/** `Readout.gg`'s options (spec §7c). All in g except `tail_s`. */
+/** `Readout.gg`'s options. All in g except `tail_s`. */
 export interface GgOptions {
   /** g at the edge; default 1.5. */
   limit?: number;

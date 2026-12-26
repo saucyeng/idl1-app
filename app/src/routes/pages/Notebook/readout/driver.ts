@@ -1,10 +1,8 @@
 /**
- * The per-frame readout loop (video overlay spec §7b, C3 §3.7.1), under
- * "nothing on the interaction path waits on IPC": the caller hands it every
- * cursor time and never awaits it; at most one `read_readout` is in flight,
- * and while one is, only the newest time asked for is kept and sent next.
- * An answer for a handle that has since been replaced is dropped. Pure: the
- * read and the sink are injected.
+ * The per-frame readout loop (C3 §3.7.1), under "nothing on the interaction path waits on IPC": the caller hands it
+ * every cursor time and never awaits it; at most one `read_readout` is in flight, and while one is, only the newest
+ * time asked for is kept and sent next. An answer for a handle that has since been replaced is dropped. Pure: the read
+ * and the sink are injected.
  */
 import type { ReadoutTail, ReadoutValues } from "../../../../ipc/readout";
 

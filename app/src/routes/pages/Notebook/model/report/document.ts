@@ -85,9 +85,8 @@ export interface WindowSectionBlock {
 }
 
 /**
- * A window whose own `evalWorkbookV2` entry failed — its own section, in its selection position, never dropped and
- * never merged into a neighbour (plan §4: "the single worst outcome this lane can produce" is a report that silently
- * omits a lap that errored).
+ * A window whose own `evalWorkbookV2` entry failed: its own section, in its selection position, never dropped and never
+ * merged into a neighbour.
  */
 export interface WindowFailureBlock {
   kind: "windowFailure";
@@ -107,11 +106,10 @@ export type ReportProseBlock =
   | { kind: "prose"; cellId: string; position: "before" | "after"; html: string }
   | { kind: "prose"; cellId: string; position: "before" | "after"; text: string };
 
-/** One `math`-cell definition's row (plan §3.2 — the fix for the gap
- *  `MathCell.tsx` has today: name and sample count with no unit and no
- *  rate, even though both are on the wire). `valueText` mirrors
- *  `MathCell.tsx`'s `DefRow`: the def's own error text, the
- *  `HostChannelRef` marker, or "—". */
+/**
+ * One `math`-cell definition's row. `valueText` mirrors `MathCell.tsx`'s `DefRow`: the def's own error text, the
+ * `HostChannelRef` marker, or "—".
+ */
 export interface DefTableRow {
   name: string;
   label: string | null;
@@ -166,14 +164,13 @@ export interface ChartSlotBlock {
   caption: string;
 }
 
-/** One scalar definition's row in the {@link ComparisonBlock} (plan §4) —
- *  matched by definition `name` across every window that evaluated it.
- *  `cells[i]` corresponds to `ComparisonBlock.columns[i]` (the same
- *  selection order as {@link SelectionBlock}); `null` marks a window with
- *  no result for this definition (it never evaluated, or that window's
- *  own evaluation failed) — never coerced to an empty string, so
- *  `ReportView` can render it as its own dash rather than an
- *  indistinguishable blank. */
+/**
+ * One scalar definition's row in the {@link ComparisonBlock}, matched by definition `name` across every window that
+ * evaluated it. `cells[i]` corresponds to `ComparisonBlock.columns[i]` (the same selection order as {@link
+ * SelectionBlock}); `null` marks a window with no result for this definition (it never evaluated, or that window's own
+ * evaluation failed) — never coerced to an empty string, so `ReportView` can render it as its own dash rather than an
+ * indistinguishable blank.
+ */
 export interface ComparisonRow {
   name: string;
   label: string | null;
@@ -399,25 +396,14 @@ function chartPointCount(channelData: ReadonlyMap<string, CombinedChannelPayload
 }
 
 /**
- * Formats one chart's printed caption (plan §3.4): the windows it covers,
- * the worksheet's X mode, and the point count the chart's data was
- * **actually** carried at — never the budget that was requested, which
- * this function is never handed at all (see {@link ChartSlotBlock}'s doc
- * comment for why printing that instead would be a false statement about
- * the signal, not a disclosed limitation). Exported for
- * `document.test.ts`; every other caller goes through {@link
- * buildChartBlocks}.
+ * Formats one chart's printed caption: the windows it covers, the worksheet's X mode, and the point count the chart's
+ * data was **actually** carried at, never the budget that was requested (see {@link ChartSlotBlock}). Exported for
+ * `document.test.ts`; every other caller goes through {@link buildChartBlocks}.
  */
 export function formatChartCaption(windowLabels: readonly string[], xMode: XMode, pointCount: number): string {
   const windows = windowLabels.join(", ");
-  // "drawn at N points", not a bare "N points": the number is a *render*
-  // count, and the reason plan §3.4 wants it printed at all is so a reader
-  // does not over-read a smoothed trace as the real signal. A bare
-  // "2048 points" reads as a fact about the ride; "drawn at 2048 points"
-  // reads as a fact about the picture, which is what it is. The
-  // pre-decimation sample count would be better still, but it is not
-  // reachable per window without span arithmetic this pure module has no
-  // inputs for — so this says exactly what it knows and no more.
+  // "drawn at N points", not a bare "N points": the number is a *render* count, and a bare one would read as a fact
+  // about the ride. The pre-decimation sample count is not reachable per window from this module's inputs.
   const points = `drawn at ${pointCount} point${pointCount === 1 ? "" : "s"}`;
   const axis = `${xModeLabel(xMode)} axis, ${points}`;
   return windows === "" ? axis : `${windows} — ${axis}`;
@@ -479,11 +465,11 @@ function buildChartBlocks(
   return blocks;
 }
 
-/** A "scalar" definition, per plan §4: no sample rate at all, or a value
- *  that carries no time axis — the two independent signals a reduction
- *  (rather than a still-time-indexed series) produced. A def whose own
- *  evaluation failed (`value === null`) has no `has_t` to read, so it
- *  qualifies only via `sample_rate_hz === null`. */
+/**
+ * A "scalar" definition: no sample rate at all, or a value that carries no time axis — the two independent signals a
+ * reduction (rather than a still-time-indexed series) produced. A def whose own evaluation failed (`value === null`)
+ * has no `has_t` to read, so it qualifies only via `sample_rate_hz === null`.
+ */
 function isScalarDef(def: CellOutput["defs"][number]): boolean {
   return def.sample_rate_hz === null || (def.value !== null && !def.value.has_t);
 }

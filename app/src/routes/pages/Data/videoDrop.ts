@@ -2,7 +2,7 @@ import type { VideoMatch } from "../../../ipc/video";
 import { fileNameOf } from "../../../state/filePaths";
 import { linkErrorText } from "../../../state/videoLinkText";
 
-/** What to do with each dropped video (video spec §4.1's drop flow). */
+/** What to do with each dropped video. */
 export interface VideoDropPlan {
   /** Exactly one ride overlaps: link to it. */
   link: { path: string; sessionId: string }[];

@@ -23,14 +23,10 @@ export interface SettleTimer {
   now?(): number;
 }
 
-/** The real browser/Node global timer, for production callers that don't
- *  need to inject a fake one. This default path itself is not exercised by
- *  `settle.test.ts` (review-task8.md Minor) — every test injects a fully
- *  controllable fake timer instead, since covering the real `setTimeout`
- *  path deterministically would need either a real wall-clock wait or
- *  vitest's fake-timer mode mixed with this injected-timer design, both
- *  disallowed by this module's own testing constraints; the gap is accepted
- *  rather than silently left uncovered. */
+/**
+ * The real browser/Node global timer, for production callers. Not exercised by `settle.test.ts`, which injects a fake
+ * timer.
+ */
 const REAL_TIMER: SettleTimer = {
   // Wrapped, not copied. `{ setTimeout, clearTimeout }` puts the bare
   // function references on an object literal, so `timer.setTimeout(...)`

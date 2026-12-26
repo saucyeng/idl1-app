@@ -259,10 +259,8 @@ describe("bracketForLane", () => {
   });
 
   it("bracketForLane — a sibling lap window shorter than the viewport — bracket clamps to that lap's own end, never past it", () => {
-    // Primary window starts at 0; this lane's own window is a lap running
-    // 30_000_000..40_000_000 (10s), and the shared viewport, re-based from
-    // the primary's own start, requests 0..8_000_000 (8s) of elapsed time --
-    // longer than this lap.
+    // Primary window starts at 0; this window is a lap running 30_000_000..40_000_000 (10s), and the shared viewport,
+    // re-based from the primary's own start, requests 0..8_000_000 (8s) of elapsed time.
     const lane = laneOf({ startUs: 30_000_000, endUs: 40_000_000 }, 60_000_000);
     const viewport = { startUs: 0, endUs: 8_000_000 };
 

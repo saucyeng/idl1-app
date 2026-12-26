@@ -27,7 +27,7 @@ interface TrackDetailPaneProps {
    * — this pane holds no maintenance-action state of its own.
    */
   onRescanSessions: (sessionIds: string[]) => void;
-  /** Opens the track editor on this track (track editor spec §1). */
+  /** Opens the track editor on this track. */
   onEditGates: (trackId: string) => void;
 }
 

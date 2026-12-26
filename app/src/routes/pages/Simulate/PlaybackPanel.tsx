@@ -67,9 +67,8 @@ const SUMMARY: { key: keyof SimRun["summary"]; label: string; unit: string; digi
 ];
 
 /**
- * The dynamic run (drivetrain sim spec §2.4, §7): the bump train's inputs,
- * Run, then transport controls, a timeline with the playhead, and every
- * run's totals side by side for an A/B.
+ * The dynamic run (docs/specs/drivetrain-sim.md §2.4, §7): the bump train's inputs, Run, then transport controls, a
+ * timeline with the playhead, and every run's totals side by side for an A/B.
  */
 export function PlaybackPanel(props: PlaybackPanelProps) {
   const { bumps, onBumps, runs, shown, frame } = props;

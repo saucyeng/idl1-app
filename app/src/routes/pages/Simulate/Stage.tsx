@@ -68,11 +68,9 @@ export interface StageProps {
 }
 
 /**
- * The bike, side-on, over its photo (drivetrain sim spec §7). In setup mode
- * the points, rollers and surfaces drag; in kinematics and playback the
- * bike is drawn from metres the engine computed, mapped onto the photo.
- * Nothing here waits on IPC: drags update local state, and the page asks
- * for new kinematics only when a drag ends.
+ * The bike, side-on, over its photo (docs/specs/drivetrain-sim.md §7). In setup mode the points, rollers and surfaces
+ * drag; in kinematics and playback the bike is drawn from metres the engine computed, mapped onto the photo. Nothing
+ * here waits on IPC: drags update local state, and the page asks for new kinematics only when a drag ends.
  */
 export function Stage(props: StageProps) {
   const { size, photoUrl, mode, setup, frame, snapshot, runFrame, placing, selected } = props;

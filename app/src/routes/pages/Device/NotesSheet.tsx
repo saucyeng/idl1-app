@@ -29,12 +29,9 @@ function showValue(value: unknown): string {
 }
 
 /**
- * The bike log notepad the dashboard's Notes chip opens (bike-log spec
- * §1), and the Data tab's Bike notes with no logger connected. Type a note
- * and it is stamped with the time and the bike (the logger's, or the one
- * picked here);
- * the next ride on that bike takes it. Below: the log, newest first, and
- * the running setup sheet. Notes edited on two devices show both texts to
+ * The bike log notepad the dashboard's Notes chip opens, and the Data tab's Bike notes with no logger connected. Type a
+ * note and it is stamped with the time and the bike (the logger's, or the one picked here); the next ride on that bike
+ * takes it. Below: the log, newest first, and the running setup sheet. Notes edited on two devices show both texts to
  * pick from.
  */
 export default function NotesSheet({ open, onClose, bikeName }: NotesSheetProps) {

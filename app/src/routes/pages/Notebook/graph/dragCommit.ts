@@ -1,9 +1,7 @@
 /**
- * Commits a settled drag on the maths graph canvas to the document's `graph` front-matter key (C2 §3.7.1) — the only
- * piece of `GraphCanvas.tsx` this lane unit-tests (rendering is not unit-tested); the canvas itself only needs to call
- * {@link commitDrag} once per drag-stop and hand the result to the existing save flow. Pure: no React, no
- * `@xyflow/react`, no IPC — a drag is local while it moves (no IPC on the interaction path) and this module only runs
- * on settle.
+ * Commits a settled drag on the maths graph canvas to the document's `graph` front-matter key (C2 §3.7.1). The canvas
+ * calls {@link commitDrag} once per drag-stop and hands the result to the existing save flow; a drag is local while it
+ * moves.
  */
 
 import { readGraphLayout, writeGraphLayout } from "../model/graphLayout";

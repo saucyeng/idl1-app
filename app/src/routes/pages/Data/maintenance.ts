@@ -202,14 +202,11 @@ export interface RescanSessionOutcome {
   result: { status: "succeeded"; report: RescanReport } | { status: "failed"; error: string };
 }
 
-/** Turns a `runRescanSessions` batch's per-session outcomes into one
- *  toolbar summary line — never discards a successful session's report
- *  just because a sibling session in the same batch failed (review
- *  `review-shell-data-writes.md` Important). Every succeeded report is
- *  folded through [[summarizeRescanSessionsReport]] as before; a leading
- *  "N of M rescanned" clause is added only when at least one session
- *  failed, followed by each failed session's id and error text, so a
- *  partial batch reads as partial rather than as an unqualified success. */
+/**
+ * Turns a `runRescanSessions` batch's per-session outcomes into one toolbar summary line. Every succeeded report is
+ * folded through [[summarizeRescanSessionsReport]]; when at least one session failed, a leading "N of M rescanned"
+ * clause and each failed session's id and error text are added, so a partial batch reads as partial.
+ */
 export function summarizeRescanSessionsOutcomes(outcomes: RescanSessionOutcome[]): string {
   const succeeded = outcomes.filter((o): o is RescanSessionOutcome & { result: { status: "succeeded"; report: RescanReport } } => o.result.status === "succeeded");
   const failed = outcomes.filter((o): o is RescanSessionOutcome & { result: { status: "failed"; error: string } } => o.result.status === "failed");

@@ -73,10 +73,11 @@ export interface SubgraphPort {
   name: string;
 }
 
-/** A collapsed cell's synthetic node: its label plus its input/output ports,
- *  named from `model.nodes` (a `SubgraphInfo`'s `inputIds`/`outputIds` are
- *  bare node ids, not display names). Ordered by `model.nodes`' own document
- *  order, matching every other list this lane derives from `GraphModel`. */
+/**
+ * A collapsed cell's synthetic node: its label plus its input/output ports, named from `model.nodes` (a
+ * `SubgraphInfo`'s `inputIds`/`outputIds` are bare node ids, not display names). Ordered by `model.nodes`' own document
+ * order.
+ */
 export interface CollapsedSubgraphNode {
   cellId: string;
   label: string | null;

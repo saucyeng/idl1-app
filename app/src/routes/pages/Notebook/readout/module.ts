@@ -1,9 +1,7 @@
 /**
- * The `Readout` host variable a cell calls (video overlay spec §7c): one
- * object per frame, built from that frame's `ReadoutFrame`, whose functions
- * return SVG. The host rebinds it each frame; only cells naming `Readout`
- * re-run (`sandbox/cellInputs.ts`). Rendering glue over the tested
- * `frame.ts` and `draw.ts`, so not unit-tested itself.
+ * The `Readout` host variable a cell calls: one object per frame, built from that frame's `ReadoutFrame`, whose
+ * functions return SVG. The host rebinds it each frame; only cells naming `Readout` re-run (`sandbox/cellInputs.ts`).
+ * Rendering glue over the tested `frame.ts` and `draw.ts`, so not unit-tested itself.
  */
 import { drawGauge, drawGg, drawNumber, drawSpectrogram, drawTrace } from "./draw";
 import { gaugeView, ggView, numberView, traceView, type GaugeOptions, type GgOptions, type NumberOptions, type ReadoutFrame, type SpectrogramOptions, type TraceOptions } from "./frame";

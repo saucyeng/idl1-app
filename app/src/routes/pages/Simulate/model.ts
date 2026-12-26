@@ -1,7 +1,6 @@
 /**
- * Pure helpers for the Simulate tab (drivetrain sim spec §7): the points the
- * tab asks for, the lines that draw the bike, the playback clock, and a run's
- * frame as pictures. No IPC and no React; every number here is a picture
+ * Pure helpers for the Simulate tab (docs/specs/drivetrain-sim.md §7): the points the tab asks for, the lines that draw
+ * the bike, the playback clock, and a run's frame as pictures. No IPC and no React; every number here is a picture
  * (pixels, frame indices), never one the bike file stores.
  */
 import type { Body, P2, RollerPx, SetupPx, SimRun, SurfacePx } from "@/ipc/simulate";
@@ -85,9 +84,10 @@ export function hitPoint(points: Record<string, P2>, at: P2, radius: number): st
   return best;
 }
 
-/** A new roller placed at `centre` (pixels). Isaac's case is the default: a 16T
- *  top idler on the main pivot with the chain running over it (high-pivot style),
- *  and a smooth lower guide under the chainring the chain runs over. */
+/**
+ * A new roller placed at `centre` (pixels). The default is a 16T top idler on the main pivot with the chain running
+ * over it (high-pivot style), and a smooth lower guide under the chainring the chain runs over.
+ */
 export function newRoller(centre: P2, span: "top" | "lower", count: number): RollerPx {
   return {
     name: span === "top" ? `Top roller${count > 0 ? ` ${count + 1}` : ""}` : `Lower guide${count > 0 ? ` ${count + 1}` : ""}`,
@@ -228,8 +228,8 @@ export interface BikeNode<B> {
 }
 
 /**
- * The bike tree (whole-bike sim spec §12): real bikes by name, each with its
- * variants by name. A variant whose bike isn't here stands on its own.
+ * The bike tree (docs/specs/whole-bike-sim-loop.md §12): real bikes by name, each with its variants by name. A variant
+ * whose bike isn't here stands on its own.
  */
 export function bikeTree<B extends { bike_id: string; name: string; variant_of?: string }>(bikes: B[]): BikeNode<B>[] {
   const byName = (a: B, b: B) => (a.name || a.bike_id).localeCompare(b.name || b.bike_id);

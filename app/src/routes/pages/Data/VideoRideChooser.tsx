@@ -25,9 +25,8 @@ async function linkDropped(path: string, sessionId: string): Promise<boolean> {
 }
 
 /**
- * The drop flow for videos (video spec §4.1): `match_videos` sorts the
- * dropped MP4s by the rides they overlap; one ride links at once, several
- * ask which, none says so.
+ * The drop flow for videos: `match_videos` sorts the dropped MP4s by the rides they overlap; one ride links at once,
+ * several ask which, none says so.
  */
 export function useVideoDrop() {
   const [choices, setChoices] = useState<VideoDropPlan["choose"]>([]);

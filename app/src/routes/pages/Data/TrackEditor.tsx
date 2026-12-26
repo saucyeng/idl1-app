@@ -100,11 +100,9 @@ function sameTarget(a: GateTarget | undefined, b: GateTarget): boolean {
 }
 
 /**
- * The track editor (track editor spec §1): a satellite map with the ride's
- * GPS line on it, gates placed by clicking their two ends, a sidebar with
- * the gates, the runs they catch, and the name and venue. Saves through
- * `save_track`. Every decision is `trackEditorModel.ts`'s; this component
- * wires Leaflet and the commands to it. Rendering is not unit-tested.
+ * The track editor: a satellite map with the ride's GPS line on it, gates placed by clicking their two ends, a sidebar
+ * with the gates, the runs they catch, and the name and venue. Saves through `save_track`. Every decision is
+ * `trackEditorModel.ts`'s; this component wires Leaflet and the commands to it. Rendering is not unit-tested.
  */
 export function TrackEditor({ sessionId, trackId, hasSpeed, onClose, onSaved, onRescanSessions }: TrackEditorProps) {
   const [base, setBase] = useState<TrackDetail | null>(null);

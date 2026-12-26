@@ -1,11 +1,9 @@
 /**
- * Geometry for the overlay readouts (video overlay spec §4, §7c): where a
- * gauge's needle points, which ticks it labels, where a g-g dot lands and
+ * Geometry for the overlay readouts: where a gauge's needle points, which ticks it labels, where a g-g dot lands and
  * how its tail fades. Pure: no DOM. `draw.ts` turns these into SVG.
  *
- * Angles are degrees, clockwise from straight up (12 o'clock), so the
- * gauge reads like a dashboard dial: `-GAUGE_SWEEP_DEG / 2` at the minimum,
- * `+GAUGE_SWEEP_DEG / 2` at the maximum.
+ * Angles are degrees, clockwise from straight up (12 o'clock), so the gauge reads like a dashboard dial:
+ * `-GAUGE_SWEEP_DEG / 2` at the minimum, `+GAUGE_SWEEP_DEG / 2` at the maximum.
  */
 
 /** The dial's total sweep, degrees. 240° leaves the bottom third open for

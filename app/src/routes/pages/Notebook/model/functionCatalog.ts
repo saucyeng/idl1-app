@@ -14,12 +14,11 @@
 
 import functionCatalogJson from "./functionCatalog.json";
 
-/** The generated file's own shape — narrower than {@link CatalogEntry}: no
- *  `description`/`units` reach `MATH_FUNCTIONS` below, because nothing in
- *  this lane's consumers (`CodePane`'s completion, `mathMode.ts`'s
- *  tokenizer, {@link diffFunctionCatalog}) reads either yet. Kept as its
- *  own type rather than widening {@link CatalogEntry} so a future reader of
- *  one is not misled about what the other carries. */
+/**
+ * The generated file's own shape. `description`/`units` don't reach `MATH_FUNCTIONS` below, because none of its
+ * consumers (`CodePane`'s completion, `mathMode.ts`'s tokenizer, {@link diffFunctionCatalog}) reads them, so this is a
+ * separate type from {@link CatalogEntry}.
+ */
 interface GeneratedFunctionCatalogEntry {
   name: string;
   signature: string;
@@ -56,10 +55,10 @@ export interface CatalogEntry {
   status: CatalogStatus;
 }
 
-/** The generated catalog (`functionCatalog.json`), narrowed to the four
- *  fields this lane's consumers read — see the module doc for why
- *  `description`/`units` are not carried through. Order follows the
- *  generated file's own name-sorted order; nothing here re-sorts it. */
+/**
+ * The generated catalog (`functionCatalog.json`), narrowed to the four fields its consumers read. Keeps the generated
+ * file's own name-sorted order.
+ */
 export const MATH_FUNCTIONS: CatalogEntry[] = GENERATED_FUNCTIONS.map((entry) => ({
   name: entry.name,
   signature: entry.signature,

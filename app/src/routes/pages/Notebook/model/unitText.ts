@@ -8,14 +8,14 @@ import type { UnitLabel } from "../../../../ipc/workbook";
 /**
  * `known` -> its text; `dimensionless` -> nothing, no marker; `unknown` -> nothing here either, but `unknownReason`
  * carries why, for a caller to render as a superscript/footnote marker rather than silently rendering the same blank a
- * dimensionless value gets (plan §3.2).
+ * dimensionless value gets.
  */
 export interface UnitDisplay {
   text: string;
   unknownReason: string | null;
 }
 
-/** Formats `unit` per the three-state rule (plan §3.2). */
+/** Formats `unit` per the three-state rule. */
 export function formatUnit(unit: UnitLabel): UnitDisplay {
   switch (unit.state) {
     case "known":

@@ -1,9 +1,7 @@
 /**
- * The names a notebook's readouts read, found in the cells' source before
- * any cell runs (video overlay spec §7c), so the host can `open_readout`
- * them. Names are string literals in the call (`Readout.gauge("speed", …)`);
- * a name built at run time is not found, and that readout draws a dash.
- * The g-g's `tail_s` is read the same way, as a numeric literal. Pure.
+ * The names a notebook's readouts read, found in the cells' source before any cell runs, so the host can `open_readout`
+ * them. Names are string literals in the call (`Readout.gauge("speed", …)`); a name built at run time is not found, and
+ * that readout draws a dash. The g-g's `tail_s` is read the same way, as a numeric literal. Pure.
  */
 
 /** What the host needs from every readout in the notebook. */

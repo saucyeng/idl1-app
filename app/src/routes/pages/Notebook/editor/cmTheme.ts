@@ -143,11 +143,9 @@ const EDITOR_FONT_SIZE_VAR = "--text-body-small";
 
 /**
  * Editor chrome for all three `CodePane.tsx` modes: background `--bg`, gutter `--surface-2` with a `--rule` hairline,
- * active line/gutter `--control`, selection `--control-active`, cursor `--fg`, a matching-bracket highlight (dormant
- * until a later task adds `bracketMatching()`; styled now so the class name is already covered by a token, not a
- * literal), and the `--focus` ring on focus via `outline` — never `box-shadow` (depth/emphasis is a token, not
- * elevation). Mono at {@link EDITOR_FONT_SIZE_VAR} with tabular figures, matching `tokens.css`'s root rule for the rest
- * of the app.
+ * active line/gutter `--control`, selection `--control-active`, cursor `--fg`, a matching-bracket highlight (unused
+ * unless `bracketMatching()` is added), and the `--focus` ring on focus via `outline` — never `box-shadow`. Mono at
+ * {@link EDITOR_FONT_SIZE_VAR} with tabular figures.
  */
 export function brandEditorTheme(read: CssVarReader): Extension {
   const bg = resolveToken("--bg", read);

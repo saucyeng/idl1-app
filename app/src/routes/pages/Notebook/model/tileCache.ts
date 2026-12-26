@@ -50,11 +50,11 @@ function tileByteSize(tile: DecodedTile): number {
 export class TileCache {
   private readonly entries = new Map<string, DecodedTile>();
   private totalBytes = 0;
-  /** In-flight fetches for *this* cache instance only (review-task6.md
-   *  Important finding: a module-level map let two independent `TileCache`s
-   *  requesting the same five-tuple resolve into each other's cache
-   *  instead of their own). Used by {@link TileCache.getOrStartFetch},
-   *  `ensureTiles`'s only entry point into this bookkeeping. */
+  /**
+   * In-flight fetches for *this* cache instance only: with a shared map, two independent `TileCache`s requesting the
+   * same key would resolve into each other's cache. Used by {@link TileCache.getOrStartFetch}, `ensureTiles`'s only
+   * entry point into this bookkeeping.
+   */
   private readonly inFlight = new Map<string, Promise<void>>();
 
   /**
@@ -117,13 +117,9 @@ export class TileCache {
   }
 
   /**
-   * Returns the in-flight fetch promise already registered for `key` on
-   * *this* cache, or starts one via `start()` and registers it. Scoped to
-   * this cache instance so two independent `TileCache`s requesting the same
-   * five-tuple never resolve into each other's promise (review-task6.md
-   * Important finding — the previous module-level map did exactly that).
-   * The in-flight entry is cleared once `start()`'s promise settles
-   * (success or failure), so a later miss can retry.
+   * Returns the in-flight fetch promise already registered for `key` on *this* cache, or starts one via `start()` and
+   * registers it. The in-flight entry is cleared once `start()`'s promise settles (success or failure), so a later miss
+   * can retry.
    */
   getOrStartFetch(key: TileCacheKey, start: () => Promise<void>): Promise<void> {
     const k = cacheKeyString(key);

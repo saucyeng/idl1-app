@@ -107,7 +107,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
         };
       }
       return {
-        // Verbatim (Flutter `:532`).
         title: `Pushing firmware… ${pctText(state.pct)}`,
         detail: "Keep the device powered and close by.",
         progress: { pct: state.pct, label: "Pushing firmware to the device" },
@@ -118,7 +117,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
 
     case "rebooting":
       return {
-        // Both lines verbatim (Flutter `:556`, `:561`).
         title: "Device is rebooting…",
         detail: "Reconnecting in a few seconds.",
         progress: { pct: null, label: "Device is rebooting" },
@@ -138,7 +136,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
             tone: "neutral",
           }
         : {
-            // Verbatim (Flutter `:603`).
             title: "New firmware is running — confirm to commit, or power-cycle the device to roll back.",
             detail: null,
             progress: null,
@@ -210,7 +207,6 @@ export function describeOtaError(detail: unknown): string | null {
  * string is the reason to show instead of the button.
  */
 export function pushBlockedReason(deviceId: string | null, recording: boolean, busy: boolean): string | null {
-  // Verbatim (Flutter `:430`, `:491`).
   if (deviceId === null) return "Connect to device first";
   if (recording) return "Stop the recording before updating firmware.";
   if (busy) return "An update is already in progress.";

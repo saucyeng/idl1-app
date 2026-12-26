@@ -229,14 +229,8 @@ export class UnexpectedPlotOutputError extends Error {
 
 /**
  * Renders one already-committed-to time chart (`document.ts`'s `chartSlot`) to a real `SVGSVGElement` in this (host)
- * document — vector, selectable text, this document's own `@font-face` rules apply (plan §1.2 option C). The only
- * DOM-touching line in this module; see the module doc comment for why the data-shaping half is split out into {@link
- * buildPlotOptions} instead. Not unit-tested.
- *
- * **Stays a one-liner over `buildPlotOptions`.** If this function ever needs a conditional of its own — a fallback, an
- * empty-data guard, a branch on chart kind — that conditional belongs in `buildPlotOptions`, where it is testable, not
- * here. The moment untested code makes a decision, "UI rendering is not unit-tested" has quietly become "this logic is
- * not tested."
+ * document: vector, selectable text, this document's own `@font-face` rules apply. The only DOM-touching line in this
+ * module, and not unit-tested, so any conditional belongs in {@link buildPlotOptions}.
  */
 export async function renderChart(
   props: TimePlotProps,

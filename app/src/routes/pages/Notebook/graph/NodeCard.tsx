@@ -271,7 +271,7 @@ ${describeNodeEval(evalView, null)}`;
   function commitRename(): void {
     setRenaming(false);
     const trimmed = draftName.trim();
-    if (trimmed === graphNode.name || !IDENTIFIER_RE.test(trimmed)) return; // unchanged, or not a legal identifier — silently no-op, same as every other no-op edit in this lane
+    if (trimmed === graphNode.name || !IDENTIFIER_RE.test(trimmed)) return; // unchanged, or not a legal identifier: silently no-op
     onRename?.(graphNode.name, trimmed);
   }
 

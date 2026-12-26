@@ -7,11 +7,9 @@ import { COLUMN_T_US_EMPTY, type DecodedTile } from "../../../../ipc/tiles";
  * ordering. A pixel's column index is chosen by linear interpolation across the total column count spanned by `tiles`,
  * not from `startUs`/`endUs` directly, so this stays correct however many tiles cover the window.
  *
- * `hoverAt` still does not itself defend against a hole in the middle of `tiles` (review-task7.md Minor finding) — the
- * linear interpolation above has no way to detect a gap it isn't told about. This is closed at the caller, not here:
- * `components/ChartCell.tsx`'s settle-triggered fetch only ever hands a `tiles` array up to its caller once every tile
- * index in the settled range has resolved into the cache (a partial range on fetch failure is dropped entirely, never
- * handed up half-filled), so contiguity is guaranteed by construction before this assumption becomes load-bearing.
+ * `hoverAt` can't detect a hole in the middle of `tiles`. The caller rules one out: `components/ChartCell.tsx`'s
+ * settle-triggered fetch only ever hands a `tiles` array up to its caller once every tile index in the settled range
+ * has resolved into the cache (a partial range on fetch failure is dropped entirely, never handed up half-filled).
  */
 export interface HoverGeometry {
   /** CSS px offset from the left edge of `ChartCell`'s bounding box to the first plotted column. */

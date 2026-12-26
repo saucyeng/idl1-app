@@ -31,12 +31,9 @@ export function pixelXForTUs(viewport: Viewport, tUs: number): number | null {
 }
 
 /**
- * Shifts `viewport` forward by `deltaUs` of session time — one playback frame's worth of "every plot pans" applied to a
- * single chart. Calls `model/viewport.ts`'s own {@link panBy} (converting the time delta to the CSS-px delta `panBy`
- * expects) rather than re-deriving its pixel/time arithmetic here, so the shared cursor's on-screen position within
- * `viewport` is unchanged after the shift — the picture scrolls under a cursor that stays fixed on screen, not the
- * other way around. Pure — never clamps to a session span; the caller applies `clampTo` itself, as every other
- * `panBy`/`zoomAt` caller in this lane does.
+ * Shifts `viewport` forward by `deltaUs` of session time: one playback frame. The shared cursor's on-screen position
+ * within `viewport` is unchanged after the shift — the picture scrolls under a cursor that stays fixed on screen. Never
+ * clamps to a session span; the caller applies `clampTo` itself, as every other `panBy`/`zoomAt` caller does.
  *
  * @param viewport The chart's viewport before this playback frame.
  * @param deltaUs How far the shared cursor advanced this frame, in µs (from `interaction/playback.ts`'s `tick`).

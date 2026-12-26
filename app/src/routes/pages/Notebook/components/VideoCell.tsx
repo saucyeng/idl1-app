@@ -24,20 +24,21 @@ import {
 
 /** Props for {@link VideoCell}. */
 export interface VideoCellProps {
-  /** The primary window's session (video spec §5.2), or `null` with nothing selected. */
+  /** The primary window's session, or `null` with nothing selected. */
   sessionId: string | null;
   /** That session's `SessionDetail.videos`, or `null` while it loads. */
   videos: readonly SessionVideo[] | null;
   /** The effective shared cursor (pinned, or playback's clock while
    *  playing), session-relative µs; `null` when there is none. */
   cursorUs: number | null;
-  /** The pinned cursor, session-relative µs, for Align (spec §5.4). */
+  /** The pinned cursor, session-relative µs, for Align. */
   pinnedCursorUs: number | null;
   /** Whether playback is running. */
   playing: boolean;
-  /** Whether the pinned cursor is being dragged by its grab handle (spec
-   *  §5.3): the video follows with quick seeks, then seeks exactly once
-   *  this goes back to `false`. */
+  /**
+   * Whether the pinned cursor is being dragged by its grab handle: the video follows with quick seeks, then seeks
+   * exactly once this goes back to `false`.
+   */
   scrubbing: boolean;
   /**
    * Where this cell's alignment and file controls go: the properties column's slot while this cell is open there, else
@@ -46,14 +47,14 @@ export interface VideoCellProps {
   controlsSlot: HTMLElement | null;
   /** Playback speed, a multiple of real time: the element's `playbackRate`. */
   speed: number;
-  /** Whether this cell owns playback's clock right now: the first video
-   *  cell in document order (C2 §2.1, spec §5.3) while the page's clock
-   *  source is the video. Only then does it report frames. */
+  /**
+   * Whether this cell owns playback's clock right now: the first video cell in document order (C2 §2.1) while the
+   * page's clock source is the video. Only then does it report frames.
+   */
   isMaster: boolean;
   /** Master only: each presented frame's time, session-relative µs. */
   onMasterFrame: (sessionUs: bigint) => void;
-  /** Master only: the webview cannot play this blob (spec §5.5), so the
-   *  rAF clock must take over. */
+  /** Master only: the webview cannot play this blob, so the rAF clock must take over. */
   onUnplayable: (blobSha256: string) => void;
   /** A link, unlink or offset change was written; re-read the session. */
   onVideosChanged: (sessionId: string) => void;
@@ -71,7 +72,7 @@ const STEPS: { label: string; title: string; step: VideoStep }[] = [
   { label: "+1 s", title: "Forward one second (video only)", step: { kind: "seconds", seconds: 1 } },
 ];
 
-/** The offset nudges (spec §5.4: ±1 frame, ±10 ms). */
+/** The offset nudges (±1 frame, ±10 ms). */
 const NUDGES: { label: string; title: string; nudge: OffsetNudge }[] = [
   { label: "−1 f", title: "Video one frame earlier on the data", nudge: { kind: "frames", frames: -1 } },
   { label: "−10 ms", title: "Video 10 ms earlier on the data", nudge: { kind: "ms", ms: -10 } },

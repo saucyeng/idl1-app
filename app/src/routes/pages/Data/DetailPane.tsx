@@ -53,8 +53,7 @@ interface DetailPaneProps {
   /** Passed straight through to `MetadataForm`'s `onSaved` — the owning
    *  page redraws `detail` from `save_session_metadata`'s re-read result. */
   onMetadataSaved: (detail: SessionDetail) => void;
-  /** Opens the track editor on this ride (track editor spec §1). Offered
-   *  only when the session has GPS. */
+  /** Opens the track editor on this ride. Offered only when the session has GPS. */
   onCreateTrack: () => void;
   onClose: () => void;
   /** Set on a phone, where the ride carries its own actions and there is no

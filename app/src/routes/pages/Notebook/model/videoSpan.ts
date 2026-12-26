@@ -1,13 +1,10 @@
 /**
- * Which linked video covers a session instant, and the offset arithmetic
- * between the two clocks (video spec §3.2, §5.2, §5.4; C1 §6 `videos`).
- * Pure: no DOM, no IPC.
+ * Which linked video covers a session instant, and the offset arithmetic between the two clocks (C1 §6 `videos`). Pure:
+ * no DOM, no IPC.
  *
- * One rule ties the clocks together (C1 §6):
- * `session_time_s = video_time_s + offset_s`, session time being the
- * session's t = 0 anchored clock (the `*_time_secs` clock), the same clock
- * the Notebook's session-relative µs (`AbsoluteSpan`, `PlaybackState.tUs`)
- * counts in. Each GoPro chapter is its own entry with its own offset.
+ * One rule ties the clocks together (C1 §6): `session_time_s = video_time_s + offset_s`, session time being the
+ * session's t = 0 anchored clock (the `*_time_secs` clock), the same clock the Notebook's session-relative µs
+ * (`AbsoluteSpan`, `PlaybackState.tUs`) counts in. Each GoPro chapter is its own entry with its own offset.
  */
 import type { SessionVideo, VideoLink } from "../../../../ipc/video";
 
@@ -31,10 +28,10 @@ export function videoTimeOf(link: VideoLink, sessionTimeS: number): number {
 }
 
 /**
- * What the video cell shows at one session instant (video spec §5.2):
+ * What the video cell shows at one session instant:
  * - `none` — the session has no live linked video (the "Add video" state);
- * - `gap` — videos exist, but none covers this instant (a gap between
- *   chapters, or outside the footage): "no video at this time";
+ * - `gap` — videos exist, but none covers this instant (a gap between chapters, or outside the footage): "no video at
+ *   this time";
  * - `not-on-device` — the covering entry's blob is not on this device;
  * - `video` — play `link` at `videoTimeS`.
  */
@@ -45,12 +42,10 @@ export type VideoAtTime =
   | { kind: "video"; link: SessionVideo; videoTimeS: number };
 
 /**
- * Picks the entry whose span covers `sessionTimeS` (s), per spec §5.2.
- * Spans are half-open, so at a chapter boundary the later chapter wins.
- * Should two entries overlap (a file linked twice under different names,
- * or a bad manual offset), the first in `session.json` order wins: the
- * order `SessionDetail.videos` already carries. Unlinked tombstones are
- * skipped even though `get_session` never returns them (C3 §3.12).
+ * Picks the entry whose span covers `sessionTimeS` (s) Spans are half-open, so at a chapter boundary the later chapter
+ * wins. Should two entries overlap (a file linked twice under different names, or a bad manual offset), the first in
+ * `session.json` order wins: the order `SessionDetail.videos` already carries. Unlinked tombstones are skipped even
+ * though `get_session` never returns them (C3 §3.12).
  *
  * @param videos The primary window's session's `SessionDetail.videos`.
  * @param sessionTimeS Session time, s, or `null` when there is no cursor.
@@ -71,26 +66,22 @@ export function videoAtSessionTime(videos: readonly SessionVideo[], sessionTimeS
 }
 
 /**
- * The Align action's new offset (spec §5.4): the paused video shows the
- * event at `videoTimeS` (s), the pinned cursor marks it at `cursorSessionS`
- * (s), so `offset_s = cursorSessionS − videoTimeS`.
+ * The Align action's new offset: the paused video shows the event at `videoTimeS` (s), the pinned cursor marks it at
+ * `cursorSessionS` (s), so `offset_s = cursorSessionS − videoTimeS`.
  */
 export function alignedOffsetS(cursorSessionS: number, videoTimeS: number): number {
   return cursorSessionS - videoTimeS;
 }
 
-/** The two nudge sizes spec §5.4 names. */
+/** The two nudge sizes. */
 export type OffsetNudge = { kind: "frames"; frames: number } | { kind: "ms"; ms: number };
 
 /**
- * `offsetS` (s) moved by one nudge (spec §5.4: ±1 frame, ±10 ms). A frame
- * is `1 / fps` s at the entry's nominal rate; with no usable rate
- * (`fps <= 0` or not finite) a frame nudge leaves the offset unchanged
- * rather than inventing a rate.
+ * `offsetS` (s) moved by one nudge (±1 frame, ±10 ms). A frame is `1 / fps` s at the entry's nominal rate; with no
+ * usable rate (`fps <= 0` or not finite) a frame nudge leaves the offset unchanged rather than inventing a rate.
  *
- * Direction: a positive nudge increases `offset_s`, which moves the
- * footage **later** on the session clock (each session instant then shows
- * an earlier frame).
+ * Direction: a positive nudge increases `offset_s`, which moves the footage **later** on the session clock (each
+ * session instant then shows an earlier frame).
  */
 export function nudgedOffsetS(offsetS: number, nudge: OffsetNudge, fps: number): number {
   if (nudge.kind === "ms") return offsetS + nudge.ms / 1000;
@@ -137,9 +128,8 @@ function codecName(codec: string): string {
 }
 
 /**
- * The cell's text when the webview fails to play an entry (video spec
- * §5.5): names the codec and suggests the GoPro "Most Compatible" (H.264)
- * setting. Transcoding is out of scope (§3.4), so nothing else is offered.
+ * The cell's text when the webview fails to play an entry: names the codec and suggests the GoPro "Most Compatible"
+ * (H.264) setting. Transcoding is out of scope (§3.4), so nothing else is offered.
  */
 export function playbackErrorText(link: Pick<VideoLink, "file_name" | "video_codec">): string {
   return `${link.file_name} can't be played here: it is ${codecName(link.video_codec)}. Set the GoPro to "Most Compatible" (H.264) for footage this app can play.`;
