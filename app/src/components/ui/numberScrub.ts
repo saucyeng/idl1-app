@@ -1,14 +1,7 @@
 /**
- * Drag-to-scrub arithmetic for {@link import("./number-field").NumberField}
- * (ruling R212 item 5: "labelled number inputs with unit suffix and
- * drag-to-scrub").
- *
- * Separated from the component because it is the only part of a scrub that
- * can be wrong: how far a drag moves a value, how a modifier changes that,
- * and how the result is snapped and clamped. The component owns the pointer
- * capture and the cursor; this owns the number.
- *
- * Pure and dependency-free — no `react`, no DOM.
+ * Drag-to-scrub arithmetic for {@link import("./number-field").NumberField}: how far a drag moves a value, how a
+ * modifier changes that, and how the result is snapped and clamped. The component owns the pointer capture and the
+ * cursor.
  */
 
 /** How a modifier key scales a drag. Shift is the fine control (a tenth of

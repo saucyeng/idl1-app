@@ -5,10 +5,10 @@ import { Slot } from "radix-ui"
 
 import { emphasisClasses, type Emphasis } from "@/components/brand/emphasis"
 
-/** Structural classes only (radius, sizing, focus ring) — colour comes from
- *  `emphasisClasses` (UI-DIRECTION "Component approach": button variants
- *  map to `ButtonEmphasis`; filled-normal is the one primary action per
- *  screen). */
+/**
+ * Structural classes only (radius, sizing, focus ring); colour comes from `emphasisClasses`. Filled-normal is the one
+ * primary action per screen.
+ */
 const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-[var(--radius)] text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -39,9 +39,9 @@ function Button({
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    /** idl0's `ButtonEmphasis` (FLUTTER-UI-SURVEY §7). */
+    /** Which semantic colour the button carries. */
     emphasis?: Emphasis
-    /** Filled or outline family (idl0's `QuietButton` two families). */
+    /** Filled or outline family. */
     filled?: boolean
     asChild?: boolean
   }) {
