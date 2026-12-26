@@ -217,7 +217,7 @@ describe("generate", () => {
   });
 });
 
-describe("generate — FFT chart (C2 §5.3, added 2026-09-06)", () => {
+describe("generate — FFT chart (C2 §5.3)", () => {
   it("generate — C2 §5.3 example 5, defaults — emits the contract's exact code", () => {
     // Arrange
     const props: FftPlotProps = {

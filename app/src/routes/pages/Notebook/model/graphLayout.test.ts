@@ -210,7 +210,7 @@ describe("writeGraphLayout", () => {
   });
 });
 
-describe("graphLayout — channels sub-key (C2 §3.7.1, 2026-11-04)", () => {
+describe("graphLayout — channels sub-key (C2 §3.7.1)", () => {
   it("writeGraphLayout then readGraphLayout — all three sub-keys — round-trip, channels last", () => {
     // Arrange
     const layout: GraphLayout = { nodes: { a: [1, 2] }, cells: { "7f3c9a12": [3, 4] }, channels: { GPS_SpeedKmh: [5, 6] } };

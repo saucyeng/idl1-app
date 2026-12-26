@@ -94,7 +94,7 @@ function workedConfig(): DeviceConfig {
 }
 
 describe("validateConfig", () => {
-  it("validateConfig — SPEC §8's worked example — no issues at all", () => {
+  it("validateConfig — LOGGER_SPEC §8's worked example — no issues at all", () => {
     // Arrange
     const config = workedConfig();
 
@@ -205,7 +205,7 @@ describe("validateConfig", () => {
     expect(channelIssues[0].severity).toBe("warning");
   });
 
-  it("validateConfig — imu0 enabled with 5 of 6 channels on — an error: the app only writes an all-or-nothing channel mask (ruling R155)", () => {
+  it("validateConfig — imu0 enabled with 5 of 6 channels on — an error: the app only writes an all-or-nothing channel mask", () => {
     // Arrange
     const config = workedConfig();
     config.imu.imu0.channels = {
@@ -447,7 +447,7 @@ describe("validateConfig", () => {
     expect(issues[0].message).toContain("analog.channels[1].adc_pin");
   });
 
-  it("validateConfig — an analog channel with adc_pin null (unassigned) — an error, so a draft channel can never be pushed (ruling R58)", () => {
+  it("validateConfig — an analog channel with adc_pin null (unassigned) — an error, so a draft channel can never be pushed", () => {
     // Arrange
     const config = workedConfig();
     config.analog.channels = [{ key: "strain_left", label: "A", adc_pin: null, units: "kN", scale: 1, offset: 0, enabled: true }];
@@ -461,7 +461,7 @@ describe("validateConfig", () => {
     expect(issues[0].message).toBe("pin unassigned");
   });
 
-  it("validateConfig — an analog channel with adc_pin -1 — an error naming a non-negative-integer requirement (ruling R58)", () => {
+  it("validateConfig — an analog channel with adc_pin -1 — an error naming a non-negative-integer requirement", () => {
     // Arrange
     const config = workedConfig();
     config.analog.channels = [{ key: "strain_left", label: "A", adc_pin: -1, units: "kN", scale: 1, offset: 0, enabled: true }];
@@ -507,7 +507,7 @@ describe("validateConfig", () => {
     expect(collisions).toHaveLength(0);
   });
 
-  it("validateConfig — a digital channel with gpio_pin null (unassigned) — an error (ruling R58)", () => {
+  it("validateConfig — a digital channel with gpio_pin null (unassigned) — an error", () => {
     // Arrange
     const config = workedConfig();
     config.digital.channels = [{ key: "marker_btn", label: "Marker", kind: "marker", gpio_pin: null, active_low: true, debounce_ms: 20, enabled: true }];
@@ -521,7 +521,7 @@ describe("validateConfig", () => {
     expect(issues[0].message).toBe("pin unassigned");
   });
 
-  it("validateConfig — a digital channel with gpio_pin -1 — an error naming a non-negative-integer requirement (ruling R58)", () => {
+  it("validateConfig — a digital channel with gpio_pin -1 — an error naming a non-negative-integer requirement", () => {
     // Arrange
     const config = workedConfig();
     config.digital.channels = [{ key: "marker_btn", label: "Marker", kind: "marker", gpio_pin: -1, active_low: true, debounce_ms: 20, enabled: true }];
@@ -628,7 +628,7 @@ describe("validateConfig", () => {
     expect(issues).toEqual([]);
   });
 
-  it("validateConfig — HRM enabled with a lowercase address — an error naming the uppercase colon-separated format (SPEC §8)", () => {
+  it("validateConfig — HRM enabled with a lowercase address — an error naming the uppercase colon-separated format (LOGGER_SPEC §8)", () => {
     // Arrange
     const config = workedConfig();
     config.heart_rate_monitor = { enabled: true, device_address: "aa:bb:cc:dd:ee:ff", device_name: "Polar H10" };

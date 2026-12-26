@@ -293,7 +293,7 @@ describe("removeDigitalChannel", () => {
 });
 
 describe("setHrm then clearHrm", () => {
-  it("setHrm then clearHrm — the block is removed entirely (config.heart_rate_monitor is undefined), matching idl0's Forget (SPEC §8: omitting the block equals disabled)", () => {
+  it("setHrm then clearHrm — the block is removed entirely (config.heart_rate_monitor is undefined; LOGGER_SPEC §8: omitting the block equals disabled)", () => {
     // Arrange
     const config = defaultConfig("aabbccddeeff");
     expect(config.heart_rate_monitor).toBeUndefined();

@@ -74,7 +74,7 @@ describe("buildPlotOptions", () => {
     expect(second.data).toEqual([{ t: 2, v: 12, tr: 0 }]);
   });
 
-  it("a mark bound to the lap-relative column — binds x to \"tr\", not silently to session time (R215 items 4-5)", () => {
+  it("a mark bound to the lap-relative column — binds x to \"tr\", not silently to session time", () => {
     // Arrange — without this, a report of a lap-pair overlay would redraw
     // the laps end to end instead of superimposed.
     const channelData = new Map([["speed", payload()]]);
@@ -94,7 +94,7 @@ describe("buildPlotOptions", () => {
     expect(first.channels.y!.value).toBe("v");
   });
 
-  it("a zeroLine cell — puts Plot.ruleY([0]) first, so it draws under the data (R215 item 5)", () => {
+  it("a zeroLine cell — puts Plot.ruleY([0]) first, so it draws under the data", () => {
     // Arrange
     const channelData = new Map([["speed", payload()]]);
 

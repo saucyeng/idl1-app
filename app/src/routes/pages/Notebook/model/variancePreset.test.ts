@@ -128,7 +128,7 @@ describe("setTimeXField / timeXFieldOf", () => {
 });
 
 describe("TIME_CHART_X_AXIS_OPTIONS", () => {
-  it("TIME_CHART_X_AXIS_OPTIONS — session and lap time are selectable; distance is present and disabled (R136)", () => {
+  it("TIME_CHART_X_AXIS_OPTIONS — session and lap time are selectable; distance is present and disabled", () => {
     // Assert
     const byValue = new Map(TIME_CHART_X_AXIS_OPTIONS.map((o) => [o.value, o]));
     expect(byValue.get("t")?.disabledReason).toBeUndefined();

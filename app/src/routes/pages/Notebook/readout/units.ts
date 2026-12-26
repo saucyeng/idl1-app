@@ -48,7 +48,7 @@ export function applyConversion(value: number | null, c: DisplayConversion): num
   return value === null ? null : value * c.scale + c.offset;
 }
 
-/** The display units for today's single imperial/metric setting (C3 §3.10), until it splits into the two choices. */
+/** The display units for the single imperial/metric setting (C3 §3.10). */
 export function displayUnitsFor(unitSystem: "imperial" | "metric"): DisplayUnits {
   return unitSystem === "imperial" ? { distance: "mi", temperature: "F" } : { distance: "km", temperature: "C" };
 }

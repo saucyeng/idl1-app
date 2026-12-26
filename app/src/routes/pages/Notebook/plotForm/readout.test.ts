@@ -80,7 +80,7 @@ describe("parseReadout", () => {
   }
 });
 
-describe("readout options added 2026-11-23", () => {
+describe("readout options", () => {
   it("parseReadout / generateReadout — a heart-rate gauge with zones and smoothing — round trips", () => {
     const code = 'Readout.gauge("HR_BPM", { min: 60, max: 200, label: "Heart rate", style: "tach", icon: "heart", zones: "hr", smooth_s: 2 })';
 

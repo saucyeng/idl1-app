@@ -68,7 +68,7 @@ describe("bootTimer", () => {
     expect(onUnavailable).toHaveBeenCalledTimes(2);
   });
 
-  test("boot timer — dispose while armed — never fires, as when the route goes hidden mid-boot (R95)", () => {
+  test("boot timer — dispose while armed — never fires, as when the route goes hidden mid-boot", () => {
     const scheduler = fakeScheduler();
     const onUnavailable = vi.fn();
     const timer = createBootTimer({ ...scheduler, onUnavailable });

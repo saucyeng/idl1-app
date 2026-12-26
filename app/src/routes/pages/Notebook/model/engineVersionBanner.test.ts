@@ -158,7 +158,7 @@ describe("workbookVersionBanner", () => {
 });
 
 describe("workbookVersionBannerMessage", () => {
-  it("workbookVersionBannerMessage — a banner — reads in decision 62's own wording", () => {
+  it("workbookVersionBannerMessage — a banner — names both versions", () => {
     const banner = { evaluatedWith: "0.1.4", currentVersion: "0.1.7" };
 
     const message = workbookVersionBannerMessage(banner);

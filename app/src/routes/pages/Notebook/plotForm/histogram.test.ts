@@ -16,7 +16,7 @@ function props(overrides: Partial<HistogramPlotProps> = {}): HistogramPlotProps 
   return { chart: "histogram", mark: { channel: "fork_velocity", histogram: PARAMS }, ...overrides };
 }
 
-describe("generate — histogram chart (C2 §5.3, ruling R215 item 2)", () => {
+describe("generate — histogram chart (C2 §5.3)", () => {
   it("generate — a minimal histogram cell — emits one Plot.rectY over a histogram(...) call", () => {
     // Act
     const code = generate(props());
@@ -68,7 +68,7 @@ describe("generate — histogram chart (C2 §5.3, ruling R215 item 2)", () => {
   });
 });
 
-describe("parse — histogram chart (C2 §5.3, ruling R215 item 2)", () => {
+describe("parse — histogram chart (C2 §5.3)", () => {
   it("parse — generated histogram code — reads back the histogram chart kind and its params", () => {
     // Act
     const parsed = parse(generate(props()));

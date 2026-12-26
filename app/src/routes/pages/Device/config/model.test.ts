@@ -84,7 +84,7 @@ const SPEC_WORKED_EXAMPLE = {
 };
 
 describe("parseConfig", () => {
-  it("parseConfig — SPEC §8's worked example verbatim — every field lands typed, zero repairs", () => {
+  it("parseConfig — LOGGER_SPEC §8's worked example verbatim — every field lands typed, zero repairs", () => {
     // Arrange
     const json = SPEC_WORKED_EXAMPLE;
 
@@ -107,7 +107,7 @@ describe("parseConfig", () => {
     });
   });
 
-  it("parseConfig then serializeConfig — SPEC §8's worked example — round-trips to the same parsed value (idempotent)", () => {
+  it("parseConfig then serializeConfig — LOGGER_SPEC §8's worked example — round-trips to the same parsed value (idempotent)", () => {
     // Arrange
     const first = parseConfig(SPEC_WORKED_EXAMPLE);
 
@@ -133,7 +133,7 @@ describe("parseConfig", () => {
     expect(reparsed.config.unknown).toEqual({ factory_calibration_date: "2026-01-15" });
   });
 
-  it("parseConfig — heart_rate_monitor block absent — parses as enabled false (SPEC §8's stated equivalence)", () => {
+  it("parseConfig — heart_rate_monitor block absent — parses as enabled false (LOGGER_SPEC §8's stated equivalence)", () => {
     // Arrange
     const { heart_rate_monitor: _omit, ...json } = SPEC_WORKED_EXAMPLE;
 
@@ -145,7 +145,7 @@ describe("parseConfig", () => {
     expect(result.repairs).toEqual([]);
   });
 
-  it("parseConfig — imu sub-blocks absent — all three IMUs inherit the top-level accel/gyro ranges (SPEC §8's per-IMU range resolution)", () => {
+  it("parseConfig — imu sub-blocks absent — all three IMUs inherit the top-level accel/gyro ranges (LOGGER_SPEC §8's per-IMU range resolution)", () => {
     // Arrange
     const json = {
       ...SPEC_WORKED_EXAMPLE,
@@ -190,7 +190,7 @@ describe("parseConfig", () => {
     ]);
   });
 
-  it("parseConfig — an analog channel with no adc_pin key — adc_pin is null, no Repair (unassigned is a legal draft state, ruling R58)", () => {
+  it("parseConfig — an analog channel with no adc_pin key — adc_pin is null, no Repair (unassigned is a legal draft state)", () => {
     // Arrange
     const draftChannel = { key: "strain_left", label: "Strain Left", units: "kN", scale: 1, offset: 0, enabled: true };
     const json = { ...SPEC_WORKED_EXAMPLE, analog: { sample_rate_hz: 100, channels: [draftChannel] } };
@@ -332,7 +332,7 @@ describe("parseConfig / serializeConfig — IDL1 advanced gps fields", () => {
 });
 
 describe("serializeConfig", () => {
-  it("serializeConfig — a config with no HRM block — omits the key rather than emitting enabled:false (SPEC §8's equivalence, kept minimal)", () => {
+  it("serializeConfig — a config with no HRM block — omits the key rather than emitting enabled:false (LOGGER_SPEC §8's equivalence, kept minimal)", () => {
     // Arrange
     const config: DeviceConfig = defaultConfig("aabbccddeeff");
 
@@ -344,7 +344,7 @@ describe("serializeConfig", () => {
     expect(Object.prototype.hasOwnProperty.call(parsed, "heart_rate_monitor")).toBe(false);
   });
 
-  it("serializeConfig — an analog channel with adc_pin null — the key is omitted entirely, not written as null (ruling R58: no null-pin shape in the schema)", () => {
+  it("serializeConfig — an analog channel with adc_pin null — the key is omitted entirely, not written as null (no null-pin shape in the schema)", () => {
     // Arrange
     const config: DeviceConfig = defaultConfig("aabbccddeeff");
     config.analog.channels = [{ key: "strain_left", label: "Strain Left", adc_pin: null, units: "kN", scale: 1, offset: 0, enabled: true }];
@@ -371,7 +371,7 @@ describe("serializeConfig", () => {
 });
 
 describe("defaultConfig", () => {
-  it("defaultConfig — every field — matches SPEC §8's stated defaults exactly (wheel slots disabled, gps 5 Hz automotive, analog 100 Hz, empty channel arrays)", () => {
+  it("defaultConfig — every field — matches LOGGER_SPEC §8's stated defaults exactly (wheel slots disabled, gps 4 Hz automotive, analog 100 Hz, empty channel arrays)", () => {
     // Arrange
     const deviceId = "aabbccddeeff";
 

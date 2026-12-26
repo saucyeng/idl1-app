@@ -191,7 +191,7 @@ describe("plotForm round trip", () => {
     }
   });
 
-  it("generate then parse — a stored cell on the retired \"magnitude\" scaling spelling (R168 back-compat) — returns props deep-equal to the input", () => {
+  it("generate then parse — a stored cell on the retired \"magnitude\" scaling spelling — returns props deep-equal to the input", () => {
     // Arrange
     const props: FftPlotProps = {
       chart: "fft",

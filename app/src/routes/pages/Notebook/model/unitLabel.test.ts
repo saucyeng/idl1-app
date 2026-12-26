@@ -9,7 +9,7 @@ describe("rawUnitToLabel", () => {
     expect(label).toEqual({ state: "known", text: "mm" });
   });
 
-  it("rawUnitToLabel — an empty C1 unit string — unknown, never dimensionless (R154 item 6: C1 never claims dimensionless)", () => {
+  it("rawUnitToLabel — an empty C1 unit string — unknown, never dimensionless (C1 never claims dimensionless)", () => {
     const label = rawUnitToLabel("");
 
     expect(label).toEqual({ state: "unknown", reason: "no unit recorded for this channel" });

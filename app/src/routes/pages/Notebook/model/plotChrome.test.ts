@@ -17,7 +17,7 @@ function keyEvent(patch: Partial<ShortcutEvent>): ShortcutEvent {
   return { key: "c", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...patch };
 }
 
-describe("cellChromeMode — a chart cell — loses the R210 band", () => {
+describe("cellChromeMode — a chart cell — has no status band", () => {
   it("js overlays its chrome and every other kind keeps the band", () => {
     // Arrange
     const kinds = ["js", "math", "table"];
@@ -91,7 +91,7 @@ describe("plotStatusGlyph — a cell that was never asked to run — draws no gl
   });
 });
 
-describe("plotStatusGlyph — the states added by R250 that are running — spin like the others", () => {
+describe("plotStatusGlyph — the other running states — spin like the others", () => {
   it("returns a spinner for fetching and rendering", () => {
     // Arrange
     const states = ["fetching", "rendering"] as const;

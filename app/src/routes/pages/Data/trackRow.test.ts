@@ -97,7 +97,7 @@ describe("resolveDisplayVenue", () => {
     expect(resolveDisplayVenue(session, visits, tracksById)).toBe("Portland");
   });
 
-  it("resolveDisplayVenue — a visit whose track_id no longer resolves — skipped, next visit considered (idl0's §12.3 skip-on-resolve rule)", () => {
+  it("resolveDisplayVenue — a visit whose track_id no longer resolves — skipped, next visit considered", () => {
     const session = baseSession({ venue_name: "" });
     const visits = [baseVisit({ track_id: "stale-track" }), baseVisit({ track_id: "t2" })];
     const tracksById = new Map([["t2", baseTrack({ track_id: "t2", venue_name: "Thunderhill" })]]);

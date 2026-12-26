@@ -49,7 +49,7 @@ describe("spectrumKey", () => {
     expect(new Set(keys).size).toBe(4);
   });
 
-  it("spectrumKey — never window-qualified (ruling R129, amending R127 item 5) — a spectrum's window dimension lives in the payload, not this key", () => {
+  it("spectrumKey — never window-qualified — a spectrum's window dimension lives in the payload, not this key", () => {
     // spectrumKey takes only (channelId, params), with no windowIndex. This test exists so that adding one fails loudly
     // here.
     expect(spectrumKey.length).toBe(2);

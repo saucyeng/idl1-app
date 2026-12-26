@@ -9,7 +9,7 @@ describe("X_MODE_OPTIONS", () => {
     expect(time?.disabledReason).toBeUndefined();
   });
 
-  it("X_MODE_OPTIONS — distance is present and disabled with a non-empty reason (R136), never omitted", () => {
+  it("X_MODE_OPTIONS — distance is present and disabled with a non-empty reason, never omitted", () => {
     const distance = X_MODE_OPTIONS.find((o) => o.value === "distance");
 
     expect(distance).toBeDefined();
@@ -22,7 +22,7 @@ describe("isXModeSelectable", () => {
     expect(isXModeSelectable("time")).toBe(true);
   });
 
-  it("isXModeSelectable — distance — false (R136)", () => {
+  it("isXModeSelectable — distance — false", () => {
     expect(isXModeSelectable("distance")).toBe(false);
   });
 });

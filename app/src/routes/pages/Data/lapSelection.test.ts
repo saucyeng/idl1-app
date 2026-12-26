@@ -10,7 +10,7 @@ describe("lapRowClicked", () => {
     expect(next).toEqual([{ sessionId: "s1", span: { kind: "lap", lapNumber: 2 }, colour: "--chart-1" }]);
   });
 
-  it("lapRowClicked — add over an existing session window — appends a distinct lap window for the same session (R117 item 2)", () => {
+  it("lapRowClicked — add over an existing session window — appends a distinct lap window for the same session", () => {
     const current: SelectionWindow[] = [{ sessionId: "s1", span: { kind: "session" }, colour: "--chart-1" }];
 
     const next = lapRowClicked(current, "s1", 3, "add");

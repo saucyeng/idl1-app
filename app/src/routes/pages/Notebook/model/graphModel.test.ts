@@ -155,7 +155,7 @@ describe("buildGraphModel", () => {
   });
 });
 
-describe("buildGraphModel — chart nodes (R214 item 1)", () => {
+describe("buildGraphModel — chart nodes", () => {
   it("chart node — a js cell charting a definition — one chart node fed by that definition", () => {
     // Arrange
     const markdown =

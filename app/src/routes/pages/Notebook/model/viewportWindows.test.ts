@@ -114,7 +114,7 @@ describe("cursorTimeInWindow", () => {
     expect(cursorTimeInWindow(5_000_000, window)).toBe(125_000_000);
   });
 
-  it("cursorTimeInWindow — offset past a shorter window's end — null, decision 55's 'renders absence'", () => {
+  it("cursorTimeInWindow — offset past a shorter window's end — null", () => {
     const window = { startUs: 0, endUs: 1_000_000 };
 
     expect(cursorTimeInWindow(1_500_000, window)).toBeNull();

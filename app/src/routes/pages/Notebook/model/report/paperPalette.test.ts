@@ -70,7 +70,7 @@ describe("buildPaperPalette", () => {
 });
 
 describe("PAPER_LIGHT_SERIES_COLOURS", () => {
-  it("PAPER_LIGHT_SERIES_COLOURS — its source — the same array print draws with (R186)", () => {
+  it("PAPER_LIGHT_SERIES_COLOURS — its source — the same array print draws with", () => {
     const colours = PAPER_LIGHT_SERIES_COLOURS;
 
     expect(colours).toBe(SERIES_ON_WHITE);

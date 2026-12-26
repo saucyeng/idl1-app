@@ -44,8 +44,8 @@ function contrastRatio(hexA: string, hexB: string): number {
 // The eight series colours' own contrast check lives in `seriesOnWhite.test.ts`: print and light paper share one array,
 // so it is verified once, there, rather than in each consumer.
 
-describe("PRINT_SERIES_COLOURS — its source — the shared series-on-white array (R186)", () => {
-  it("PRINT_SERIES_COLOURS — after R186 — is seriesOnWhite.ts's array, not a second copy", () => {
+describe("PRINT_SERIES_COLOURS — its source — the shared series-on-white array", () => {
+  it("PRINT_SERIES_COLOURS — its value — is seriesOnWhite.ts's array, not a second copy", () => {
     // Arrange & Act
     const colours = PRINT_SERIES_COLOURS;
 

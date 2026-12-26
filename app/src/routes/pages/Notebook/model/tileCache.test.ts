@@ -43,7 +43,7 @@ describe("TileCache", () => {
     expect(read).toBe(tile);
   });
 
-  it("TileCache — two tiles differing only in columnCount — are cached separately (R43)", () => {
+  it("TileCache — two tiles differing only in columnCount — are cached separately", () => {
     const cache = new TileCache(1_000_000);
     const narrow = fakeTile(1024, 128);
     const wide = fakeTile(1024, 512);

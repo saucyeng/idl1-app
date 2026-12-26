@@ -306,8 +306,8 @@ describe("parse", () => {
   });
 });
 
-describe("parse — FFT chart (C2 §5.3, added 2026-09-06)", () => {
-  it("parse — a stored cell on the retired \"magnitude\" scaling spelling (R168 back-compat) — returns props deep-equal to the original", () => {
+describe("parse — FFT chart (C2 §5.3)", () => {
+  it("parse — a stored cell on the retired \"magnitude\" scaling spelling — returns props deep-equal to the original", () => {
     // Arrange
     const code = [
       "Plot.plot({",
