@@ -225,7 +225,7 @@ is applied uniformly, not case-by-case:
 | `internal` | cross-cutting (also folds `ExportError::Json`, `LapIndexErrorKind::Track` — currently unreached, see the variant's own doc comment) | any command — unexpected/programmer-error conditions that are not the caller's fault |
 | `device_rejected` | cross-cutting | Device: `device_control` (a refused control transition — see the R59 note above) |
 
-* * The seven
+The seven
 `import_*` rows above are new: `ImporterError` (`rust/core/src/import/error.rs`,
 L2) is a new core error enum for the FIT/GPX/CSV importers, prefixed
 `import_*` per this section's own naming rule — matching the `import_file`
@@ -233,7 +233,7 @@ command group's name (§3.3), distinct from `parse_*` (`ParseError`,
 `.idl0`-only, unchanged). §2's original table had no rows for these variants
 because L2 hadn't been drafted when C3 was signed.
 
-* * `import_collision`
+`import_collision`
 (`ImporterError::Collision`) is a new `import_*` row: a re-import of a
 different blob under a session id the catalog already holds. It is kept
 distinct from the cross-cutting `conflict` kind rather than folded into it —
@@ -243,7 +243,7 @@ optimistic-concurrency failure on a file write, and folding the two would
 make `conflict` mean two unrelated things the UI cannot tell apart without
 reading `message` (§2 forbids that).
 
-* * The five
+The five
 `workbook_*` rows above are new: `WorkbookErrorKind`
 (`rust/core/src/workbook/v3/error.rs`, C2 §3.5.A) is workbook v3's
 parse-time/structural error enum, prefixed `workbook_*` per this section's
@@ -943,8 +943,7 @@ another process (the `idl-rs` CLI) while the app is open are not seen.
 ids `list_importers` returns to force a specific importer.
 Streams `Progress` (`phase` values e.g. `"reading"`, `"decoding"`,
 `"materializing"`) then resolves with:
-Return: `ImportOutcome` —
-from a bare `SessionSummary`:
+Return: `ImportOutcome`:
 ```ts
 interface ImportOutcome {
   session: SessionSummary;   // §3.2, unchanged shape
@@ -2842,20 +2841,6 @@ with its `session.json` kept. What is still missing is listed in
 peer did with a pushed file.
 Errors: `sync`, `not_found` (unknown/unpaired `peer_id`).
 
-* *
-review-task10 found `SyncRunResult` (the transport-internal type
-`sync_with_peer` returns) had grown three fields
-(`sessions_updated`/`tracks_updated`/`profiles_updated`) past this
-contract's `SyncResult`: a sync run whose only effect was a
-`session.json` merge, or a track/profile last-write-wins transfer, showed
-zero change under every field of the old three-field shape — a count the
-UI needs and `SyncResult` lacked, which CLAUDE.md §1 pre-declares a STOP.
-Ruled: the fields are right (a run that moved a session or a track and
-reported "0 blobs, 0 workbooks" would be a lie to the user), so
-`SyncResult` is amended to carry all six, each field's attribution
-documented above exactly as `SyncRunResult`'s own doc comments define it.
-Task 12 applies this amendment and the UI reads six numbers, not three.
-
 **`pair_peer(peer_id: string, code: string)`** *Signature amended post-sign — was `pair_peer(code: string)`
 alone.* `peer_id`: the specific discovered peer (`sync_status`/
 `peer_appeared`'s `PeerStatus.peer_id`) the user chose as the one currently
@@ -3003,7 +2988,7 @@ path the app cannot write. Desktop only. Errors: `invalid_argument`, `io`,
 `unsupported_platform`, `internal`. Returns the same shape `set_data_dir`
 returns.
 
-* * New
+New
 group: `get_settings`/`set_settings`, `get_data_dir`/`set_data_dir` and the
 three profile commands are app and profile state — not catalog rows, not
 import, not workbook, not tiles/rasters/cursor, not device I/O, not sync.

@@ -399,8 +399,7 @@ period, not the nominal one.
 **Why not the other order (reconcile first, then correct)?** Reconciling on the *nominal* grid
 first would misread a true ODR offset as a stream of phantom drops. Direct simulation against
 the §3.3 worked example's own recorded stamps (nominal 1250 µs, true 1200 µs, `N=4`/burst,
-`t0 = 96250`, `ImuGridPlan::build`'s absolute rule `slot = round((ts − t0)/nominal_period_us)`,
-) — the first 20 samples:
+`t0 = 96250`, `ImuGridPlan::build`'s absolute rule `slot = round((ts − t0)/nominal_period_us)`) — the first 20 samples:
 
 | idx | recorded `ts` (µs) | `Δ = ts − t0` (µs) | `Δ/1250` | `slot` | kept? |
 |---|---|---|---|---|---|

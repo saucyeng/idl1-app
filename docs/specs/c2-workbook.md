@@ -32,7 +32,7 @@ segment       ::= prose_span | cell
 | `name` | string | yes | Display name. |
 | `constants` | map\<string, number \| string\> | no (default `{}`) | Named scalars for math-cell `[Name]`-free literal substitution. Value is a bare YAML number (unitless) or a `"<number> <unit>"` string (§3.2). |
 | `units` | `"si"` \| `"imperial"` | no (default `"si"`) | Workbook-level unit-system *preference*. Consumed only by the editor UI (L6) when it suggests an axis label / number format from a channel's C1 column `unit` metadata (e.g. defaulting a new mark's `y.label`). It has **no effect on parsing, evaluation, or the `plotForm` grammar** — no v3 construct performs unit conversion. This is a deliberate narrowing from idl0, where `MathQuantity.defaultUnit` picked a per-channel display unit (§3.4 records the same table for L6 to reuse); v3 has no per-math-definition unit field to apply it to (§3.1). |
-| `version` | integer | no (default `3`) | Fixed at `3` for this contract; **omitting the key defaults to `3`**, A parser encountering an explicit `version` ≠ `3` refuses the file (`UnsupportedWorkbookVersionException`) rather than guessing at compatibility; only *absence* defaults, a wrong value never does. |
+| `version` | integer | no (default `3`) | Fixed at `3` for this contract; **omitting the key defaults to `3`**. A parser encountering an explicit `version` ≠ `3` refuses the file (`UnsupportedWorkbookVersionException`) rather than guessing at compatibility; only *absence* defaults, a wrong value never does. |
 | `graph` | mapping, optional `nodes`/`cells` sub-keys | no (default absent) | Maths graph view canvas positions — §3.7. Advisory only: never read by the parser, the evaluator, or `[Name]`/`# label:` resolution; nothing in it can change a value, a wire, or an error. |
 | `sessions` | list of groups `{ group?: string, members: { id: string, label?: string }[] }`, or a list of bare members | no (default absent) | *New 2026-10-28 (session-sets spec, phase 1; ruling Q1).* The workbook's **session set**: ordered, named groups of whole sessions ("Day 1", "Day 2"). Part of the file, independent of the selection, so a table over it is a function of the file and the library only. A list of bare members is one unnamed group. Group names are unique (`workbook_invalid_session_set` otherwise); a session id appears at most once in the whole set (`workbook_duplicate_set_member`). Both are front-matter-scoped structural errors: they never stop the per-session cells, and `eval_session_set` (C3 §3.4) rejects with them. `label` defaults to `session.json`'s `event_session` when non-empty, else the id's first 8 hex digits. One set per workbook. Read by `rowSource: "sessions"` tables (§4); merged per §7.1. Older builds preserve it untouched. |
 | `opens_on` | `{ session: string, lap?: integer }` | no (default absent) | *New 2026-11-24 (Isaac: a workbook written for one ride "should already have the correct data in it").* The ride (32-hex session id), and optionally the 1-based lap (`session.json` `laps[].lap_number`), the workbook was written for. A viewer selects it when the workbook is opened, once per open; a selection made afterwards replaces it. It is a starting point, not a binding: evaluation still runs over the viewer's selection (this narrows, not reverses, C3's R41 note that the active session is a UI selection). Ignored, never an error, when malformed, when the library has no such ride, or when the ride has no such lap: the viewer keeps its own selection. Read by `core::workbook::v3::opens_on`; `open_workbook` returns it (C3 §3.4). Older builds preserve it untouched. |
@@ -730,12 +730,6 @@ another definition.
 ---
 
 ### 3.6 Value shapes — n-dimensional math values
-
- , spec-first: no
-maths-graph UI is built against this until it is merged. It settles
-UI-DIRECTION-2 decision 45c ("node outputs are typed arrays of any dimension …
-every kind can feed further maths") and closes that document's Open item
-"n-D values in the math language".*
 
 Until this section, every math definition evaluated to a 1-D channel or a
 scalar, and 2-D results (spectrogram, 2-D histogram) existed only as
@@ -2643,7 +2637,7 @@ That happens for **any** of:
   because the host binds through `parse`, it gets **no spectrum host
   variable**: `spectrum(...)` returns `[]` and the cell renders an empty
   plot.
-- **** A map cell missing `aspectRatio: 1`,
+- A map cell missing `aspectRatio: 1`,
   carrying an `aspectRatio` other than the literal `1`, binding `stroke:
   "c"` on a `gps(null)` trace, placing a `track_mark` after a `trace_mark`,
   or carrying no `trace_mark` at all; an `aspectRatio` on any other chart
