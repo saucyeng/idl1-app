@@ -1,7 +1,6 @@
 import { Badge } from "../../../components/ui/badge";
 import { DenseRow } from "../../../components/brand/DenseRow";
 import { Checkbox } from "../../../components/ui/checkbox";
-import type { PeerStatus } from "../../../ipc/sync";
 import { formatLapTimeMs } from "../../../state/format";
 import { lapKindMark } from "../../../state/lapKind";
 import { PushMenu } from "./PushMenu";
@@ -21,9 +20,6 @@ export function SessionListRow({
   lapsErrorText,
   selectedLapNumbers,
   onLapSelect,
-  pushTargets,
-  pushBusy,
-  onPush,
   phone,
 }: {
   row: SessionRow;
@@ -47,12 +43,6 @@ export function SessionListRow({
   selectedLapNumbers: ReadonlySet<number>;
   /** A lap sub-row was clicked, with the click's modifier keys. */
   onLapSelect: (lapNumber: number, e: ClickModifiers) => void;
-  /** Online paired devices a push can go to; empty hides the push icon. */
-  pushTargets: readonly PeerStatus[];
-  /** True while a push is running. */
-  pushBusy: boolean;
-  /** Pushes this row's session to the chosen device. */
-  onPush: (peerId: string) => void;
 }) {
   return (
     <div className="flex flex-col">
@@ -95,7 +85,7 @@ export function SessionListRow({
             <span className="w-20 shrink-0 font-mono text-sm text-fg-dim">{row.durationText}</span>
             <span className="w-14 shrink-0 font-mono text-sm text-fg-dim">{row.lapCountText}</span>
             <Badge className="shrink-0">.{row.sourceFormat}</Badge>
-            <PushMenu targets={pushTargets} busy={pushBusy} variant="icon" onPush={onPush} />
+            <PushMenu sessionIds={[row.sessionId]} />
           </>
         )}
       </DenseRow>

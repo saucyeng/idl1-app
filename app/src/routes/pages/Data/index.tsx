@@ -12,7 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../co
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { deleteSession, listSessions, rescanTracks, type SessionSummary } from "../../../ipc/catalog";
-import { startRebuildJob, whenRebuildFinishes } from "../../../ipc/rebuild_job";
+import { rebuildJob, whenRebuildFinishes } from "../../../ipc/library_jobs";
 import { useAppState } from "../../../state/AppState";
 import type { SelectionWindow } from "../../../state/selection";
 import { windowWidth } from "../../../state/windowWidth";
@@ -22,7 +22,6 @@ import NotesSheet from "../Device/NotesSheet";
 import SyncSection from "../Settings/SyncSection";
 import { runCommand, useCommand } from "../../../shell/commandRegistry";
 import { MENU_COMMAND_IDS } from "../../../shell/menuModel";
-import { prefsStore } from "../../../state/prefs";
 import { DetailPane } from "./DetailPane";
 import { dataLayout } from "./layout";
 import { MaintenancePanel } from "./MaintenancePanel";
@@ -52,7 +51,6 @@ import { mergedFitExportFileName } from "./fitExport";
 import { SessionListRow } from "./SessionListRow";
 import { useCatalogList } from "./useCatalogList";
 import { useSessionDetail } from "./useSessionDetail";
-import { useSessionPush } from "./useSessionPush";
 import { visibleSelectedIds } from "../Settings/peerLibraryState";
 
 /** Field labels for the sort chooser — idl0's `DataSortFieldX.label`. */
@@ -81,7 +79,6 @@ export default function Data() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [appState, appDispatch] = useAppState();
   const selection = appState.selection;
-  const sessionPush = useSessionPush();
   /** The sessions ticked in the list (their whole-session windows), for the
    *  toolbar's multi-push. */
   const tickedSessionIds = useMemo(
@@ -116,7 +113,7 @@ export default function Data() {
   const closeDetail = () => setFocusedSessionId(null);
 
   const handleRebuildCatalog = () => {
-    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(startRebuildJob, whenRebuildFinishes), maintenanceDispatch);
+    startMaintenanceAction(maintenanceState, "rebuild_catalog", runRebuildCatalog(rebuildJob.start, whenRebuildFinishes), maintenanceDispatch);
   };
 
   /** Runs `action` on the open session, then `after` if it went through. */
@@ -394,20 +391,12 @@ export default function Data() {
               defaultName={mergedFitExportFileName(sessions.filter((s) => selectedSessionIds.includes(s.session_id)))}
               label="Export as one .fit"
             />
-            {sessionPush.targets.length > 0 && (
-              <PushMenu
-                targets={sessionPush.targets}
-                busy={sessionPush.busy}
-                variant="toolbar"
-                label={`Push ${selectedSessionIds.length} sessions to`}
-                onPush={(peerId) => sessionPush.push(peerId, selectedSessionIds)}
-              />
-            )}
+            <PushMenu sessionIds={selectedSessionIds} label={`Push ${selectedSessionIds.length} sessions to`} />
           </div>
         )}
         <NotesSheet open={bikeNotesOpen} onClose={() => setBikeNotesOpen(false)} bikeName={null} />
         <BrandSheet open={syncOpen} onOpenChange={setSyncOpen} title="Sync">
-          {syncOpen && <SyncSection store={prefsStore} routeId="data" />}
+          {syncOpen && <SyncSection />}
         </BrandSheet>
 
         {deletedSessionNotice !== null && (
@@ -466,9 +455,6 @@ export default function Data() {
                         expanded={row.sessionId === focusedSessionId}
                         onSelect={(e) => selectSession(row.sessionId, e)}
                         onToggle={() => setWindows(sessionRowClicked(selection, row.sessionId, "toggle"))}
-                        pushTargets={sessionPush.targets}
-                        pushBusy={sessionPush.busy}
-                        onPush={(peerId) => sessionPush.push(peerId, [row.sessionId])}
                         laps={row.sessionId === focusedSessionId && detailView !== null ? detailView.laps : null}
                         lapsErrorText={row.sessionId === focusedSessionId && detailState?.status === "ready" ? detailState.value.lapsErrorText : null}
                         selectedLapNumbers={selectedLapNumbersOf(selection, row.sessionId)}

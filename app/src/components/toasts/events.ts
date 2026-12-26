@@ -5,7 +5,7 @@ export type CoreToastEvent =
   | { kind: "transferComplete"; fileCount: number }
   | { kind: "configPushed"; profileName: string }
   /** `incomplete` names the rides that did not fully arrive, `null` when all did. */
-  | { kind: "syncFinished"; changed: number; incomplete: string | null }
+  | { kind: "syncFinished"; changed: number; problem: string | null }
   | { kind: "importFailed"; fileName: string; message: string };
 
 /** What `Toaster.tsx` shows for a `CoreToastEvent`: the tone picks the icon
@@ -36,8 +36,8 @@ export function toastFor(event: CoreToastEvent): ToastDescriptor {
         detail: event.profileName,
       };
     case "syncFinished":
-      if (event.incomplete !== null) {
-        return { tone: "accent", title: "Sync finished, but not every ride arrived", detail: event.incomplete };
+      if (event.problem !== null) {
+        return { tone: "accent", title: "Sync finished, but not everything was copied", detail: event.problem };
       }
       return {
         tone: "good",

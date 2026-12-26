@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useState } from "react";
 import { EllipsisIcon, LinkIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,44 +9,30 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusDot } from "@/components/brand/StatusDot";
 import { toastFor } from "@/components/toasts/events";
-import { composeVisibility, getActiveRoute, subscribeRouteVisible } from "../../../shell/routeVisibility";
-import { describeIpcError, type IpcErrorLike } from "./errors";
 import {
-  isSyncNowDisabled,
-  pairButtonLabel,
-  pairingCodeState,
-  pairingCodeStatusText,
-  showCodeButtonLabel,
-  syncNowButtonLabel,
-  validatePairForm,
-} from "./pairForm";
-import { normalizePairCode } from "./pairCode";
-import type { PrefsStore } from "./prefsStore";
-import type { RouteId } from "../../types";
-import { startPeerAppearedWatch, startSyncStatusPoll, type PeerAppearedWatchDeps, type SyncStatusPollDeps } from "./syncPoll";
-import { describeIncomplete, describeSyncResult, peerDisplayName, syncStateReducer, type SyncState } from "./syncState";
-import {
-  onPeerAppeared,
+  cancelSync,
   pairPeer,
   setPeerAutoSync,
   setSyncDeviceName,
   startPairing,
   syncNow,
-  syncStatus,
   unpairPeer,
   type AutoSync,
   type PairingCode,
+  type PeerStatus,
   type SyncResult,
 } from "../../../ipc/sync";
-import { QrPairPanel } from "./QrPairPanel";
+import { useSyncStatus } from "../../../state/syncStatus";
+import { describeIpcError } from "./errors";
+import { normalizePairCode } from "./pairCode";
+import { pairButtonLabel, pairingCodeState, pairingCodeStatusText, showCodeButtonLabel, validatePairForm } from "./pairForm";
 import { PeerLibraryPanel } from "./PeerLibraryPanel";
 import { AUTO_SYNC_OPTIONS } from "./peerLibraryState";
+import { QrPairPanel } from "./QrPairPanel";
+import { describeProblem, describeProgress, describeSyncResult } from "./syncState";
+import { useSecondsClock } from "./useSecondsClock";
 
-/** Raises the "sync finished" toast (UI-DIRECTION decision 21) for a
- *  completed `sync_now` transfer — the lane's one toast call site. `changed`
- *  is the total number of items the transfer actually touched (blobs,
- *  merged workbooks, and every other class ruling R102 added to
- *  `SyncResult`) — the result has no single "changed" field of its own. */
+/** Says in a toast how a full sync went. */
 function announceSyncFinished(result: SyncResult): void {
   const changed =
     result.blobs_transferred +
@@ -55,295 +41,90 @@ function announceSyncFinished(result: SyncResult): void {
     result.tracks_updated +
     result.profiles_updated +
     result.bike_log_updated;
-  const descriptor = toastFor({ kind: "syncFinished", changed, incomplete: describeIncomplete(result.sessions_incomplete) });
+  const descriptor = toastFor({ kind: "syncFinished", changed, problem: describeProblem(result) });
   const raise = descriptor.tone === "good" ? toast.success : descriptor.tone === "info" ? toast.info : toast.error;
   raise(descriptor.title, { description: descriptor.detail });
 }
 
-/** Props for {@link SyncSection}. Follows {@link ProfileSection}'s
- *  `{ store: PrefsStore }` shape for consistency across sections, even
- *  though this section's content comes entirely from `sync_status`/
- *  `sync_now`/`pair_peer`/`start_pairing`/`unpair_peer` rather than `store`. */
-export interface SyncSectionProps {
-  /** Unused by this section's own content; kept for prop-shape consistency
-   *  with the other sections. */
-  store: PrefsStore;
-  /** The route this section is shown on, which gates its poll and
-   *  subscription (R95). Settings by default; the Data tab's Sync sheet
-   *  passes `"data"` — gating that sheet on Settings left it waiting
-   *  forever on "Reading this device's identity…". */
-  routeId?: RouteId;
-}
-
-const INITIAL_STATE: SyncState = {
-  status: null,
-  peers: [],
-  discovered: {},
-  running: null,
-  lastError: null,
-};
-
-/** Real deps for {@link startSyncStatusPoll}/{@link startPeerAppearedWatch}
- *  on one route (wave-2 operating brief §4's effects rule): `isVisible`
- *  composes the window's own visibility with whether `routeId` is the
- *  shell's active route (R95's route-visibility context,
- *  `shell/routeVisibility.tsx`) — under mount-and-hide every page stays
- *  mounted, so a hidden tab would otherwise keep polling `sync_status` and
- *  holding a live `peer_appeared` subscription forever. */
-interface SyncSectionDeps {
-  poll: SyncStatusPollDeps;
-  watch: PeerAppearedWatchDeps;
-}
-
-function buildDeps(routeId: RouteId): SyncSectionDeps {
-  const isVisible = () => composeVisibility(document.visibilityState === "visible", getActiveRoute() === routeId);
-  const onVisibilityChange = (handler: () => void) => subscribeRouteVisible(routeId, handler);
-  return {
-    poll: {
-      syncStatus,
-      setTimeout: (fn, ms) => window.setTimeout(fn, ms),
-      clearTimeout: (handle) => window.clearTimeout(handle),
-      isVisible,
-      onVisibilityChange,
-    },
-    watch: { onPeerAppeared, isVisible, onVisibilityChange },
-  };
-}
-
-/** One {@link SyncSectionDeps} per route, built on first use and kept at
- *  module scope so the effects below see a stable reference — the same
- *  shape `Device/index.tsx`'s `STATUS_POLL_DEPS` follows. */
-const DEPS_BY_ROUTE = new Map<RouteId, SyncSectionDeps>();
-
-export function depsFor(routeId: RouteId): SyncSectionDeps {
-  let deps = DEPS_BY_ROUTE.get(routeId);
-  if (deps === undefined) {
-    deps = buildDeps(routeId);
-    DEPS_BY_ROUTE.set(routeId, deps);
-  }
-  return deps;
-}
-
-/** Narrows an unknown rejection reason to C3 §2's `IpcError` shape, as this
- *  tab sees it (`errors.ts`'s {@link IpcErrorLike}). Same check
- *  `DataSection.tsx` uses. */
-function isIpcErrorLike(error: unknown): error is IpcErrorLike {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "kind" in error &&
-    typeof (error as { kind: unknown }).kind === "string" &&
-    "message" in error
-  );
-}
-
-/** Turns a rejection from `syncStatus`/`syncNow`/`pairPeer`/`startPairing`/
- *  `unpairPeer` into user-facing text. A typed {@link IpcErrorLike}
- *  rejection is described via `describeIpcError`; anything else falls back
- *  to a generic message rather than surfacing a raw error. */
-function describeSyncError(error: unknown): string {
-  if (isIpcErrorLike(error)) {
-    return describeIpcError(error);
-  }
-  return "LAN sync ran into a problem. Check that both devices are on the same network and try again.";
-}
-
-/** The Sync section: paired-peer list with online status and per-peer
- *  unpair/sync-now, a pairing flow (this device's own code via
- *  `start_pairing`, and a form that pairs against a peer named explicitly —
- *  see `pairForm.ts`'s doc comment for why the peer id is typed rather than
- *  picked from a discovered list), and the "sync finished" toast
- *  (UI-DIRECTION decision 21). Sync also triggers automatically when a
- *  paired peer comes back online (the Rust auto-trigger, `commands::sync::
- *  should_auto_sync`); `peer_appeared` refreshes that peer's row here
- *  without waiting for the next poll. */
-export default function SyncSection({ store, routeId = "settings" }: SyncSectionProps) {
-  void store;
-
-  const deps = depsFor(routeId);
-
-  const [state, dispatch] = useReducer(syncStateReducer, INITIAL_STATE);
-  const [peerIdInput, setPeerIdInput] = useState<string>("");
-  const [codeInput, setCodeInput] = useState<string>("");
-  const [pairing, setPairing] = useState<boolean>(false);
-  const [lastResultSummary, setLastResultSummary] = useState<string | null>(null);
+/** Pairing, this device's name, and every paired device with what syncing with
+ *  it is doing. */
+export default function SyncSection() {
+  const { status, error: watchError } = useSyncStatus();
+  const [peerIdInput, setPeerIdInput] = useState("");
+  const [codeInput, setCodeInput] = useState("");
+  const [pairing, setPairing] = useState(false);
+  /** Why the last thing asked for here failed. */
+  const [error, setError] = useState<string | null>(null);
   const [myCode, setMyCode] = useState<PairingCode | null>(null);
-  const [showingCode, setShowingCode] = useState<boolean>(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  /** The rename field's draft text, or `null` when not editing. `null`
-   *  rather than "equal to the current name" so a poll landing mid-edit
-   *  cannot silently overwrite what the user is typing. */
+  const [showingCode, setShowingCode] = useState(false);
+  const nowMs = useSecondsClock(myCode !== null);
+  /** The rename field's text, or `null` when not editing. */
   const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<boolean>(false);
-  /** The paired peer whose library the Browse sheet shows, or `null` when closed. */
+  const [renaming, setRenaming] = useState(false);
+  /** The paired device whose library the Browse sheet shows. */
   const [browsePeerId, setBrowsePeerId] = useState<string | null>(null);
 
-  // The `sync_status` poll (wave-2 operating brief §4's effects rule: all
-  // decision logic lives in the pure `startSyncStatusPoll` driver, gated on
-  // R95's route-visibility signal). `deps` is stable per route (`depsFor`)
-  // and `dispatch` is stable, so this reruns only if the host route changes.
-  useEffect(() => {
-    return startSyncStatusPoll(deps.poll, (action) => {
-      if (action.type === "status") {
-        dispatch({ type: "status", status: action.status });
-      } else {
-        dispatch({ type: "failure", message: describeSyncError(action.error) });
-      }
-    });
-  }, [deps]);
+  const thisDevice = status?.this_device ?? null;
+  const peers = status?.paired_peers ?? [];
+  const nearby = status?.discovered_peers ?? [];
+  const browsePeer = peers.find((p) => p.peer_id === browsePeerId);
 
-  // The `peer_appeared` subscription (R95 item 2's pattern: torn down while
-  // this route is hidden, re-primed on show).
-  useEffect(() => {
-    return startPeerAppearedWatch(deps.watch, (sighting) => {
-      dispatch({ type: "peerAppeared", sighting });
-    });
-  }, [deps]);
-
-  // The pairing-code expiry ticker: a local 1 Hz display timer, not an IPC
-  // driver, so it does not need `syncPoll.ts`'s full pure-driver shape —
-  // but it reuses the same route-visibility signal (R95) as the two effects
-  // above so a hidden Settings route holds no live interval either. Data-only
-  // deps (`showingCode`, `myCode`); cleanup always clears both the interval
-  // and the visibility subscription (wave-2 operating brief §4).
-  useEffect(() => {
-    if (!showingCode || myCode === null) {
-      return;
+  /** Runs one request, showing why if it fails. */
+  async function attempt(request: () => Promise<void>): Promise<void> {
+    setError(null);
+    try {
+      await request();
+    } catch (thrown) {
+      setError(describeIpcError(thrown));
     }
+  }
 
-    let intervalHandle: number | null = null;
-
-    function startTicking(): void {
-      if (intervalHandle !== null) return;
-      intervalHandle = window.setInterval(() => setNowMs(Date.now()), 1000);
-    }
-
-    function stopTicking(): void {
-      if (intervalHandle !== null) {
-        window.clearInterval(intervalHandle);
-        intervalHandle = null;
-      }
-    }
-
-    function sync(): void {
-      if (deps.poll.isVisible()) {
-        startTicking();
-      } else {
-        stopTicking();
-      }
-    }
-
-    sync();
-    const unsubscribeVisibility = deps.poll.onVisibilityChange(sync);
-
-    return () => {
-      stopTicking();
-      unsubscribeVisibility();
-    };
-  }, [showingCode, myCode, deps]);
-
-  function handleShowCode(): void {
+  async function handleShowCode(): Promise<void> {
     setShowingCode(true);
-    void startPairing()
-      .then((code) => setMyCode(code))
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
+    await attempt(async () => {
+      try {
+        setMyCode(await startPairing());
+      } catch (thrown) {
         setShowingCode(false);
-      });
+        throw thrown;
+      }
+    });
   }
 
   const normalizedCode = normalizePairCode(codeInput);
   const formIssues = validatePairForm(peerIdInput, normalizedCode);
   const formHasErrors = formIssues.length > 0;
 
-  function handlePair(): void {
-    if (formHasErrors) {
-      return;
-    }
+  async function handlePair(): Promise<void> {
     setPairing(true);
-    void pairPeer(peerIdInput.trim(), normalizedCode)
-      .then((peer) => {
-        dispatch({ type: "paired", peer });
-        setPeerIdInput("");
-        setCodeInput("");
-        setMyCode(null);
-        setShowingCode(false);
-      })
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
-      })
-      .finally(() => {
-        setPairing(false);
-      });
+    await attempt(async () => {
+      await pairPeer(peerIdInput.trim(), normalizedCode);
+      setPeerIdInput("");
+      setCodeInput("");
+      setMyCode(null);
+      setShowingCode(false);
+    });
+    setPairing(false);
   }
 
-  function handleUnpair(peerId: string): void {
-    void unpairPeer(peerId)
-      .then(() => {
-        dispatch({ type: "unpaired", peerId });
-      })
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
-      });
+  /** A failure is also in the device's state, so its row goes on showing it. */
+  async function handleSyncNow(peer: PeerStatus): Promise<void> {
+    try {
+      announceSyncFinished(await syncNow(peer.peer_id));
+    } catch (thrown) {
+      toast.error(`Sync with ${peer.name} failed`, { description: describeIpcError(thrown) });
+    }
   }
 
-  function handleAutoSync(peerId: string, rule: AutoSync): void {
-    void setPeerAutoSync(peerId, rule)
-      .then((peer) => {
-        dispatch({ type: "paired", peer });
-      })
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
-      });
-  }
-
-  function handleSyncNow(peerId: string): void {
-    setLastResultSummary(null);
-    void syncNow(peerId, (progress) => {
-      dispatch({ type: "progress", peerId, progress });
-    })
-      .then((result) => {
-        dispatch({ type: "result", peerId, result });
-        setLastResultSummary(describeSyncResult(result));
-        announceSyncFinished(result);
-      })
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
-      });
-  }
-
-  /** Commits the rename draft. `set_sync_device_name` returns the name as
-   *  stored, so the pane updates from that rather than from the draft (a
-   *  trailing space is trimmed server-side — showing the draft would
-   *  display something the device is not actually called). A blank name is
-   *  rejected by the command with `invalid_argument`; the draft is kept so
-   *  the user can correct it rather than losing what they typed. */
-  function handleRename(): void {
+  /** Keeps the text when the name is refused, so it can be corrected. */
+  async function handleRename(): Promise<void> {
     if (nameDraft === null || renaming) return;
-
     setRenaming(true);
-    setSyncDeviceName(nameDraft)
-      .then((stored) => {
-        dispatch({ type: "renamed", name: stored });
-        setNameDraft(null);
-      })
-      .catch((error: unknown) => {
-        dispatch({ type: "failure", message: describeSyncError(error) });
-      })
-      .finally(() => {
-        setRenaming(false);
-      });
-  }
-
-  const thisDevice = state.status?.this_device ?? null;
-  const runningPeerId = state.running?.peerId ?? null;
-  const discoveredList = Object.values(state.discovered);
-
-  /** Prefills the peer-id field from a "Nearby devices" row. Never pairs on
-   *  click (R104) — the code still has to be typed, read off the other
-   *  device's own pairing screen. */
-  function handlePickDiscovered(peerId: string): void {
-    setPeerIdInput(peerId);
+    await attempt(async () => {
+      await setSyncDeviceName(nameDraft);
+      setNameDraft(null);
+    });
+    setRenaming(false);
   }
 
   return (
@@ -353,7 +134,7 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
       <div className="flex flex-col gap-2">
         <h3 className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">This device</h3>
         {thisDevice === null ? (
-          <p className="font-mono text-xs text-fg-faint">Reading this device’s identity…</p>
+          <p className="font-mono text-xs text-fg-faint">{watchError ?? "Reading this device’s identity…"}</p>
         ) : (
           <>
             <div className="flex items-center gap-2">
@@ -364,14 +145,14 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
                 disabled={renaming}
                 onChange={(e) => setNameDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") handleRename();
+                  if (e.key === "Enter") void handleRename();
                   if (e.key === "Escape") setNameDraft(null);
                 }}
               />
               <Button
                 type="button"
                 size="sm"
-                onClick={handleRename}
+                onClick={() => void handleRename()}
                 disabled={renaming || nameDraft === null || nameDraft.trim() === "" || nameDraft === thisDevice.name}
               >
                 {renaming ? "Renaming…" : "Rename"}
@@ -390,17 +171,17 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
 
       <div className="flex flex-col gap-2">
         <h3 className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">Paired devices</h3>
-        {state.peers.length === 0 ? (
+        {peers.length === 0 ? (
           <p className="font-mono text-xs text-fg-faint">No devices paired yet.</p>
         ) : (
           <ul className="flex flex-col gap-1.5">
-            {state.peers.map((peer) => (
+            {peers.map((peer) => (
               <li key={peer.peer_id} className="flex flex-wrap items-center gap-3">
                 <span className="font-mono text-sm text-fg">{peer.name}</span>
                 <StatusDot className={peer.online ? "text-good" : "text-fg-faint"}>
                   {peer.online ? "Online" : "Offline"}
                 </StatusDot>
-                <Select value={peer.auto_sync} onValueChange={(v) => handleAutoSync(peer.peer_id, v as AutoSync)}>
+                <Select value={peer.auto_sync} onValueChange={(v) => void attempt(() => setPeerAutoSync(peer.peer_id, v as AutoSync))}>
                   <SelectTrigger size="sm" aria-label={`Automatic sync with ${peer.name}`}>
                     <span className="text-fg-faint">Auto</span>
                     <SelectValue />
@@ -425,40 +206,35 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      disabled={isSyncNowDisabled(runningPeerId)}
-                      onSelect={() => handleSyncNow(peer.peer_id)}
-                    >
-                      {syncNowButtonLabel(peer.peer_id, runningPeerId)}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={() => handleUnpair(peer.peer_id)}>
+                    {peer.state.kind === "running" ? (
+                      <DropdownMenuItem onSelect={() => void attempt(() => cancelSync(peer.peer_id))}>Stop syncing</DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem disabled={!peer.online} onSelect={() => void handleSyncNow(peer)}>
+                        Sync now
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem variant="destructive" onSelect={() => void attempt(() => unpairPeer(peer.peer_id))}>
                       Unpair
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
+                <PeerActivity peer={peer} />
               </li>
             ))}
           </ul>
         )}
 
-        {state.running ? (
-          <p className="font-mono text-xs text-fg-dim">
-            Syncing with {peerDisplayName(state.peers, state.running.peerId)} —{state.running.phase}
-            {state.running.total !== null
-              ? ` (${state.running.done}/${state.running.total})`
-              : ` (${state.running.done})`}
+        {error !== null && (
+          <p role="alert" className="font-mono text-xs text-brand-accent">
+            {error}
           </p>
-        ) : null}
-
-        {lastResultSummary ? <p className="font-mono text-xs text-fg-dim">{lastResultSummary}</p> : null}
-
-        {state.lastError ? <p className="font-mono text-xs text-brand-accent">{state.lastError}</p> : null}
+        )}
       </div>
 
       <div className="flex flex-col gap-2">
         <h3 className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">Pair a new device</h3>
 
-        <Button type="button" size="sm" onClick={handleShowCode} className="w-fit">
+        <Button type="button" size="sm" onClick={() => void handleShowCode()} className="w-fit">
           <LinkIcon aria-hidden />
           {showCodeButtonLabel(pairingCodeState(myCode, nowMs))}
         </Button>
@@ -477,21 +253,18 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
 
         <div className="flex flex-col gap-1.5">
           <h4 className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">Nearby devices</h4>
-          {discoveredList.length === 0 ? (
+          {nearby.length === 0 ? (
             <p className="font-mono text-xs text-fg-faint">No unpaired devices visible</p>
           ) : (
-            // Full-size buttons, not a text link: picking the other device is
-            // the step pairing starts with (Isaac 2026-10-27: "the smallest
-            // thing on the screen").
             <ul className="flex flex-col gap-1.5">
-              {discoveredList.map((peer) => (
+              {nearby.map((peer) => (
                 <li key={peer.peer_id}>
                   <Button
                     type="button"
                     size="sm"
                     emphasis={peerIdInput === peer.peer_id ? "info" : undefined}
                     filled={peerIdInput === peer.peer_id}
-                    onClick={() => handlePickDiscovered(peer.peer_id)}
+                    onClick={() => setPeerIdInput(peer.peer_id)}
                   >
                     {peer.name || peer.peer_id} <span className="text-fg-faint">(v{peer.protocol_version})</span>
                   </Button>
@@ -531,22 +304,31 @@ export default function SyncSection({ store, routeId = "settings" }: SyncSection
               </p>
             ))
           : null}
-        <Button type="button" emphasis="info" filled onClick={handlePair} disabled={formHasErrors || pairing} className="w-fit">
+        <Button type="button" emphasis="info" filled onClick={() => void handlePair()} disabled={formHasErrors || pairing} className="w-fit">
           {pairButtonLabel(pairing)}
         </Button>
       </div>
-      {browsePeerId !== null && (
+      {browsePeer !== undefined && (
         <BrandSheet
           open
           onOpenChange={(open) => {
             if (!open) setBrowsePeerId(null);
           }}
-          title={`Browse ${state.peers.find((p) => p.peer_id === browsePeerId)?.name ?? "device"}`}
+          title={`Browse ${browsePeer.name}`}
           className="sm:max-w-2xl"
         >
-          <PeerLibraryPanel peerId={browsePeerId} peerName={state.peers.find((p) => p.peer_id === browsePeerId)?.name ?? "device"} />
+          <PeerLibraryPanel peer={browsePeer} />
         </BrandSheet>
       )}
     </div>
   );
+}
+
+/** The line under a paired device: its sync's progress, why the last one
+ *  failed, or what it did. */
+function PeerActivity({ peer: { state, last_result } }: { peer: PeerStatus }) {
+  if (state.kind === "failed") return <p className="w-full font-mono text-xs text-brand-accent">{state.reason}</p>;
+  if (state.kind === "running") return <p className="w-full font-mono text-xs text-fg-dim">Syncing: {describeProgress(state.progress)}</p>;
+  if (last_result === null) return null;
+  return <p className="w-full font-mono text-xs text-fg-dim">{describeSyncResult(last_result)}</p>;
 }

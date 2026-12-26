@@ -503,8 +503,7 @@ for foreign-key insert order:
    hashed. The full re-hash of every blob is `verify_data_dir`'s job (§7 #1),
    never the rebuild's: on a 159-session library the hash pass alone took
    minutes and was the whole of the first-open wait. A rebuild is a
-   **background job with progress** (`index_progress`'s sibling
-   `rebuild_progress`, C3 §3.2) that no route awaits; the app opens on the
+   **background job** (C3 §3.2) that no route awaits; the app opens on the
    old catalog and swaps to the new one when it lands.
 2. **`tracks`** — walk `tracks/*.idl0t`; parse each JSON, verify the
    filename's `track_id` matches the JSON's own `track_id` field (§7 #8),
@@ -753,6 +752,17 @@ answers `Accept-Ranges: bytes` and honours a single byte range, resumable
 `200` with no write. The workbook merge (C2 §7) is computed by the
 **receiving** side from both full documents plus its own `.sync-base`
 cache below, never from the manifest alone.
+
+A `PUT` of `data.parquet` also carries the versions the sender's own manifest
+gives for it, in `X-Idl1-Importer-Version` and
+`X-Idl1-Seam-Correction-Version`. The receiver installs the file only if the
+file's own metadata holds that pair and that session id. A sender that omits
+either header, a pair that differs or a file for another session gets `422`
+with the reason, and nothing is written.
+
+Raw logs, `data.parquet` and derived channels may be up to 2 GiB, sent or
+received; a linked video has no limit; every other file is limited to 16 MiB.
+Files stream from and to disk on both sides.
 
 **`workbooks/.sync-base/`** (C2 §7's last-synced-base cache, one hidden
 file per workbook at `workbooks/.sync-base/<id>.idl1wb`) is **never

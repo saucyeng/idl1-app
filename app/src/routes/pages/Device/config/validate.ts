@@ -25,8 +25,7 @@ export const HG_ODR_HZ: readonly number[] = [480, 960, 1920, 3840, 7680];
 export const GYRO_RANGES_DPS: readonly number[] = [250, 500, 1000, 2000, 4000];
 
 /** Which logger hardware a config is for. IDL1 has LSM6DSV320X IMUs (with
- *  high-g on the pods); IDL0 has LSM6DSO32s, still ridden on some bikes
- *  (Isaac, 2026-10-14), so the app keeps their value sets too. */
+ *  high-g on the pods); IDL0 has LSM6DSO32s and is still in use. */
 export type Hardware = "idl0" | "idl1";
 
 /** The logger hardware from its advertised name: `IDL0-XXXX` is an IDL0
@@ -178,14 +177,9 @@ function checkRange(value: number, validValues: readonly number[], path: string,
   }
 }
 
-/** Checks one `imu.imuN` slot: its own accel/gyro range, and — when
- *  enabled — its channel mask. Ruling R155 (Direction-2 decision 70,
- *  Isaac's own lived experience: partial masks lost him channels
- *  mid-session): the app only ever writes an all-or-nothing channel mask.
- *  A partial mask stays wire-legal and importer-readable forever — the
- *  wire's §5.3 mask is a bitfield and files with one already exist — but
- *  this app refuses to *create* one. Zero channels on is the pre-existing
- *  "logs nothing" mistake and stays a warning, not this new error. */
+/** Checks one `imu.imuN` slot: its own ranges and, when enabled, its channel
+ *  mask. Files with a partial mask exist and stay readable, but the app
+ *  doesn't make them: they lose channels a ride turns out to need. */
 function checkImuSlot(slot: ImuSlot, slotPath: string, sets: ImuValueSets, issues: ValidationIssue[]): void {
   checkRange(slot.accel_range_g, sets.accelRangesG, `${slotPath}.accel_range_g`, "accel range", "g", issues);
   checkRange(slot.gyro_range_dps, sets.gyroRangesDps, `${slotPath}.gyro_range_dps`, "gyro range", "dps", issues);
@@ -197,7 +191,7 @@ function checkImuSlot(slot: ImuSlot, slotPath: string, sets: ImuValueSets, issue
     pushError(
       issues,
       `${slotPath}.channels`,
-      `${slotPath} has only ${channelsOn} of ${channelValues.length} channels on — the app only writes an all-or-nothing channel mask (a partial mask is wire-legal and stays importer-readable, but this app will not create one; ruling R155)`,
+      `${slotPath} has only ${channelsOn} of ${channelValues.length} channels on — the app only writes an all-or-nothing channel mask (a partial mask is wire-legal and stays importer-readable, but this app will not create one)`,
     );
   }
 }
@@ -310,8 +304,7 @@ interface PinClaim {
  *  `digital.channels` for a shared physical pin number — same-kind (two
  *  analog channels) and cross-kind (one analog, one digital) collisions
  *  alike, since both claim the same physical GPIO/ADC pin on the MCU. An
- *  unassigned (`null`) pin is excluded from this check entirely (ruling
- *  R58) — it is reported once, as its own "pin unassigned" error, by
+ *  unassigned (`null`) pin is excluded from this check entirely — it is reported once, as its own "pin unassigned" error, by
  *  {@link checkAnalogChannels}/{@link checkDigitalChannels}, not here. */
 function checkPinCollisions(analog: AnalogChannel[], digital: DigitalChannel[], issues: ValidationIssue[]): void {
   const isClaim = (claim: PinClaim | null): claim is PinClaim => claim !== null;
@@ -329,11 +322,10 @@ function checkPinCollisions(analog: AnalogChannel[], digital: DigitalChannel[], 
 }
 
 /** True iff an assigned pin (`adc_pin`/`gpio_pin`, already known not
- *  `null`) is a real physical pin number: ruling R58's second sentence,
- *  "a non-negative-integer input". The pin *range* is still unconstrained
+ *  `null`) is a real physical pin number: a whole number from 0 up. The pin *range* is still unconstrained
  *  (SPEC §8 states none), but a negative or fractional value is never a
  *  real pin regardless of range — this is checked independently of how
- *  the value reached this `DeviceConfig` (the form's own `parsePinInput`
+ *  the value reached this `DeviceConfig` (the form's own `parsePin`
  *  already keeps a negative/fractional keystroke from committing, but
  *  `validateConfig` does not trust that as the only guard — a config could
  *  arrive here from a duplicated profile or a loaded file predating this
@@ -343,7 +335,7 @@ function isValidAssignedPin(pin: number): boolean {
 }
 
 /** Checks `analog.channels`: duplicate/empty keys, zero scale, and an
- *  unassigned or invalid pin (ruling R58 — a draft channel can never reach
+ *  unassigned or invalid pin (a draft channel can never reach
  *  the device half-configured, so this is an error, not a warning). Pin
  *  collisions among assigned pins are checked jointly with
  *  `digital.channels` by `checkPinCollisions`, not here. */
@@ -372,7 +364,7 @@ function checkAnalogChannels(channels: AnalogChannel[], issues: ValidationIssue[
 }
 
 /** Checks `digital.channels`: kind support, debounce sign, and an
- *  unassigned or invalid pin (ruling R58, same rule as
+ *  unassigned or invalid pin (same rule as
  *  {@link checkAnalogChannels}). Pin collisions among assigned pins are
  *  checked jointly with `analog.channels` by `checkPinCollisions`, not
  *  here. */
@@ -425,8 +417,7 @@ function checkHrm(hrm: HrmBlock | undefined, issues: ValidationIssue[]): void {
  * Validates `config` against every rule SPEC §8 states as a hard
  * requirement or a valid-value set, returning one `ValidationIssue` per
  * problem found. This is the single gate between a `DeviceConfig` and
- * `pushConfig` (see the load-bearing invariant in the L7b lane brief: a
- * config is never pushed unvalidated). `error`-severity issues name a
+ * `pushConfig`: a config is never pushed unvalidated. `error`-severity issues name a
  * genuine SPEC §8 violation ("undefined chip behavior" or worse); `warning`
  * issues flag a config that is valid but almost certainly a mistake (an
  * enabled IMU logging nothing, a reserved digital channel kind). Neither

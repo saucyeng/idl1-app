@@ -4,7 +4,7 @@ import type { DeviceStatus } from "../../../ipc/device";
 import { defaultConfig } from "./config/defaults";
 import { parseConfig } from "./config/model";
 import { validateConfig } from "./config/validate";
-import { checkPushMode, describePushResult, initialPushState, preparePush, pushReducer, withSeedsFromSlots } from "./push";
+import { checkPushMode, preparePush, withSeedsFromSlots } from "./push";
 
 /** A `DeviceStatus` with every field `null`/`false`, overridden per test —
  *  `checkPushMode` only reads `logging`/`wifi_on`, so the rest is filler. */
@@ -184,65 +184,6 @@ describe("checkPushMode", () => {
 
     // Assert
     expect(result.ok).toBe(false);
-  });
-});
-
-describe("describePushResult", () => {
-  it("describePushResult — reconnected and verified — \"config applied and verified\"", () => {
-    expect(describePushResult(true, true)).toBe("Config applied and verified — the device is now running it.");
-  });
-
-  it("describePushResult — reconnected and mismatched — the try-again text", () => {
-    expect(describePushResult(true, false)).toBe(
-      "Config applied, but what the device is now running doesn't match what was pushed. Try pushing again.",
-    );
-  });
-
-  it("describePushResult — reconnect failed — the \"reconnect when it's back\" text", () => {
-    expect(describePushResult(false, null)).toBe(
-      "Config applied, but the device didn't reconnect after its reboot. Reconnect when it's back to confirm the change took.",
-    );
-  });
-
-  it("describePushResult — verify unavailable — the plain applied text", () => {
-    expect(describePushResult(true, null)).toBe("Config applied, not verified.");
-  });
-});
-
-describe("pushReducer", () => {
-  it("pushReducer — PUSH_START while already pushing — no-op, one push at a time", () => {
-    // Arrange
-    const pushing = pushReducer(initialPushState, { type: "PUSH_START" });
-
-    // Act
-    const stillPushing = pushReducer(pushing, { type: "PUSH_START" });
-
-    // Assert
-    expect(stillPushing).toBe(pushing);
-  });
-
-  it("pushReducer — PUSH_SUCCEEDED — phase succeeded, message carried", () => {
-    // Arrange
-    const pushing = pushReducer(initialPushState, { type: "PUSH_START" });
-
-    // Act
-    const done = pushReducer(pushing, { type: "PUSH_SUCCEEDED", message: "Config applied, not verified." });
-
-    // Assert
-    expect(done.phase).toBe("succeeded");
-    expect(done.message).toBe("Config applied, not verified.");
-  });
-
-  it("pushReducer — PUSH_FAILED — phase failed, message carried", () => {
-    // Arrange
-    const pushing = pushReducer(initialPushState, { type: "PUSH_START" });
-
-    // Act
-    const failed = pushReducer(pushing, { type: "PUSH_FAILED", message: "The device rejected the config it was sent." });
-
-    // Assert
-    expect(failed.phase).toBe("failed");
-    expect(failed.message).toBe("The device rejected the config it was sent.");
   });
 });
 

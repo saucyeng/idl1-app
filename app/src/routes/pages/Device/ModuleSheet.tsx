@@ -22,7 +22,7 @@ import { batteryPctFromMv } from "./moduleTiles";
 import type { ModuleTile } from "./moduleTiles";
 import { LoadMeter, StepSlider } from "./StepSlider";
 import FirmwareSection from "../Settings/FirmwareSection";
-import { prefsStore } from "../Settings/appPrefsStore";
+import { prefsStore } from "../../../state/prefs";
 
 /** GPS rates offered on IDL0, Hz. SPEC §8 allows any integer 1–10; these
  *  are the useful ones, and a config holding another value still shows it. */
@@ -282,12 +282,11 @@ function GpsBody({ draft, onDraftChange, status, hardware }: { draft: DeviceConf
 }
 
 /**
- * The sheet a Logger dashboard module tile opens (2026-10-14): live readings
+ * The sheet a Logger dashboard module tile opens: live readings
  * at the top, then that module's settings as big buttons and switches. The
  * settings edit the dashboard's draft; nothing is sent until **Send to
  * logger**. IMU sheets offer one on/off switch that records all six
- * channels (Isaac, 2026-10-14: "all 6 channels or nothing"). Heart rate,
- * analog, digital, wheel and Add still use the older forms inside the sheet.
+ * channels or none. The other kinds show their form.
  */
 export default function ModuleSheet(props: ModuleSheetProps) {
   const { tile, onClose, status, draft, onDraftChange, onRetryRead } = props;

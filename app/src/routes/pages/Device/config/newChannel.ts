@@ -16,8 +16,7 @@ export interface AddChannelOption {
 
 /** Generates a key of the form `"${prefix}_N"` that does not collide with
  *  any key in `existingKeys`, starting at `N = 1` and incrementing past
- *  every taken number — never idl0's literal `"__new__"`, which collides
- *  on a second add of the same kind. */
+ *  every taken number. */
 function uniqueKey(prefix: string, existingKeys: ReadonlySet<string>): string {
   let n = 1;
   while (existingKeys.has(`${prefix}_${n}`)) {
@@ -30,7 +29,7 @@ function uniqueKey(prefix: string, existingKeys: ReadonlySet<string>): string {
  * Builds a new draft `AnalogChannel` with a unique key and SPEC §8's
  * example-shape defaults (`enabled: true`, `scale: 1`, `offset: 0`).
  * `adc_pin` is `null` (unassigned) — SPEC §8 fixes no pin-numbering scheme,
- * so the app never auto-selects a pin (ruling R58); the user assigns one
+ * so the app never auto-selects a pin; the user assigns one
  * through `AnalogForm`'s pin input, and `validateConfig` blocks a push
  * until they do.
  */

@@ -21,8 +21,7 @@ describe("composeVisibility", () => {
 
 describe("subscribeRouteVisible", () => {
   it("subscribeRouteVisible — a listener that re-subscribes while notified — runs once per change, never loops", () => {
-    // Arrange: the syncPoll.ts pattern while its route stays hidden, which
-    // froze the webview at startup in nightly build 95.
+    // Arrange: this once looped for ever and froze the webview at startup.
     let calls = 0;
     let unsubscribe = (): void => {};
     const listener = (): void => {

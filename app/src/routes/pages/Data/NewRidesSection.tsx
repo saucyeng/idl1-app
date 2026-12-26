@@ -1,42 +1,28 @@
-import { dispatchRideFlow, sessionKey, useRideFlow } from "../../../shell/rideFlow";
-import type { DownloadRow, RideFlowState } from "../../../shell/rideFlow";
-import { formatBytes } from "./format";
+import { dispatchRideFlow, rideFlow, sessionKey, transferText } from "../../../shell/rideFlow";
+import type { RideFlowState, Transfer } from "../../../shell/rideFlow";
 
-/** A row's status line: where the download is, kept apart from the action
- *  so "Downloaded" never reads as "done with this ride" (Isaac,
- *  2026-10-16). */
-export function rowStatusText(row: DownloadRow, flow: RideFlowState): string {
-  const notes = (row.sessionId !== null ? flow.drafts[sessionKey(row.sessionId)] : flow.drafts[row.name])?.notes.trim() ?? "";
-  const noted = notes === "" ? "" : " · notes started";
-  switch (row.status) {
-    case "queued":
-      return `Waiting · ${formatBytes(row.sizeBytes)}`;
-    case "downloading":
-      return `Downloading ${row.sizeBytes > 0 ? Math.min(99, Math.floor((row.doneBytes / row.sizeBytes) * 100)) : 0}%${noted}`;
-    case "importing":
-      return `Importing${noted}`;
-    case "imported":
-      return `Downloaded${noted}`;
-    case "failed":
-      return `${row.failedStep === "import" ? "Import failed" : "Failed"}: ${row.error ?? "unknown error"}`;
-  }
+/** The ride form's key for `row`: its session once it is one. */
+function draftKey(row: Transfer): string {
+  return row.sessionId === null ? row.name : sessionKey(row.sessionId);
 }
 
-/**
- * "New from the logger" at the top of the Data tab (ride-form mockup,
- * 2026-10-16): the rides the Logger screen is downloading or just
- * downloaded, each with its status on the left and **Add notes** on the
- * right, available even mid-download. Hidden when there is nothing new.
- */
+/** Where a download is, and whether the rider has typed notes for it. */
+export function rowStatusText(row: Transfer, flow: RideFlowState, nowMs: number): string {
+  const noted = row.status !== "failed" && (flow.drafts[draftKey(row)]?.notes.trim() ?? "") !== "";
+  return `${transferText(row, nowMs)}${noted ? " · notes started" : ""}`;
+}
+
+/** "New from the logger", at the top of the Data tab: the rides being
+ *  downloaded or just downloaded. Notes can be added while one comes in. */
 export function NewRidesSection() {
-  const flow = useRideFlow();
+  const flow = rideFlow.use();
   if (flow.rows.length === 0) return null;
   return (
     <section aria-label="New from the logger" className="flex flex-col gap-1.5 border-b border-rule px-3 py-2">
       <span className="text-label-2 tracking-[var(--tracking-label)] text-fg-dim uppercase">New from the logger</span>
       <div className="flex flex-col gap-px border border-rule bg-rule">
         {flow.rows.map((row) => {
-          const status = rowStatusText(row, flow);
+          const status = rowStatusText(row, flow, Date.now());
           const live = row.status === "queued" || row.status === "downloading" || row.status === "importing";
           return (
             <div key={row.name} className="flex min-h-14 items-center justify-between gap-2 bg-surface px-3 py-1.5">
@@ -48,7 +34,7 @@ export function NewRidesSection() {
                 <button
                   type="button"
                   className="min-h-10 shrink-0 border border-good px-3 text-sm font-semibold whitespace-nowrap text-good"
-                  onClick={() => dispatchRideFlow({ type: "OPEN", key: row.sessionId !== null ? sessionKey(row.sessionId) : row.name, expanded: row.sessionId !== null })}
+                  onClick={() => dispatchRideFlow({ type: "OPEN", key: draftKey(row), expanded: row.sessionId !== null })}
                 >
                   Add notes
                 </button>

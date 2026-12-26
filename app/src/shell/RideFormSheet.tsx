@@ -13,7 +13,7 @@ import { visitedTrackVenue } from "../state/venueChoices";
 import { formatDateMs, formatDurationMs, formatLapTimeMs, formatTimeMs } from "../state/format";
 import { formatWhen } from "../state/notesModel";
 import { windowWidth } from "../state/windowWidth";
-import { dispatchRideFlow, draftsToSave, sessionIdFor, useRideFlow } from "./rideFlow";
+import { dispatchRideFlow, draftsToSave, rideFlow, sessionIdFor, transferText } from "./rideFlow";
 import type { RideFlowState } from "./rideFlow";
 import { attachedNotes, notesPatch, rideFacts, setupRows, venuePatch } from "./rideFormModel";
 
@@ -43,24 +43,6 @@ function useDraftSaver(flow: RideFlowState): void {
   }, [flow]);
 }
 
-/** "Downloading 64%" and the like for a ride still coming in, else null. */
-function rowStatus(flow: RideFlowState, key: string): string | null {
-  const row = flow.rows.find((r) => r.name === key);
-  if (row === undefined) return null;
-  switch (row.status) {
-    case "queued":
-      return "Waiting to download";
-    case "downloading":
-      return `Downloading ${row.sizeBytes > 0 ? Math.min(99, Math.floor((row.doneBytes / row.sizeBytes) * 100)) : 0}%`;
-    case "importing":
-      return "Importing";
-    case "failed":
-      return `${row.failedStep === "import" ? "Import failed" : "Download failed"}: ${row.error ?? ""}`;
-    default:
-      return null;
-  }
-}
-
 /**
  * The ride form (ride-form mockup, 2026-10-16). It slides up over the
  * bottom half of whatever tab is open as soon as a single ride starts
@@ -70,7 +52,7 @@ function rowStatus(flow: RideFlowState, key: string): string | null {
  * Closing it keeps what was typed; notes save into the ride by themselves.
  */
 export default function RideFormSheet() {
-  const flow = useRideFlow();
+  const flow = rideFlow.use();
   useDraftSaver(flow);
   const side = windowWidth.use(sheetSideFor);
   const key = flow.open;
@@ -156,7 +138,8 @@ export default function RideFormSheet() {
   const draft = flow.drafts[key];
   const title = draft?.title ?? detail?.short_comment ?? "";
   const notes = draft?.notes ?? detail?.long_comment ?? "";
-  const status = rowStatus(flow, key);
+  const transfer = flow.rows.find((row) => row.name === key);
+  const status = transfer === undefined ? null : transferText(transfer, Date.now());
   const expanded = flow.expanded || side === "right";
   const heading = detail && detail.timestamp_utc_ms > 0 ? `${formatDateMs(detail.timestamp_utc_ms)} ride` : "This ride";
   const titleHint = `${detail?.venue_name || "Ride"} · ${detail && detail.timestamp_utc_ms > 0 ? formatDateMs(detail.timestamp_utc_ms) : "today"}`;

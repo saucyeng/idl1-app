@@ -1,12 +1,9 @@
-//! `WifiTransport`: the trait L9's mobile plugins implement for the WiFi
-//! side, and `ReqwestWifi`, the `reqwest`-backed desktop implementation
-//! (SPEC §6). SPEC §6.2's Android network-binding proxy is explicitly out
-//! of scope here (design §7: "Mobile ... WiFi-network binding are Tauri
-//! mobile plugins ... Isaac's lane"; SPEC §6.2: "On every other platform
-//! the app talks to 192.168.4.1 directly and the user joins the AP in
-//! system settings") — desktop always talks to the fixed AP IP directly.
+//! The HTTP side of the logger link (SPEC §6): `WifiTransport` and its one real implementation,
+//! `ReqwestWifi`.
 
 use std::fmt;
+use std::future::Future;
+use std::time::Duration;
 
 use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
@@ -106,7 +103,7 @@ pub fn verify_device_identity(
 /// classes). Kept as its own enum rather than folded into
 /// [`TransportErrorKind`]: `Wifi` there means "the HTTP call itself did not
 /// complete", while these three are *the device answering* — the app draws a
-/// different card for each (R198 "distinct typed errors").
+/// different card for each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OtaPushErrorKind {
@@ -127,7 +124,7 @@ pub enum OtaPushErrorKind {
 
 /// A `POST /ota` failure (SPEC §6.1). Carries the device's own response body
 /// verbatim in [`OtaPushError::detail`] so the UI can show what the firmware
-/// said rather than a guess (R198).
+/// said rather than a guess.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OtaPushError {
     /// Which of SPEC §6.1's response classes this was.
@@ -170,71 +167,33 @@ impl fmt::Display for OtaPushError {
 
 impl std::error::Error for OtaPushError {}
 
-/// Folds an OTA push failure back into the crate's general transport error,
-/// for callers that route on [`TransportErrorKind`] alone and do not need
-/// the three-way split. The device's body text is kept in the message so
-/// nothing is lost by folding.
-impl From<OtaPushError> for TransportError {
-    fn from(e: OtaPushError) -> Self {
-        let message =
-            if e.detail.is_empty() { e.message } else { format!("{} (device said: {})", e.message, e.detail) };
-        TransportError::new(TransportErrorKind::Wifi, message)
-    }
-}
+/// The HTTP link to one logger in WiFi mode (SPEC §6).
+pub trait WifiTransport: Send + Sync {
+    /// `GET /ping`: status and identity.
+    fn ping(&self) -> impl Future<Output = Result<PingResponse, TransportError>> + Send;
 
-/// Abstraction over the WiFi/HTTP link to one IDL0 device in WiFi mode
-/// (SPEC §6). `ReqwestWifi` implements it for desktop; L9's mobile plugin
-/// implements it wrapping the platform's network-binding proxy (SPEC §6.2)
-/// behind the same trait. Like `BleTransport`, it is used through concrete
-/// types picked at compile time, never `dyn`, so `async_fn_in_trait` is
-/// allowed.
-#[allow(async_fn_in_trait)]
-pub trait WifiTransport {
-    /// `GET /ping` (SPEC §6.1) — status + identity check.
-    async fn ping(&self) -> Result<PingResponse, TransportError>;
+    /// `POST /handoff`: the logger drops Bluetooth. Idempotent.
+    fn handoff(&self) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// `POST /handoff` (SPEC §6.1) — idempotent.
-    async fn handoff(&self) -> Result<(), TransportError>;
+    /// `POST /wifi_off`: the normal way out of WiFi mode.
+    fn wifi_off(&self) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// `POST /wifi_off` (SPEC §6.1) — the normal WiFi-exit path.
-    async fn wifi_off(&self) -> Result<(), TransportError>;
+    /// `POST /record`: ends WiFi mode and starts recording. Older firmware answers 404.
+    fn record(&self) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// `POST /record` (SPEC §6.1, added 2026-10-19): ends WiFi mode and
-    /// starts a session, as the logger's button does. Firmware before
-    /// 0.3.0-beta.11 answers 404, which is an error here.
-    async fn record(&self) -> Result<(), TransportError> {
-        Err(TransportError::new(TransportErrorKind::Wifi, "POST /record is not supported by this transport"))
-    }
+    /// `GET /files`.
+    fn list_files(&self) -> impl Future<Output = Result<Vec<DeviceFile>, TransportError>> + Send;
 
-    /// `GET /files` (SPEC §6.1).
-    async fn list_files(&self) -> Result<Vec<DeviceFile>, TransportError>;
-
-    /// `GET /download?file=<name>`, resumable via `Range` (SPEC §6.1): the
-    /// file's name as `/files` lists it, which is what the firmware looks
-    /// up (2026-10-16: the app sent the list position, and the logger
-    /// answered 404 to every download). Streams
-    /// into `sink` starting at `resume_from_bytes` bytes (`0` for a fresh
-    /// download); calls `on_progress(done_bytes, total_bytes)` as chunks
-    /// arrive. Returns the total bytes written this call (not including
-    /// `resume_from_bytes`). `sink`/`on_progress` are generic so this trait
-    /// names no `idl-rs` core or Tauri type (CLAUDE.md layer rule) — L5
-    /// supplies a temp-file sink and forwards progress into a
-    /// `Channel<Progress>`.
-    async fn download(
+    /// `GET /download?file=<name>`, the name as `/files` lists it, from byte `resume_from_bytes` on.
+    /// Streams into `sink`, calls `on_progress(done_bytes, total_bytes)` as bytes arrive, and
+    /// returns the bytes written by this call.
+    fn download(
         &self,
         file_name: &str,
         resume_from_bytes: u64,
         sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
         on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
-    ) -> Result<u64, TransportError>;
-
-    /// `GET /delete?file=<name>` (SPEC §6.1), the name as `/files` lists it.
-    async fn delete(&self, file_name: &str) -> Result<(), TransportError>;
-
-    /// `POST /config` (SPEC §6.1) — the WiFi fallback path; BLE
-    /// (`BleTransport::push_config`) is primary (SPEC §7.2). Same opaque
-    /// `&[u8]` contract as the BLE method — no schema knowledge here either.
-    async fn push_config(&self, config_json: &[u8]) -> Result<(), TransportError>;
+    ) -> impl Future<Output = Result<u64, TransportError>> + Send;
 
     /// `POST /ota` (SPEC §6.1) — raw firmware image body,
     /// `Content-Type: application/octet-stream`, `Content-Length` set.
@@ -242,8 +201,7 @@ pub trait WifiTransport {
     /// The body is streamed in [`OTA_CHUNK_BYTES`] chunks and
     /// `on_progress(sent_bytes, total_bytes)` is called as each chunk is
     /// pulled out of the body stream by the HTTP client — i.e. as bytes go
-    /// *to the socket*, not merely as they are queued into a sink (R198;
-    /// the Flutter app reported the latter, `wifi_transfer.dart:329-332`).
+    /// *to the socket*, not merely as they are queued into a sink.
     /// `total_bytes` is `firmware_image.len()` and never changes across a
     /// call. Progress is monotonic and its final value equals `total_bytes`
     /// on a successful push.
@@ -253,16 +211,14 @@ pub trait WifiTransport {
     /// A `200` means the image validated and the device will reboot ~500 ms
     /// later — a connection failure on the *next* request is expected, and
     /// is the caller's business, not this method's.
-    async fn push_ota(
+    fn push_ota(
         &self,
         firmware_image: &[u8],
         on_progress: &mut (dyn FnMut(u64, u64) + Send),
-    ) -> Result<(), OtaPushError>;
+    ) -> impl Future<Output = Result<(), OtaPushError>> + Send;
 }
 
-/// `reqwest`-backed desktop `WifiTransport`, always against
-/// `DEVICE_BASE_URL` (SPEC §6.2: desktop joins the AP in system settings,
-/// no network-binding proxy).
+/// `WifiTransport` over `reqwest`.
 pub struct ReqwestWifi {
     /// Shared HTTP client (connection pooling across calls).
     client: reqwest::Client,
@@ -271,83 +227,59 @@ pub struct ReqwestWifi {
 }
 
 impl ReqwestWifi {
-    /// `base_url` is a constructor parameter (not hardcoded to
-    /// `DEVICE_BASE_URL`) so tests can point it at a local mock HTTP server
-    /// (Task 7) without touching a real device.
+    /// A client for the logger at `base_url`: `DEVICE_BASE_URL`, or a proxy to it.
     pub fn new(base_url: impl Into<String>) -> Self {
         Self { client: reqwest::Client::new(), base_url: base_url.into() }
     }
 }
 
-/// `<base>/<route>?file=<name>`, the name percent-encoded.
-fn file_url(base_url: &str, route: &str, file_name: &str) -> Result<reqwest::Url, TransportError> {
-    let mut url = reqwest::Url::parse(&format!("{base_url}/{route}")).map_err(|e| wifi_error(format!("bad device URL {base_url}: {e}")))?;
-    url.query_pairs_mut().append_pair("file", file_name);
-    Ok(url)
+/// Longest a request without a body may take.
+const REQUEST_LIMIT: Duration = Duration::from_secs(10);
+/// Longest `/files` may take: the logger reads its whole card for it.
+const LIST_LIMIT: Duration = Duration::from_secs(60);
+
+impl ReqwestWifi {
+    /// Sends `method /route`; any status but 2xx is an error.
+    async fn request(&self, method: reqwest::Method, route: &str, limit: Duration) -> Result<reqwest::Response, TransportError> {
+        self.client
+            .request(method.clone(), format!("{}/{route}", self.base_url))
+            .timeout(limit)
+            .send()
+            .await
+            .map_err(|e| wifi_error(format!("{method} /{route} failed: {e}")))?
+            .error_for_status()
+            .map_err(|e| wifi_error(format!("{method} /{route} returned an error status: {e}")))
+    }
+
+    async fn get_json<T: serde::de::DeserializeOwned>(&self, route: &str, limit: Duration) -> Result<T, TransportError> {
+        let response = self.request(reqwest::Method::GET, route, limit).await?;
+        response.json().await.map_err(|e| wifi_error(format!("GET /{route} returned malformed JSON: {e}")))
+    }
+
+    async fn post(&self, route: &str) -> Result<(), TransportError> {
+        self.request(reqwest::Method::POST, route, REQUEST_LIMIT).await.map(drop)
+    }
 }
 
 impl WifiTransport for ReqwestWifi {
     async fn ping(&self) -> Result<PingResponse, TransportError> {
-        let response = self
-            .client
-            .get(format!("{}/ping", self.base_url))
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("GET /ping failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("GET /ping returned an error status: {e}")))?;
-        response
-            .json::<PingResponse>()
-            .await
-            .map_err(|e| wifi_error(format!("GET /ping returned malformed JSON: {e}")))
+        self.get_json("ping", REQUEST_LIMIT).await
     }
 
     async fn handoff(&self) -> Result<(), TransportError> {
-        self.client
-            .post(format!("{}/handoff", self.base_url))
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("POST /handoff failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("POST /handoff returned an error status: {e}")))?;
-        Ok(())
+        self.post("handoff").await
     }
 
     async fn wifi_off(&self) -> Result<(), TransportError> {
-        self.client
-            .post(format!("{}/wifi_off", self.base_url))
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("POST /wifi_off failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("POST /wifi_off returned an error status: {e}")))?;
-        Ok(())
+        self.post("wifi_off").await
     }
 
     async fn record(&self) -> Result<(), TransportError> {
-        self.client
-            .post(format!("{}/record", self.base_url))
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("POST /record failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("POST /record returned an error status: {e}")))?;
-        Ok(())
+        self.post("record").await
     }
 
     async fn list_files(&self) -> Result<Vec<DeviceFile>, TransportError> {
-        let response = self
-            .client
-            .get(format!("{}/files", self.base_url))
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("GET /files failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("GET /files returned an error status: {e}")))?;
-        response
-            .json::<Vec<DeviceFile>>()
-            .await
-            .map_err(|e| wifi_error(format!("GET /files returned malformed JSON: {e}")))
+        self.get_json("files", LIST_LIMIT).await
     }
 
     /// SPEC §6.1 `/download`, resumable via `Range`/`Content-Range`. Sends
@@ -363,7 +295,9 @@ impl WifiTransport for ReqwestWifi {
         sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
         on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
     ) -> Result<u64, TransportError> {
-        let url = file_url(&self.base_url, "download", file_name)?;
+        let mut url = reqwest::Url::parse(&format!("{}/download", self.base_url))
+            .map_err(|e| wifi_error(format!("bad device URL {}: {e}", self.base_url)))?;
+        url.query_pairs_mut().append_pair("file", file_name);
         let mut request = self.client.get(url);
         if resume_from_bytes > 0 {
             request = request.header(reqwest::header::RANGE, range_header(resume_from_bytes));
@@ -418,29 +352,6 @@ impl WifiTransport for ReqwestWifi {
             on_progress(done_bytes, total_bytes);
         }
         Ok(done_bytes)
-    }
-
-    async fn delete(&self, file_name: &str) -> Result<(), TransportError> {
-        self.client
-            .get(file_url(&self.base_url, "delete", file_name)?)
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("GET /delete failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("GET /delete returned an error status: {e}")))?;
-        Ok(())
-    }
-
-    async fn push_config(&self, config_json: &[u8]) -> Result<(), TransportError> {
-        self.client
-            .post(format!("{}/config", self.base_url))
-            .body(config_json.to_vec())
-            .send()
-            .await
-            .map_err(|e| wifi_error(format!("POST /config failed: {e}")))?
-            .error_for_status()
-            .map_err(|e| wifi_error(format!("POST /config returned an error status: {e}")))?;
-        Ok(())
     }
 
     /// Streams the image as a chunked body, reporting progress as chunks are
@@ -626,23 +537,6 @@ mod tests {
 
         // Assert
         assert_eq!(json, r#""device_error""#);
-    }
-
-    #[test]
-    fn ota_push_error_folded_into_transport_error_keeps_the_device_body_text() {
-        // Arrange
-        let with_body =
-            OtaPushError::new(OtaPushErrorKind::Rejected, Some(400), "short upload", "the device rejected it");
-        let without_body = OtaPushError::transport("POST /ota failed: connection reset");
-
-        // Act
-        let folded_with_body: TransportError = with_body.into();
-        let folded_without_body: TransportError = without_body.into();
-
-        // Assert
-        assert_eq!(folded_with_body.kind, TransportErrorKind::Wifi);
-        assert_eq!(folded_with_body.message, "the device rejected it (device said: short upload)");
-        assert_eq!(folded_without_body.message, "POST /ota failed: connection reset");
     }
 }
 

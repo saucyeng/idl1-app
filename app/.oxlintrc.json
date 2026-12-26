@@ -127,12 +127,7 @@
     {
       "files": [
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
-        "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
-        "src/shell/ImportStatusChip.tsx",
-        "src/shell/deviceLink.ts",
-        "src/shell/links.ts",
-        "src/shell/loggerLink.ts",
-        "src/shell/rideFlow.ts"
+        "src/routes/pages/Notebook/components/NotebookToolbar.tsx"
       ],
       "rules": {
         "no-restricted-imports": "off"
@@ -140,12 +135,10 @@
     },
     {
       "files": [
-        "src/routes/pages/Device/lastDevice.ts",
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
         "src/routes/pages/Notebook/model/denseMode.ts",
         "src/routes/pages/Notebook/model/notebookColumns.ts",
-        "src/routes/pages/Notebook/model/notebookPrefs.ts",
-        "src/shell/links.ts"
+        "src/routes/pages/Notebook/model/notebookPrefs.ts"
       ],
       "rules": {
         "no-restricted-properties": "off"
@@ -153,7 +146,6 @@
     },
     {
       "files": [
-        "src/routes/pages/Device/index.tsx",
         "src/routes/pages/Notebook/components/CodePane.tsx",
         "src/routes/pages/Notebook/components/ProseEditor.tsx",
         "src/routes/pages/Notebook/components/SolveBar.tsx",

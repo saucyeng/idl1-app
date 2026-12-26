@@ -92,13 +92,13 @@ means the app runs it with no control.
 
 | Home | Commands |
 | --- | --- |
-| Device | ble_connect ble_scan bluetooth_state request_bluetooth_on connect_device disconnect_device device_control device_status link_kick link_pair link_record link_watch |
+| Device | ble_scan bluetooth_state request_bluetooth_on disconnect_device device_control link_kick link_pair link_watch |
 | Device ⋯ | pull_config push_config preview_channel_registry power_off_device list_device_files list_recent_device_files firmware_catalog push_firmware confirm_firmware ota_state |
 | Device, Add note | save_bike_log_entry |
-| Data, new rides | download_file download_files cancel_wifi_transfer ride_summary attach_bike_log bike_for_name |
+| Data, new rides | download_files cancel_wifi_transfer ride_summary attach_bike_log bike_for_name |
 | Data, Rides ⋯ | import_file list_importers scan_folder |
 | Ride | list_sessions get_session list_laps fetch_session_fixes save_session_metadata suggest_venue |
-| Ride ⋯ | export_sessions_fit link_video unlink_video match_videos set_video_offset reestimate_video_offset solve_physics cancel_solve_physics set_session_start reimport_sessions sync_selection delete_session |
+| Ride ⋯ | export_sessions_fit link_video unlink_video match_videos set_video_offset reestimate_video_offset solve_physics cancel_solve_physics set_session_start reimport_sessions sync_now delete_session |
 | Track | list_tracks get_track fetch_map_tile |
 | Track ⋯ | save_track preview_track_runs rescan_tracks delete_track |
 | Bike | list_bikes get_bike_log get_bike_parameters get_bike_photo create_bike |
@@ -108,7 +108,7 @@ means the app runs it with no control.
 | Workbook ⋯ | start_overlay_export push_overlay_frame finish_overlay_export cancel_overlay_export ffmpeg_info |
 | Bike, Simulate | sim_kinematics sim_suspension run_drivetrain_sim get_sim_setup save_sim_setup |
 | Settings | get_settings set_settings check_app_update engine_version list_profiles crash_reports dismiss_crash_reports share_crash_report |
-| Settings, Sync | start_pairing pairing_link pair_with_link pair_peer unpair_peer set_peer_auto_sync set_sync_device_name peer_library sync_now sync_status |
+| Settings, Sync | start_pairing pairing_link pair_with_link pair_peer unpair_peer set_peer_auto_sync set_sync_device_name peer_library sync_watch sync_now cancel_sync |
 | Settings, Library | get_data_dir set_data_dir move_data_dir verify_data_dir list_quarantine resolve_quarantine list_stale_sessions start_rebuild_job rebuild_catalog |
 | Itself | eval_workbook_v2 eval_session_set cursor_readout open_readout read_readout close_readout fetch_fft_v2 fetch_gps_trace_meta fetch_gps_trace_v2 fetch_histogram fetch_host_channel_v2 fetch_raster_meta_v2 fetch_raster_v2 fetch_scatter fetch_seams fetch_tile physics_coverage inbox_status index_status start_index_job rebuild_status note_app_exiting |
 | Desktop only | open_agent_terminal read_cli_reference |

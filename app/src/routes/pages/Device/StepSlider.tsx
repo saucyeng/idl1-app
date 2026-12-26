@@ -24,8 +24,7 @@ const THUMB_CLASSES =
   "[&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-bg [&::-moz-range-thumb]:bg-hivis";
 
 /**
- * A slider that snaps to a fixed set of values (2026-10-15, replacing the
- * grid of boxes for rates and ranges): a dot at every allowed value along
+ * A slider that snaps to a fixed set of values: a dot at every allowed value along
  * the track, filled up to the current one, the current value large on the
  * right, and the values under the dots when there are few enough to fit
  * (otherwise just the two ends). A value read from the logger that isn't in

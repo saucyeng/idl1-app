@@ -14,7 +14,7 @@ import { readsSolverChannels } from "./model/physicsSolve";
 import { listSessions, listWorkbooks, getSession, type SessionDetail, type SessionSummary } from "../../../ipc/catalog";
 import { useCatalogRevision } from "../../../state/catalogRevision";
 import type { SessionVideo } from "../../../ipc/video";
-import { startRebuildJob, whenRebuildFinishes, type RebuildRunSummary } from "../../../ipc/rebuild_job";
+import { rebuildJob, whenRebuildFinishes, type RebuildRunSummary } from "../../../ipc/library_jobs";
 import { cursorReadout } from "../../../ipc/cursor";
 import { AxisKind } from "../../../ipc/hostChannel";
 import { fetchGpsTrace, fetchGpsTraceMeta, type DecodedGpsTrace } from "../../../ipc/gps";
@@ -2345,7 +2345,7 @@ export default function NotebookPage() {
     setRescanning(true);
     setWorkbookBarError(null);
     try {
-      await startRebuildJob();
+      await rebuildJob.start();
       // The list reloads on the rebuild's own `catalog_changed`.
       setLastRebuild(await whenRebuildFinishes());
     } catch (error) {

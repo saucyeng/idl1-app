@@ -645,7 +645,7 @@ pub fn rebuild_catalog<R: tauri::Runtime>(
     data_dir: tauri::State<'_, DataDir>,
 ) -> Result<RebuildReport, IpcError> {
     let report = rebuild_catalog_via(&data_dir.0)?;
-    crate::commands::index::spawn_index_job(app);
+    crate::commands::index::start_index_job(app);
     Ok(report)
 }
 

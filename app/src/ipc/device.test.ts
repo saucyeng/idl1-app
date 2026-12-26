@@ -7,23 +7,6 @@ vi.mock("@tauri-apps/api/core", () => ({
   }),
 }));
 
-describe("bleConnect", () => {
-  it("ble_connect resolves — calls invoke with deviceId and returns the value unchanged", async () => {
-    // Arrange
-    const { invoke } = await import("@tauri-apps/api/core");
-    const info = { device_id: "d1", name: "IDL0-A3F2", firmware_version: "1.2.3", connected: true };
-    (invoke as ReturnType<typeof vi.fn>).mockResolvedValue(info);
-    const { bleConnect } = await import("./device");
-
-    // Act
-    const result = await bleConnect("d1");
-
-    // Assert
-    expect(result).toBe(info);
-    expect(invoke).toHaveBeenCalledWith("ble_connect", { deviceId: "d1" });
-  });
-});
-
 describe("bleScan", () => {
   it("ble_scan resolves — calls invoke with timeoutMs and a progress channel", async () => {
     // Arrange
@@ -37,23 +20,6 @@ describe("bleScan", () => {
     // Assert
     expect(Channel).toHaveBeenCalled();
     expect(invoke).toHaveBeenCalledWith("ble_scan", expect.objectContaining({ timeoutMs: 5000 }));
-  });
-});
-
-describe("connectDevice", () => {
-  it("connect_device resolves — calls invoke with the device id", async () => {
-    // Arrange
-    const { invoke } = await import("@tauri-apps/api/core");
-    const info = { device_id: "d1", name: "IDL0-A3F2", firmware_version: "1.2.3", connected: true };
-    (invoke as ReturnType<typeof vi.fn>).mockResolvedValue(info);
-    const { connectDevice } = await import("./device");
-
-    // Act
-    const result = await connectDevice("d1");
-
-    // Assert
-    expect(result).toBe(info);
-    expect(invoke).toHaveBeenCalledWith("connect_device", { deviceId: "d1" });
   });
 });
 
@@ -72,23 +38,21 @@ describe("disconnectDevice", () => {
   });
 });
 
-describe("deviceStatus", () => {
-  it("device_status resolves — calls invoke with the device id and returns the status unchanged", async () => {
+describe("downloadFiles", () => {
+  it("download_files resolves — passes the files and an events channel, and returns whether it was stopped", async () => {
     // Arrange
     const { invoke } = await import("@tauri-apps/api/core");
-    const status = {
-      wifi_on: true, logging: false, battery_pct: 80, sd: "ok", gps: "fix", imu: "ok",
-      firmware: "1.5.0", ota_pending_verify: false, hr: null, hr_battery_pct: null,
-    };
-    (invoke as ReturnType<typeof vi.fn>).mockResolvedValue(status);
-    const { deviceStatus } = await import("./device");
+    (invoke as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+    const { downloadFiles } = await import("./device");
+    const files = [{ name: "a.idl1", size_bytes: 5 }];
+    const onEvent = () => {};
 
     // Act
-    const result = await deviceStatus("d1");
+    const stopped = await downloadFiles("d1", files, onEvent);
 
     // Assert
-    expect(result).toBe(status);
-    expect(invoke).toHaveBeenCalledWith("device_status", { deviceId: "d1" });
+    expect(stopped).toBe(true);
+    expect(invoke).toHaveBeenCalledWith("download_files", { deviceId: "d1", files, events: { onmessage: onEvent } });
   });
 });
 

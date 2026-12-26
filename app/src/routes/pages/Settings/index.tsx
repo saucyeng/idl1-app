@@ -70,7 +70,7 @@ export default function Settings() {
         ) : selected.id === "data" ? (
           <DataSection />
         ) : selected.id === "sync" ? (
-          <SyncSection store={prefsStore} />
+          <SyncSection />
         ) : selected.id === "firmware" ? (
           <FirmwareSection store={prefsStore} />
         ) : selected.id === "controls" ? (

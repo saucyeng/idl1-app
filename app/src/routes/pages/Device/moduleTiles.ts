@@ -3,8 +3,7 @@ import type { DeviceConfig, ImuSlot } from "./config/model";
 import { compareVersions, type CatalogVerdict } from "../Settings/firmwareCatalog";
 
 /**
- * Pure decision logic for the Logger dashboard's module grid (navigation map
- * v4, 2026-10-14): one home-screen-style tile per module on the logger —
+ * Pure decision logic for the Logger dashboard's module grid: one home-screen-style tile per module on the logger —
  * battery, SD card, the two radios, GPS, each IMU, heart rate and every
  * enabled analog, digital and wheel channel — plus an Add tile. Each tile
  * carries a health {@link ModuleTone} for the box around its icon and one or
@@ -21,7 +20,7 @@ import { compareVersions, type CatalogVerdict } from "../Settings/firmwareCatalo
  * fabricated reading is worse than a blank one, SPEC §23.10).
  */
 
-/** Line text before the first `device_status` poll has returned. */
+/** Line text before the logger has sent a status. */
 export const NOT_POLLED = "…";
 /** Line text when a poll returned but the device did not report the line. */
 export const UNREPORTED = "n/a";
@@ -57,7 +56,7 @@ export interface ModuleTile {
 
 /** Inputs to {@link moduleTiles}. */
 export interface ModuleTileInputs {
-  /** Last `device_status` read, or `null` before the first poll returns. */
+  /** The logger's last status, or `null` before it has sent one. */
   status: DeviceStatus | null;
   /** The active profile's configuration, or `null` with no profile. */
   config: DeviceConfig | null;
@@ -68,14 +67,14 @@ export interface ModuleTileInputs {
   firmwareVerdict?: CatalogVerdict | null;
 }
 
-/** The oldest firmware this app works with fully (2026-10-15): 0.2.0-beta.1
+/** The oldest firmware this app works with fully: 0.2.0-beta.1
  *  is the first release with SPEC §7.3's battery-mV, SD-free, GPS and
  *  per-IMU status lines. Older firmware turns the Firmware tile red.
  *  Raise it when the app starts depending on something newer. */
 export const MIN_FIRMWARE = "0.2.0-beta.1";
 
 /**
- * The Firmware tile (2026-10-15). Red: the logger runs firmware older than
+ * The Firmware tile. Red: the logger runs firmware older than
  * {@link MIN_FIRMWARE}, an update this app needs. Amber: the catalog has a
  * newer release on the chosen channel. Green: up to date, or ahead of the
  * channel. Neutral: not checked yet, no releases, or a version that can't

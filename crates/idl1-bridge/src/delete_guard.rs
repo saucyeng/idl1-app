@@ -60,8 +60,6 @@ mod tests {
         // removes the quarantined payload, Restore moves it out.
         ("rust/library/src/quarantine.rs", "move_file"),
         ("rust/library/src/quarantine.rs", "resolve_quarantine"),
-        // Sync verify: writes then removes a `tmp/sync-verify-<uuid>` file.
-        ("rust/library/src/sync/apply.rs", "read_data_parquet_versions_from_bytes"),
         // Workbook merge install: removes the *old*-named `.idl1wb` only when
         // a peer's `workbook_id` wins the rename (C4 §6).
         ("rust/library/src/sync/apply.rs", "install_workbook"),
@@ -78,11 +76,10 @@ mod tests {
         // breach and again once the bytes are complete (R102).
         ("crates/idl1-transport/src/sync/client.rs", "download_to_part"),
         ("crates/idl1-transport/src/sync/client.rs", "pull_and_install"),
-        // The sync server's streamed blob `PUT` (lead ruling E1): its own
-        // `tmp/put-<uuid>.part`, dropped on a cap breach or broken stream,
-        // and again once installed (renamed away) or refused.
-        ("crates/idl1-transport/src/sync/server.rs", "receive_body_to_part"),
-        ("crates/idl1-transport/src/sync/server.rs", "handle_blob_put"),
+        // `PartFile`: the file under `tmp/` that the sync server streams one
+        // `PUT` body to, dropped with the request however it ends. The
+        // installed copy has been renamed away by then.
+        ("crates/idl1-transport/src/sync/server.rs", "drop"),
         // `write_json_atomic`: tmp-file write/rename/cleanup for
         // peers.json/identity.json, which live outside `<data>`.
         ("crates/idl1-transport/src/sync/pairing.rs", "write_json_atomic"),

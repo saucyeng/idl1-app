@@ -28,7 +28,7 @@ const MAX_WAIT: Duration = Duration::from_millis(1000);
 /// setup hook; a second call (or a listener already set in this process)
 /// starts nothing.
 pub fn install<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::Emitter;
+    use tauri::{Emitter, Manager};
 
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     if !idl_library::catalog::set_change_listener(move || {
@@ -43,6 +43,9 @@ pub fn install<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         debounce(&rx, QUIET, MAX_WAIT, || {
             // A webview that has gone away is not a catalog failure.
             let _ = handle.emit(CATALOG_CHANGED, ());
+            if let Some(sync) = handle.try_state::<crate::sync::SyncState>() {
+                sync.peers.library_changed();
+            }
         });
     });
 }

@@ -1,12 +1,12 @@
 import type { DeviceConfig } from "./config/model";
 
 /**
- * The logger's sampling load (2026-10-15): how many samples per second a
+ * The logger's sampling load: how many samples per second a
  * config asks for in total, against what the logger can sustain. A single
- * channel at 7680 Hz can be fine, but every channel at 2 kHz probably isn't
- * (Isaac). The rating says which side of that line a config is on.
+ * channel at 7680 Hz can be fine, but every channel at 2 kHz probably isn't.
+ * The rating says which side of that line a config is on.
  *
- * The limit is a placeholder, **not measured**: Isaac's estimate of about
+ * The limit is a placeholder, **not measured**: an estimate of about
  * 20,000 samples/s. The bus (two pods on one 400 kHz I2C), the SD writes
  * and the CPU have not been bench-tested at high rates. Replace
  * {@link LOAD_LIMIT_SPS} with the measured figure and drop

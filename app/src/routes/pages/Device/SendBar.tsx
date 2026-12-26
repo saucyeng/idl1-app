@@ -5,8 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { pushConfig } from "../../../ipc/device";
 import type { DeviceStatus } from "../../../ipc/device";
 import type { DeviceConfig } from "./config/model";
-import { describeIpcError } from "./errors";
-import type { DeviceIpcError } from "./errors";
+import { describeLoggerError } from "../../../state/loggerErrors";
 import { changedSections } from "./loggerDraft";
 import type { Hardware } from "./config/validate";
 import { checkPushMode, preparePush } from "./push";
@@ -36,8 +35,7 @@ export interface SendBarProps {
 }
 
 /**
- * The Logger's config bar (2026-10-14; Read and Send always on Logger
- * settings, 2026-10-15). On the dashboard it appears only when the draft
+ * The Logger's config bar. On the dashboard it appears only when the draft
  * differs from the logger's config. On Logger settings it is always there,
  * with **Read from logger**, which re-reads and drops unsent edits after a
  * second tap, and **Send to logger**, which also re-sends an unchanged
@@ -67,9 +65,9 @@ export default function SendBar({ deviceId, base, draft, hardware, status, onSen
         setSending(false);
         onSent(draft);
       })
-      .catch((err: DeviceIpcError) => {
+      .catch((err: unknown) => {
         setSending(false);
-        setError(describeIpcError(err));
+        setError(describeLoggerError(err));
       });
   }
 
