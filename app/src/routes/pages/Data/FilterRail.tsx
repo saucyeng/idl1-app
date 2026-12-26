@@ -248,16 +248,15 @@ export interface FilterRailProps {
   dispatch: Dispatch<FilterAction>;
 }
 
-/** The Data tab's filter rail: one facet group per row-affecting `DataFilters`
- *  field, in the order the brief names (date, bike, rider, tag, venue, lap
- *  time, source), plus a "Clear all" when any facet is active. Ported from
- *  idl0's `FilterRail` (semantics, not the widget tree). Has-gates, has-GPS and Track are absent (R53
- *  Data Q2, R54) — there is no group for any of the three, stubbed or
- *  otherwise: a `SessionSummary` carries no track linkage, so a Track group
- *  could only ever exclude every row, which R54 rules is a trap rather than
- *  honest disclosure. Docked column on wide/medium, a bottom `Sheet` on
- *  narrow — the caller (`index.tsx`) decides which via `dataLayout`; this
- *  component always renders the same content. */
+/**
+ * The Data tab's filter rail: one facet group per row-affecting `DataFilters` field, in the order the brief names
+ * (date, bike, rider, tag, venue, lap time, source), plus a "Clear all" when any facet is active. Ported from idl0's
+ * `FilterRail` (semantics, not the widget tree). Has-gates, has-GPS and Track are absent (R53 Data Q2) — there is no
+ * group for any of the three, stubbed or otherwise: a `SessionSummary` carries no track linkage, so a Track group could
+ * only ever exclude every row, which R54 rules is a trap rather than honest disclosure. Docked column on wide/medium, a
+ * bottom `Sheet` on narrow — the caller (`index.tsx`) decides which via `dataLayout`; this component always renders the
+ * same content.
+ */
 export function FilterRail({ filters, counts, dispatch }: FilterRailProps) {
   return (
     <nav aria-label="Filters" className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-3">

@@ -39,9 +39,10 @@ export interface VideoCellProps {
    *  §5.3): the video follows with quick seeks, then seeks exactly once
    *  this goes back to `false`. */
   scrubbing: boolean;
-  /** Where this cell's alignment and file controls go: the properties
-   *  column's slot while this cell is open there, else `null` and they are
-   *  not shown (Isaac, 2026-11-14). The picture stays in the workbook. */
+  /**
+   * Where this cell's alignment and file controls go: the properties column's slot while this cell is open there, else
+   * `null` and they are not shown. The picture stays in the workbook.
+   */
   controlsSlot: HTMLElement | null;
   /** Playback speed, a multiple of real time: the element's `playbackRate`. */
   speed: number;
@@ -84,19 +85,14 @@ function formatSeconds(s: number): string {
 }
 
 /**
- * The `video` cell (C2 §2.1, video spec §5): the primary window's session's
- * video at the shared cursor. In the document flow, sized by the aspect of
- * the entry at the cursor with a 16:9 fallback, capped at 60vh (lead ruling
- * E1). While paused, a pin seeks it exactly; hover never does (§10 item 6).
- * While playing, the master cell's presented frames drive the cursor
- * (§5.3). Paused, step buttons move the video alone so Align can match it
- * to the pinned cursor (E4). No native controls. The workbook shows the
- * picture only: the step, Align, nudge and file controls are portalled
- * into the properties column while this cell is open there (Isaac,
- * 2026-11-14), since they act on this component's `<video>` element.
+ * The `video` cell (C2 §2.1, video spec §5): the primary window's session's video at the shared cursor. In the document
+ * flow, sized by the aspect of the entry at the cursor with a 16:9 fallback, capped at 60vh (lead ruling E1). While
+ * paused, a pin seeks it exactly; hover never does (§10 item 6). While playing, the master cell's presented frames
+ * drive the cursor (§5.3). Paused, step buttons move the video alone so Align can match it to the pinned cursor (E4).
+ * No native controls. The workbook shows the picture only: the step, Align, nudge and file controls are portalled into
+ * the properties column while this cell is open there, since they act on this component's `<video>` element.
  *
- * Not unit-tested (CLAUDE.md §4): its decisions live in `model/videoSpan.ts`
- * and `interaction/videoClock.ts`.
+ * Not unit-tested: its decisions live in `model/videoSpan.ts` and `interaction/videoClock.ts`.
  */
 export default function VideoCell({
   sessionId,

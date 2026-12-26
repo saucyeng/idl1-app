@@ -46,9 +46,8 @@ export interface BootTimer {
   /** Records that `ready` arrived: clears the pending deadline, reports nothing. */
   onReady: () => void;
   /**
-   * Clears the pending deadline without reporting — for a route going
-   * hidden or the host disposing mid-boot (R95): a torn-down iframe must
-   * never fire {@link BootTimerDeps.onUnavailable} against nothing.
+   * Clears the pending deadline without reporting — for a route going hidden or the host disposing mid-boot: a
+   * torn-down iframe must never fire {@link BootTimerDeps.onUnavailable} against nothing.
    */
   dispose: () => void;
 }

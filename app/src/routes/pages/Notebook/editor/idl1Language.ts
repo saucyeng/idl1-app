@@ -1,9 +1,7 @@
 /**
- * The CodeMirror language and completion pieces both Notebook editors share
- * — `components/CodePane.tsx` (one cell's body) and
- * `components/WorkbookCodePane.tsx` (the whole `.idl1wb` document, ruling
- * R214 item 3). One copy, so the math highlighting a reader sees in the
- * column and in a per-cell editor can never drift apart.
+ * The CodeMirror language and completion pieces both Notebook editors share — `components/CodePane.tsx` (one cell's
+ * body) and `components/WorkbookCodePane.tsx` (the whole `.idl1wb` document). One copy, so the math highlighting a
+ * reader sees in the column and in a per-cell editor can never drift apart.
  *
  * Nothing here renders or holds state; it only builds extensions.
  */

@@ -1,53 +1,35 @@
 /**
- * A narrow, **non-authoritative** fence scan over the `.idl1wb` cell grammar
- * (C2 §2.2–§2.4: `fence_open ::= "```" cell_kind (" " attr)* "\n"`). Gives
- * the Notebook's Code/Properties panes byte ranges per cell without a round
- * trip to Rust on every keystroke (ruling R52 Q3(a), CLAUDE.md §2: "pixels
- * or clicks → app/src"). Rust's `eval_workbook`
- * (`rust/core/src/workbook/v3/`) is the sole authority on cell ids, kinds,
- * and errors (C3 §3.4) — if this scan and Rust's `scan_cells` ever disagree
- * about where a cell starts or ends, Rust wins; this module only has to be
- * fast and good-enough to click into before the next evaluation confirms it.
- * This module does not parse math expressions, YAML front matter content,
- * or table JSON bodies.
+ * A narrow, **non-authoritative** fence scan over the `.idl1wb` cell grammar (C2 §2.2–§2.4: `fence_open ::= "```"
+ * cell_kind (" " attr)* "\n"`). Gives the Notebook's Code/Properties panes byte ranges per cell without a round trip to
+ * Rust on every keystroke (ruling R52 Q3(a), CLAUDE.md §2: "pixels or clicks → app/src"). Rust's `eval_workbook`
+ * (`rust/core/src/workbook/v3/`) is the sole authority on cell ids, kinds, and errors (C3 §3.4) — if this scan and
+ * Rust's `scan_cells` ever disagree about where a cell starts or ends, Rust wins; this module only has to be fast and
+ * good-enough to click into before the next evaluation confirms it. This module does not parse math expressions, YAML
+ * front matter content, or table JSON bodies.
  *
- * All ranges are **byte offsets over the document's UTF-8 encoding**,
- * matching Rust's `scan_cells` convention — never JS string indices (a JS
- * string index counts UTF-16 code units, which diverges from UTF-8 byte
- * offsets the moment a multi-byte character — an emoji, an em dash, a
- * non-ASCII letter — appears before the point being indexed). Every
- * function here encodes the document once with `TextEncoder` and computes
- * offsets over the resulting `Uint8Array`; nothing in this file calls
- * `.indexOf`/`.slice` on the raw JS string to produce a range.
+ * All ranges are **byte offsets over the document's UTF-8 encoding**, matching Rust's `scan_cells` convention — never
+ * JS string indices (a JS string index counts UTF-16 code units, which diverges from UTF-8 byte offsets the moment a
+ * multi-byte character — an emoji, an em dash, a non-ASCII letter — appears before the point being indexed). Every
+ * function here encodes the document once with `TextEncoder` and computes offsets over the resulting `Uint8Array`;
+ * nothing in this file calls `.indexOf`/`.slice` on the raw JS string to produce a range.
  *
- * Mirrors `rust/core/src/workbook/v3/cell.rs`'s `scan_cells`, with three
- * deliberate differences:
- * - Rust walks `pulldown-cmark`'s full CommonMark event stream, so its
- *   inert-fence handling (an outer fence of N backticks is only closed by a
- *   line of ≥N backticks; a shorter backtick run inside it is inert
- *   content, not a nested fence-open) falls out of the general parser. This
- *   scan is a simpler line-oriented state machine that tracks only the open
- *   fence's backtick count and applies the same "close needs ≥N backticks
- *   and nothing else on the line" rule by hand — it does not otherwise
- *   implement CommonMark (no indented fences, no tilde fences, no fence
- *   language beyond exact `math`/`table`/`js`/`video`). That subset is what C2 §2.2
- *   defines and all this app authors or generates; note this is a genuine
- *   behavioural divergence, not just an unimplemented corner — Rust's
- *   `scan_cells` (via `pulldown-cmark`'s generic `CodeBlockKind::Fenced`)
- *   *does* recognise a tilde-delimited or up-to-3-space-indented fence
- *   identically to a backtick fence, so a hand-edited `.idl1wb` using either
- *   form would be scanned differently here than by Rust, even though
- *   nothing this app itself writes ever produces one.
- * - Rust generates a fresh id for a fence with no `id=` attribute (C2
- *   §2.2's "Assignment", a write-path concern for whichever writer saves
- *   next). This scan never mutates the source and never mints an id; a
- *   missing or invalid id comes back as `id: null` (with `idRaw` set when
- *   something invalid was present, per ruling R21) so the UI can render
- *   C2's `InvalidCellId` instead of a value nothing has actually assigned.
- * - Rust collects `DuplicateCellId` as a `WorkbookError` (C2 §2.2's
- *   "Uniqueness"). This scan performs no such validation — errors are
- *   Rust's authority (C3 §3.4) — and simply returns every fence it finds,
- *   duplicates included.
+ * Mirrors `rust/core/src/workbook/v3/cell.rs`'s `scan_cells`, with three deliberate differences:
+ * - Rust walks `pulldown-cmark`'s full CommonMark event stream, so its inert-fence handling (an outer fence of N
+ *   backticks is only closed by a line of ≥N backticks; a shorter backtick run inside it is inert content, not a nested
+ *   fence-open) falls out of the general parser. This scan is a simpler line-oriented state machine that tracks only
+ *   the open fence's backtick count and applies the same "close needs ≥N backticks and nothing else on the line" rule
+ *   by hand — it does not otherwise implement CommonMark (no indented fences, no tilde fences, no fence language beyond
+ *   exact `math`/`table`/`js`/`video`). That subset is what C2 §2.2 defines and all this app authors or generates; note
+ *   this is a genuine behavioural divergence, not just an unimplemented corner — Rust's `scan_cells` (via
+ *   `pulldown-cmark`'s generic `CodeBlockKind::Fenced`) *does* recognise a tilde-delimited or up-to-3-space-indented
+ *   fence identically to a backtick fence, so a hand-edited `.idl1wb` using either form would be scanned differently
+ *   here than by Rust, even though nothing this app itself writes ever produces one.
+ * - Rust generates a fresh id for a fence with no `id=` attribute (C2 §2.2's "Assignment", a write-path concern for
+ *   whichever writer saves next). This scan never mutates the source and never mints an id; a missing or invalid id
+ *   comes back as `id: null` (with `idRaw` set when something invalid was present) so the UI can render C2's
+ *   `InvalidCellId` instead of a value nothing has actually assigned.
+ * - Rust collects `DuplicateCellId` as a `WorkbookError` (C2 §2.2's "Uniqueness"). This scan performs no such
+ *   validation — errors are Rust's authority (C3 §3.4) — and simply returns every fence it finds, duplicates included.
  */
 
 /** A cell's fence-language token (C2 §2.1). */
@@ -58,9 +40,11 @@ export type CellKindToken = "math" | "table" | "js" | "video";
  * see the module doc comment.
  */
 export interface ScannedCell {
-  /** The captured `id=` attribute value, or `null` if absent or not a well-formed hex8 (C2 §2.2, ruling R21). */
+  /** The captured `id=` attribute value, or `null` if absent or not a well-formed hex8 (C2 §2.2). */
   id: string | null;
-  /** The raw `id=` attribute value verbatim, even when invalid — `null` only when no `id=` attribute was present at all (ruling R21). */
+  /**
+   * The raw `id=` attribute value verbatim, even when invalid — `null` only when no `id=` attribute was present at all.
+   */
   idRaw: string | null;
   /** `math` / `table` / `js` / `video` (C2 §2.1; `video` added 2026-10-16). */
   kind: CellKindToken;

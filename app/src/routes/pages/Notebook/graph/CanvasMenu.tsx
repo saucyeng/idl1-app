@@ -5,10 +5,11 @@ import { FUNCTION_TEMPLATES, templatesFor, type FunctionTemplate } from "../mode
 import { CHART_TYPE_CATALOG, type ChartTypeId } from "./chartTypeCatalog";
 import { CHART_TYPE_ICONS } from "./chartTypeIcons";
 
-/** What the menu was opened on (Isaac, 2026-11-04: "right click for a and
- *  b, or drag for either"). `"pane"` is a right-click on empty canvas;
- *  `"source"` is a right-click on a channel/definition node, or a wire
- *  dragged from one and dropped on empty canvas. */
+/**
+ * What the menu was opened on ("right click for a and b, or drag for either"). `"pane"` is a right-click on empty
+ * canvas; `"source"` is a right-click on a channel/definition node, or a wire dragged from one and dropped on empty
+ * canvas.
+ */
 export type CanvasMenuTarget =
   | { kind: "pane" }
   | { kind: "source"; name: string; nodeKind: "channel" | "definition"; placed: boolean; cellId: string | null };
@@ -50,10 +51,9 @@ type View = { kind: "root" } | { kind: "channels" } | { kind: "inputs" } | { kin
 const ITEM_CLASS = "flex w-full items-center justify-between gap-3 px-3 py-1 text-left text-label-1 text-fg hover:bg-control-active";
 
 /**
- * The canvas's context menu: a small floating panel with a root list and
- * searchable sub-lists. Closes on Escape, on a click outside it, and after
- * any action. Rendering only; not unit-tested (CLAUDE.md §4) — the edits it
- * triggers are tested in `canvasBuild.test.ts`/`dragCommit.test.ts`.
+ * The canvas's context menu: a small floating panel with a root list and searchable sub-lists. Closes on Escape, on a
+ * click outside it, and after any action. Rendering only; not unit-tested — the edits it triggers are tested in
+ * `canvasBuild.test.ts`/`dragCommit.test.ts`.
  */
 export default function CanvasMenu(props: CanvasMenuProps) {
   const { clientX, clientY, target, inputs, onClose } = props;

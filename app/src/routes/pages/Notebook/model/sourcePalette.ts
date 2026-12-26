@@ -1,48 +1,33 @@
 /**
- * The maths graph's source palette (ruling R160): the three droppable
- * source kinds a canvas gesture can mint a node from — a raw channel of
- * the current selection's session(s), a workbook constant, or a
- * definition already declared elsewhere in the document — grouped,
- * searched, and scoped to the selection. Pure — no `@/components/*`, no
- * `@xyflow/react` (vitest's node env cannot resolve either, per this
- * module's own dispatch); `GraphCanvas.tsx`/`SourcePaletteRail.tsx` render
+ * The maths graph's source palette: the three droppable source kinds a canvas gesture can mint a node from — a raw
+ * channel of the current selection's session(s), a workbook constant, or a definition already declared elsewhere in the
+ * document — grouped, searched, and scoped to the selection. Pure — no `@/components/*`, no `@xyflow/react` (vitest's
+ * node env cannot resolve either, per this module's own dispatch); `GraphCanvas.tsx`/`SourcePaletteRail.tsx` render
  * what this module decides.
  *
- * **Union, honestly (decision 44).** Channels exist per session, so with
- * several selected windows this module unions their channel lists and
- * marks a channel `partial` when it is missing from at least one
- * *resolved* session — never hidden. A session whose `SessionDetail`
- * hasn't resolved yet contributes nothing to the union and is *not* read
- * as "this session has no channels" (the same convention `graphStatus.ts`
- * already applies) — {@link SourcePalette.channelsAvailability}/{@link
- * SourcePalette.pendingSessionCount} say so explicitly (R153: an
- * unresolved selection must say it is unresolved, not render as an empty
- * — and therefore ordinary-looking — list).
+ * **Union, honestly.** Channels exist per session, so with several selected windows this module unions their channel
+ * lists and marks a channel `partial` when it is missing from at least one *resolved* session — never hidden. A session
+ * whose `SessionDetail` hasn't resolved yet contributes nothing to the union and is *not* read as "this session has no
+ * channels" (the same convention `graphStatus.ts` already applies) — {@link SourcePalette.channelsAvailability}/{@link
+ * SourcePalette.pendingSessionCount} say so explicitly (an unresolved selection must say it is unresolved, not render
+ * as an empty — and therefore ordinary-looking — list).
  *
- * **Two non-authoritative mirrors, same pattern as `graphModel.ts` and
- * `cells.ts`.** A math cell's own `const NAME = value` lines are read via
- * `mathMode.ts`'s `tokenizeMath`, exactly as `graphModel.ts` reads
- * `def_line`s. Front-matter `constants:` (C2 §1/§3.1, a YAML map of name →
- * bare number or `"<number> <unit>"` string) has no existing TS reader —
- * `cells.ts` deliberately parses only its byte range, "front-matter
- * *content* is Rust's to parse" — so {@link scanFrontMatterConstants} is a
- * narrow, display-only mirror of `core`'s `ConstantRaw` deserialisation
- * (ledger precedent: `cells.ts`'s own doc comment on `scanFrontMatter`),
- * covering the flow (`constants: { g: 9.80665 }`) and block
- * (`constants:\n  g: 9.80665`) YAML shapes `render_front_matter` actually
- * emits. It is never used to evaluate anything — only to list a
- * constant's name and display value in the palette — so a value this scan
- * cannot parse (nested YAML, an anchor, …) is simply omitted, not guessed.
+ * **Two non-authoritative mirrors, same pattern as `graphModel.ts` and `cells.ts`.** A math cell's own `const NAME =
+ * value` lines are read via `mathMode.ts`'s `tokenizeMath`, exactly as `graphModel.ts` reads `def_line`s. Front-matter
+ * `constants:` (C2 §1/§3.1, a YAML map of name → bare number or `"<number> <unit>"` string) has no existing TS reader —
+ * `cells.ts` deliberately parses only its byte range, "front-matter *content* is Rust's to parse" — so {@link
+ * scanFrontMatterConstants} is a narrow, display-only mirror of `core`'s `ConstantRaw` deserialisation (ledger
+ * precedent: `cells.ts`'s own doc comment on `scanFrontMatter`), covering the flow (`constants: { g: 9.80665 }`) and
+ * block (`constants:\n g: 9.80665`) YAML shapes `render_front_matter` actually emits. It is never used to evaluate
+ * anything — only to list a constant's name and display value in the palette — so a value this scan cannot parse
+ * (nested YAML, an anchor, …) is simply omitted, not guessed.
  *
- * **Rate is honest about what's on the wire (R147/R152).** A channel row
- * always has a rate (`ChannelSummary.nominal_rate_hz`). A definition row's
- * `sampleRateHz` is `null` until `CellDefResult` gains the sample-rate
- * field that ruling describes — this module never fabricates one. Its
- * `unit` column, by contrast, is populated now (R154/R164 landed): a
- * channel row's from `ChannelSummary.unit`, a definition row's from the
- * primary window's own `CellDefResult.unit` ({@link SourcePaletteInputs.
- * outputs}) — R160's original "leave the unit column out entirely" applied
- * only while the field did not exist yet.
+ * **Rate is honest about what's on the wire.** A channel row always has a rate (`ChannelSummary.nominal_rate_hz`). A
+ * definition row's `sampleRateHz` is `null` until `CellDefResult` gains the sample-rate field that ruling describes —
+ * this module never fabricates one. Its `unit` column, by contrast, is populated now (R154/R164 landed): a channel
+ * row's from `ChannelSummary.unit`, a definition row's from the primary window's own `CellDefResult.unit` ({@link
+ * SourcePaletteInputs. outputs}) — R160's original "leave the unit column out entirely" applied only while the field
+ * did not exist yet.
  */
 
 import type { SessionDetail } from "../../../../ipc/catalog";
@@ -65,9 +50,10 @@ export interface PaletteChannelRow {
    *  session but absent from at least one other — decision 44's grey rule.
    *  Never true for a channel present on every resolved session. */
   partial: boolean;
-  /** This channel's three-state unit (R154/R164, decision 45/R160's unit
-   *  column — landed now that the field exists), from `ChannelSummary.unit`
-   *  (C1 §4.1) via `model/unitLabel.ts`'s `rawUnitToLabel`. */
+  /**
+   * This channel's three-state unit (decision 45/R160's unit column — landed now that the field exists), from
+   * `ChannelSummary.unit` (C1 §4.1) via `model/unitLabel.ts`'s `rawUnitToLabel`.
+   */
   unit: UnitLabel;
 }
 
@@ -80,8 +66,7 @@ export interface PaletteConstantRow {
   value: number;
 }
 
-/** One already-declared definition row, so a new node can reference it
- *  without hunting the canvas (R160). */
+/** One already-declared definition row, so a new node can reference it without hunting the canvas. */
 export interface PaletteDefinitionRow {
   kind: "definition";
   name: string;
@@ -93,17 +78,16 @@ export interface PaletteDefinitionRow {
   cellId: string | null;
   /** Hz, or `null` — see the module doc comment's "rate" paragraph. */
   sampleRateHz: number | null;
-  /** This definition's three-state unit (R154/R164) — its own
-   *  `CellDefResult.unit` from the primary window's evaluation, or
-   *  `model/unitLabel.ts`'s `UNIT_NOT_YET_EVALUATED` before that first
-   *  evaluation has resolved. */
+  /**
+   * This definition's three-state unit — its own `CellDefResult.unit` from the primary window's evaluation, or
+   * `model/unitLabel.ts`'s `UNIT_NOT_YET_EVALUATED` before that first evaluation has resolved.
+   */
   unit: UnitLabel;
 }
 
 export type PaletteRow = PaletteChannelRow | PaletteConstantRow | PaletteDefinitionRow;
 
-/** One collapsible group of same-kind rows (decision 42: search-first,
- *  collapsible groups, not a flat scroll). */
+/** One collapsible group of same-kind rows (search-first, collapsible groups, not a flat scroll). */
 export interface PaletteGroup<Row extends PaletteRow> {
   /** Channel groups: the prefix before the first `_` (`"IMU0"`, `"GPS"`,
    *  …), or `"Other"` when a channel id has none. Constants/definitions:
@@ -113,14 +97,13 @@ export interface PaletteGroup<Row extends PaletteRow> {
   rows: Row[];
 }
 
-/** Whether the channel groups reflect the current selection yet (R153: an
- *  unresolved selection must say so, never look like a session with no
- *  channels). `"no-selection"` — no window is selected; an empty channel
- *  list is the honest, ordinary state. `"loading"` — one or more windows
- *  are selected but none of their sessions has resolved yet. `"ready"` —
- *  at least one selected session has resolved; {@link
- *  SourcePalette.pendingSessionCount} may still be positive if others
- *  haven't. */
+/**
+ * Whether the channel groups reflect the current selection yet (an unresolved selection must say so, never look like a
+ * session with no channels). `"no-selection"` — no window is selected; an empty channel list is the honest, ordinary
+ * state. `"loading"` — one or more windows are selected but none of their sessions has resolved yet. `"ready"` — at
+ * least one selected session has resolved; {@link SourcePalette.pendingSessionCount} may still be positive if others
+ * haven't.
+ */
 export type ChannelsAvailability = "no-selection" | "loading" | "ready";
 
 /** The full palette, as {@link buildSourcePalette} computes it from state
@@ -146,10 +129,10 @@ function channelGroupLabel(channelId: string): string {
   return match !== null ? match[0] : "Other";
 }
 
-/** Builds the union-across-selection channel rows (decision 44). Only
- *  *resolved* sessions (present in `sessionDetails`) participate — an
- *  unresolved session contributes neither a row nor a `partial` mark, per
- *  the module doc comment. */
+/**
+ * Builds the union-across-selection channel rows. Only *resolved* sessions (present in `sessionDetails`) participate —
+ * an unresolved session contributes neither a row nor a `partial` mark, per the module doc comment.
+ */
 function buildChannelGroups(selectedWindows: SelectedWindow[], sessionDetails: Map<string, SessionDetail>): PaletteGroup<PaletteChannelRow>[] {
   const resolvedSessionIds = [...new Set(selectedWindows.map((w) => w.session_id))].filter((id) => sessionDetails.has(id));
 
@@ -229,10 +212,10 @@ function scanConstLines(markdown: string): PaletteConstantRow[] {
 /** A bare YAML number, e.g. `9.80665` or `82`. */
 const YAML_NUMBER_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
-/** A `"<number> <unit>"` constant string (C2 §3.1's unit-suffix grammar,
- *  `core`'s `parse_unit_suffix`) — only the leading number is read; the
- *  unit is display metadata this module doesn't need (R160: no unit
- *  column yet). */
+/**
+ * A `"<number> <unit>"` constant string (C2 §3.1's unit-suffix grammar, `core`'s `parse_unit_suffix`) — only the
+ * leading number is read; the unit is display metadata this module doesn't need (no unit column yet).
+ */
 const YAML_NUMBER_WITH_UNIT_RE = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?(?=\s)/;
 
 /** Parses one `name: value` YAML scalar entry's value into a display
@@ -352,19 +335,16 @@ export interface SourcePaletteInputs {
   model: GraphModel;
   selectedWindows: SelectedWindow[];
   sessionDetails: Map<string, SessionDetail>;
-  /** One representative window's `CellOutput[]` (typically the primary
-   *  selection, matching `GraphCanvas.tsx`'s own `outputs` prop) — a
-   *  definition row's unit (R154/R164) comes from here. Optional,
-   *  defaulting to `[]`, so a caller that only cares about channels/
-   *  constants (or a pre-existing test) is unaffected; every definition row
-   *  then reports `UNIT_NOT_YET_EVALUATED` rather than a crash. */
+  /**
+   * One representative window's `CellOutput[]` (typically the primary selection, matching `GraphCanvas.tsx`'s own
+   * `outputs` prop) — a definition row's unit comes from here. Optional, defaulting to `[]`, so a caller that only
+   * cares about channels/ constants (or a pre-existing test) is unaffected; every definition row then reports
+   * `UNIT_NOT_YET_EVALUATED` rather than a crash.
+   */
   outputs?: CellOutput[];
 }
 
-/**
- * Computes the graph canvas's source palette (ruling R160) — see the
- * module doc comment for the union/grey and rate rules.
- */
+/** Computes the graph canvas's source palette — see the module doc comment for the union/grey and rate rules. */
 export function buildSourcePalette({ markdown, model, selectedWindows, sessionDetails, outputs = [] }: SourcePaletteInputs): SourcePalette {
   const selectedSessionIds = new Set(selectedWindows.map((w) => w.session_id));
   const resolvedSessionCount = [...selectedSessionIds].filter((id) => sessionDetails.has(id)).length;

@@ -1,7 +1,4 @@
-/**
- * The scatter cell's own grammar arm (C2 §5.3, ruling R215 item 3) —
- * generator, parser, and the byte-exact round trip between them.
- */
+/** The scatter cell's own grammar arm (C2 §5.3) — generator, parser, and the byte-exact round trip between them. */
 import { describe, expect, it } from "vitest";
 
 import { generate } from "./generate";

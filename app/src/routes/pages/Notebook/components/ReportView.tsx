@@ -11,30 +11,23 @@ export interface ReportViewProps {
 }
 
 /**
- * Renders a {@link ReportDocument} (`model/report/document.ts`, task R1) as
- * the **printed** document — not the notebook column, which cannot be
- * printed (`report-plan.md` §1.2: every chart container is `position:
- * fixed` in viewport pixels in a different document). `styles/report-
- * print.css` paginates this output when `window.print()` runs; this
- * component makes no layout decisions of its own beyond block order,
- * matching `CellList.tsx`'s own "iterate, dispatch by kind" shape.
+ * Renders a {@link ReportDocument} (`model/report/document.ts`, task R1) as the **printed** document — not the notebook
+ * column, which cannot be printed (`report-plan.md` §1.2: every chart container is `position: fixed` in viewport pixels
+ * in a different document). `styles/report-print.css` paginates this output when `window.print()` runs; this component
+ * makes no layout decisions of its own beyond block order, matching `CellList.tsx`'s own "iterate, dispatch by kind"
+ * shape.
  *
- * Rendering only — not unit-tested (CLAUDE.md §4); `document.test.ts`
- * covers the block list this component merely walks.
+ * Rendering only — not unit-tested; `document.test.ts` covers the block list this component merely walks.
  *
- * Task R6: counts this `document`'s own `chartSlot` blocks once (a fresh
- * count per `document` identity, `useMemo`'s dependency) and fires
- * `onReady` once every one of them has settled — immediately, on mount,
- * when there are none. `settledCountRef`/`firedRef` are plain refs rather
- * than state: a settle count is bookkeeping for one `onReady` call, not
- * something this component itself ever renders.
+ * Task R6: counts this `document`'s own `chartSlot` blocks once (a fresh count per `document` identity, `useMemo`'s
+ * dependency) and fires `onReady` once every one of them has settled — immediately, on mount, when there are none.
+ * `settledCountRef`/`firedRef` are plain refs rather than state: a settle count is bookkeeping for one `onReady` call,
+ * not something this component itself ever renders.
  */
 export default function ReportView({ document, onReady }: ReportViewProps) {
-  // Resolved once per report render (ruling R174) — every `--chart-N`
-  // swatch/border and every `chartSlot` chart below is fed this one
-  // `PrintPalette`, never a fresh lookup of its own; see
-  // `reportBlocks.tsx`'s `ReportBlockView` doc comment for why that is the
-  // point, not an optimisation.
+  // Resolved once per report render — every `--chart-N` swatch/border and every `chartSlot` chart below is fed this one
+  // `PrintPalette`, never a fresh lookup of its own; see `reportBlocks.tsx`'s `ReportBlockView` doc comment for why
+  // that is the point, not an optimisation.
   const palette = useMemo(() => buildPrintPalette(), []);
   const chartSlotCount = useMemo(() => document.blocks.filter((b) => b.kind === "chartSlot").length, [document]);
   const settledCountRef = useRef(0);

@@ -14,12 +14,12 @@ import { chartEligibilityFor } from "./graphToChart";
 import { NODE_KIND_CUES, nodeKindOf, type NodeKind } from "./nodeKind";
 import type { PortShape } from "./portShape";
 
-/** Matches `CellFrame.tsx`'s own `STATUS_DOT_CLASS` mapping (waiting →
- *  `--fg-faint`, ok → `--good`, error → `--accent`) — the same status dot
- *  convention every other run-state indicator in the app uses, and no new
- *  colour token (ruling R250). `"grey"` and `"blocked"` have no entry:
- *  neither node was asked to run, so neither carries a glyph at all, only
- *  the card's own muted styling (see the dimming below). */
+/**
+ * Matches `CellFrame.tsx`'s own `STATUS_DOT_CLASS` mapping (waiting → `--fg-faint`, ok → `--good`, error → `--accent`)
+ * — the same status dot convention every other run-state indicator in the app uses, and no new colour token. `"grey"`
+ * and `"blocked"` have no entry: neither node was asked to run, so neither carries a glyph at all, only the card's own
+ * muted styling (see the dimming below).
+ */
 const STATUS_DOT_CLASS: Record<Exclude<NodeEvalState, "grey" | "blocked">, string> = {
   pending: "text-fg-faint",
   fetching: "text-fg-faint",
@@ -41,10 +41,9 @@ const STATE_TEXT: Record<Exclude<NodeEvalState, "grey" | "blocked">, string> = {
 };
 
 /**
- * The progress arc a `"fetching"` node draws (ruling R250, the R221 ring
- * one size down). An SVG dash sweep rather than an animation: a decode that
- * has stopped moving shows an arc that has stopped moving, which is the
- * honest picture and the one a spinner cannot draw.
+ * The progress arc a `"fetching"` node draws (the R221 ring one size down). An SVG dash sweep rather than an animation:
+ * a decode that has stopped moving shows an arc that has stopped moving, which is the honest picture and the one a
+ * spinner cannot draw.
  */
 function ProgressArc({ fraction }: { fraction: number }) {
   const RADIUS = 4;
@@ -75,21 +74,18 @@ function ProgressArc({ fraction }: { fraction: number }) {
 export interface MathNodeData extends Record<string, unknown> {
   graphNode: GraphNode;
   /**
-   * What this node is doing right now (ruling R250,
-   * `model/graphEvalView.ts`) — `computeNodeStatuses`' four states plus the
-   * live ones and the blocked subgraph. Carries R132's named split, this
-   * node's error text and its decode fraction, so the card and its hover
-   * card read from one value rather than four parallel props.
+   * What this node is doing right now (`model/graphEvalView.ts`) — `computeNodeStatuses`' four states plus the live
+   * ones and the blocked subgraph. Carries R132's named split, this node's error text and its decode fraction, so the
+   * card and its hover card read from one value rather than four parallel props.
    */
   evalView: NodeEvalView;
-  /** This node's three-state unit (decision 45: "a node draws as a small
-   *  card: name, unit, the key parameters…", R154/R164) — a `"channel"`
-   *  node's own `ChannelSummary.unit` via `model/unitLabel.ts`'s
-   *  `rawUnitToLabel`, or a `"definition"` node's `CellDefResult.unit`
-   *  from `outputs`. `null` only when neither source has resolved yet
-   *  (e.g. before the first evaluation, or a channel absent from every
-   *  resolved session) — distinct from `UnitLabel`'s own `unknown` state,
-   *  which means "resolved, but no unit could be determined". */
+  /**
+   * This node's three-state unit ("a node draws as a small card: name, unit, the key parameters…") — a `"channel"`
+   * node's own `ChannelSummary.unit` via `model/unitLabel.ts`'s `rawUnitToLabel`, or a `"definition"` node's
+   * `CellDefResult.unit` from `outputs`. `null` only when neither source has resolved yet (e.g. before the first
+   * evaluation, or a channel absent from every resolved session) — distinct from `UnitLabel`'s own `unknown` state,
+   * which means "resolved, but no unit could be determined".
+   */
   unit: UnitLabel | null;
   /** `"unknown"` for a `"channel"` node — a source node has no shape of its
    *  own (C2 §3.7.4 only defines a shape for a definition's evaluated
@@ -104,9 +100,10 @@ export interface MathNodeData extends Record<string, unknown> {
    *  see `graphToChart.ts`). `undefined` for a `"channel"` node (it has no
    *  data of its own to chart). */
   onChart?: (nodeName: string, chartType: ChartTypeId) => void;
-  /** True when this node matches the canvas search query
-   *  (`model/graphSubgraph.ts`'s `searchNodeIds`, decision 42). Purely a
-   *  render hint — the decision of what matches lives in that module. */
+  /**
+   * True when this node matches the canvas search query (`model/graphSubgraph.ts`'s `searchNodeIds`). Purely a render
+   * hint — the decision of what matches lives in that module.
+   */
   highlighted: boolean;
   /** Fired with `(oldName, newName)` when a double-click rename commits
    *  (decision 45a's first gesture) — `undefined` for a `"channel"` node
@@ -128,14 +125,16 @@ export interface MathNodeData extends Record<string, unknown> {
    *  §3.3's catalog does, and re-deriving that here would be a second,
    *  drifting copy of the catalog's own signature column. */
   onEditArg?: (argIndex: number, newText: string) => void;
-  /** What the card titles itself with — for a `"chart"` node, its cell's
-   *  display name (`cellDisplayName.ts`'s "Cell N" fallback, R214 item 2),
-   *  which this card has no way to derive on its own. `undefined` for
-   *  every other kind, which name themselves from `graphNode`. */
+  /**
+   * What the card titles itself with — for a `"chart"` node, its cell's display name (`cellDisplayName.ts`'s "Cell N"
+   * fallback), which this card has no way to derive on its own. `undefined` for every other kind, which name themselves
+   * from `graphNode`.
+   */
   displayName?: string;
-  /** True while the Settings toggle "Colour-code graph nodes" is on (R214
-   *  item 1) — adds this kind's 4 px left stripe. Nothing depends on it:
-   *  shape, glyph and face already carry the kind. */
+  /**
+   * True while the Settings toggle "Colour-code graph nodes" is on — adds this kind's 4 px left stripe. Nothing depends
+   * on it: shape, glyph and face already carry the kind.
+   */
   colourCoded: boolean;
   /** True when this node's own cell is the Notebook's selected cell (R214
    *  item 3's two-way highlight) — the graph shows the same selection the
@@ -153,9 +152,10 @@ function WaveformGlyph() {
   );
 }
 
-/** The header glyph for one kind (R214 item 1). A chart node whose code
- *  falls outside `plotForm`'s grammar has no readable mark, so it shows a
- *  neutral placeholder rather than a pictogram it cannot justify. */
+/**
+ * The header glyph for one kind. A chart node whose code falls outside `plotForm`'s grammar has no readable mark, so it
+ * shows a neutral placeholder rather than a pictogram it cannot justify.
+ */
 function KindGlyph({ kind, mark }: { kind: NodeKind; mark: MarkProps["mark"] | null }) {
   if (kind === "source") return <WaveformGlyph />;
   if (kind === "derived") return <span className="shrink-0 text-fg-faint">ƒ</span>;
@@ -224,23 +224,19 @@ function EditableArg({ value, onCommit }: { value: string; onCommit: (newText: s
 }
 
 /**
- * One graph node's card (C2 §3.7.4, decision 44, R132): name (falling back
- * to the identifier when there is no `# label:`), the status glyph, the
- * port shape, and — for a definition with a recognised outer call — its
- * name and literal arguments. Hover shows the full `def_line` (name,
- * expression, and — via the title attribute's own text — what it reads);
- * a `"channel"` source node renders as a plain stub with no call/shape row
- * (it has neither). Rendering only; not unit-tested (CLAUDE.md §4) — the
- * decision logic behind every value here lives in `model/graphStatus.ts`,
- * `model/mathExpr.ts`, and `graph/portShape.ts`.
+ * One graph node's card (C2 §3.7.4): name (falling back to the identifier when there is no `# label:`), the status
+ * glyph, the port shape, and — for a definition with a recognised outer call — its name and literal arguments. Hover
+ * shows the full `def_line` (name, expression, and — via the title attribute's own text — what it reads); a `"channel"`
+ * source node renders as a plain stub with no call/shape row (it has neither). Rendering only; not unit-tested — the
+ * decision logic behind every value here lives in `model/graphStatus.ts`, `model/mathExpr.ts`, and
+ * `graph/portShape.ts`.
  */
 export default function NodeCard({ data }: NodeProps<Node<MathNodeData, "mathNode">>) {
   const { graphNode, evalView, shape, call, unit, onChart, highlighted, onRename, onEditArg, colourCoded, selected } = data;
   const { state, split } = evalView;
-  // Ruling R250: a node that was never asked to run is dimmed and carries
-  // no glyph — decision 44's session gap and an upstream failure alike. The
-  // difference between the two is in the edges (dashed for blocked, in
-  // `GraphCanvas.tsx`) and in the hover text, not in the card's fill.
+  // A node that was never asked to run is dimmed and carries no glyph — decision 44's session gap and an upstream
+  // failure alike. The difference between the two is in the edges (dashed for blocked, in `GraphCanvas.tsx`) and in the
+  // hover text, not in the card's fill.
   const dimmed = state === "grey" || state === "blocked";
   const isChannel = graphNode.kind === "channel";
   const isChart = graphNode.kind === "chart";
@@ -276,7 +272,7 @@ ${describeNodeEval(evalView, null)}`;
   const [draftName, setDraftName] = useState(graphNode.name);
 
   function startRename(e: MouseEvent): void {
-    if (isChannel || isChart || onRename === undefined) return; // a chart node's title is its cell's display name, renamed on the frame/properties pane (R214 item 2), not a C2 §3.1 identifier
+    if (isChannel || isChart || onRename === undefined) return; // a chart node's title is its cell's display name, renamed on the frame/properties pane, not a C2 §3.1 identifier
     e.stopPropagation(); // a double-click here is "rename this node", not "select this node"
     setDraftName(graphNode.name);
     setRenaming(true);
@@ -291,16 +287,17 @@ ${describeNodeEval(evalView, null)}`;
 
   return (
     <div
-      /* R214 item 1: the kind is carried by the card's own shape and its
-         header glyph. The left stripe is the optional colour cue and is
-         drawn only while the Settings toggle is on — `paddingLeft` moves
-         with it so the card's contents do not shift when it is switched. */
+      /*
+       * The kind is carried by the card's own shape and its header glyph. The left stripe is the optional colour cue
+       * and is drawn only while the Settings toggle is on — `paddingLeft` moves with it so the card's contents do not
+       * shift when it is switched.
+       */
       style={colourCoded ? { borderLeft: `4px solid ${cue.stripeVar}` } : undefined}
       className={`relative min-w-[160px] border px-3 py-2 ${cue.cardShapeClass} ${highlighted ? "border-hivis" : "border-rule"} ${selected ? "ring-1 ring-hivis" : ""} bg-surface ${dimmed ? "opacity-50" : ""} ${
-        /* Ruling R250: only the node(s) actually working pulse, and the
-           pulse is a border-opacity animation on the card itself rather
-           than a second element. `motion-reduce` turns it into a static
-           outline, which still marks the node. */
+        /*
+         * Only the node(s) actually working pulse, and the pulse is a border-opacity animation on the card itself
+         * rather than a second element. `motion-reduce` turns it into a static outline, which still marks the node.
+         */
         isNodeWorking(state) ? "animate-pulse motion-reduce:animate-none motion-reduce:border-hivis" : ""
       }`}
       title={hoverText}
@@ -356,8 +353,7 @@ ${describeNodeEval(evalView, null)}`;
           <span className="font-mono text-fg-faint">{shape}</span>
         </div>
       )}
-      {/* A session channel is always a time series, so it can always be
-          charted straight from its node (Isaac, 2026-11-04: start a
+      {/* A session channel is always a time series, so it can always be charted straight from its node (start a
           workbook from a channel). */}
       {((graphNode.kind === "definition" && eligibility === "chart") || isChannel) && onChart !== undefined && (
         <ChartTypePicker onSelect={(chartType) => onChart(graphNode.name, chartType)} />

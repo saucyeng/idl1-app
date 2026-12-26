@@ -9,23 +9,18 @@ export interface MsRange {
   endMs: number;
 }
 
-/** Faceted-search state for the Data tab's Sessions/Tracks result panel,
- *  ported field-for-field from idl0's `DataFilters`
- *  (`data_filters_provider.dart`). Filters compose with AND across
- *  categories — a row matches when it passes every active facet
- *  ([[matchesFilters]] in `facets.ts`). Within a multi-select facet,
- *  matching is "any of the selected values" (logical OR). `null` / empty
- *  values mean the facet is inactive (passes through all rows). The empty
- *  string in `bikes`, `riders`, `tags` and `venues` is the synthetic
- *  "(none)" pseudo-entry, matching a row whose field is empty. Has-gates,
- *  has-GPS and Track facets from idl0 are dropped for wave 2 (R53 Data Q2,
- *  R54) — there is no `requireGates`/`requireGps`/`trackIds` field here. A
- *  `SessionSummary` carries no track linkage at all, so a Track facet could
- *  only ever exclude every row rather than actually filter — R54 rules that
- *  a facet a viewer can select but that can never match is a trap, not
- *  honesty, so it does not exist here even as a disabled placeholder. It
- *  returns once a catalog amendment gives `SessionSummary` track linkage
- *  (wave 3, same item as has-GPS/has-gates). */
+/**
+ * Faceted-search state for the Data tab's Sessions/Tracks result panel, ported field-for-field from idl0's
+ * `DataFilters` (`data_filters_provider.dart`). Filters compose with AND across categories — a row matches when it
+ * passes every active facet ([[matchesFilters]] in `facets.ts`). Within a multi-select facet, matching is "any of the
+ * selected values" (logical OR). `null` / empty values mean the facet is inactive (passes through all rows). The empty
+ * string in `bikes`, `riders`, `tags` and `venues` is the synthetic "(none)" pseudo-entry, matching a row whose field
+ * is empty. Has-gates, has-GPS and Track facets from idl0 are dropped for wave 2 (R53 Data Q2) — there is no
+ * `requireGates`/`requireGps`/`trackIds` field here. A `SessionSummary` carries no track linkage at all, so a Track
+ * facet could only ever exclude every row rather than actually filter — R54 rules that a facet a viewer can select but
+ * that can never match is a trap, not honesty, so it does not exist here even as a disabled placeholder. It returns
+ * once a catalog amendment gives `SessionSummary` track linkage (wave 3, same item as has-GPS/has-gates).
+ */
 export interface DataFilters {
   /** Inclusive session-timestamp range (`SessionSummary.timestamp_utc_ms`),
    *  or `null` for no date filter. */

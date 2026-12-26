@@ -1,13 +1,9 @@
 /**
- * The KiCad-subsheet visual for a math cell's subgraph (decision 43), over
- * `graphSubgraph.ts`'s already-computed `SubgraphInfo` — pure geometry and
- * port naming, no `@xyflow/react`, no rendering. `GraphCanvas.tsx` is the
- * only caller: an expanded cell gets a boundary box around its own member
- * nodes; a collapsed cell gets a single synthetic node showing the cell's
- * label with its named input/output ports on its edge, closing the way a
- * KiCad subsheet does, rather than reading as deletion (the gap this task
- * fixes — collapsing today merely drops the internal cards from the node
- * list).
+ * The KiCad-subsheet visual for a math cell's subgraph, over `graphSubgraph.ts`'s already-computed `SubgraphInfo` —
+ * pure geometry and port naming, no `@xyflow/react`, no rendering. `GraphCanvas.tsx` is the only caller: an expanded
+ * cell gets a boundary box around its own member nodes; a collapsed cell gets a single synthetic node showing the
+ * cell's label with its named input/output ports on its edge, closing the way a KiCad subsheet does, rather than
+ * reading as deletion (the gap this task fixes — collapsing today merely drops the internal cards from the node list).
  */
 
 import type { GraphModel } from "./graphModel";

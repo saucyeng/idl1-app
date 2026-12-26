@@ -13,15 +13,17 @@ import { documentVars } from "../theme/series";
 
 /** Props for {@link ProseEditor}. */
 export interface ProseEditorProps {
-  /** The block's Markdown source, verbatim — inline `${…}` spans included
-   *  (ruling R226 item 1: the editor holds source, not rich text). Seeds
-   *  the document once; this component owns the text from then on. */
+  /**
+   * The block's Markdown source, verbatim — inline `${…}` spans included (the editor holds source, not rich text).
+   * Seeds the document once; this component owns the text from then on.
+   */
   source: string;
-  /** The owning cell's evaluation status (ruling R210), shown beside the
-   *  editor while a commit's re-evaluation settles (R226 item 3). */
+  /** The owning cell's evaluation status, shown beside the editor while a commit's re-evaluation settles. */
   status: CellStatus;
-  /** The last commit's rejection message, shown under the editor until the
-   *  user types again (R226 item 3). `null` when nothing was rejected. */
+  /**
+   * The last commit's rejection message, shown under the editor until the user types again. `null` when nothing was
+   * rejected.
+   */
   error: string | null;
   /** Ctrl/Cmd+Enter or blur. Receives the editor's current text; the
    *  caller decides whether it is valid and whether the editor stays
@@ -32,20 +34,15 @@ export interface ProseEditorProps {
 }
 
 /**
- * The prose mini-editor ruling R226 item 1 puts in place of a rendered
- * prose block while it is being edited: one CodeMirror 6 view over that
- * block's own Markdown, committed with Ctrl/Cmd+Enter or blur and
- * abandoned with Esc.
+ * The prose mini-editor ruling R226 item 1 puts in place of a rendered prose block while it is being edited: one
+ * CodeMirror 6 view over that block's own Markdown, committed with Ctrl/Cmd+Enter or blur and abandoned with Esc.
  *
- * Not unit-tested (CLAUDE.md §4: UI rendering is not unit-tested) — the
- * open/commit/cancel decisions and the document transform live in
- * `model/proseEdit.ts`, which is.
+ * Not unit-tested (UI rendering is not unit-tested) — the open/commit/cancel decisions and the document transform live
+ * in `model/proseEdit.ts`, which is.
  *
- * The draft is deliberately **not** lifted into the notebook's state on
- * every keystroke: a prose block sits inside the cell list, and a state
- * update per character would re-render the whole notebook on the
- * interaction path (CLAUDE.md §3). The caller sees the text once, when the
- * editor commits.
+ * The draft is deliberately **not** lifted into the notebook's state on every keystroke: a prose block sits inside the
+ * cell list, and a state update per character would re-render the whole notebook on the interaction path. The caller
+ * sees the text once, when the editor commits.
  */
 export default function ProseEditor({ source, status, error, onCommit, onCancel }: ProseEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -122,8 +119,8 @@ export default function ProseEditor({ source, status, error, onCommit, onCancel 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `source` is only the text it opens with: a refused commit keeps the draft
   }, []);
 
-  // A commit that was refused leaves the editor open (R226 item 3), so the
-  // blur guard has to re-arm or the next blur would be ignored.
+  // A commit that was refused leaves the editor open, so the blur guard has to re-arm or the next blur would be
+  // ignored.
   useEffect(() => {
     if (error === null) return;
     settledRef.current = false;
@@ -150,10 +147,11 @@ export default function ProseEditor({ source, status, error, onCommit, onCancel 
   );
 }
 
-/** The status glyph's accessible name — R210's states as amended by
- *  decision 59 (which split waiting-with-a-previous-result out of
- *  `"evaluating"`) and by ruling R250, which added the four states an
- *  inline `${…}` span can also be in. */
+/**
+ * The status glyph's accessible name — R210's states as amended by decision 59 (which split
+ * waiting-with-a-previous-result out of `"evaluating"`) and, which added the four states an inline `${…}` span can also
+ * be in.
+ */
 function statusLabel(status: CellStatus): string {
   switch (status) {
     case "idle":

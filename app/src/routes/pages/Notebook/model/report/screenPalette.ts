@@ -1,29 +1,25 @@
 /**
- * Paper's palette: the **app's own theme**, not print's black-on-white
- * (ruling R184 item 7 — "theme is inherited"; daylight readability is
- * Isaac's call, not a guess made here). The screen counterpart of
- * `printPalette.ts`, built to the same {@link PrintPalette} shape so the
- * shared block renderer (`components/reportBlocks.tsx`) takes one palette
- * type and neither view is the special case.
+ * Paper's palette: the **app's own theme**, not print's black-on-white ("theme is inherited"; daylight readability is
+ * Isaac's call, not a guess made here). The screen counterpart of `printPalette.ts`, built to the same {@link
+ * PrintPalette} shape so the shared block renderer (`components/reportBlocks.tsx`) takes one palette type and neither
+ * view is the special case.
  *
- * Where print freezes its colours (R174: `tokens.css`'s dark palette is
- * illegible on white paper), paper is drawn *in* the app, on the app's own
- * background, so it reads the live document's `--chart-N` custom
- * properties exactly as every on-screen chart already does — a lap that is
- * azure in the notebook is azure on paper.
+ * Where print freezes its colours (`tokens.css`'s dark palette is illegible on white paper), paper is drawn *in* the
+ * app, on the app's own background, so it reads the live document's `--chart-N` custom properties exactly as every
+ * on-screen chart already does — a lap that is azure in the notebook is azure on paper.
  *
- * DOM-free itself: the `CssVarReader` is injected (`theme/series.ts`'s
- * `documentVars()` at the real call site), which is what makes this
- * module's fallback behaviour testable with no browser.
+ * DOM-free itself: the `CssVarReader` is injected (`theme/series.ts`'s `documentVars()` at the real call site), which
+ * is what makes this module's fallback behaviour testable with no browser.
  */
 import type { CssVarReader } from "../../theme/series";
 import { seriesPalette } from "../../theme/series";
 import { plotTheme } from "../../theme/plotTheme";
 import type { PrintPalette } from "./printPalette";
 
-/** Matches a `--chart-N` token — the only colour shape this codebase emits
- *  for a window (ruling R117 item 6). Same expression `printPalette.ts` and
- *  `renderChart.ts` each keep for their own resolver. */
+/**
+ * Matches a `--chart-N` token — the only colour shape this codebase emits for a window. Same expression
+ * `printPalette.ts` and `renderChart.ts` each keep for their own resolver.
+ */
 const CHART_TOKEN_RE = /^--chart-([1-8])$/;
 
 /** What an unresolvable token, or a document with no `tokens.css` loaded,

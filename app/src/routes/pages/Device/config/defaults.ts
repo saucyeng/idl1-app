@@ -4,30 +4,34 @@ import type { AnalogChannel, DeviceConfig, DigitalChannel, GpsBlock, ImuBlock, I
  *  `IDL1_IMU_DEFAULT_ODR_HZ`: the bus-safe shared rate with both pods on one
  *  400 kHz I2C bus). Hz. */
 export const DEFAULT_IMU_SAMPLE_RATE_HZ = 480;
-/** The firmware's shipped low-g accel range, inherited by any IMU slot that
- *  does not override it (SPEC §8, "Per-IMU range resolution"). g. */
+/**
+ * The firmware's shipped low-g accel range, inherited by any IMU slot that does not override it ("Per-IMU range
+ * resolution"). g.
+ */
 export const DEFAULT_IMU_ACCEL_RANGE_G = 16;
 /** SPEC §8 worked example's top-level gyro range, inherited likewise. dps. */
 export const DEFAULT_IMU_GYRO_RANGE_DPS = 2000;
 
-/** High-g accelerometer full scale when the config doesn't set one
- *  (idl1-firmware decisions.md Q8). g. */
+/** High-g accelerometer full scale when the config doesn't set one. g. */
 export const DEFAULT_IMU_HG_RANGE_G = 64;
 /** High-g rate when the config doesn't set one, Hz. The pod
  *  I2C bus hasn't been tested at it. */
 export const DEFAULT_IMU_HG_SAMPLE_RATE_HZ = 960;
 
-/** SPEC §8: GPS defaults to a 4 Hz fix rate, the most the IDL1 SAM-M10Q
- *  holds with its factory four constellations ("Rate limit by
- *  constellations"). Hz. */
+/**
+ * GPS defaults to a 4 Hz fix rate, the most the IDL1 SAM-M10Q holds with its factory four constellations ("Rate limit
+ * by constellations"). Hz.
+ */
 export const DEFAULT_GPS_SAMPLE_RATE_HZ = 4;
 /** SPEC §8 worked example's dynamic model default. */
 export const DEFAULT_GPS_DYNAMIC_MODEL: GpsBlock["dynamic_model"] = "automotive";
-/** SPEC §8: "NMEA sentences (GGA+RMC default)". */
+/** "NMEA sentences (GGA+RMC default)". */
 export const DEFAULT_GPS_NMEA_SENTENCES: readonly string[] = ["GGA", "RMC"];
 
-/** SPEC §8: analog sample rate defaults to 100 Hz, shared across channels
- *  (the ADC scheduler round-robins between configured pins). Hz. */
+/**
+ * Analog sample rate defaults to 100 Hz, shared across channels (the ADC scheduler round-robins between configured
+ * pins). Hz.
+ */
 export const DEFAULT_ANALOG_SAMPLE_RATE_HZ = 100;
 
 /** SPEC §8 worked example's wheel-speed geometry default, both slots
@@ -36,8 +40,10 @@ export const DEFAULT_WHEEL_POINTS_PER_REVOLUTION = 12;
 /** mm. SPEC §8 worked example's wheel-speed circumference default. */
 export const DEFAULT_WHEEL_CIRCUMFERENCE_MM = 2300;
 
-/** SPEC §8: "App-managed. Increment only for breaking firmware-compatibility
- *  changes." — the schema version this app writes into a fresh config. */
+/**
+ * "App-managed. Increment only for breaking firmware-compatibility changes." — the schema version this app writes into
+ * a fresh config.
+ */
 export const DEFAULT_CONFIG_VERSION = 1;
 
 /** One disabled IMU slot seeded from the top-level accel/gyro range

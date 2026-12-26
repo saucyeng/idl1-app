@@ -47,13 +47,15 @@ export interface GaugeOptions {
   digits?: number;
   style?: "speedo" | "tach";
   icon?: "heart";
-  /** `"hr"`: heart-rate zones Z1–Z5 as shares of the dial's top (2026-11-23). */
+  /** `"hr"`: heart-rate zones Z1–Z5 as shares of the dial's top. */
   zones?: "hr";
-  /** Average the value over this many seconds back, so a slow channel (GPS at 3 Hz) moves smoothly rather than in steps (2026-11-23). */
+  /**
+   * Average the value over this many seconds back, so a slow channel (GPS at 3 Hz) moves smoothly rather than in steps.
+   */
   smooth_s?: number;
 }
 
-/** `Readout.trace`'s options (2026-11-23): a line scrolling past, newest at the right. */
+/** `Readout.trace`'s options: a line scrolling past, newest at the right. */
 export interface TraceOptions {
   /** Seconds shown; default 8. The host reads it, like `tail_s`, to size the tail. */
   window_s?: number;
@@ -81,7 +83,7 @@ export interface GgOptions {
   /** Tail length, s; the host turns it into a point count. */
   tail_s?: number;
   label?: string;
-  /** A third channel shown as a bar beside the circle: vertical g in the frame it is computed in (2026-11-23). */
+  /** A third channel shown as a bar beside the circle: vertical g in the frame it is computed in. */
   vertical?: string;
   /** g at the bar's top; default 4. */
   vertical_limit?: number;
@@ -186,7 +188,9 @@ export function traceView(frame: ReadoutFrame, names: string | readonly string[]
   };
 }
 
-/** `Readout.spectrogram`'s options (2026-11-23): `window_s` seconds of a session channel's spectrogram around the cursor, scrolling. */
+/**
+ * `Readout.spectrogram`'s options: `window_s` seconds of a session channel's spectrogram around the cursor, scrolling.
+ */
 export interface SpectrogramOptions {
   /** Seconds shown; default 6. */
   window_s?: number;

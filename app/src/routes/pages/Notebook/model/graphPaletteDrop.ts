@@ -1,22 +1,17 @@
 /**
- * Turns a source-palette drag (`sourcePalette.ts`'s {@link PaletteRow})
- * into the one document edit that puts it on the canvas. Pure — no
- * `@xyflow/react`, so `GraphCanvas.tsx`'s drop handler stays a thin call.
+ * Turns a source-palette drag (`sourcePalette.ts`'s {@link PaletteRow}) into the one document edit that puts it on the
+ * canvas. Pure — no `@xyflow/react`, so `GraphCanvas.tsx`'s drop handler stays a thin call.
  *
- * **A channel is placed, not wrapped** (Isaac, 2026-11-04). A dropped
- * session channel becomes its own source node through `graph.channels`
- * (C2 §3.7.1) — no math cell needed, which is what lets a new workbook be
- * started on the canvas. The author then charts it or builds math on it.
+ * **A channel is placed, not wrapped**. A dropped session channel becomes its own source node through `graph.channels`
+ * (C2 §3.7.1) — no math cell needed, which is what lets a new workbook be started on the canvas. The author then charts
+ * it or builds math on it.
  *
- * **A definition or constant becomes a new definition** in the last math
- * cell in document order (`GraphModel.groups`' order) — R160's
- * `addNodeFromChannel`/`addNodeFromConstant` path. With no math cell at all
- * a constant drop creates one (id `newCellId`); a definition can't be
- * dropped onto a document with no math cell, since it lives in one.
+ * **A definition or constant becomes a new definition** in the last math cell in document order (`GraphModel.groups`'
+ * order) — R160's `addNodeFromChannel`/`addNodeFromConstant` path. With no math cell at all a constant drop creates one
+ * (id `newCellId`); a definition can't be dropped onto a document with no math cell, since it lives in one.
  *
- * **Name — reuse the source's own name, sanitised, deduplicated against
- * existing definitions only.** An invalid character (a constant name may
- * contain spaces) becomes `_`.
+ * **Name — reuse the source's own name, sanitised, deduplicated against existing definitions only.** An invalid
+ * character (a constant name may contain spaces) becomes `_`.
  */
 
 import { appendMathCell, dedupeName, sanitiseIdentifier } from "./canvasBuild";

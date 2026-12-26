@@ -10,10 +10,11 @@ export interface VersionBannerProps {
    *  and that live version (`model/engineVersionBanner.ts`). Never `null`:
    *  the caller renders nothing at all when there is nothing to announce. */
   banner: EngineVersionBanner;
-  /** Dismisses this banner for the current selection -- Isaac: "a banner
-   *  for now so it can be temporarily ignored" (decision 62). `Notebook/
-   *  index.tsx` re-shows it the next time the selection or the live engine
-   *  version changes; dismissal is not remembered across either. */
+  /**
+   * Dismisses this banner for the current selection -- Isaac: "a banner for now so it can be temporarily ignored".
+   * `Notebook/ index.tsx` re-shows it the next time the selection or the live engine version changes; dismissal is not
+   * remembered across either.
+   */
   onDismiss: () => void;
 }
 

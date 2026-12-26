@@ -4,20 +4,16 @@ import { compareVersions, type CatalogVerdict } from "../Settings/firmwareCatalo
 
 /**
  * Pure decision logic for the Logger dashboard's module grid: one home-screen-style tile per module on the logger —
- * battery, SD card, the two radios, GPS, each IMU, heart rate and every
- * enabled analog, digital and wheel channel — plus an Add tile. Each tile
- * carries a health {@link ModuleTone} for the box around its icon and one or
- * two short text lines. No `@/components/*` import here (CLAUDE.md §4):
- * `ModuleGrid.tsx` draws the tiles, this module decides them.
+ * battery, SD card, the two radios, GPS, each IMU, heart rate and every enabled analog, digital and wheel channel —
+ * plus an Add tile. Each tile carries a health {@link ModuleTone} for the box around its icon and one or two short text
+ * lines. No `@/components/*` import here: `ModuleGrid.tsx` draws the tiles, this module decides them.
  *
- * SPEC §7.3 binds every live reading: an absent status line means
- * "unknown", never zero. Before the first poll every live tile reads
- * {@link NOT_POLLED}; a poll that omitted the line reads {@link UNREPORTED}.
+ * SPEC §7.3 binds every live reading: an absent status line means "unknown", never zero. Before the first poll every
+ * live tile reads {@link NOT_POLLED}; a poll that omitted the line reads {@link UNREPORTED}.
  *
- * `config` is the logger's own configuration (with any unsent edits), or
- * `null` before the read-back arrives or when it failed; with `null` the grid
- * shows live modules only and never invents a range or rate from defaults (a
- * fabricated reading is worse than a blank one, SPEC §23.10).
+ * `config` is the logger's own configuration (with any unsent edits), or `null` before the read-back arrives or when it
+ * failed; with `null` the grid shows live modules only and never invents a range or rate from defaults (a fabricated
+ * reading is worse than a blank one).
  */
 
 /** Line text before the logger has sent a status. */

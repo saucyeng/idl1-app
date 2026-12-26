@@ -1,34 +1,26 @@
 /**
- * Which nodes and cells are **blocked** by an upstream failure (ruling
- * R250). Isaac, 2026-09-20: "if one of the steps has an error, which
- * branches won't calculate".
+ * Which nodes and cells are **blocked** by an upstream failure. Isaac, 2026-09-20: "if one of the steps has an error,
+ * which branches won't calculate".
  *
- * Pure, over the dependency graph `model/graphModel.ts` already builds from
- * the document. Computes no number, reads no state, touches no IPC.
+ * Pure, over the dependency graph `model/graphModel.ts` already builds from the document. Computes no number, reads no
+ * state, touches no IPC.
  *
- * **Blocked is not grey.** `model/graphStatus.ts` has a `"grey"` status and
- * it means something else: decision 44's *session gap* — a channel present
- * on one selected session and missing from another, which is not a mistake
- * and has no upstream cause. `blocked` means an upstream step **failed**,
- * which has a cause, a name and a place to go and fix it. The two are drawn
- * differently for that reason (the R250 spec's §3.2: a blocked subgraph's
- * edges are dashed, a grey one's are not), and this module deliberately
- * does not fold one into the other.
+ * **Blocked is not grey.** `model/graphStatus.ts` has a `"grey"` status and it means something else: decision 44's
+ * *session gap* — a channel present on one selected session and missing from another, which is not a mistake and has no
+ * upstream cause. `blocked` means an upstream step **failed**, which has a cause, a name and a place to go and fix it.
+ * The two are drawn differently for that reason (the R250 spec's §3.2: a blocked subgraph's edges are dashed, a grey
+ * one's are not), and this module deliberately does not fold one into the other.
  *
- * **Nearest ancestor wins.** A node three steps downstream of a failure is
- * blocked by the *nearest* failing ancestor, not by every failure upstream
- * of it and not by the root of the chain. One cause, named once: a reader
- * following "blocked by" one hop at a time walks back to the root, whereas
- * a list of every ancestor is a list to read rather than a place to go.
- * Breadth-first from every failing node at once gives exactly that, since
- * the first walk to reach a node is the one that started nearest to it.
+ * **Nearest ancestor wins.** A node three steps downstream of a failure is blocked by the *nearest* failing ancestor,
+ * not by every failure upstream of it and not by the root of the chain. One cause, named once: a reader following
+ * "blocked by" one hop at a time walks back to the root, whereas a list of every ancestor is a list to read rather than
+ * a place to go. Breadth-first from every failing node at once gives exactly that, since the first walk to reach a node
+ * is the one that started nearest to it.
  *
- * **Ties are broken by node id, not by argument order.** Two failures the
- * same distance from one descendant are equally good answers, but a reader
- * watching a document evaluate must not see the blame move between them
- * because a caller happened to build its `failing` array in a different
- * order. The walk sorts its starting frontier once, so the same graph in
- * the same state always names the same cause.
+ * **Ties are broken by node id, not by argument order.** Two failures the same distance from one descendant are equally
+ * good answers, but a reader watching a document evaluate must not see the blame move between them because a caller
+ * happened to build its `failing` array in a different order. The walk sorts its starting frontier once, so the same
+ * graph in the same state always names the same cause.
  */
 import type { CellOutput } from "../../../../ipc/workbook";
 import type { GraphEdge, GraphModel, GraphNode } from "./graphModel";

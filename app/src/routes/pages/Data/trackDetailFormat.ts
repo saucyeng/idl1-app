@@ -1,14 +1,13 @@
 import type { Gate, LapTiming, NeutralZone, SectorGate } from "../../../ipc/catalog";
 
-/** Pure display formatters for `TrackDetail`'s track-write fields (C3 §3.2,
- *  ruling R86: `lap_timing`/`neutral_zones`/`sector_gates`/
- *  `reference_polyline`, no longer `unknown`). No IPC, no engine
- *  computation (CLAUDE.md §2: "Rust = numbers, JS = pictures"). Every
- *  coordinate is decimal degrees on the wire (R27) — these formatters
- *  render that unit explicitly (`°`) rather than a bare number, since a
- *  degree with six decimal places reads as an arbitrary float otherwise.
- *  No map is drawn here — the map-based gate placement editor stays wave 3
- *  (ruling R54); this pane is text-only. */
+/**
+ * Pure display formatters for `TrackDetail`'s track-write fields (C3 §3.2, ruling R86:
+ * `lap_timing`/`neutral_zones`/`sector_gates`/ `reference_polyline`, no longer `unknown`). No IPC, no engine
+ * computation ("Rust = numbers, JS = pictures"). Every coordinate is decimal degrees on the wire — these formatters
+ * render that unit explicitly (`°`) rather than a bare number, since a degree with six decimal places reads as an
+ * arbitrary float otherwise. No map is drawn here — the map-based gate placement editor stays wave 3; this pane is
+ * text-only.
+ */
 
 /** One coordinate to six decimal places with its unit, e.g. "51.500000°". */
 function formatDegrees(value: number): string {
@@ -61,9 +60,10 @@ export function formatReferencePolylineSummary(points: { lat: number; lon: numbe
   return `${points.length} ${noun} (${formatDegrees(first.lat)}, ${formatDegrees(first.lon)} → ${formatDegrees(last.lat)}, ${formatDegrees(last.lon)})`;
 }
 
-/** Label for the "Rescan N sessions" action `save_track`/`delete_track`
- *  offer via `stale_session_ids` (C3 §3.2, ruling R86) — "Rescan 1
- *  session" / "Rescan 3 sessions", never "Rescan 1 sessions". */
+/**
+ * Label for the "Rescan N sessions" action `save_track`/`delete_track` offer via `stale_session_ids` (C3 §3.2) —
+ * "Rescan 1 session" / "Rescan 3 sessions", never "Rescan 1 sessions".
+ */
 export function formatRescanSessionsLabel(count: number): string {
   return `Rescan ${count} session${count === 1 ? "" : "s"}`;
 }

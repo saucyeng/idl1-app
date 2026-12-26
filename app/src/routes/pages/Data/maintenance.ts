@@ -65,10 +65,11 @@ export function summarizeRebuildReport(report: RebuildRunSummary): string {
   return `Indexed ${plural(sessions_indexed, "session")}, ${plural(workbooks_indexed, "workbook")}, ${plural(tracks_indexed, "track")} in ${seconds} s.`;
 }
 
-/** Text for a failed maintenance action. Every rejection routes through
- *  `describeLibraryError` (CLAUDE.md §5: route on kind, never on message) —
- *  `describeLibraryError` itself never throws, regardless of what shape the
- *  rejection turns out to be (C3 §5: kinds are additive). */
+/**
+ * Text for a failed maintenance action. Every rejection routes through `describeLibraryError` (route on kind, never on
+ * message) — `describeLibraryError` itself never throws, regardless of what shape the rejection turns out to be (C3 §5:
+ * kinds are additive).
+ */
 function describeMaintenanceError(error: unknown): string {
   return describeLibraryError(error);
 }
@@ -101,14 +102,14 @@ export function startMaintenanceAction(
 export type StartRebuildJobFn = () => Promise<boolean>;
 export type WhenRebuildFinishesFn = () => Promise<RebuildRunSummary | null>;
 
-/** Wraps the background catalog rebuild (C3 §3.2, ruling R219) as a `run`
- *  function for [[startMaintenanceAction]], turning the finished run's
- *  counts into the summary line.
+/**
+ * Wraps the background catalog rebuild (C3 §3.2) as a `run` function for [[startMaintenanceAction]], turning the
+ * finished run's counts into the summary line.
  *
- *  The panel's action stays "running" until the rebuild lands, which is a
- *  button state, not a blocked route — the Data page renders the whole time
- *  from whatever the catalog already holds (ruling R219 item 3). A run that
- *  was already in flight is joined, not started twice. */
+ * The panel's action stays "running" until the rebuild lands, which is a button state, not a blocked route — the Data
+ * page renders the whole time from whatever the catalog already holds. A run that was already in flight is joined, not
+ * started twice.
+ */
 export function runRebuildCatalog(
   startRebuildJob: StartRebuildJobFn,
   whenRebuildFinishes: WhenRebuildFinishesFn,
@@ -145,11 +146,11 @@ export function runForgetSession(deleteSession: DeleteSessionFn, sessionId: stri
   return runDeleteSession(deleteSession, sessionId, false);
 }
 
-/** Turns `rescan_tracks`'s (C3 §3.2, ruling R83) `RescanReport` into the
- *  toolbar's summary line, e.g. "Indexed 1 track visit, 3 laps. Cleared
- *  main_lap_number. 1 warning." A report with no cleared flags and no
- *  warnings omits both trailing sentences rather than saying "Cleared none;
- *  0 warnings." */
+/**
+ * Turns `rescan_tracks`'s (C3 §3.2) `RescanReport` into the toolbar's summary line, e.g. "Indexed 1 track visit, 3
+ * laps. Cleared main_lap_number. 1 warning." A report with no cleared flags and no warnings omits both trailing
+ * sentences rather than saying "Cleared none; 0 warnings."
+ */
 export function summarizeRescanReport(report: RescanReport): string {
   const parts = [`Indexed ${plural(report.visits_indexed, "track visit")}, ${plural(report.laps_indexed, "lap")}.`];
   if (report.flags_cleared.length > 0) {
@@ -166,8 +167,10 @@ export function summarizeRescanReport(report: RescanReport): string {
  *  round-trip. */
 export type RescanTracksFn = (sessionId: string) => Promise<RescanReport>;
 
-/** Wraps `rescanTracks` as a `run` function for [[startMaintenanceAction]],
- *  turning its report into the summary line (C3 §3.2, ruling R83). */
+/**
+ * Wraps `rescanTracks` as a `run` function for [[startMaintenanceAction]], turning its report into the summary line (C3
+ * §3.2).
+ */
 export function runRescanTracks(rescanTracks: RescanTracksFn, sessionId: string): () => Promise<string> {
   return () => rescanTracks(sessionId).then(summarizeRescanReport);
 }
@@ -230,17 +233,15 @@ export function summarizeRescanSessionsOutcomes(outcomes: RescanSessionOutcome[]
   return parts.join(" ");
 }
 
-/** Wraps `rescanTracks` (C3 §3.2, ruling R83) as a `run` function that
- *  rescans every id in `sessionIds` — the "Rescan N sessions" action
- *  `save_track`/`delete_track`'s `stale_session_ids` offers (C3 §3.2,
- *  ruling R86). Runs the rescans ONE AT A TIME: each opens its session, and
- *  firing them all at once ran every session in parallel with no memory
- *  budget (out of memory on 2026-11-08, 3.5 GB live). One session's failure
- *  (e.g. its directory vanished meanwhile) never discards the others'
- *  `RescanReport`s (review `review-shell-data-writes.md` Important): the
- *  batch resolves honestly through [[summarizeRescanSessionsOutcomes]] even
- *  when some, or all, sessions failed; [[startMaintenanceAction]]'s
- *  one-in-flight rule is untouched. */
+/**
+ * Wraps `rescanTracks` (C3 §3.2) as a `run` function that rescans every id in `sessionIds` — the "Rescan N sessions"
+ * action `save_track`/`delete_track`'s `stale_session_ids` offers (C3 §3.2). Runs the rescans ONE AT A TIME: each opens
+ * its session, and firing them all at once ran every session in parallel with no memory budget (out of memory on
+ * 2026-11-08, 3.5 GB live). One session's failure (e.g. its directory vanished meanwhile) never discards the others'
+ * `RescanReport`s (review `review-shell-data-writes.md` Important): the batch resolves honestly through
+ * [[summarizeRescanSessionsOutcomes]] even when some, or all, sessions failed; [[startMaintenanceAction]]'s
+ * one-in-flight rule is untouched.
+ */
 export function runRescanSessions(rescanTracks: RescanTracksFn, sessionIds: string[]): () => Promise<string> {
   return async () => {
     const outcomes = [];

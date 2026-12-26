@@ -3,7 +3,7 @@ import type { AnalogChannel } from "../config/model";
 import { CheckField, ConfigForm, Issues, NumberField, PinField, TextField } from "./ConfigForm";
 import type { ConfigFormProps } from "./ConfigForm";
 
-/** One analog channel's settings (SPEC §23.3.4), by its `key`. */
+/** One analog channel's settings, by its `key`. */
 export default function AnalogForm({ config, channelKey, onConfigChange, onClose }: ConfigFormProps & { channelKey: string }) {
   const index = config.analog.channels.findIndex((c) => c.key === channelKey);
   const channel = config.analog.channels[index];

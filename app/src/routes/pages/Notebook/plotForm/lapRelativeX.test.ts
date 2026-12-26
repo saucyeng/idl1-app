@@ -1,7 +1,6 @@
 /**
- * The time cell's lap-relative x binding (C2 §5.3's `x_field_binding`,
- * ruling R215 items 4-5) — the grammar half of the lap-pair overlay and the
- * lap variance trace.
+ * The time cell's lap-relative x binding (C2 §5.3's `x_field_binding`) — the grammar half of the lap-pair overlay and
+ * the lap variance trace.
  */
 import { describe, expect, it } from "vitest";
 
@@ -65,7 +64,7 @@ describe("parse — lap-relative x binding", () => {
   });
 
   it("parse — any other x literal — is custom code, never a third silently-accepted axis", () => {
-    // Assert — `"distance"` in particular has no grammar slot (R136).
+    // Assert — `"distance"` in particular has no grammar slot.
     expect(parse('Plot.plot({\n  marks: [\n    Plot.lineY(channel("x"), { x: "distance", y: "v" })\n  ]\n})')).toBeNull();
     expect(parse('Plot.plot({\n  marks: [\n    Plot.lineY(channel("x"), { x: "d", y: "v" })\n  ]\n})')).toBeNull();
   });

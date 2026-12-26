@@ -8,18 +8,15 @@ interface IconProps {
   className?: string;
 }
 
-/** `MARK_NAMES`' five pictograms (decision 83: "idl0 pictograms carry
- *  over"). **No pictogram asset exists anywhere in this repo** — idl0's
- *  own picker (`chart_type_catalog.dart`) used Material Design glyphs
- *  (`Icons.show_chart`, `Icons.scatter_plot`, …), themselves a bundled
- *  font, not an image file this app could import; there is nothing to
- *  carry over as an asset. These five are drawn as inline SVG instead —
- *  offline-first (CLAUDE.md §3: no CDN, ever), no new dependency, and
- *  small enough that a miniature of the mark itself reads faster than a
- *  generic chart glyph would. Report note: if a real pictogram asset set
- *  turns up later (exported from idl0's design source, say), swap these
- *  for `<img>`s against that asset without changing `ChartTypePicker.tsx`'s
- *  own contract — it only imports `CHART_TYPE_ICONS[mark]`. */
+/**
+ * `MARK_NAMES`' five pictograms ("idl0 pictograms carry over"). **No pictogram asset exists anywhere in this repo** —
+ * idl0's own picker (`chart_type_catalog.dart`) used Material Design glyphs (`Icons.show_chart`, `Icons.scatter_plot`,
+ * …), themselves a bundled font, not an image file this app could import; there is nothing to carry over as an asset.
+ * These five are drawn as inline SVG instead — offline-first (no CDN, ever), no new dependency, and small enough that a
+ * miniature of the mark itself reads faster than a generic chart glyph would. Report note: if a real pictogram asset
+ * set turns up later (exported from idl0's design source, say), swap these for `<img>`s against that asset without
+ * changing `ChartTypePicker.tsx`'s own contract — it only imports `CHART_TYPE_ICONS[mark]`.
+ */
 function LineIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -67,10 +64,10 @@ function RuleIcon({ className }: IconProps) {
   );
 }
 
-/** The FFT cell's pictogram (R215 item 1): a decaying magnitude spectrum
- *  with one resonant peak — the shape a suspension channel's spectrum
- *  actually makes, so the row reads as "frequency, not time" beside the
- *  five time marks. */
+/**
+ * The FFT cell's pictogram: a decaying magnitude spectrum with one resonant peak — the shape a suspension channel's
+ * spectrum actually makes, so the row reads as "frequency, not time" beside the five time marks.
+ */
 function FftIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -87,10 +84,11 @@ function FftIcon({ className }: IconProps) {
   );
 }
 
-/** The histogram cell's pictogram (R215 item 2): a bell-ish run of bars
- *  over a baseline -- a distribution, told apart from the `rectY` time
- *  mark's three separated bars by being contiguous and by having no gaps,
- *  which is exactly what distinguishes the two pictures. */
+/**
+ * The histogram cell's pictogram: a bell-ish run of bars over a baseline -- a distribution, told apart from the `rectY`
+ * time mark's three separated bars by being contiguous and by having no gaps, which is exactly what distinguishes the
+ * two pictures.
+ */
 function HistogramIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -103,9 +101,10 @@ function HistogramIcon({ className }: IconProps) {
   );
 }
 
-/** The scatter cell's pictogram (R215 item 3): a ring of dots around a
- *  faint circle -- the G-G friction circle, which is what tells this apart
- *  from the `dot` time mark's four rising points. */
+/**
+ * The scatter cell's pictogram: a ring of dots around a faint circle -- the G-G friction circle, which is what tells
+ * this apart from the `dot` time mark's four rising points.
+ */
 function ScatterIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -120,11 +119,11 @@ function ScatterIcon({ className }: IconProps) {
   );
 }
 
-/** The lap variance trace's pictogram (R215 item 4): three traces
- *  diverging from a shared origin at the left -- laps superimposed on one
- *  lap-relative axis, which is exactly what the lap-relative x binding
- *  makes the picture do, and what tells it apart from the plain line
- *  mark's single stroke. */
+/**
+ * The lap variance trace's pictogram: three traces diverging from a shared origin at the left -- laps superimposed on
+ * one lap-relative axis, which is exactly what the lap-relative x binding makes the picture do, and what tells it apart
+ * from the plain line mark's single stroke.
+ */
 function VarianceIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -136,9 +135,10 @@ function VarianceIcon({ className }: IconProps) {
   );
 }
 
-/** The map cell's pictogram (R217 item 1): a closed loop with a gate line
- *  across it -- a track, which is what tells it apart from any trace over
- *  an axis. No basemap in the glyph, because there is none in the chart. */
+/**
+ * The map cell's pictogram: a closed loop with a gate line across it -- a track, which is what tells it apart from any
+ * trace over an axis. No basemap in the glyph, because there is none in the chart.
+ */
 function MapIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -154,9 +154,10 @@ function MapIcon({ className }: IconProps) {
   );
 }
 
-/** The lap-progression cell's pictogram (R217 item 3): four points falling
- *  then rising over a baseline -- one value per lap, which is what tells it
- *  apart from the dense time-series line. */
+/**
+ * The lap-progression cell's pictogram: four points falling then rising over a baseline -- one value per lap, which is
+ * what tells it apart from the dense time-series line.
+ */
 function LapIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">
@@ -170,9 +171,10 @@ function LapIcon({ className }: IconProps) {
   );
 }
 
-/** The spectrogram cell's pictogram (R217 item 4): a grid of cells at
- *  varying density -- a heatmap over time and frequency, which is what
- *  tells it apart from the FFT cell's single spectrum curve. */
+/**
+ * The spectrogram cell's pictogram: a grid of cells at varying density -- a heatmap over time and frequency, which is
+ * what tells it apart from the FFT cell's single spectrum curve.
+ */
 function SpectrogramIcon({ className }: IconProps) {
   const cells: { x: number; y: number; o: number }[] = [];
   const opacities = [0.2, 0.45, 0.9, 0.55, 0.3, 0.75, 0.95, 0.4, 0.25, 0.6, 0.35, 0.85];

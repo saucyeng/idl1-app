@@ -9,37 +9,37 @@ export interface SubgraphFrameData extends Record<string, unknown> {
   /** Fired when the frame's own header disclosure is clicked — collapses
    *  the cell (decision 43's KiCad-subsheet close gesture). */
   onCollapse: (cellId: string) => void;
-  /** What the frame titles itself with: the cell's `# label:`, else
-   *  `"Cell N"` by document order (`cellDisplayName.ts`, R214 item 2). The
-   *  bare `hex8` id never appears here — it is the title's tooltip instead. */
+  /**
+   * What the frame titles itself with: the cell's `# label:`, else `"Cell N"` by document order (`cellDisplayName.ts`).
+   * The bare `hex8` id never appears here — it is the title's tooltip instead.
+   */
   displayName: string;
-  /** Whether a double-click on the title may rename this cell — true only
-   *  for a `math` cell, whose body takes a `# label:` comment line (R214
-   *  item 2). A `js` or `table` cell keeps its display name read-only. */
+  /**
+   * Whether a double-click on the title may rename this cell — true only for a `math` cell, whose body takes a `#
+   * label:` comment line. A `js` or `table` cell keeps its display name read-only.
+   */
   renameable: boolean;
   /** Fired with `(cellId, label)` once a rename commits. */
   onRename: (cellId: string, label: string) => void;
-  /** Fired when the frame title is clicked — selects this cell everywhere
-   *  (R214 item 3: the code column scrolls to it and bands its range). */
+  /**
+   * Fired when the frame title is clicked — selects this cell everywhere (the code column scrolls to it and bands its
+   * range).
+   */
   onSelect: (cellId: string) => void;
   /** True when this cell is the Notebook's currently selected one. */
   selected: boolean;
 }
 
 /**
- * The KiCad-subsheet boundary box for one expanded math cell (decision 43):
- * a labelled rectangle drawn behind the cell's own member cards, sized by
- * `model/graphSubgraphFrame.ts`'s pure `subgraphFrameFor`. Rendered as an
- * ordinary xyflow node with `zIndex: -1` (`GraphCanvas.tsx` sets this) so
- * it sits behind every real card without needing a parent/child node
- * relationship. Pointer events pass through everywhere except the header
- * label, which is the click target for selecting, renaming and collapsing.
+ * The KiCad-subsheet boundary box for one expanded math cell: a labelled rectangle drawn behind the cell's own member
+ * cards, sized by `model/graphSubgraphFrame.ts`'s pure `subgraphFrameFor`. Rendered as an ordinary xyflow node with
+ * `zIndex: -1` (`GraphCanvas.tsx` sets this) so it sits behind every real card without needing a parent/child node
+ * relationship. Pointer events pass through everywhere except the header label, which is the click target for
+ * selecting, renaming and collapsing.
  *
- * The title is R214 item 2's display name — `# label:` else "Cell N", with
- * the `hex8` id demoted to a tooltip; a double-click on it (on a `math`
- * cell) edits that label in place and commits through `onRename`, which
- * writes the `# label:` line via the ordinary cell-edit path. Rendering
- * only; not unit-tested (CLAUDE.md §4) — the geometry is tested on
+ * The title is R214 item 2's display name — `# label:` else "Cell N", with the `hex8` id demoted to a tooltip; a
+ * double-click on it (on a `math` cell) edits that label in place and commits through `onRename`, which writes the `#
+ * label:` line via the ordinary cell-edit path. Rendering only; not unit-tested — the geometry is tested on
  * `subgraphFrameFor` and the naming on `cellDisplayName.ts`.
  */
 export default function SubgraphFrameNode({ data }: NodeProps<Node<SubgraphFrameData, "subgraphFrame">>) {

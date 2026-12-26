@@ -36,30 +36,22 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /**
- * The ribbon's button shapes (ruling R225 item 3). Isaac, 2026-09-11: "a
- * CAD-style deal where they can be both big buttons and dropdowns that
- * extend to other big buttons, small buttons and nested dropdowns".
+ * The ribbon's button shapes. Isaac, 2026-09-11: "a CAD-style deal where they can be both big buttons and dropdowns
+ * that extend to other big buttons, small buttons and nested dropdowns".
  *
  * Three shapes and nothing else:
  *
- * - {@link RibbonBigButton} — 44 × 44, icon over an 11 px label. The core
- *   tier, and the only thing a first run shows.
- * - {@link RibbonSplitButton} — a big button whose right 16 px is a chevron
- *   opening its dropdown. One bordered shell, the two halves parted by the
- *   same hairline that separates two toolbar groups (UI-DIRECTION decision
- *   23: depth is a hairline, never a shadow), so the shape reads as one
- *   control with two targets rather than two buttons jammed together.
- * - {@link RibbonSmallButton} — the promoted form of an occasional command
- *   when "Show occasional commands as buttons" is on: label only, control
- *   height, no icon, because a row of equally-big buttons has no hierarchy
- *   left to read.
+ * - {@link RibbonBigButton} — 44 × 44, icon over an 11 px label. The core tier, and the only thing a first run shows.
+ * - {@link RibbonSplitButton} — a big button whose right 16 px is a chevron opening its dropdown. One bordered shell,
+ *   the two halves parted by the same hairline that separates two toolbar groups (depth is a hairline, never a shadow),
+ *   so the shape reads as one control with two targets rather than two buttons jammed together.
+ * - {@link RibbonSmallButton} — the promoted form of an occasional command when "Show occasional commands as buttons"
+ *   is on: label only, control height, no icon, because a row of equally-big buttons has no hierarchy left to read.
  *
- * Every one of them carries `shrink-0` and every container `flex-nowrap`.
- * That pair is R225 item 3's root-cause fix for the reported overlap: the
- * old actions group let its children take the default `flex-shrink: 1`, so
- * a narrow row compressed each button's box below its own text and the text
- * painted over the next button. `shell/toolbarLayout.ts`'s `packedSpans`
- * is the model of that, and its test is the guard.
+ * Every one of them carries `shrink-0` and every container `flex-nowrap`. That pair is R225 item 3's root-cause fix for
+ * the reported overlap: the old actions group let its children take the default `flex-shrink: 1`, so a narrow row
+ * compressed each button's box below its own text and the text painted over the next button. `shell/toolbarLayout.ts`'s
+ * `packedSpans` is the model of that, and its test is the guard.
  */
 
 /** The `lucide-react` icons `shell/commandTiers.ts` names, by name. A map
@@ -145,8 +137,7 @@ function BigFace({ icon, label, labelled }: BigButtonContent) {
 
 /** Props for {@link RibbonBigButton}. */
 export interface RibbonBigButtonProps extends BigButtonContent {
-  /** Greyed out and unclickable. A command with no registered handler is
-   *  disabled rather than absent (R220 item 1). */
+  /** Greyed out and unclickable. A command with no registered handler is disabled rather than absent. */
   disabled?: boolean;
   /** True for a toggle that is currently on — the three panel buttons, the
    *  axis choice. Marked with the app's amber accent as a 2 px underline,
@@ -157,7 +148,7 @@ export interface RibbonBigButtonProps extends BigButtonContent {
   onClick: () => void;
 }
 
-/** One core command as a 44 × 44 icon-over-label button (R225 item 3). */
+/** One core command as a 44 × 44 icon-over-label button. */
 export function RibbonBigButton({ icon, label, labelled, disabled, pressed, title, onClick }: RibbonBigButtonProps) {
   return (
     <button
@@ -189,13 +180,11 @@ export interface RibbonSplitButtonProps extends BigButtonContent {
 }
 
 /**
- * A core command with its occasional and rare commands behind a 16 px
- * chevron (R225 item 3).
+ * A core command with its occasional and rare commands behind a 16 px chevron.
  *
- * The wide half runs the command; the chevron half opens the menu. When
- * `onClick` is `null` the whole control is the trigger, which is how a
- * group that is only ever a menu — View — keeps the same silhouette as its
- * neighbours without pretending to have a default action.
+ * The wide half runs the command; the chevron half opens the menu. When `onClick` is `null` the whole control is the
+ * trigger, which is how a group that is only ever a menu — View — keeps the same silhouette as its neighbours without
+ * pretending to have a default action.
  */
 export function RibbonSplitButton({ icon, label, labelled, onClick, disabled, pressed, title, children }: RibbonSplitButtonProps) {
   return (

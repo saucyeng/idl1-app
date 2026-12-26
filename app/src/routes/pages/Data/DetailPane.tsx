@@ -28,9 +28,10 @@ import { modifierFromClick } from "./sessionRow";
 /** Props for [[DetailPane]]. */
 interface DetailPaneProps {
   view: DetailView;
-  /** The raw `get_session` result behind `view` — [[MetadataForm]] (Task 7)
-   *  needs the file-native nine metadata fields and `track_visits`, which
-   *  `toDetailView`'s display projection does not carry. */
+  /**
+   * The raw `get_session` result behind `view` — [[MetadataForm]] needs the file-native nine metadata fields and
+   * `track_visits`, which `toDetailView`'s display projection does not carry.
+   */
   detail: SessionDetail;
   /** Text from `describeLibraryError` when `listLaps` failed with a kind other
    *  than `not_found` (that kind is not an error for this pane, R53 Data
@@ -81,12 +82,12 @@ function tracksReducer(_state: TracksState, action: TracksAction): TracksState {
   }
 }
 
-/** "This session's start time is unknown — set it" (C1 §3.1/§6, C3 §3.3
- *  `set_session_start`, ruling R191). Shown only when the catalogued start
- *  is `0`, meaning no importer — GPS back-fill included — could determine
- *  one. The value the user types is stored in `session.json` with
- *  `timestamp_source: "user"`; `data.parquet` is never rewritten, because
- *  it is a function of (blob, importer version) and never of a human. */
+/**
+ * "This session's start time is unknown — set it" (C1 §3.1/§6, C3 §3.3 `set_session_start`). Shown only when the
+ * catalogued start is `0`, meaning no importer — GPS back-fill included — could determine one. The value the user types
+ * is stored in `session.json` with `timestamp_source: "user"`; `data.parquet` is never rewritten, because it is a
+ * function of (blob, importer version) and never of a human.
+ */
 function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSaved: (d: SessionDetail) => void }) {
   const [value, setValue] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -134,14 +135,13 @@ function UnknownStartPrompt({ detail, onSaved }: { detail: SessionDetail; onSave
   );
 }
 
-/** The Data tab's session detail pane, over one `toDetailView` result (C3
- *  §3.2's `get_session` + `list_laps`, R53 Data Q3), plus its own
- *  `list_tracks` fetch for [[MetadataForm]] (Task 7). Metadata is editable
- *  (Task 7); delete and track-create affordances remain out of scope for
- *  this task (Parity gaps table). Selection (S1 Task 12): the header carries
- *  a colour picker for this session's own `{ kind: "session" }` window when
- *  one is selected, and [[LapTable]]'s rows are clickable and each carry
- *  their own picker when selected as a `{ kind: "lap" }` window. */
+/**
+ * The Data tab's session detail pane, over one `toDetailView` result (C3 §3.2's `get_session` + `list_laps`, R53 Data
+ * Q3), plus its own `list_tracks` fetch for [[MetadataForm]]. Metadata is editable; delete and track-create affordances
+ * remain out of scope for this task (Parity gaps table). Selection (S1 Task 12): the header carries a colour picker for
+ * this session's own `{ kind: "session" }` window when one is selected, and [[LapTable]]'s rows are clickable and each
+ * carry their own picker when selected as a `{ kind: "lap" }` window.
+ */
 export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsChange, onSetColour, onMetadataSaved, onCreateTrack, onClose, phone }: DetailPaneProps) {
   const [tracksState, tracksDispatch] = useReducer(tracksReducer, { status: "loading" });
 

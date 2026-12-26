@@ -14,14 +14,15 @@ import {
   defaultConfig,
 } from "./defaults";
 
-/** `idl0_config.json` (SPEC §8) as the app models it. Field names, defaults
- *  and units are the spec's; nothing here is invented. Keys the app does not
- *  know are preserved in `unknown` and re-emitted verbatim on serialise —
- *  SPEC §8's "firmware ignores unknown JSON fields" cuts both ways. */
+/**
+ * `idl0_config.json` as the app models it. Field names, defaults and units are the spec's; nothing here is invented.
+ * Keys the app does not know are preserved in `unknown` and re-emitted verbatim on serialise — SPEC §8's "firmware
+ * ignores unknown JSON fields" cuts both ways.
+ */
 export interface DeviceConfig {
-  /** App-managed, read-only in the UI (SPEC §8). */
+  /** App-managed, read-only in the UI. */
   config_version: number;
-  /** 12-char lowercase hex of the device MAC (SPEC §3.6). Read-only. */
+  /** 12-char lowercase hex of the device MAC. Read-only. */
   device_id: string;
   bike_profile: { name: string; default_rider: string };
   imu: ImuBlock;
@@ -29,7 +30,7 @@ export interface DeviceConfig {
   analog: { sample_rate_hz: number; channels: AnalogChannel[] };
   digital: { channels: DigitalChannel[] };
   wheel_speed: { front: WheelSlot; rear: WheelSlot };
-  /** Omitting the block is equivalent to `enabled: false` (SPEC §8). */
+  /** Omitting the block is equivalent to `enabled: false`. */
   heart_rate_monitor?: HrmBlock;
   /** Every top-level key the app did not recognise, re-emitted verbatim. */
   unknown: Record<string, unknown>;
@@ -40,18 +41,18 @@ export interface DeviceConfig {
 export interface ImuBlock {
   /** Hz. Shared across all three IMUs — the SPI bus reads them in lockstep. */
   sample_rate_hz: number;
-  /** g. Top-level default; per-IMU `accel_range_g` overrides it (SPEC §8). */
+  /** g. Top-level default; per-IMU `accel_range_g` overrides it. */
   accel_range_g: number;
   /** dps. Same default-then-override rule. */
   gyro_range_dps: number;
   low_power_mode: boolean;
   high_performance_mode: boolean;
-  /** g. High-g accelerometer full scale, shared by every IMU: 32, 64, 128,
-   *  256 or 320 (SPEC §8; idl1-firmware decisions.md Q8). */
+  /** g. High-g accelerometer full scale, shared by every IMU: 32, 64, 128, 256 or 320. */
   hg_range_g: number;
-  /** Hz. High-g accelerometer rate, shared by every IMU and set apart from
-   *  `sample_rate_hz`: 480, 960, 1920, 3840 or 7680 — the chip can't run
-   *  high-g below 480 Hz (SPEC §8; decisions.md P1, Q8). */
+  /**
+   * Hz. High-g accelerometer rate, shared by every IMU and set apart from `sample_rate_hz`: 480, 960, 1920, 3840 or
+   * 7680 — the chip can't run high-g below 480 Hz.
+   */
   hg_sample_rate_hz: number;
   imu0: ImuSlot;
   imu1: ImuSlot;
@@ -62,7 +63,7 @@ export interface ImuBlock {
   bias?: { imu0: number[]; imu1: number[]; imu2: number[] };
 }
 
-/** One IMU's own enable/range/channel-selection state (SPEC §8). */
+/** One IMU's own enable/range/channel-selection state. */
 export interface ImuSlot {
   enabled: boolean;
   /** g. Overrides `ImuBlock.accel_range_g` when this slot is present. */
@@ -70,9 +71,10 @@ export interface ImuSlot {
   /** dps. Overrides `ImuBlock.gyro_range_dps` when this slot is present. */
   gyro_range_dps: number;
   channels: { accel_x: boolean; accel_y: boolean; accel_z: boolean; gyro_x: boolean; gyro_y: boolean; gyro_z: boolean };
-  /** Records the high-g accelerometer's three axes as well (SPEC §8;
-   *  registry channels 24–29 for the pods, the frame's not yet assigned).
-   *  Off by default. Absent in a config means off. */
+  /**
+   * Records the high-g accelerometer's three axes as well (registry channels 24–29 for the pods, the frame's not yet
+   * assigned). Off by default. Absent in a config means off.
+   */
   hg_enabled?: boolean;
 }
 
@@ -113,7 +115,7 @@ export interface GpsBlock {
   high_precision_nmea?: boolean;
 }
 
-/** One entry of `analog.channels` (SPEC §8). */
+/** One entry of `analog.channels`. */
 export interface AnalogChannel {
   key: string;
   label: string;
@@ -129,7 +131,7 @@ export interface AnalogChannel {
   enabled: boolean;
 }
 
-/** One entry of `digital.channels` (SPEC §8). */
+/** One entry of `digital.channels`. */
 export interface DigitalChannel {
   key: string;
   label: string;
@@ -143,7 +145,7 @@ export interface DigitalChannel {
   enabled: boolean;
 }
 
-/** One `wheel_speed.front`/`.rear` slot (SPEC §8). */
+/** One `wheel_speed.front`/`.rear` slot. */
 export interface WheelSlot {
   enabled: boolean;
   points_per_revolution: number;
@@ -182,10 +184,11 @@ export interface ParseResult {
   repairs: Repair[];
 }
 
-/** Every IMU ODR either board's chip accepts, Hz (SPEC §8): the IDL1's
- *  LSM6DSV320X ladder plus the IDL0's LSM6DSO32 rates in both power modes.
- *  The parser doesn't know which board a config came from; `validateConfig`
- *  checks the rate against the right board's set. */
+/**
+ * Every IMU ODR either board's chip accepts, Hz: the IDL1's LSM6DSV320X ladder plus the IDL0's LSM6DSO32 rates in both
+ * power modes. The parser doesn't know which board a config came from; `validateConfig` checks the rate against the
+ * right board's set.
+ */
 const VALID_IMU_ODR_HZ = new Set([15, 30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 1.6, 12.5, 26, 52, 104, 208, 416, 833, 1666]);
 
 /** SPEC §8's `gps.dynamic_model` valid-value set. */
@@ -375,10 +378,10 @@ function readImuSampleRate(obj: Record<string, unknown>, path: string, repairs: 
   return value;
 }
 
-/** Reads one `imu.imuN` sub-block. Absence is valid (SPEC §8: all three
- *  IMUs inherit `defaultAccelRangeG`/`defaultGyroRangeDps`, the resolved
- *  top-level values); a present slot's own range fields override those
- *  defaults per axis. */
+/**
+ * Reads one `imu.imuN` sub-block. Absence is valid (all three IMUs inherit `defaultAccelRangeG`/`defaultGyroRangeDps`,
+ * the resolved top-level values); a present slot's own range fields override those defaults per axis.
+ */
 function readImuSlot(value: unknown, defaultAccelRangeG: number, defaultGyroRangeDps: number, path: string, repairs: Repair[]): ImuSlot {
   const obj = objectOrDefault(value, path, repairs);
   const channelsObj = objectOrDefault(obj["channels"], `${path}.channels`, repairs);
@@ -545,8 +548,10 @@ function readAnalog(value: unknown, path: string, repairs: Repair[]): DeviceConf
   };
 }
 
-/** Reads `digital.channels[].kind`, defaulting to `marker` — the only kind
- *  Spec 1 ships in the app's `+ Add channel…` picker (SPEC §8). */
+/**
+ * Reads `digital.channels[].kind`, defaulting to `marker` — the only kind Spec 1 ships in the app's `+ Add channel…`
+ * picker.
+ */
 function readDigitalKind(obj: Record<string, unknown>, path: string, repairs: Repair[]): DigitalChannel["kind"] {
   const value = obj["kind"];
   if (value === undefined) return "marker";

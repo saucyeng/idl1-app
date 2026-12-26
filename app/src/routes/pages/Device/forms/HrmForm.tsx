@@ -7,9 +7,10 @@ import { CheckField, ConfigForm, Issues, TextField } from "./ConfigForm";
 import type { ConfigFormProps } from "./ConfigForm";
 import { filterHrmCandidates, hiddenByFilterCount } from "./hrmFilter";
 
-/** The heart-rate strap (SPEC §23.3.6): search for one nearby, or type its
- *  address. Where the system gives a device another kind of id than its
- *  address, picking it shows as an invalid address rather than being changed. */
+/**
+ * The heart-rate strap: search for one nearby, or type its address. Where the system gives a device another kind of id
+ * than its address, picking it shows as an invalid address rather than being changed.
+ */
 export default function HrmForm({ config, onConfigChange, onClose }: ConfigFormProps) {
   const [scan, startScan] = useScan();
   const [showAll, setShowAll] = useState(false);

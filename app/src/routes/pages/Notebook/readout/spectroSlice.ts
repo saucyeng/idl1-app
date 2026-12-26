@@ -1,9 +1,7 @@
 /**
- * The scrolling spectrogram's geometry (2026-11-23, Isaac: "charts that can
- * scroll past, hopefully the spectrogram too"): one spectrogram raster is
- * fetched for the whole stretch shown (`fetch_raster_v2` over a range), and
- * each frame shows the part of it from `window_s` seconds before the cursor
- * up to the cursor, cut at `fmax`. Pure: which pixels of the raster to show
+ * The scrolling spectrogram's geometry ("charts that can scroll past, hopefully the spectrogram too"): one spectrogram
+ * raster is fetched for the whole stretch shown (`fetch_raster_v2` over a range), and each frame shows the part of it
+ * from `window_s` seconds before the cursor up to the cursor, cut at `fmax`. Pure: which pixels of the raster to show
  * and where in the strip they go.
  */
 
@@ -57,10 +55,9 @@ export function sliceRect(r: RasterExtent, tUs: number, windowS: number, fmaxHz:
 }
 
 /**
- * The frequency, Hz, at height `y` (0 at the strip's top, 1 at its bottom)
- * of a log-frequency strip from `fminHz` (bottom) to `fmaxHz` (top): most of
- * what a bike's pods see sits in the low tens of hertz, which a linear axis
- * squeezes into the bottom rows (2026-11-23, Isaac).
+ * The frequency, Hz, at height `y` (0 at the strip's top, 1 at its bottom) of a log-frequency strip from `fminHz`
+ * (bottom) to `fmaxHz` (top): most of what a bike's pods see sits in the low tens of hertz, which a linear axis
+ * squeezes into the bottom rows.
  */
 export function logFrequencyAt(y: number, fminHz: number, fmaxHz: number): number {
   return fminHz * Math.pow(fmaxHz / fminHz, 1 - y);

@@ -13,15 +13,12 @@ export interface ProseBlockProps {
   /** By span id; shown before any result. */
   spanErrors?: ReadonlyMap<string, string>;
   /**
-   * Ruling R132: `null` with zero or one window selected (no marker,
-   * byte-identical to today), otherwise the primary window's label
-   * (`model/jsCellNote.ts`'s `primaryWindowNote`). A resolved `${…}` span
-   * is that window's own `evalInline` result — with more than one window
-   * selected, appended in parentheses so the rendered sentence names which
-   * window's value it is showing, rather than presenting it as the whole
-   * selection's. A span already showing its error is left alone — the
-   * error text names no window's value to attribute. Optional; defaults to
-   * `null` so a caller from before this task is unaffected.
+   * `null` with zero or one window selected (no marker, byte-identical to today), otherwise the primary window's label
+   * (`model/jsCellNote.ts`'s `primaryWindowNote`). A resolved `${…}` span is that window's own `evalInline` result —
+   * with more than one window selected, appended in parentheses so the rendered sentence names which window's value it
+   * is showing, rather than presenting it as the whole selection's. A span already showing its error is left alone —
+   * the error text names no window's value to attribute. Optional; defaults to `null` so a caller from before this task
+   * is unaffected.
    */
   windowNote?: string | null;
   /**
@@ -34,11 +31,9 @@ export interface ProseBlockProps {
    */
   noSelection?: boolean;
   /**
-   * Ruling R226 item 1: opens this block in the prose mini-editor. When
-   * given, the rendered block becomes a click target and a focus stop that
-   * answers Enter; when omitted (print, the report view, any read-only
-   * surface) the block renders exactly as it did before this task, with no
-   * affordance at all.
+   * Opens this block in the prose mini-editor. When given, the rendered block becomes a click target and a focus stop
+   * that answers Enter; when omitted (print, the report view, any read-only surface) the block renders exactly as it
+   * did before this task, with no affordance at all.
    */
   onEdit?: () => void;
 }

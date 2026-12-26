@@ -1,27 +1,28 @@
 import type { AnalogChannel, DeviceConfig, DigitalChannel, GpsBlock, GpsConstellation, HrmBlock, ImuSlot, WheelSlot } from "./model";
 
-/** Valid `imu.sample_rate_hz` for the IDL1's LSM6DSV320X, Hz (SPEC §8;
- *  idl1-firmware decisions.md P2 and `imu_ranges.h`). The chip's 7.5 Hz step
- *  is left out because the firmware's integer field can't hold it. One set
- *  in every power mode, unlike the idl0's LSM6DSO32. */
+/**
+ * Valid `imu.sample_rate_hz` for the IDL1's LSM6DSV320X, Hz (idl1-firmware decisions.md P2 and `imu_ranges.h`). The
+ * chip's 7.5 Hz step is left out because the firmware's integer field can't hold it. One set in every power mode,
+ * unlike the idl0's LSM6DSO32.
+ */
 export const IMU_ODR_HZ: readonly number[] = [15, 30, 60, 120, 240, 480, 960, 1920, 3840, 7680];
 
-/** Valid low-g accelerometer full-scale ranges for the LSM6DSV320X, g
- *  (SPEC §8; decisions.md P1). Shared by the top-level default and every
- *  `imuN.accel_range_g` override. ±32 g and up exist only on the chip's
- *  separate high-g accelerometer. */
+/**
+ * Valid low-g accelerometer full-scale ranges for the LSM6DSV320X, g. Shared by the top-level default and every
+ * `imuN.accel_range_g` override. ±32 g and up exist only on the chip's separate high-g accelerometer.
+ */
 export const ACCEL_RANGES_G: readonly number[] = [2, 4, 8, 16];
 
-/** Valid high-g accelerometer full-scale ranges, g (SPEC §8; decisions.md Q8). */
+/** Valid high-g accelerometer full-scale ranges, g. */
 export const HG_RANGES_G: readonly number[] = [32, 64, 128, 256, 320];
 
-/** Valid high-g accelerometer rates, Hz: the chip's high-g ODR ladder, which
- *  starts at 480 (SPEC §8; decisions.md P1). */
+/** Valid high-g accelerometer rates, Hz: the chip's high-g ODR ladder, which starts at 480. */
 export const HG_ODR_HZ: readonly number[] = [480, 960, 1920, 3840, 7680];
 
-/** Valid gyro full-scale ranges for the LSM6DSV320X, dps (SPEC §8;
- *  decisions.md P3: ±125 dps is gone, ±4000 dps is new). Shared by the
- *  top-level default and every `imuN.gyro_range_dps` override. */
+/**
+ * Valid gyro full-scale ranges for the LSM6DSV320X, dps (decisions.md P3: ±125 dps is gone, ±4000 dps is new). Shared
+ * by the top-level default and every `imuN.gyro_range_dps` override.
+ */
 export const GYRO_RANGES_DPS: readonly number[] = [250, 500, 1000, 2000, 4000];
 
 /** Which logger hardware a config is for. IDL1 has LSM6DSV320X IMUs (with
@@ -34,9 +35,9 @@ export function hardwareFromName(name: string): Hardware {
   return /^IDL0-/i.test(name.trim()) ? "idl0" : "idl1";
 }
 
-/** IDL0 LSM6DSO32 rates in high-performance mode, Hz (SPEC §8). */
+/** IDL0 LSM6DSO32 rates in high-performance mode, Hz. */
 export const IDL0_IMU_ODR_HIGH_PERF_HZ: readonly number[] = [12.5, 26, 52, 104, 208, 416, 833, 1666];
-/** IDL0 LSM6DSO32 rates in low-power mode, Hz (SPEC §8). */
+/** IDL0 LSM6DSO32 rates in low-power mode, Hz. */
 export const IDL0_IMU_ODR_LOW_POWER_HZ: readonly number[] = [1.6, 12.5, 26, 52, 104, 208];
 
 /** One hardware's IMU value sets. */
@@ -65,19 +66,20 @@ export function imuValueSets(hardware: Hardware, lowPowerMode: boolean): ImuValu
   return { odrHz: IMU_ODR_HZ, accelRangesG: ACCEL_RANGES_G, gyroRangesDps: GYRO_RANGES_DPS, highG: true };
 }
 
-/** Minimum valid `gps.sample_rate_hz` (SPEC §8: "u-blox MAX-M10S: sample
- *  rate (1–10 Hz)"). Hz. */
+/** Minimum valid `gps.sample_rate_hz` ("u-blox MAX-M10S: sample rate (1–10 Hz)"). Hz. */
 export const GPS_RATE_HZ_MIN = 1;
 
-/** Maximum valid `gps.sample_rate_hz` on IDL0 (SPEC §8, same line). Hz. */
+/** Maximum valid `gps.sample_rate_hz` on IDL0 (same line). Hz. */
 export const GPS_RATE_HZ_MAX = 10;
 
 /** Maximum valid `gps.sample_rate_hz` on IDL1, any constellation set (SPEC
  *  §8 "SAM-M10Q (IDL1)"); {@link gpsRateLimitHz} narrows it. Hz. */
 export const GPS_RATE_HZ_MAX_IDL1 = 18;
 
-/** Valid `gps.dynamic_model` values on IDL0 (SPEC §8, "Configurable chip
- *  options": "dynamic model (portable/pedestrian/automotive/sea/airborne)"). */
+/**
+ * Valid `gps.dynamic_model` values on IDL0 ("Configurable chip options": "dynamic model
+ * (portable/pedestrian/automotive/sea/airborne)").
+ */
 export const GPS_DYNAMIC_MODELS_IDL0: readonly GpsBlock["dynamic_model"][] = ["portable", "pedestrian", "automotive", "sea", "airborne"];
 
 /** Valid `gps.dynamic_model` values on IDL1 (SPEC §8 "SAM-M10Q (IDL1)"):
@@ -385,9 +387,10 @@ function checkDigitalChannels(channels: DigitalChannel[], issues: ValidationIssu
   });
 }
 
-/** Checks one `wheel_speed.front`/`.rear` slot. A disabled slot is never
- *  pushed to hardware (SPEC §8: users enable per slot via the Device tab),
- *  so its stored values are not validated while disabled. */
+/**
+ * Checks one `wheel_speed.front`/`.rear` slot. A disabled slot is never pushed to hardware (users enable per slot via
+ * the Device tab), so its stored values are not validated while disabled.
+ */
 function checkWheelSlot(slot: WheelSlot, slotPath: string, issues: ValidationIssue[]): void {
   if (!slot.enabled) return;
   if (slot.points_per_revolution <= 0) {

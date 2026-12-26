@@ -26,9 +26,10 @@ export function defValueText(def: Pick<CellDefResult, "value" | "error">): strin
   }
 }
 
-/** The rate text of one `math`-cell definition, shared like
- *  [[defValueText]]. A spectrum shows none: its `sample_rate_hz` is the
- *  source channel's rate, which says nothing about its bins (2026-12-20). */
+/**
+ * The rate text of one `math`-cell definition, shared like [[defValueText]]. A spectrum shows none: its
+ * `sample_rate_hz` is the source channel's rate, which says nothing about its bins.
+ */
 export function defRateText(def: Pick<CellDefResult, "value" | "sample_rate_hz">): string | null {
   if (def.value?.axis_kind === AxisKind.Frequency) return null;
   return formatRate(def.sample_rate_hz);

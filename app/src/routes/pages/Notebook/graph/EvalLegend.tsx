@@ -1,19 +1,16 @@
 import { useState } from "react";
 
 /**
- * The maths map's legend for ruling R250's state treatments — a chip that
- * opens a short key.
+ * The maths map's legend for ruling R250's state treatments — a chip that opens a short key.
  *
- * A chip rather than an always-open panel: the grammar is small and a
- * reader learns it once, so a permanent key would spend canvas on something
- * that is useful for about a minute. Collapsed it says "Legend" and costs
- * one line of the toolbar.
+ * A chip rather than an always-open panel: the grammar is small and a reader learns it once, so a permanent key would
+ * spend canvas on something that is useful for about a minute. Collapsed it says "Legend" and costs one line of the
+ * toolbar.
  *
- * Every swatch is drawn from the same tokens the cards and edges use — no
- * new colour literal, which is also what keeps the legend honest: it cannot
- * drift from what the canvas draws without the token changing under both.
+ * Every swatch is drawn from the same tokens the cards and edges use — no new colour literal, which is also what keeps
+ * the legend honest: it cannot drift from what the canvas draws without the token changing under both.
  *
- * Rendering only; not unit-tested (CLAUDE.md §4).
+ * Rendering only; not unit-tested.
  */
 export default function EvalLegend({ buttonClass }: { buttonClass: string }) {
   const [open, setOpen] = useState(false);

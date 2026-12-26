@@ -1,8 +1,9 @@
 import { actionLabel, type ChartAction } from "../Notebook/interaction/chartActions";
 
-/** A titled group of chart-interaction shortcuts, e.g. "mouse wheel" or
- *  "keyboard". Each row is an `[action, keystroke]` tuple rather than an
- *  object, matching idl0's `_ControlsGroup` row shape verbatim (R53 Q2). */
+/**
+ * A titled group of chart-interaction shortcuts, e.g. "mouse wheel" or "keyboard". Each row is an `[action, keystroke]`
+ * tuple rather than an object, matching idl0's `_ControlsGroup` row shape verbatim.
+ */
 export interface ControlGroup {
   /** Group heading, e.g. `"keyboard"`. Rendered uppercase, as idl0 did. */
   title: string;
@@ -28,13 +29,12 @@ const KEYBOARD_ACTIONS: readonly ChartAction[] = [
   "copyValue",
 ];
 
-/** The "keyboard" group's rows, generated from {@link KEYBOARD_ACTIONS} via
- *  `chartActions.ts`'s {@link actionLabel} — the landed Notebook chart
- *  bindings (UI-11), not a hand-maintained copy of them. This is what
- *  keeps this table from re-diverging silently from `interaction/keymap.ts`
- *  the way idl0's `_ControlsSection` table (still used verbatim for the
- *  "mouse wheel"/"mouse" groups below, which have no landed replacement
- *  yet) once did. */
+/**
+ * The "keyboard" group's rows, generated from {@link KEYBOARD_ACTIONS} via `chartActions.ts`'s {@link actionLabel} —
+ * the landed Notebook chart bindings, not a hand-maintained copy of them. This is what keeps this table from
+ * re-diverging silently from `interaction/keymap.ts` the way idl0's `_ControlsSection` table (still used verbatim for
+ * the "mouse wheel"/"mouse" groups below, which have no landed replacement yet) once did.
+ */
 const KEYBOARD_ROWS: readonly (readonly [string, string])[] = KEYBOARD_ACTIONS.map((action) => {
   const { label, hint } = actionLabel(action);
   // `hint` is non-null for every action in this list — guaranteed by
@@ -43,18 +43,16 @@ const KEYBOARD_ROWS: readonly (readonly [string, string])[] = KEYBOARD_ACTIONS.m
   return [label, hint ?? "(unbound)"] as const;
 });
 
-/** The chart controls reference: mouse-wheel, mouse and keyboard shortcuts
- *  for the notebook chart.
+/**
+ * The chart controls reference: mouse-wheel, mouse and keyboard shortcuts for the notebook chart.
  *
- * **Partially provisional (R53 Q2).** The "mouse wheel" and "mouse" groups
- * below are still carried verbatim from idl0's `settings_tab.dart`
- * `_ControlsSection` — UI-11 (L6's notebook lane) landed a right-click
- * action menu and drag-to-zoom, but not click-to-zoom-at-cursor or a wheel
- * binding, so those two groups have no landed equivalent to derive from
- * yet. The "keyboard" group **is** the landed table ({@link KEYBOARD_ROWS}),
- * generated from `interaction/chartActions.ts`/`interaction/keymap.ts`
- * rather than idl0's. `ControlsSection.tsx` still renders the "provisional"
- * banner for the groups that remain so. */
+ * **Partially provisional.** The "mouse wheel" and "mouse" groups below are still carried verbatim from idl0's
+ * `settings_tab.dart` `_ControlsSection` — UI-11 (L6's notebook lane) landed a right-click action menu and
+ * drag-to-zoom, but not click-to-zoom-at-cursor or a wheel binding, so those two groups have no landed equivalent to
+ * derive from yet. The "keyboard" group **is** the landed table ({@link KEYBOARD_ROWS}), generated from
+ * `interaction/chartActions.ts`/`interaction/keymap.ts` rather than idl0's. `ControlsSection.tsx` still renders the
+ * "provisional" banner for the groups that remain so.
+ */
 export const CONTROL_GROUPS: readonly ControlGroup[] = [
   {
     title: "mouse wheel",

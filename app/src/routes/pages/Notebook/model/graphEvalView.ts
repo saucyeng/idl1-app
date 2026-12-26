@@ -1,25 +1,19 @@
 /**
- * What each node on the maths map is *doing* right now (ruling R250) — the
- * map as the evaluation view, rather than a picture of the last completed
- * run.
+ * What each node on the maths map is *doing* right now — the map as the evaluation view, rather than a picture of the
+ * last completed run.
  *
- * Isaac, 2026-09-20: "maybe we can integrate this better into the flow map,
- * so i can see at a glance where it's working, and if one of the steps has
- * an error, which branches won't calculate."
+ * Isaac, 2026-09-20: "maybe we can integrate this better into the flow map, so i can see at a glance where it's
+ * working, and if one of the steps has an error, which branches won't calculate."
  *
- * This is a **view layer over** `model/graphStatus.ts`, not a replacement
- * for it. `computeNodeStatuses` answers the question C2 §3.7 asks — did
- * this definition evaluate, in every selected window, and if not is that a
- * typo (red) or a session gap (grey, decision 44)? That answer is unchanged
- * and still authoritative. This module adds the three live states the
- * notebook already knows about per *cell* (`model/cellStatus.ts`) and the
- * blocked subgraph (`model/blockedCells.ts`), so the same card can say "this
- * one is reading IMU0_AccelZ right now" and "this branch is not going to
- * calculate at all".
+ * This is a **view layer over** `model/graphStatus.ts`, not a replacement for it. `computeNodeStatuses` answers the
+ * question C2 §3.7 asks — did this definition evaluate, in every selected window, and if not is that a typo (red) or a
+ * session gap (grey)? That answer is unchanged and still authoritative. This module adds the three live states the
+ * notebook already knows about per *cell* (`model/cellStatus.ts`) and the blocked subgraph (`model/blockedCells.ts`),
+ * so the same card can say "this one is reading IMU0_AccelZ right now" and "this branch is not going to calculate at
+ * all".
  *
- * Pure: no React, no DOM, no clock, no IPC. Nothing here triggers an
- * evaluation — the map is a reader of state, never a cause of it (CLAUDE.md
- * §3's interaction-path rule).
+ * Pure: no React, no DOM, no clock, no IPC. Nothing here triggers an evaluation — the map is a reader of state, never a
+ * cause of it (CLAUDE.md §3's interaction-path rule).
  */
 import type { BlockedBy, FailingNode } from "./blockedCells";
 import type { CellStatus } from "./cellStatus";

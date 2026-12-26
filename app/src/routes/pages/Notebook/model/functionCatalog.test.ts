@@ -79,13 +79,10 @@ describe("diffFunctionCatalog", () => {
     expect(result).toEqual([]);
   });
 
-  // `MATH_FUNCTIONS` is generated (ruling R249): there is no longer a
-  // hand-transcribed count or a hand-picked list of names to pin against
-  // drift, because there is nothing left to drift — `functionCatalog.json`
-  // is regenerated from the engine's own catalog and CI diff-gates it, the
-  // same guarantee `cliTable.json` already has. What is still worth
-  // testing here is the *shape* `MATH_FUNCTIONS` and its JSON source
-  // promise the rest of this module's callers.
+  // `MATH_FUNCTIONS` is generated: there is no longer a hand-transcribed count or a hand-picked list of names to pin
+  // against drift, because there is nothing left to drift — `functionCatalog.json` is regenerated from the engine's own
+  // catalog and CI diff-gates it, the same guarantee `cliTable.json` already has. What is still worth testing here is
+  // the *shape* `MATH_FUNCTIONS` and its JSON source promise the rest of this module's callers.
   it("MATH_FUNCTIONS — is not empty, and every entry is a complete CatalogEntry", () => {
     // Arrange / Act
     const entries = MATH_FUNCTIONS;

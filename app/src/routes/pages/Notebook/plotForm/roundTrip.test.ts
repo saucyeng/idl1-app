@@ -93,9 +93,8 @@ function enumerateCases(): PlotProps[] {
 
 const FFT_WINDOW_FUNCTIONS: FftParams["window"][] = ["rectangular", "hann", "hamming"];
 const FFT_DETRENDS: FftParams["detrend"][] = ["none", "mean", "linear"];
-// The three offered scalings (R167/R168) — the retired "magnitude" spelling
-// gets its own dedicated back-compat case below instead, since it is never
-// newly-generated.
+// The three offered scalings — the retired "magnitude" spelling gets its own dedicated back-compat case below instead,
+// since it is never newly-generated.
 const FFT_SCALINGS: FftParams["scaling"][] = ["density", "spectrum", "raw_magnitude"];
 const FFT_AVERAGINGS: FftParams["averaging"][] = ["none", "mean", "median", "max"];
 const FFT_MARK_NAMES: SpectrumMarkProps["mark"][] = ["lineY", "dot", "areaY"];

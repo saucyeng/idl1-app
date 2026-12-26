@@ -69,9 +69,8 @@ describe("buildPlotOptions", () => {
     expect(first.channels.x!.value).toBe("t");
     expect(first.channels.y!.value).toBe("v");
     expect(first.stroke).toBe("#333333");
-    // Every record carries `tr` alongside `t` (ruling R215 items 4-5) —
-    // which of the two a mark binds is the mark's own `xField`, asserted
-    // on `channels.x.value` above.
+    // Every record carries `tr` alongside `t` — which of the two a mark binds is the mark's own `xField`, asserted on
+    // `channels.x.value` above.
     expect(first.data).toEqual([
       { t: 0, v: 10, tr: 0 },
       { t: 1, v: 11, tr: 1 },

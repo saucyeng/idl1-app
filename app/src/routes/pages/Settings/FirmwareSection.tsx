@@ -33,9 +33,10 @@ import {
   type OtaState,
 } from "../../../ipc/device";
 
-/** The repository the catalog reads when the field is empty: idl1's own
- *  firmware (Isaac, 2026-10-15: the Logger screen gets a working update
- *  button, so the catalog is on by default rather than off). */
+/**
+ * The repository the catalog reads when the field is empty: idl1's own firmware (the Logger screen gets a working
+ * update button, so the catalog is on by default rather than off).
+ */
 export const DEFAULT_FIRMWARE_REPO = "saucyeng/idl1-firmware";
 
 /** The repository a check uses: what the field says, else
@@ -48,9 +49,10 @@ export function effectiveRepo(field: string): string {
 export interface FirmwareSectionProps {
   /** The prefs store the repository and channel live in (`ui` half). */
   store: PrefsStore;
-  /** Show the repository field. Settings does; the Logger screen's Firmware
-   *  sheet doesn't, where an always-there text field took focus and opened
-   *  the keyboard (Isaac, 2026-10-15). Default true. */
+  /**
+   * Show the repository field. Settings does; the Logger screen's Firmware sheet doesn't, where an always-there text
+   * field took focus and opened the keyboard. Default true.
+   */
   showRepository?: boolean;
 }
 
@@ -60,13 +62,11 @@ function describeFirmwareError(error: unknown): string {
 }
 
 /**
- * The Firmware section (SPEC §27.7 as amended for idl1, rulings R197/R198).
+ * The Firmware section (SPEC §27.7 as amended for idl1).
  *
- * A thin renderer over two pure modules: `firmwareCatalog.ts` decides what
- * the catalog has to say about the connected device, and `firmwareFlow.ts`
- * turns the Rust-owned {@link OtaState} into a card. Nothing about the OTA
- * sequence is decided here — the app subscribes to `ota_state_changed` and
- * draws whatever arrives.
+ * A thin renderer over two pure modules: `firmwareCatalog.ts` decides what the catalog has to say about the connected
+ * device, and `firmwareFlow.ts` turns the Rust-owned {@link OtaState} into a card. Nothing about the OTA sequence is
+ * decided here — the app subscribes to `ota_state_changed` and draws whatever arrives.
  */
 export default function FirmwareSection({ store, showRepository = true }: FirmwareSectionProps) {
   const { firmware_repo: repo, firmware_channel: channel } = store.use().ui;
@@ -91,8 +91,10 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
   const updateLabel = updateButtonLabel(verdict);
   const blockedReason = pushBlockedReason(deviceId, recording, card.busy);
 
-  /** Fetches the catalog for `forRepo`/`forChannel`. Never on a timer
-   *  (R198) — only from the mount effect below and the "Check now" button. */
+  /**
+   * Fetches the catalog for `forRepo`/`forChannel`. Never on a timer — only from the mount effect below and the "Check
+   * now" button.
+   */
   const check = useCallback(async (forRepo: string, forChannel: FirmwareChannel): Promise<void> => {
     if (forRepo.trim() === "") {
       setReleases(null);

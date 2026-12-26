@@ -1,10 +1,8 @@
 /**
- * The overlay's readout layer (video steps 2–3, 2026-11-23): every readout
- * cell on the canvas drawn at its box, on a transparent frame. The canvas
- * view shows it over the video; export rasterises it to a PNG per frame for
- * ffmpeg to lay over the clip. Drawing is `draw.ts`'s, so the canvas, export
- * and the notebook's own readouts look the same. DOM glue: not unit-tested
- * (CLAUDE.md §4); what it draws is tested in `frame.ts` and `draw.ts`.
+ * The overlay's readout layer (video steps 2–3, 2026-11-23): every readout cell on the canvas drawn at its box, on a
+ * transparent frame. The canvas view shows it over the video; export rasterises it to a PNG per frame for ffmpeg to lay
+ * over the clip. Drawing is `draw.ts`'s, so the canvas, export and the notebook's own readouts look the same. DOM glue:
+ * not unit-tested; what it draws is tested in `frame.ts` and `draw.ts`.
  */
 import type { CanvasLayout } from "../model/canvasLayout";
 import type { ReadoutCall } from "./call";
@@ -14,11 +12,9 @@ import { readoutModule, type SpectroLookup } from "./module";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /**
- * The overlay theme's colours (spec §5), as the readouts' CSS variables:
- * white ink with a dark outline on a dark translucent plate, and a cyan
- * accent: the complement of dirt and fallen leaves (2026-11-23, Isaac: the
- * first amber was the colour of the trail and could not be read). Inline on the
- * layer's root, because a rasterised SVG sees no page stylesheet.
+ * The overlay theme's colours (spec §5), as the readouts' CSS variables: white ink with a dark outline on a dark
+ * translucent plate, and a cyan accent: the complement of dirt and fallen leaves (the first amber was the colour of the
+ * trail and could not be read). Inline on the layer's root, because a rasterised SVG sees no page stylesheet.
  */
 const OVERLAY_THEME =
   "--readout-fg:#ffffff;--readout-track:rgba(255,255,255,0.28);--readout-accent:#38d6ff;--readout-outline:rgba(0,0,0,0.9);--readout-plate:rgba(8,12,16,0.62);--readout-max-w:none;--readout-max-h:none";

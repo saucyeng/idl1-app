@@ -1,13 +1,10 @@
 /**
- * The maths canvas's viewport keyboard map (ruling R212 item 2: "Keyboard:
- * F / 0 / +/-"). Isaac, 2026-09-11: "extend the canvas boundary, infinite
- * canvas CAD style, canvas space is cheap if we can reset the zoom easily".
+ * The maths canvas's viewport keyboard map ("Keyboard: F / 0 / +/-"). Isaac, 2026-09-11: "extend the canvas boundary,
+ * infinite canvas CAD style, canvas space is cheap if we can reset the zoom easily".
  *
- * Pure, and separate from the component for the usual reason: which key
- * means what is a decision, and the two keys that do the same thing (`+`
- * arrives as `"+"` on a shifted row and as `"="` unshifted, and as
- * `"Add"` on a numpad) are exactly the kind of detail that rots silently
- * inside JSX. `interaction/keymap.ts` covers the chart keys; this is the
+ * Pure, and separate from the component for the usual reason: which key means what is a decision, and the two keys that
+ * do the same thing (`+` arrives as `"+"` on a shifted row and as `"="` unshifted, and as `"Add"` on a numpad) are
+ * exactly the kind of detail that rots silently inside JSX. `interaction/keymap.ts` covers the chart keys; this is the
  * canvas's own, kept apart because a canvas has no cursor to move.
  */
 

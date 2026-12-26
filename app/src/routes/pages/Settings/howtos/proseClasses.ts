@@ -1,10 +1,9 @@
-/** Shared prose styling for the four how-to articles (UI-7: `settings.css`'s
- *  `.idl1-settings__howto` re-expressed with tokens). Prose is Plex Sans
- *  (UI-DIRECTION decision 34); headings and inline code stay mono as chrome
- *  elements within it. Applied to each article's root element via
- *  arbitrary-variant child selectors rather than a component wrapper, since
- *  every article renders plain semantic HTML (`h3`/`h4`/`p`/`ul`/`table`)
- *  that Tailwind's preflight otherwise strips bare. */
+/**
+ * Shared prose styling for the four how-to articles (`settings.css`'s `.idl1-settings__howto` re-expressed with
+ * tokens). Prose is Plex Sans; headings and inline code stay mono as chrome elements within it. Applied to each
+ * article's root element via arbitrary-variant child selectors rather than a component wrapper, since every article
+ * renders plain semantic HTML (`h3`/`h4`/`p`/`ul`/`table`) that Tailwind's preflight otherwise strips bare.
+ */
 export const HOWTO_ARTICLE_CLASSES =
   "flex flex-col gap-3 border-l border-rule pl-4 font-sans text-sm leading-relaxed text-fg " +
   "[&_h3]:font-mono [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:uppercase [&_h3]:tracking-[var(--tracking-label)] [&_h3]:text-fg-dim " +

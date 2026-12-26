@@ -71,16 +71,13 @@ function fillRow(cells: Record<string, CanvasBox>, items: readonly PlacedReadout
 }
 
 /**
- * The layout `preset` gives `videoCellId` and `readouts` for a clip of
- * `clipAspect` (width ÷ height). Dials are gauges and g-g plots; traces
- * scroll; numbers are the small ones.
- * - `classic`: the clip fills a frame of its own shape; dials in the bottom
- *   corners then top left, numbers stacked top right, traces along the
- *   bottom between the dials.
- * - `side`: 16:9, the clip centred at full height, readouts in a column on
- *   each side (2026-11-23, Isaac: "panels on each side").
- * - `reel`: 9:16, the clip centred across the width, dials in a band above
- *   it, traces and numbers in a band below ("data on the top and bottom").
+ * The layout `preset` gives `videoCellId` and `readouts` for a clip of `clipAspect` (width ÷ height). Dials are gauges
+ * and g-g plots; traces scroll; numbers are the small ones.
+ * - `classic`: the clip fills a frame of its own shape; dials in the bottom corners then top left, numbers stacked top
+ *   right, traces along the bottom between the dials.
+ * - `side`: 16:9, the clip centred at full height, readouts in a column on each side ("panels on each side").
+ * - `reel`: 9:16, the clip centred across the width, dials in a band above it, traces and numbers in a band below
+ *   ("data on the top and bottom").
  */
 export function presetLayout(preset: OverlayPreset, videoCellId: string, readouts: readonly PlacedReadout[], clipAspect: number): CanvasLayout {
   const size = presetSize(preset, clipAspect);
@@ -109,8 +106,8 @@ export function presetLayout(preset: OverlayPreset, videoCellId: string, readout
       cells[r.id] = { x: 1 - m - qw, y: m + i * (qh + GAP), w: qw, h: qh, z: 1 };
     });
     stackColumn(cells, numbers, 1 - m - 0.2, m + ggs.length * (qh + GAP), 0.2, Math.min(0.4, numbers.length * 0.12), frameAspect);
-    // Along the bottom, upwards: spectrograms full width, all one height (so
-    // their titles are one size) and stacked close (2026-11-23).
+    // Along the bottom, upwards: spectrograms full width, all one height (so their titles are one size) and stacked
+    // close.
     const spectros = traces.filter((r) => r.kind === "spectrogram");
     const lines = traces.filter((r) => r.kind === "trace");
     const sh = 0.14;
@@ -119,9 +116,8 @@ export function presetLayout(preset: OverlayPreset, videoCellId: string, readout
       cells[r.id] = { x: m, y: bottom - sh, w: 1 - 2 * m, h: sh, z: 1 };
       bottom -= sh + GAP / 3;
     });
-    // Traces down the left under the gauges, keeping the middle of the frame
-    // clear (2026-11-23, Isaac: "we can't have them smack in the middle"),
-    // sized to fit above the spectrograms.
+    // Traces down the left under the gauges, keeping the middle of the frame clear ("we can't have them smack in the
+    // middle"), sized to fit above the spectrograms.
     const tw = Math.max(gauges.length, 2) * (gw + GAP) - GAP;
     const top = m + gh + GAP;
     const room = lines.length === 0 ? 0 : (bottom - GAP - top) / lines.length - GAP;
@@ -166,12 +162,18 @@ export function even(n: number): number {
   return Math.max(2, 2 * Math.round(n / 2));
 }
 
-/** Seconds of video an export shows before the window's start (the start gate) and after its end (2026-11-23, Isaac: at least 5 s before the gate). */
+/**
+ * Seconds of video an export shows before the window's start (the start gate) and after its end (at least 5 s before
+ * the gate).
+ */
 export const PRE_ROLL_S = 5;
 /** See {@link PRE_ROLL_S}. */
 export const POST_ROLL_S = 3;
 
-/** The output frame's short side, px, or `"source"`: as sharp as the clip allows (2026-11-23, Isaac: ffmpeg's own simple options instead of draft/full). */
+/**
+ * The output frame's short side, px, or `"source"`: as sharp as the clip allows (ffmpeg's own simple options instead of
+ * draft/full).
+ */
 export type ExportResolution = "source" | 1440 | 1080 | 720;
 
 /** Everything an export needs, worked out before it starts. */

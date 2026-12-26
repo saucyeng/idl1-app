@@ -22,9 +22,10 @@ import { toTrackRow } from "./trackRow";
 interface TrackDetailPaneProps {
   trackId: string;
   onClose: () => void;
-  /** Runs `save_track`/`delete_track`'s `stale_session_ids` (C3 §3.2,
-   *  ruling R86) through the caller's own maintenance-action driver — this
-   *  pane holds no maintenance-action state of its own. */
+  /**
+   * Runs `save_track`/`delete_track`'s `stale_session_ids` (C3 §3.2) through the caller's own maintenance-action driver
+   * — this pane holds no maintenance-action state of its own.
+   */
   onRescanSessions: (sessionIds: string[]) => void;
   /** Opens the track editor on this track (track editor spec §1). */
   onEditGates: (trackId: string) => void;
@@ -39,14 +40,13 @@ type FetchState =
 /** Save-attempt state for the name/venue editor. */
 type SaveState = { status: "idle" } | { status: "editing"; draft: TrackNameVenueDraft } | { status: "saving"; draft: TrackNameVenueDraft } | { status: "error"; draft: TrackNameVenueDraft; text: string };
 
-/** The Data tab's track detail pane, over one `get_track` result (C3
- *  §3.2). Fetches on explicit open, settle-bound (C3 §4) — opening a track
- *  is a gesture settle, not a hot path. Renders every `TrackDetail` field
- *  (ruling R86 typed the four that were `unknown`), and offers Name/Venue
- *  edit (`save_track`) and Delete (`delete_track`) — the map-based gate
- *  placement editor stays wave 3 (ruling R54), so lap timing/sectors/
- *  neutral zones/reference polyline are read-only text here. Both write
- *  paths surface `stale_session_ids` as a "Rescan N sessions" action. */
+/**
+ * The Data tab's track detail pane, over one `get_track` result (C3 §3.2). Fetches on explicit open, settle-bound (C3
+ * §4) — opening a track is a gesture settle, not a hot path. Renders every `TrackDetail` field (ruling R86 typed the
+ * four that were `unknown`), and offers Name/Venue edit (`save_track`) and Delete (`delete_track`) — the map-based gate
+ * placement editor stays wave 3, so lap timing/sectors/ neutral zones/reference polyline are read-only text here. Both
+ * write paths surface `stale_session_ids` as a "Rescan N sessions" action.
+ */
 export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
   const [state, setState] = useState<FetchState>({ status: "loading" });
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -71,9 +71,8 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
     };
   }, [trackId]);
 
-  // The venue: the library's names, and the venue of the nearest other
-  // track to this one's first gate, filled in when editing a track with
-  // none (Isaac, 2026-12-05).
+  // The venue: the library's names, and the venue of the nearest other track to this one's first gate, filled in when
+  // editing a track with none.
   const venues = useLibraryVenues();
   const timing = state.status === "ready" ? state.detail.lap_timing : null;
   const firstGate = timing === null ? null : timing.kind === "circuit" ? timing.start_finish : timing.start;

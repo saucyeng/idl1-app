@@ -1,22 +1,18 @@
 /**
- * SVG drawing for the overlay readouts (video overlay spec §4, §7c). Each
- * function takes values already at the cursor and already converted for
- * display, and returns one `<svg>` that scales to its cell (a `viewBox`,
- * width 100 %). Colours are CSS tokens with fallbacks, so the overlay theme
- * (spec §5) restyles them without a chart parameter:
+ * SVG drawing for the overlay readouts (video overlay spec §4, §7c). Each function takes values already at the cursor
+ * and already converted for display, and returns one `<svg>` that scales to its cell (a `viewBox`, width 100 %).
+ * Colours are CSS tokens with fallbacks, so the overlay theme (spec §5) restyles them without a chart parameter:
  *
  * - `--readout-fg`: text and ticks (fallback `currentColor`).
  * - `--readout-accent`: needle, sweep and dot (fallback `--chart-1`).
  * - `--readout-track`: the dial's unfilled arc and the g-g rings.
- * - `--readout-outline`: a halo behind text so it reads over footage
- *   (fallback transparent; the overlay theme sets it dark).
- * - `--readout-plate`: a rounded plate behind the whole readout (fallback
- *   transparent; the overlay theme sets it dark and translucent, 2026-11-23:
- *   readouts were unreadable over sunlit leaves).
+ * - `--readout-outline`: a halo behind text so it reads over footage (fallback transparent; the overlay theme sets it
+ *   dark).
+ * - `--readout-plate`: a rounded plate behind the whole readout (fallback transparent; the overlay theme sets it dark
+ *   and translucent, 2026-11-23: readouts were unreadable over sunlit leaves).
  * - `--readout-zone-1` … `--readout-zone-5`: a dial's zone colours.
  *
- * Rendering, so not unit-tested (CLAUDE.md §4); the numbers it draws come
- * from `geometry.ts`, which is.
+ * Rendering, so not unit-tested; the numbers it draws come from `geometry.ts`, which is.
  */
 import {
   arcPath,
@@ -128,7 +124,7 @@ export interface GaugeView {
 export function drawGauge(v: GaugeView): SVGSVGElement {
   const [W, H, cx, cy, r] = [200, 180, 100, 100, 80];
   const svg = root(W, H, `${v.label ?? "gauge"}: ${formatReadoutValue(v.value, v.digits)} ${v.unit ?? ""}`, "none");
-  // A round plate: only the dial is darkened, not the box's corners (2026-11-23).
+  // A round plate: only the dial is darkened, not the box's corners.
   svg.appendChild(el("circle", { cx, cy, r: r + 16, fill: PLATE }));
   const a0 = -GAUGE_SWEEP_DEG / 2;
   const a1 = GAUGE_SWEEP_DEG / 2;
@@ -221,7 +217,7 @@ export function drawGg(v: GgView): SVGSVGElement {
   const withBar = v.vertical !== undefined;
   const [W, H, cx, cy, r] = [withBar ? 260 : 200, 200, 100, 96, 84];
   const svg = root(W, H, v.label ?? "g-g", "none");
-  // Round plate behind the plot, a rounded one behind the bar (2026-11-23).
+  // Round plate behind the plot, a rounded one behind the bar.
   svg.appendChild(el("circle", { cx, cy, r: r + 14, fill: PLATE }));
   if (withBar) svg.appendChild(el("rect", { x: 200, y: cy - r - 22, width: 56, height: 2 * r + 46, rx: 14, fill: PLATE }));
   svg.appendChild(el("line", { x1: cx - r, y1: cy, x2: cx + r, y2: cy, stroke: TRACK, "stroke-width": 1 }));

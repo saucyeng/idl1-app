@@ -36,19 +36,15 @@ interface DragState {
 }
 
 /**
- * The master timeline strip (decision 52, R115, R134 item 1) -- one lane
- * per selected window (`model/timelineStrip.ts`'s `stripLanesFor`), each
- * with its own draggable boundary handles in that window's own colour. A
- * drag moves only this component's own local `dragCandidateUs` state frame
- * by frame; {@link TimelineStripProps.onCommit} fires once, on pointer-up,
- * per §3.1 (a boundary drag re-runs `eval_workbook_v2` per window and
- * re-fetches every bound channel — running that per frame would be a
- * settle-discipline violation, not a nicety).
+ * The master timeline strip -- one lane per selected window (`model/timelineStrip.ts`'s `stripLanesFor`), each with its
+ * own draggable boundary handles in that window's own colour. A drag moves only this component's own local
+ * `dragCandidateUs` state frame by frame; {@link TimelineStripProps.onCommit} fires once, on pointer-up, per §3.1 (a
+ * boundary drag re-runs `eval_workbook_v2` per window and re-fetches every bound channel — running that per frame would
+ * be a settle-discipline violation, not a nicety).
  *
- * Rendering itself is not unit-tested (CLAUDE.md §4) — every decision this
- * component makes (lane geometry, hit-testing, the drag candidate, the
- * commit) is `model/timelineStrip.ts`'s own tested pure functions; this
- * component only wires pointer events to them and paints the result.
+ * Rendering itself is not unit-tested — every decision this component makes (lane geometry, hit-testing, the drag
+ * candidate, the commit) is `model/timelineStrip.ts`'s own tested pure functions; this component only wires pointer
+ * events to them and paints the result.
  */
 export default function TimelineStrip({ windows, detailsByWindow, spanUsByWindow, viewport, onCommit }: TimelineStripProps) {
   const [widthPx, setWidthPx] = useState(DEFAULT_STRIP_WIDTH_PX);
@@ -82,14 +78,11 @@ export default function TimelineStrip({ windows, detailsByWindow, spanUsByWindow
   const primaryStartUs = primaryLane?.windowSpan?.startUs ?? 0;
 
   /**
-   * This event's position in lane px (`model/timelineStrip.ts`'s
-   * {@link lanePixelX}) — measured from the **lane** the pointer is on,
-   * which is `event.currentTarget`, never from this component's padded
-   * container. Ruling R221 item 3: the container's own left edge is a
-   * padding's width left of every lane inside it, while `widthPx` is its
-   * *content* width, so measuring from the container offset every hit test
-   * by more than the handle tolerance and the handles could not be grabbed
-   * at all.
+   * This event's position in lane px (`model/timelineStrip.ts`'s {@link lanePixelX}) — measured from the **lane** the
+   * pointer is on, which is `event.currentTarget`, never from this component's padded container. The container's own
+   * left edge is a padding's width left of every lane inside it, while `widthPx` is its *content* width, so measuring
+   * from the container offset every hit test by more than the handle tolerance and the handles could not be grabbed at
+   * all.
    */
   function pixelXFromEvent(event: React.PointerEvent): number {
     return lanePixelX(event.clientX, event.currentTarget.getBoundingClientRect().left);

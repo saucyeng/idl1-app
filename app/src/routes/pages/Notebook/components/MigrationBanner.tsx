@@ -3,10 +3,10 @@ import { summarizeMigrations } from "../model/migrationNotice";
 
 /** Props for {@link MigrationBanner}. */
 export interface MigrationBannerProps {
-  /** `"pending"`: the passive on-open notice (decision 75 -- opening a
-   *  workbook is not consent to modify it; nothing has been rewritten
-   *  yet). `"applied"`: the on-save report of what this save just
-   *  rewrote. */
+  /**
+   * `"pending"`: the passive on-open notice (opening a workbook is not consent to modify it; nothing has been rewritten
+   * yet). `"applied"`: the on-save report of what this save just rewrote.
+   */
   variant: "pending" | "applied";
   migrations: RenamedFunction[];
   /** Present only for `"applied"` -- the pending strip is not dismissable

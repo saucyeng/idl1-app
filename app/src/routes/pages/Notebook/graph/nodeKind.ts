@@ -1,17 +1,13 @@
 /**
- * Ruling R214 item 1: **node kind is carried by shape and glyph; colour is
- * optional.** The graph shows three kinds of thing — a *source* (a device
- * channel), a *derived* value (a maths definition), and a *chart* (a `js`
- * cell's output) — and a reader has to be able to tell them apart without
- * relying on hue at all. So the encoding is structural first: a corner
- * radius, a glyph, and a type face. The colour stripe is an opt-in
- * Settings toggle ("Colour-code graph nodes", off by default) and
- * **nothing depends on it** — every cue below reads the same in monochrome.
+ * **node kind is carried by shape and glyph; colour is optional.** The graph shows three kinds of thing — a *source* (a
+ * device channel), a *derived* value (a maths definition), and a *chart* (a `js` cell's output) — and a reader has to
+ * be able to tell them apart without relying on hue at all. So the encoding is structural first: a corner radius, a
+ * glyph, and a type face. The colour stripe is an opt-in Settings toggle ("Colour-code graph nodes", off by default)
+ * and **nothing depends on it** — every cue below reads the same in monochrome.
  *
- * The decision table alone, so the cues can be read and tested in one
- * place rather than inferred from three branches inside `NodeCard.tsx`'s
- * JSX, and so the palette rail's legend (R214's "a one-line key in the
- * palette rail footer") names exactly the same three things the cards draw.
+ * The decision table alone, so the cues can be read and tested in one place rather than inferred from three branches
+ * inside `NodeCard.tsx`'s JSX, and so the palette rail's legend (R214's "a one-line key in the palette rail footer")
+ * names exactly the same three things the cards draw.
  */
 
 import type { GraphNode } from "../model/graphModel";

@@ -1,14 +1,12 @@
 import type { SessionTableView } from "../model/sessionTable";
 
 /**
- * Renders one session-row table (C2 §4 `rowSource: "sessions"`): the
- * workbook's session set, one row per member under a header per group, each
- * row's status chip beside its label, and the Q3 warnings (ruling of
- * 2026-10-28) above the grid with an offer to fetch the sessions they name.
+ * Renders one session-row table (C2 §4 `rowSource: "sessions"`): the workbook's session set, one row per member under a
+ * header per group, each row's status chip beside its label, and the Q3 warnings above the grid with an offer to fetch
+ * the sessions they name.
  *
- * Clicking a row makes that member the primary window (session-sets spec
- * §2.3), so the per-session cells show it. `onFetch` is the hook for the
- * library tiers' "Get" (tiers phase 2); omitted, no button is drawn.
+ * Clicking a row makes that member the primary window (session-sets spec §2.3), so the per-session cells show it.
+ * `onFetch` is the hook for the library tiers' "Get" (tiers phase 2); omitted, no button is drawn.
  *
  * What to draw is `model/sessionTable.ts`'s; this component only lays it out.
  */

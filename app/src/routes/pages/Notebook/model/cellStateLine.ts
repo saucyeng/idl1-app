@@ -26,9 +26,10 @@ export interface CellStateLine {
   /** The line itself — `"fetching IMU0_AccelZ · 40 %"`, `"evaluating"`,
    *  `"blocked by Cell 3: unknown channel"`. Never empty. */
   text: string;
-  /** The fraction `[0, 1]` a determinate ring is drawn at, or `null` for an
-   *  indeterminate spinner. Only ever non-`null` for `"fetching"`, the one
-   *  state with a measured fraction behind it (ruling R221). */
+  /**
+   * The fraction `[0, 1]` a determinate ring is drawn at, or `null` for an indeterminate spinner. Only ever non-`null`
+   * for `"fetching"`, the one state with a measured fraction behind it.
+   */
   fraction: number | null;
   /** Whether this state is work in progress, so a spinner or ring belongs
    *  beside the text. `false` for `"idle"` and `"blocked"`, neither of

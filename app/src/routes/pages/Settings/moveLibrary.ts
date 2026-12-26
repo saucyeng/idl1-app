@@ -20,12 +20,13 @@ export function describeMove(currentPath: string, newRoot: string): string {
   );
 }
 
-/** Human-readable name for a `move_data_dir` progress phase (C3 §3.10 as
- *  amended by R197: `"move"`, then `"catalog"`). An unrecognised phase
- *  falls through as itself rather than being hidden — a new phase should
- *  look unfamiliar, not invisible.
+/**
+ * Human-readable name for a `move_data_dir` progress phase (C3 §3.10 as amended: `"move"`, then `"catalog"`). An
+ * unrecognised phase falls through as itself rather than being hidden — a new phase should look unfamiliar, not
+ * invisible.
  *
- * @param phase - The `phase` field of a {@link MoveProgress} tick. */
+ * @param phase - The `phase` field of a {@link MoveProgress} tick.
+ */
 export function movePhaseLabel(phase: string): string {
   switch (phase) {
     case "move":

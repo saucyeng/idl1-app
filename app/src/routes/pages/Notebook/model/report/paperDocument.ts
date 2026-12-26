@@ -21,7 +21,7 @@
  */
 import type { ReportBlock, ReportDocument } from "./document";
 
-/** The block kinds that exist only for the printed page (R184 item 2). */
+/** The block kinds that exist only for the printed page. */
 const PRINT_ONLY_KINDS: ReadonlySet<ReportBlock["kind"]> = new Set<ReportBlock["kind"]>(["cover", "appendix"]);
 
 /**

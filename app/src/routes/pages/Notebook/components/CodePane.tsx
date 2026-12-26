@@ -45,23 +45,19 @@ export interface CodePaneProps {
 }
 
 /**
- * The Notebook's Code pane: one CodeMirror 6 `EditorView` per open cell,
- * with the language chosen by {@link CodePaneProps.kind}. Not unit-tested
- * (CLAUDE.md §4: UI rendering is not unit-tested) — its pure pieces
- * (`tokenizeMath`, `MATH_FUNCTIONS`) are tested in `model/mathMode.test.ts`.
+ * The Notebook's Code pane: one CodeMirror 6 `EditorView` per open cell, with the language chosen by {@link
+ * CodePaneProps.kind}. Not unit-tested (UI rendering is not unit-tested) — its pure pieces (`tokenizeMath`,
+ * `MATH_FUNCTIONS`) are tested in `model/mathMode.test.ts`.
  */
 export default function CodePane({ kind, code, onChange, channelIds, definitionNames }: CodePaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
 
-  // `Edit ▸ Undo` and `Edit ▸ Redo` (ruling R220 item 1). The history they
-  // walk is CodeMirror's own, the same one `historyKeymap` binds `Ctrl+Z`
-  // and `Ctrl+Shift+Z` to below -- the menu is a second door to it, not a
-  // second history. Focus is taken first, because a command chosen from a
-  // menu leaves the editor unfocused and an undo you cannot see land is
-  // worse than no menu item. Registered only while a code pane is mounted,
-  // so with no cell open both entries grey out rather than silently doing
-  // nothing.
+  // `Edit ▸ Undo` and `Edit ▸ Redo`. The history they walk is CodeMirror's own, the same one `historyKeymap` binds
+  // `Ctrl+Z` and `Ctrl+Shift+Z` to below -- the menu is a second door to it, not a second history. Focus is taken
+  // first, because a command chosen from a menu leaves the editor unfocused and an undo you cannot see land is worse
+  // than no menu item. Registered only while a code pane is mounted, so with no cell open both entries grey out rather
+  // than silently doing nothing.
   useCommand(MENU_COMMAND_IDS.editUndo, true, () => {
     const view = viewRef.current;
     if (view === null) return;

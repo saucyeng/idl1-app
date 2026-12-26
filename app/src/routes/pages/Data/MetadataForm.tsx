@@ -56,12 +56,11 @@ function coalesceVisitedTracks(detail: SessionDetail, tracksById: Map<string, Tr
   }));
 }
 
-/** The Data tab's nine-field session metadata editor (idl0
- *  `metadata_editor.dart`), over `save_session_metadata`
- *  (C3 §3.2, ruling R59). Save is settle-bound (explicit button press,
- *  never on keystroke, CLAUDE.md §2). On success, `onSaved` hands the
- *  re-read `SessionDetail` back up so the owning pane redraws from
- *  canonical truth. */
+/**
+ * The Data tab's nine-field session metadata editor (idl0 `metadata_editor.dart`), over `save_session_metadata` (C3
+ * §3.2). Save is settle-bound (explicit button press, never on keystroke). On success, `onSaved` hands the re-read
+ * `SessionDetail` back up so the owning pane redraws from canonical truth.
+ */
 export function MetadataForm({ detail, tracks, onSaved }: MetadataFormProps) {
   const tracksById = useMemo(() => new Map(tracks.map((t) => [t.track_id, t])), [tracks]);
   const [draft, setDraft] = useState<MetadataDraft>(() => initialDraft(detail, tracks));

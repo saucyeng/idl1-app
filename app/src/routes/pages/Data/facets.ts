@@ -26,14 +26,13 @@ function matchesStringFacet(value: string, selected: ReadonlySet<string>): boole
   return selected.size === 0 || selected.has(value);
 }
 
-/** `true` when `row` passes every active facet in `filters` except `skip` —
- *  `skip`'s own facet is not applied, so its own selections don't shrink the
- *  set a caller is about to tally per-option counts against ([[facetCounts]]:
- *  "counts each option against the other facets, not against its own").
- *  There is no Track facet here (R54, R53 Data Q2): a `SessionSummary`
- *  carries no track linkage, so a Track facet could only ever exclude every
- *  row — a facet a viewer can select but that can never match is a trap,
- *  not honesty, so `DataFilters` has no `trackIds` field to check. */
+/**
+ * `true` when `row` passes every active facet in `filters` except `skip` — `skip`'s own facet is not applied, so its
+ * own selections don't shrink the set a caller is about to tally per-option counts against ([[facetCounts]]: "counts
+ * each option against the other facets, not against its own"). There is no Track facet here (R53 Data Q2): a
+ * `SessionSummary` carries no track linkage, so a Track facet could only ever exclude every row — a facet a viewer can
+ * select but that can never match is a trap, not honesty, so `DataFilters` has no `trackIds` field to check.
+ */
 function matchesFiltersExcept(row: SessionSummary, filters: DataFilters, skip?: FacetKey): boolean {
   if (skip !== "dateRange" && filters.dateRange !== null && !matchesDateRange(row.timestamp_utc_ms, filters.dateRange)) {
     return false;
@@ -67,13 +66,12 @@ export function matchesFilters(row: SessionSummary, filters: DataFilters): boole
   return matchesFiltersExcept(row, filters) && matchesSearchText(row, filters.searchText);
 }
 
-/** Per-facet option counts for the filter rail's `(N)` badges. Each facet's
- *  counts are computed against every *other* active facet — never its own —
- *  so selecting one bike still shows the other bikes' full counts rather
- *  than collapsing them to zero (idl0's `facetCountsProvider`). Free-text
- *  search applies to every facet's count (it is not itself a facet a
- *  category can "exclude"). No `trackIds` map — there is no Track facet at
- *  wave 2 (R54). */
+/**
+ * Per-facet option counts for the filter rail's `(N)` badges. Each facet's counts are computed against every *other*
+ * active facet — never its own — so selecting one bike still shows the other bikes' full counts rather than collapsing
+ * them to zero (idl0's `facetCountsProvider`). Free-text search applies to every facet's count (it is not itself a
+ * facet a category can "exclude"). No `trackIds` map — there is no Track facet at wave 2.
+ */
 export interface FacetCounts {
   bikes: Map<string, number>;
   riders: Map<string, number>;

@@ -1,10 +1,10 @@
 import type { AnalogChannel, DeviceConfig, DigitalChannel } from "./model";
 
-/** One choice in the "+ Add channel…" picker (SPEC §8 Q5): the two
- *  hardware-pinned wheel slots (toggled, not created), a new draft analog
- *  channel, and a new draft digital marker. `level`/`pwm` digital kinds are
- *  never offered — SPEC §8 reserves them in the schema but Spec 1 firmware
- *  does not ship them in the app's picker. */
+/**
+ * One choice in the "+ Add channel…" picker: the two hardware-pinned wheel slots (toggled, not created), a new draft
+ * analog channel, and a new draft digital marker. `level`/`pwm` digital kinds are never offered — SPEC §8 reserves them
+ * in the schema but Spec 1 firmware does not ship them in the app's picker.
+ */
 export interface AddChannelOption {
   /** `"wheel_front"` / `"wheel_rear"` / `"analog"` / `"marker"` — the
    *  picker's own choice identifier, not a config key. */

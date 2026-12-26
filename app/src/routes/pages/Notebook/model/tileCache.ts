@@ -45,12 +45,12 @@ function tileByteSize(tile: DecodedTile): number {
   );
 }
 
-/** A byte-tracked LRU cache of decoded tiles, keyed
- *  `(sessionId, channelId, tier, tileIndex, columnCount)` (R43 — see
- *  {@link TileCacheKey}). Pure in-memory bookkeeping: never calls
- *  `fetchTile` or `invoke`. Backed by a `Map`, whose iteration order is
- *  insertion order — re-inserting an entry on access is the standard trick
- *  for turning that into "most recently used at the end". */
+/**
+ * A byte-tracked LRU cache of decoded tiles, keyed `(sessionId, channelId, tier, tileIndex, columnCount)` (see {@link
+ * TileCacheKey}). Pure in-memory bookkeeping: never calls `fetchTile` or `invoke`. Backed by a `Map`, whose iteration
+ * order is insertion order — re-inserting an entry on access is the standard trick for turning that into "most recently
+ * used at the end".
+ */
 export class TileCache {
   private readonly entries = new Map<string, DecodedTile>();
   private totalBytes = 0;

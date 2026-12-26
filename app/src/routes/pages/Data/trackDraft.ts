@@ -1,9 +1,10 @@
 import type { TrackDetail, TrackDraft } from "../../../ipc/catalog";
 
-/** The Data tab's editable track fields — name and venue only. The
- *  lap-timing geometry (`lap_timing`/`sector_gates`/`neutral_zones`/
- *  `reference_polyline`) has no editor here: the map-based gate placement
- *  UI stays wave 3 (ruling R54). */
+/**
+ * The Data tab's editable track fields — name and venue only. The lap-timing geometry
+ * (`lap_timing`/`sector_gates`/`neutral_zones`/ `reference_polyline`) has no editor here: the map-based gate placement
+ * UI stays wave 3.
+ */
 export interface TrackNameVenueDraft {
   name: string;
   venue_name: string;
@@ -31,11 +32,11 @@ export function isTrackDraftDirty(draft: TrackNameVenueDraft, detail: TrackDetai
   return normalized.name !== detail.name || normalized.venue_name !== detail.venue_name;
 }
 
-/** Builds `save_track`'s (C3 §3.2, ruling R86) argument for an edit: the
- *  existing track's id and every geometry field carried through verbatim,
- *  with only `name`/`venue_name` replaced by the (already normalised)
- *  draft. Never touches `lap_timing`/`sector_gates`/`neutral_zones`/
- *  `reference_polyline` — this pane has no editor for them (R54). */
+/**
+ * Builds `save_track`'s (C3 §3.2) argument for an edit: the existing track's id and every geometry field carried
+ * through verbatim, with only `name`/`venue_name` replaced by the (already normalised) draft. Never touches
+ * `lap_timing`/`sector_gates`/`neutral_zones`/ `reference_polyline` — this pane has no editor for them.
+ */
 export function toTrackSaveDraft(detail: TrackDetail, draft: TrackNameVenueDraft): TrackDraft {
   return {
     track_id: detail.track_id,

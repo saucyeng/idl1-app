@@ -1,16 +1,12 @@
 /**
- * How tall a cell's slot is before its first output arrives (ruling R250,
- * the spec's §1.1).
+ * How tall a cell's slot is before its first output arrives (the spec's §1.1).
  *
- * `components/CellList.tsx` used to render `<div
- * className="cell-list-pending">…</div>` for any cell with no `CellOutput`
- * yet — a one-line grey ellipsis. Every cell in a freshly opened workbook
- * is in that state, so the whole document was a column of ellipses that
- * became full-height charts the instant the first evaluation landed,
- * moving everything below every cell. Decision 58 already forbids exactly
- * that jump for the *note* case (`model/jsCellFrameHeight.ts`'s
- * `JS_CELL_FRAME_MIN_HEIGHT_WITH_NOTE_PX`: "this is the height the chart
- * would have been"); this module applies the same rule one state earlier.
+ * `components/CellList.tsx` used to render `<div className="cell-list-pending">…</div>` for any cell with no
+ * `CellOutput` yet — a one-line grey ellipsis. Every cell in a freshly opened workbook is in that state, so the whole
+ * document was a column of ellipses that became full-height charts the instant the first evaluation landed, moving
+ * everything below every cell. Decision 58 already forbids exactly that jump for the *note* case
+ * (`model/jsCellFrameHeight.ts`'s `JS_CELL_FRAME_MIN_HEIGHT_WITH_NOTE_PX`: "this is the height the chart would have
+ * been"); this module applies the same rule one state earlier.
  *
  * Pure: one `kind` in, one number out.
  */

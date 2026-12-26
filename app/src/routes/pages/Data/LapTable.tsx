@@ -34,20 +34,17 @@ function presenceBadge(presence: DetailView["laps"][number]["presence"]): string
   return null;
 }
 
-/** The session detail pane's lap table — one row per `lap_number` present
- *  in either `SessionDetail.laps` or `listLaps` (R53 Data Q3/Q4/Q5). Renders
- *  "—"/empty honestly rather than fabricating a value: a `laps` array of
- *  length zero (no wave-1 import path indexes laps yet, R53 Q4) reads as "No
- *  laps recorded for this session." rather than an error. Sectors and
- *  neutral-zone visits render via `lapDetailFormat.ts`'s pure formatters
- *  (C3 §6 item 11, closed) — "—" only when the session-side lap itself is
- *  absent, never as a placeholder for a lap that genuinely has none.
+/**
+ * The session detail pane's lap table — one row per `lap_number` present in either `SessionDetail.laps` or `listLaps`
+ * (R53 Data Q3/Q4/Q5). Renders "—"/empty honestly rather than fabricating a value: a `laps` array of length zero (no
+ * wave-1 import path indexes laps yet) reads as "No laps recorded for this session." rather than an error. Sectors and
+ * neutral-zone visits render via `lapDetailFormat.ts`'s pure formatters (C3 §6 item 11, closed) — "—" only when the
+ * session-side lap itself is absent, never as a placeholder for a lap that genuinely has none.
  *
- *  Rows are clickable (S1 Task 12): a plain click selects this lap alone,
- *  shift-click adds it, ctrl/cmd-click toggles it — the same modifier
- *  convention `sessionRow.ts`'s row click uses, so a session and its own
- *  laps compose in one selection. A selected row carries a 3 px `--good`
- *  inset bar (UI-DIRECTION "Data"). */
+ * Rows are clickable (S1 Task 12): a plain click selects this lap alone, shift-click adds it, ctrl/cmd-click toggles it
+ * — the same modifier convention `sessionRow.ts`'s row click uses, so a session and its own laps compose in one
+ * selection. A selected row carries a 3 px `--good` inset bar (UI-DIRECTION "Data").
+ */
 export function LapTable({ laps, selectedLapNumbers, onLapClick, colourFor, onColourChange }: LapTableProps) {
   if (laps.length === 0) {
     return <p className="font-mono text-sm text-fg-dim">No laps recorded for this session.</p>;

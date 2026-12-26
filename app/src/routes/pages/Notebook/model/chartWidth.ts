@@ -1,21 +1,15 @@
 /**
- * Pure chart-width model (ruling R221 item 4): turning a measured column
- * width into the width charts are fetched and plotted at.
+ * Pure chart-width model: turning a measured column width into the width charts are fetched and plotted at.
  *
- * Charts used to be plotted at a fixed 640 CSS px whatever the notebook
- * column was — the bug Isaac reported as "charts aren't resizing to the
- * width of the notebook tab". The width is now measured from the rendered
- * chart frame, which fills its column, so it changes with the window, with
- * the editor placement and with every column toggle.
+ * Charts used to be plotted at a fixed 640 CSS px whatever the notebook column was — the bug Isaac reported as "charts
+ * aren't resizing to the width of the notebook tab". The width is now measured from the rendered chart frame, which
+ * fills its column, so it changes with the window, with the editor placement and with every column toggle.
  *
- * A measured number cannot be used raw. It arrives from a `ResizeObserver`
- * as a fractional device-pixel-derived value that changes on every frame of
- * a window drag, and it is the `columnCount` tiles are cached under (R43) —
- * so a width of 812.7 px and one of 812.4 px would be two cache keys, two
- * fetches and two evaluations for one chart nobody resized. {@link
- * resolveChartWidthPx} is what makes the measurement usable: it clamps it to
- * a sane range and snaps it to {@link CHART_WIDTH_QUANTUM_PX}, so a drag
- * across a monitor produces tens of distinct widths rather than thousands.
+ * A measured number cannot be used raw. It arrives from a `ResizeObserver` as a fractional device-pixel-derived value
+ * that changes on every frame of a window drag, and it is the `columnCount` tiles are cached under — so a width of
+ * 812.7 px and one of 812.4 px would be two cache keys, two fetches and two evaluations for one chart nobody resized.
+ * {@link resolveChartWidthPx} is what makes the measurement usable: it clamps it to a sane range and snaps it to {@link
+ * CHART_WIDTH_QUANTUM_PX}, so a drag across a monitor produces tens of distinct widths rather than thousands.
  */
 
 /**

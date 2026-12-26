@@ -4,31 +4,27 @@ import { defRateText, defValueText } from "../model/defValueText";
 import type { MathAwaitingRow } from "../model/mathAwaitsSelection";
 import { formatUnit } from "../model/unitText";
 
-/** Renders one `IpcError` as plain text — `kind: message`, never a raw stack (CLAUDE.md §5). */
+/** Renders one `IpcError` as plain text — `kind: message`, never a raw stack. */
 function ErrorText({ error }: { error: IpcError }) {
   return <span className="cell-error-text">{error.kind}: {error.message}</span>;
 }
 
-/** One `math`-cell definition's row: its name/label, its `HostChannelRef`
- *  summary or its own error (ledger R21/R22), and — since task R3 — its
- *  unit and sample rate, the gap this component used to leave blank even
- *  though `CellDefResult.unit`/`.sample_rate_hz` were already on the wire
- *  (ruling R166). Uses `formatUnit` and `defRateText` so
- *  this exact text can never disagree with what the report prints for the
- *  same definition. */
+/**
+ * One `math`-cell definition's row: its name/label, its `HostChannelRef` summary or its own error (ledger R21/R22), and
+ * — since task R3 — its unit and sample rate, the gap this component used to leave blank even though
+ * `CellDefResult.unit`/`.sample_rate_hz` were already on the wire. Uses `formatUnit` and `defRateText` so this exact
+ * text can never disagree with what the report prints for the same definition.
+ */
 function DefRow({ def }: { def: CellDefResult }) {
   const unit = formatUnit(def.unit);
   const rate = defRateText(def);
   return (
     <div className="math-cell-def">
       <span className="math-cell-def-name">{def.label ?? def.name}</span>
-      {/* Ruling R247 item 2: everything that is not the label goes in one
-          element, so `styles/notebook.css` can lay the row out as two
-          columns — label, then detail — instead of five inline siblings
-          that concatenate (`km/hmath_unknown_channel: …`). The grouping is
-          what makes a long label push its error down *within* the detail
-          column rather than orphan it at the row's left edge; it is also
-          the reading order a screen reader gets, unchanged. */}
+      {/* Everything that is not the label goes in one element, so `styles/notebook.css` can lay the row out as two
+          columns — label, then detail — instead of five inline siblings that concatenate (`km/hmath_unknown_channel:
+          …`). The grouping is what makes a long label push its error down *within* the detail column rather than
+          orphan it at the row's left edge; it is also the reading order a screen reader gets, unchanged. */}
       <span className="math-cell-def-detail">
         {def.error !== null ? (
           <ErrorText error={def.error} />
@@ -55,26 +51,21 @@ function DefRow({ def }: { def: CellDefResult }) {
 /** The idle state's line, read from the one place that words it. */
 const IDLE_LINE = cellStateLine({ status: "idle", decodeFraction: null, decodingChannel: null, blockedBy: null, elapsedMs: null })?.text ?? "";
 
-/** Renders one `math`-kind `CellOutput` (C3 §3.4): every definition's
- *  `HostChannelRef` summary or per-definition error, plus the cell's own
- *  `errors` (structural problems that never made it into `defs` at all —
- *  ledger R22). A cell with errors still renders its definitions, if any —
- *  a per-cell failure never blanks the cell (CLAUDE.md §5, C3 §3.4).
+/**
+ * Renders one `math`-kind `CellOutput` (C3 §3.4): every definition's `HostChannelRef` summary or per-definition error,
+ * plus the cell's own `errors` (structural problems that never made it into `defs` at all — ledger R22). A cell with
+ * errors still renders its definitions, if any — a per-cell failure never blanks the cell (C3 §3.4).
  *
- *  `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result —
- *  `null` with zero or one window selected (no marker, byte-identical to
- *  today), otherwise the primary window's label. Every value below is that
- *  window's own `eval_workbook_v2` result (ruling R131 Q1: this component
- *  has never read any other window's), so ruling R132 requires saying
- *  which window when more than one is selected — the reading stays, the
- *  silence does not.
+ * `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result — `null` with zero or one window selected (no
+ * marker, byte-identical to today), otherwise the primary window's label. Every value below is that window's own
+ * `eval_workbook_v2` result (this component has never read any other window's), so ruling R132 requires saying which
+ * window when more than one is selected — the reading stays, the silence does not.
  *
- *  `rows` (`model/mathAwaitsSelection.ts`'s `mathRowsAwaitingSelection`)
- *  replaces `output.defs` for a cell waiting on a ride while some of its
- *  definitions need none: those draw as usual, and its one
- *  `awaitingSelection` row draws the idle state's own "No session
- *  selected" line (`model/cellStateLine.ts`), in place of the
- *  channel-bound definitions. Omitted, every definition draws. */
+ * `rows` (`model/mathAwaitsSelection.ts`'s `mathRowsAwaitingSelection`) replaces `output.defs` for a cell waiting on a
+ * ride while some of its definitions need none: those draw as usual, and its one `awaitingSelection` row draws the idle
+ * state's own "No session selected" line (`model/cellStateLine.ts`), in place of the channel-bound definitions.
+ * Omitted, every definition draws.
+ */
 export default function MathCell({
   output,
   windowNote = null,

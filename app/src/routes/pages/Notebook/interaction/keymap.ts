@@ -14,25 +14,18 @@ export interface KeyLike {
 }
 
 /**
- * Keyboard zoom/pan bindings (decision 27). Pure: a `KeyLike` in, an action
- * or `null` out, so every binding — and a modifier collision — is a test,
- * not a runtime surprise.
+ * Keyboard zoom/pan bindings. Pure: a `KeyLike` in, an action or `null` out, so every binding — and a modifier
+ * collision — is a test, not a runtime surprise.
  *
- * **Diverges from `Settings/controls.ts`'s provisional table** (ported
- * verbatim from idl0's Flutter app, R53 Q2): that table binds zoom to
- * `Alt + →/←` and reset to `F2`, but this module's given signature carries
- * no `altKey`, so an `Alt`-gated binding cannot be distinguished from a
- * plain arrow press here. Landed bindings instead use the vertical arrows
- * for zoom (there is no Y-axis to pan, so `ArrowUp`/`ArrowDown` are free)
- * and the horizontal arrows for pan, both with no modifier; `0` resets
- * (mirroring idl0's numeric reset convention elsewhere in the codebase
- * more than its own `F2`, since function keys are easy to intercept
- * unintentionally in a browser tab); `z`/`Z` zooms to the pending
- * drag-rectangle selection (idl0's `Z` = "zoom to cursors", the nearest
- * analogue); `Ctrl+Shift+C` copies the cursor's readout values, matching
- * idl0's own binding exactly. The lead's report should reconcile
- * `Settings/controls.ts` against this table (this file, not that one, now
- * reflects what the landed viewport code can actually do).
+ * **Diverges from `Settings/controls.ts`'s provisional table** (ported verbatim from idl0's Flutter app): that table
+ * binds zoom to `Alt + →/←` and reset to `F2`, but this module's given signature carries no `altKey`, so an `Alt`-gated
+ * binding cannot be distinguished from a plain arrow press here. Landed bindings instead use the vertical arrows for
+ * zoom (there is no Y-axis to pan, so `ArrowUp`/`ArrowDown` are free) and the horizontal arrows for pan, both with no
+ * modifier; `0` resets (mirroring idl0's numeric reset convention elsewhere in the codebase more than its own `F2`,
+ * since function keys are easy to intercept unintentionally in a browser tab); `z`/`Z` zooms to the pending
+ * drag-rectangle selection (idl0's `Z` = "zoom to cursors", the nearest analogue); `Ctrl+Shift+C` copies the cursor's
+ * readout values, matching idl0's own binding exactly. The lead's report should reconcile `Settings/controls.ts`
+ * against this table (this file, not that one, now reflects what the landed viewport code can actually do).
  *
  * @param e The key event's `key`/`ctrlKey`/`metaKey`/`shiftKey` fields.
  */

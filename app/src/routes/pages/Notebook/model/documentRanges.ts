@@ -1,23 +1,18 @@
 /**
- * Where each cell lives in the **whole** `.idl1wb` document, as character
- * offsets (ruling R214 item 3: "the code column is the whole workbook").
+ * Where each cell lives in the **whole** `.idl1wb` document, as character offsets ("the code column is the whole
+ * workbook").
  *
- * The Properties/Code column now shows the entire document in one
- * CodeMirror instance rather than one cell body per open cell, so the
- * column needs the inverse of what `model/cells.ts` gives every other
- * caller: not "this cell's body text" but "where in the document is this
- * cell, and which cell is the caret in". Both directions come from
- * `scanCells` — **never a second parser** (R214 item 3); this module only
- * re-expresses that one scan's byte ranges in the units CodeMirror counts
+ * The Properties/Code column now shows the entire document in one CodeMirror instance rather than one cell body per
+ * open cell, so the column needs the inverse of what `model/cells.ts` gives every other caller: not "this cell's body
+ * text" but "where in the document is this cell, and which cell is the caret in". Both directions come from `scanCells`
+ * — **never a second parser**; this module only re-expresses that one scan's byte ranges in the units CodeMirror counts
  * in.
  *
- * **Bytes in, characters out.** `model/cells.ts` reports UTF-8 byte offsets
- * (Rust's convention, so the two scans can be compared). CodeMirror's
- * `EditorState.doc` is indexed in **JS string units** (UTF-16 code units),
- * which diverge from UTF-8 bytes the moment a non-ASCII character appears
- * earlier in the document. Every offset this module returns is a JS string
- * index, converted through {@link buildByteToChar} — a caller may pass them
- * straight to `EditorView.dispatch`/`doc.lineAt` without further arithmetic.
+ * **Bytes in, characters out.** `model/cells.ts` reports UTF-8 byte offsets (Rust's convention, so the two scans can be
+ * compared). CodeMirror's `EditorState.doc` is indexed in **JS string units** (UTF-16 code units), which diverge from
+ * UTF-8 bytes the moment a non-ASCII character appears earlier in the document. Every offset this module returns is a
+ * JS string index, converted through {@link buildByteToChar} — a caller may pass them straight to
+ * `EditorView.dispatch`/`doc.lineAt` without further arithmetic.
  */
 
 import { scanCells, type CellKindToken } from "./cells";

@@ -1,24 +1,17 @@
 import { COLUMN_T_US_EMPTY, type DecodedTile } from "../../../../ipc/tiles";
 
 /**
- * The pixel-to-time mapping `ChartCell` already holds for its plotted area,
- * as much of it as {@link hoverAt} needs. `tiles` is assumed to cover
- * exactly the columns plotted across `[originPx, originPx + pixelWidth)`,
- * in ascending time order and with no gaps between tiles' column ranges —
- * the same assumption `tileToChannelData` makes about tile ordering. A
- * pixel's column index is chosen by linear interpolation across the total
- * column count spanned by `tiles`, not from `startUs`/`endUs` directly, so
- * this stays correct however many tiles cover the window.
+ * The pixel-to-time mapping `ChartCell` already holds for its plotted area, as much of it as {@link hoverAt} needs.
+ * `tiles` is assumed to cover exactly the columns plotted across `[originPx, originPx + pixelWidth)`, in ascending time
+ * order and with no gaps between tiles' column ranges — the same assumption `tileToChannelData` makes about tile
+ * ordering. A pixel's column index is chosen by linear interpolation across the total column count spanned by `tiles`,
+ * not from `startUs`/`endUs` directly, so this stays correct however many tiles cover the window.
  *
- * `hoverAt` still does not itself defend against a hole in the middle of
- * `tiles` (review-task7.md Minor finding) — the linear interpolation above
- * has no way to detect a gap it isn't told about. This is closed at the
- * caller, not here: `components/ChartCell.tsx`'s settle-triggered fetch
- * (Task 8) only ever hands a `tiles` array up to its caller once every tile
- * index in the settled range has resolved into the cache (a partial range
- * on fetch failure is dropped entirely, never handed up half-filled), so
- * contiguity is guaranteed by construction before this assumption becomes
- * load-bearing.
+ * `hoverAt` still does not itself defend against a hole in the middle of `tiles` (review-task7.md Minor finding) — the
+ * linear interpolation above has no way to detect a gap it isn't told about. This is closed at the caller, not here:
+ * `components/ChartCell.tsx`'s settle-triggered fetch only ever hands a `tiles` array up to its caller once every tile
+ * index in the settled range has resolved into the cache (a partial range on fetch failure is dropped entirely, never
+ * handed up half-filled), so contiguity is guaranteed by construction before this assumption becomes load-bearing.
  */
 export interface HoverGeometry {
   /** CSS px offset from the left edge of `ChartCell`'s bounding box to the first plotted column. */

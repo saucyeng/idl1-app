@@ -5,17 +5,15 @@ import { GPS_ADVANCED_FIELDS, GPS_CONSTELLATIONS, gpsRateLimitHz } from "./valid
  *  shared by every IMU edit operation's `slot` parameter. */
 export type ImuSlotKey = "imu0" | "imu1" | "imu2";
 
-/** The two `wheel_speed` sub-block keys (SPEC §8). */
+/** The two `wheel_speed` sub-block keys. */
 export type WheelSide = "front" | "rear";
 
 /**
- * Sets `imu.sample_rate_hz` (Hz), the SPI-bus-shared IMU output data rate.
- * Every other field of `config` — the three per-IMU range/axis sub-blocks
- * included — is carried over unchanged; the bus rate is orthogonal to each
- * IMU's own range and channel selection (SPEC §8's "Per-IMU range
- * resolution"). Never validates or snaps `hz` against the ODR table —
- * `validateConfig` (Task 3) is the single place an off-list rate is
- * reported, and only as an issue, never a silent correction.
+ * Sets `imu.sample_rate_hz` (Hz), the SPI-bus-shared IMU output data rate. Every other field of `config` — the three
+ * per-IMU range/axis sub-blocks included — is carried over unchanged; the bus rate is orthogonal to each IMU's own
+ * range and channel selection (SPEC §8's "Per-IMU range resolution"). Never validates or snaps `hz` against the ODR
+ * table — `validateConfig` is the single place an off-list rate is reported, and only as an issue, never a silent
+ * correction.
  */
 export function setImuRate(config: DeviceConfig, hz: number): DeviceConfig {
   return { ...config, imu: { ...config.imu, sample_rate_hz: hz } };
@@ -69,22 +67,20 @@ export function setImuHg(config: DeviceConfig, slot: ImuSlotKey, enabled: boolea
   return setImuSlot(config, slot, { hg_enabled: enabled });
 }
 
-/** Sets the high-g range and/or rate shared by both pods (SPEC §8). */
+/** Sets the high-g range and/or rate shared by both pods. */
 export function setImuHgShared(config: DeviceConfig, patch: Partial<Pick<ImuBlock, "hg_range_g" | "hg_sample_rate_hz">>): DeviceConfig {
   return { ...config, imu: { ...config.imu, ...patch } };
 }
 
-/** Sets the rider and bike names (`bike_profile`, SPEC §8). */
+/** Sets the rider and bike names (`bike_profile`). */
 export function setBikeProfile(config: DeviceConfig, patch: Partial<DeviceConfig["bike_profile"]>): DeviceConfig {
   return { ...config, bike_profile: { ...config.bike_profile, ...patch } };
 }
 
 /**
- * Merges `patch` into `config.imu`'s two chip mode flags
- * (`low_power_mode`/`high_performance_mode`), leaving `sample_rate_hz`, both
- * top-level ranges, and all three IMU slots untouched. Never validates the
- * combination — `validateConfig` (Task 3) reports both-true as a warning,
- * this function only commits the toggle.
+ * Merges `patch` into `config.imu`'s two chip mode flags (`low_power_mode`/`high_performance_mode`), leaving
+ * `sample_rate_hz`, both top-level ranges, and all three IMU slots untouched. Never validates the combination —
+ * `validateConfig` reports both-true as a warning, this function only commits the toggle.
  */
 export function setImuModeFlags(config: DeviceConfig, patch: Partial<Pick<ImuBlock, "low_power_mode" | "high_performance_mode">>): DeviceConfig {
   return { ...config, imu: { ...config.imu, ...patch } };
@@ -203,13 +199,11 @@ export function removeDigitalChannel(config: DeviceConfig, key: string): DeviceC
 }
 
 /**
- * Merges `patch` into `config.heart_rate_monitor`, creating the block (with
- * `enabled: false` and empty `device_address`/`device_name` defaults for any
- * field `patch` does not supply) if it was previously absent. Use
- * {@link clearHrm} to remove the block entirely rather than setting
- * `enabled: false` on it — SPEC §8 treats an absent block and
- * `enabled: false` as equivalent, but the app's own default-config
- * convention (SPEC §8) never writes the `enabled: false` shape back in.
+ * Merges `patch` into `config.heart_rate_monitor`, creating the block (with `enabled: false` and empty
+ * `device_address`/`device_name` defaults for any field `patch` does not supply) if it was previously absent. Use
+ * {@link clearHrm} to remove the block entirely rather than setting `enabled: false` on it — SPEC §8 treats an absent
+ * block and `enabled: false` as equivalent, but the app's own default-config convention never writes the `enabled:
+ * false` shape back in.
  */
 export function setHrm(config: DeviceConfig, patch: Partial<HrmBlock>): DeviceConfig {
   const current: HrmBlock = config.heart_rate_monitor ?? { enabled: false, device_address: "", device_name: "" };

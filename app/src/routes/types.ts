@@ -12,7 +12,7 @@ export const ROUTES: readonly { id: RouteId; label: string }[] = [
   { id: "device", label: "Device" },
   { id: "data", label: "Data" },
   { id: "notebook", label: "Notebook" },
-  // after the notebook (Isaac, 2026-11-19; drivetrain sim spec §7)
+  // after the notebook (drivetrain sim spec §7)
   { id: "simulate", label: "Simulate" },
   { id: "settings", label: "Settings" },
 ];

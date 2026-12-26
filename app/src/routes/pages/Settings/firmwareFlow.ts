@@ -3,14 +3,12 @@ import type { OtaState } from "../../../ipc/device";
 /**
  * What the Firmware section's card shows for a given {@link OtaState}.
  *
- * The state machine itself is Rust's (C3 §3.8, R198) — this module does no
- * deciding about the device, only about pixels: a title, an optional
- * detail line, an optional progress bar, and which buttons are live. Every
- * function here is pure, which is why the section component can stay a
- * thin renderer over it.
+ * The state machine itself is Rust's (C3 §3.8) — this module does no deciding about the device, only about pixels: a
+ * title, an optional detail line, an optional progress bar, and which buttons are live. Every function here is pure,
+ * which is why the section component can stay a thin renderer over it.
  *
- * Strings marked "verbatim" are the Flutter app's own, kept because they
- * were good (R198); the rest are new, for states idl0 did not model.
+ * Strings marked "verbatim" are the Flutter app's own, kept because they were good; the rest are new, for states idl0
+ * did not model.
  */
 
 /** A determinate or indeterminate progress bar. `pct` is `null` when the
@@ -104,8 +102,7 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
       };
 
     case "pushing":
-      // Every byte sent: the logger now checks and saves the image before it
-      // answers, which can take a while at 100% (2026-10-16).
+      // Every byte sent: the logger now checks and saves the image before it answers, which can take a while at 100%.
       if (state.pct >= 100) {
         return {
           title: "Logger is checking and saving the firmware…",
@@ -189,10 +186,11 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
   }
 }
 
-/** The instructions the "Roll back" button reveals. There is no roll-back
- *  command — the bootloader reverts an unconfirmed image on the next boot
- *  (R198, SPEC §4.6), so all the app can do is say so. Verbatim (Flutter
- *  `firmware_update_section.dart:628`). */
+/**
+ * The instructions the "Roll back" button reveals. There is no roll-back command — the bootloader reverts an
+ * unconfirmed image on the next boot, so all the app can do is say so. Verbatim (Flutter
+ * `firmware_update_section.dart:628`).
+ */
 export const ROLL_BACK_INSTRUCTIONS = "Power-cycle the device to roll back to the previous firmware.";
 
 /** Copy for the three `POST /ota` response classes SPEC §6.1 documents,

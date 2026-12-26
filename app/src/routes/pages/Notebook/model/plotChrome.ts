@@ -1,21 +1,17 @@
 /**
- * What a chart cell's chrome shows, and when (ruling R216 item 2). Isaac,
- * 2026-09-11: "the (JS 01 · Settled · Show code) shell should merge into
- * the plot so the plot is as big as possible".
+ * What a chart cell's chrome shows, and when. Isaac, 2026-09-11: "the (JS 01 · Settled · Show code) shell should merge
+ * into the plot so the plot is as big as possible".
  *
- * The strip stops existing as a row. Everything it carried either becomes
- * an overlay inside the plot's own margins (the status glyph, a title, a
- * legend) or moves off the surface entirely (Show code, into the plot's
- * right-click menu and a keyboard shortcut). This module decides all of
- * that; `components/CellFrame.tsx` draws it.
+ * The strip stops existing as a row. Everything it carried either becomes an overlay inside the plot's own margins (the
+ * status glyph, a title, a legend) or moves off the surface entirely (Show code, into the plot's right-click menu and a
+ * keyboard shortcut). This module decides all of that; `components/CellFrame.tsx` draws it.
  *
- * Pure and dependency-free apart from the `CellStatus` type it switches on
- * (`toolbarLayout.ts`'s pattern): no `react`, no DOM, no clock — the caller
- * passes elapsed milliseconds in.
+ * Pure and dependency-free apart from the `CellStatus` type it switches on (`toolbarLayout.ts`'s pattern): no `react`,
+ * no DOM, no clock — the caller passes elapsed milliseconds in.
  */
 import type { CellStatus } from "./cellStatus";
 
-/** Which chrome a cell kind gets (ruling R216 item 2). */
+/** Which chrome a cell kind gets. */
 export type CellChromeMode =
   /** Overlaid inside the output: chart cells, whose output fills the frame. */
   | "overlay"
@@ -23,16 +19,13 @@ export type CellChromeMode =
   | "band";
 
 /**
- * `js` cells render a plot that wants every pixel; everything else
- * (`math`, `table`) renders a line or two of text that the R210 band sits
- * above without costing anything. R216 item 2: "the R210 gutter band goes
- * away for chart cells (it stays for non-chart cells)".
+ * `js` cells render a plot that wants every pixel; everything else (`math`, `table`) renders a line or two of text that
+ * the R210 band sits above without costing anything. "the R210 gutter band goes away for chart cells (it stays for
+ * non-chart cells)".
  *
- * Keyed on the cell *kind* rather than on whether a particular `js` cell
- * resolved to a bound `ChartCell` or to the plain-mount `JsCellFrame`: a
- * cell that is a chart when a session is selected and a note when it is not
- * would otherwise grow and lose a header row as the selection changes,
- * moving everything below it on the page.
+ * Keyed on the cell *kind* rather than on whether a particular `js` cell resolved to a bound `ChartCell` or to the
+ * plain-mount `JsCellFrame`: a cell that is a chart when a session is selected and a note when it is not would
+ * otherwise grow and lose a header row as the selection changes, moving everything below it on the page.
  *
  * @param kind A `ScannedCell.kind` — `"js"`, `"math"`, `"table"` or `"video"`.
  */
@@ -44,30 +37,24 @@ export function cellChromeMode(kind: string): CellChromeMode {
  *  resting state of a settled plot, which is the whole point. */
 export type PlotStatusGlyph = "none" | "spinner" | "tick" | "cross";
 
-/** How long a settled plot keeps its green ✓ before it fades out, in
- *  milliseconds (ruling R216 item 2: "fading out 2 s after a settle"). */
+/** How long a settled plot keeps its green ✓ before it fades out, in milliseconds ("fading out 2 s after a settle"). */
 export const SETTLE_FADE_MS = 2000;
 
 /**
  * The glyph to overlay on a plot's top-left corner.
  *
- * An error is shown **persistently** — it is the one state a reader must
- * not miss, and it is the one with something to say (the tooltip on hover,
- * R216 item 2). A settle is shown briefly and then gets out of the way. The
- * waiting states spin for as long as they last — including `"stale"`,
- * which is decision 59's spinner sitting over the greyed previous result
+ * An error is shown **persistently** — it is the one state a reader must not miss, and it is the one with something to
+ * say (the tooltip on hover). A settle is shown briefly and then gets out of the way. The waiting states spin for as
+ * long as they last — including `"stale"`, which is decision 59's spinner sitting over the greyed previous result
  * rather than over an empty box.
  *
- * **`"idle"` and `"blocked"` draw nothing** (ruling R250). A glyph implies
- * the cell was asked to run; neither of these was, and a spinner on a cell
- * that is never going to run is the spinner that spins forever. Both say
- * what they are through `model/cellStateLine.ts` instead, which has room
- * for the reason.
+ * **`"idle"` and `"blocked"` draw nothing**. A glyph implies the cell was asked to run; neither of these was, and a
+ * spinner on a cell that is never going to run is the spinner that spins forever. Both say what they are through
+ * `model/cellStateLine.ts` instead, which has room for the reason.
  *
  * @param status The cell's evaluation state (`model/cellStatus.ts`).
- * @param msSinceSettle Milliseconds since this cell last settled, or `null`
- *   when it has not settled since it was mounted — treated as "just now",
- *   so a cell that settles before its first frame still flashes its ✓.
+ * @param msSinceSettle Milliseconds since this cell last settled, or `null` when it has not settled since it was
+ *   mounted — treated as "just now", so a cell that settles before its first frame still flashes its ✓.
  */
 export function plotStatusGlyph(status: CellStatus, msSinceSettle: number | null): PlotStatusGlyph {
   if (status === "error") return "cross";
@@ -77,10 +64,7 @@ export function plotStatusGlyph(status: CellStatus, msSinceSettle: number | null
   return "tick";
 }
 
-/**
- * One line of a plot's legend: a series' name and the colour it is drawn
- * in (ruling R216 item 2).
- */
+/** One line of a plot's legend: a series' name and the colour it is drawn in. */
 export interface PlotLegendEntry {
   /** Stable React key — the series name, which is unique within a plot. */
   key: string;
@@ -126,36 +110,34 @@ export const CHART_COLOUR_COUNT = 8;
 export interface PlotSeries {
   /** The channel id or definition name. */
   name: string;
-  /** The display label, when the binding resolved one; `name` is used
-   *  otherwise (R117 item 6: a raw id may reach a label, a raw *32-char*
-   *  id may not — a channel id is a readable name, not a hash). */
+  /**
+   * The display label, when the binding resolved one; `name` is used otherwise (a raw id may reach a label, a raw
+   * *32-char* id may not — a channel id is a readable name, not a hash).
+   */
   label?: string | null;
   /** `CellDefResult.unit`, when the definition carries one. */
   unit?: string | null;
-  /** This series' own `--chart-N` token, when the caller already knows it —
-   *  a lap-progression cell draws one series per **selected window**
-   *  (ruling R233), and a window's colour comes from its own R127
-   *  descriptor, which is the colour the selection chips and the plot
-   *  itself already use. Absent for a per-channel legend, whose colours
-   *  are assigned by mark order below. */
+  /**
+   * This series' own `--chart-N` token, when the caller already knows it — a lap-progression cell draws one series per
+   * **selected window**, and a window's colour comes from its own R127 descriptor, which is the colour the selection
+   * chips and the plot itself already use. Absent for a per-channel legend, whose colours are assigned by mark order
+   * below.
+   */
   colour?: string | null;
 }
 
 /**
- * The legend for a plot of `series` (ruling R216 item 2).
+ * The legend for a plot of `series`.
  *
- * **Empty for a single-series plot**: one line in one colour needs no key,
- * and the axis label already names it. Two or more and the reader has to be
- * told which trace is which, so every series is listed — including the
- * first, because a legend that omits one entry is worse than none.
+ * **Empty for a single-series plot**: one line in one colour needs no key, and the axis label already names it. Two or
+ * more and the reader has to be told which trace is which, so every series is listed — including the first, because a
+ * legend that omits one entry is worse than none.
  *
- * Colours are assigned by position in `--chart-N` order, matching the
- * selection swatches and the report's own palette (R174's print rule is the
- * same token set, so a legend that is right on screen is right on paper).
+ * Colours are assigned by position in `--chart-N` order, matching the selection swatches and the report's own palette
+ * (R174's print rule is the same token set, so a legend that is right on screen is right on paper).
  *
- * @param series The plot's series, in the order their marks are drawn.
- *   A series may carry its own `colour`; one that does not is assigned the
- *   `--chart-N` token its position names.
+ * @param series The plot's series, in the order their marks are drawn. A series may carry its own `colour`; one that
+ *   does not is assigned the `--chart-N` token its position names.
  */
 export function plotLegendEntries(series: readonly PlotSeries[]): PlotLegendEntry[] {
   if (series.length < 2) return [];
@@ -194,15 +176,12 @@ export interface ShortcutEvent {
 }
 
 /**
- * Whether `event` is the show/hide-code shortcut (ruling R216 item 2:
- * "Show code moves to the right-click context menu ... and to a keyboard
- * shortcut").
+ * Whether `event` is the show/hide-code shortcut ("Show code moves to the right-click context menu ... and to a
+ * keyboard shortcut").
  *
- * `Alt`+`C`, chosen for what it does *not* collide with: the shell already
- * owns `Ctrl/⌘-K` (palette) and `Ctrl/⌘-Shift-L` (layout presets), the
- * editor owns the `Ctrl/⌘` letter space generally, and `Alt` alone reaches
- * no CodeMirror binding. Case-insensitive, because `Alt` plus a letter
- * reports differently across keyboard layouts.
+ * `Alt`+`C`, chosen for what it does *not* collide with: the shell already owns `Ctrl/⌘-K` (palette) and
+ * `Ctrl/⌘-Shift-L` (layout presets), the editor owns the `Ctrl/⌘` letter space generally, and `Alt` alone reaches no
+ * CodeMirror binding. Case-insensitive, because `Alt` plus a letter reports differently across keyboard layouts.
  */
 export function isShowCodeShortcut(event: ShortcutEvent): boolean {
   return event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === "c";

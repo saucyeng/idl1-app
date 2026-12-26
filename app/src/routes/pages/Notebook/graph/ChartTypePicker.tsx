@@ -12,15 +12,12 @@ export interface ChartTypePickerProps {
 }
 
 /**
- * The card's chart-type picker (decision 83, "idl0 pictograms carry
- * over"): a row of small pictogram buttons, one per `CHART_TYPE_IDS`
- * entry (`chartTypeCatalog.ts`) — C2 §5.3's five time-cell marks plus one
- * per whole-cell chart kind the grammar has a production for (ruling
- * R215) — replacing `NodeCard.tsx`'s previous single "Chart" button that
- * always inserted a fixed `lineY` mark. A click opens the row; a click on
- * a pictogram commits that chart type and closes it again. Rendering only;
- * not unit-tested (CLAUDE.md §4) — the catalog itself (which chart types
- * exist, their labels) is tested on `CHART_TYPE_CATALOG`.
+ * The card's chart-type picker ("idl0 pictograms carry over"): a row of small pictogram buttons, one per
+ * `CHART_TYPE_IDS` entry (`chartTypeCatalog.ts`) — C2 §5.3's five time-cell marks plus one per whole-cell chart kind
+ * the grammar has a production for — replacing `NodeCard.tsx`'s previous single "Chart" button that always inserted a
+ * fixed `lineY` mark. A click opens the row; a click on a pictogram commits that chart type and closes it again.
+ * Rendering only; not unit-tested — the catalog itself (which chart types exist, their labels) is tested on
+ * `CHART_TYPE_CATALOG`.
  */
 export default function ChartTypePicker({ onSelect }: ChartTypePickerProps) {
   const [open, setOpen] = useState(false);

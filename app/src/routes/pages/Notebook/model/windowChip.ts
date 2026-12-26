@@ -8,8 +8,9 @@ import { windowKey, type SelectionWindow } from "../../../../state/selection";
 export interface WindowChipSpan {
   /** `windowKey(window)`, for React keys. */
   key: string;
-  /** The window's chart token name (`--chart-1` … `--chart-8`), passed
-   *  through unchanged — never resolved to a hex here (R117 item 6). */
+  /**
+   * The window's chart token name (`--chart-1` … `--chart-8`), passed through unchanged — never resolved to a hex here.
+   */
   colour: string;
   /** What the swatch is labelled: `"L4"`, `"Full"`, or `"12.3–48.9s"`. */
   text: string;

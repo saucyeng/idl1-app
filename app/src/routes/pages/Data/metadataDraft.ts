@@ -25,12 +25,12 @@ export interface SessionMetadataSavePayload extends MetadataDraft {
   session_id: string;
 }
 
-/** Adapts a `SessionDetail` into the `SessionSummary` shape
- *  [[resolveDisplayVenue]] (`trackRow.ts`, Task 6) expects, so this module
- *  reuses that function rather than redefining its venue-fallback rule.
- *  `resolveDisplayVenue` reads only `venue_name` off its `session`
- *  parameter — every field `SessionDetail` does not carry is filled with a
- *  harmless placeholder that is never read. */
+/**
+ * Adapts a `SessionDetail` into the `SessionSummary` shape [[resolveDisplayVenue]] (`trackRow.ts`) expects, so this
+ * module reuses that function rather than redefining its venue-fallback rule. `resolveDisplayVenue` reads only
+ * `venue_name` off its `session` parameter — every field `SessionDetail` does not carry is filled with a harmless
+ * placeholder that is never read.
+ */
 function toVenueLookupSession(detail: SessionDetail): SessionSummary {
   return {
     session_id: detail.session_id,

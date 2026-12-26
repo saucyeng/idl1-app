@@ -20,9 +20,8 @@ export function editorContentFor(kind: CellKindToken): EditorContent {
 }
 
 /**
- * The narrow sheet's title for `content` — what the sheet actually holds,
- * rather than one fixed word that would be wrong for two of the three
- * kinds now that every kind opens it (R185 item 1).
+ * The narrow sheet's title for `content` — what the sheet actually holds, rather than one fixed word that would be
+ * wrong for two of the three kinds now that every kind opens it.
  *
  * @param content - The decision from {@link editorContentFor}.
  */

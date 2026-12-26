@@ -1,18 +1,13 @@
 /**
- * Subgraph collapse/expand and canvas search (decisions 42/43), over
- * `graphModel.ts`'s already-built `GraphModel` — pure, no `@xyflow/react`,
- * no rendering. A math cell's subgraph boundary is C2 §3.7.3's own
- * definition, computed here directly from `GraphModel.edges`' cell
- * membership rather than re-deriving it from the document a second time.
+ * Subgraph collapse/expand and canvas search, over `graphModel.ts`'s already-built `GraphModel` — pure, no
+ * `@xyflow/react`, no rendering. A math cell's subgraph boundary is C2 §3.7.3's own definition, computed here directly
+ * from `GraphModel.edges`' cell membership rather than re-deriving it from the document a second time.
  *
- * **Inputs/outputs, as this module can see them.** §3.7.3 also counts a
- * `js` cell's chart binding and a prose `${…}` span as making a definition
- * an "output" — `graphModel.ts` does not track either (Task 5's own
- * scope), so `subgraphsFor` only sees the dependency-edge half of §3.7.3's
- * definition: a definition referenced by another cell's definition. A
- * definition charted only by a `js` cell, or interpolated only in prose,
- * is therefore classified `"internal"` here and hides when its cell
- * collapses even though §3.7.3 says it should count as an output and stay
+ * **Inputs/outputs, as this module can see them.** §3.7.3 also counts a `js` cell's chart binding and a prose `${…}`
+ * span as making a definition an "output" — `graphModel.ts` does not track either (Task 5's own scope), so
+ * `subgraphsFor` only sees the dependency-edge half of §3.7.3's definition: a definition referenced by another cell's
+ * definition. A definition charted only by a `js` cell, or interpolated only in prose, is therefore classified
+ * `"internal"` here and hides when its cell collapses even though §3.7.3 says it should count as an output and stay
  * visible — a real gap, flagged in the lane's report, not resolved here.
  */
 
@@ -75,11 +70,9 @@ export function subgraphsFor(model: GraphModel): SubgraphInfo[] {
 }
 
 /**
- * The node ids that should render given `collapsedCellIds` — every node
- * except a collapsed cell's `internalIds` (decision 39, read through
- * {@link SubgraphInfo}). A `"channel"` root and every input/output node
- * always renders, regardless of collapse state — collapsing a cell hides
- * only what is wholly internal to it.
+ * The node ids that should render given `collapsedCellIds` — every node except a collapsed cell's `internalIds` (read
+ * through {@link SubgraphInfo}). A `"channel"` root and every input/output node always renders, regardless of collapse
+ * state — collapsing a cell hides only what is wholly internal to it.
  */
 export function visibleNodeIds(model: GraphModel, subgraphs: readonly SubgraphInfo[], collapsedCellIds: ReadonlySet<string>): Set<string> {
   const hidden = new Set<string>();
@@ -91,10 +84,9 @@ export function visibleNodeIds(model: GraphModel, subgraphs: readonly SubgraphIn
 }
 
 /**
- * Canvas search (decision 42): every node id whose display name (`# label:`,
- * falling back to the identifier — the same precedence `NodeCard.tsx`
- * renders) contains `query`, case-insensitively. `[]` for a blank query —
- * search finds nothing until the user types something, never "everything".
+ * Canvas search: every node id whose display name (`# label:`, falling back to the identifier — the same precedence
+ * `NodeCard.tsx` renders) contains `query`, case-insensitively. `[]` for a blank query — search finds nothing until the
+ * user types something, never "everything".
  */
 export function searchNodeIds(model: GraphModel, query: string): string[] {
   const q = query.trim().toLowerCase();

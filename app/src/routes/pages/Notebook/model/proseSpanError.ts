@@ -20,10 +20,10 @@ export function proseSpanErrorMarker(expr: string, message: string): ProseSpanEr
   return { text: `⚠ ${expr}`, title: message };
 }
 
-/** The hover text of a span that cannot resolve because nothing is
- *  selected (decision 61). Exported so the caller and its tests name one
- *  string, as `model/jsCellNote.ts`'s `NO_SELECTION_NOTE` does for the
- *  chart-slot half of the same decision. */
+/**
+ * The hover text of a span that cannot resolve because nothing is selected. Exported so the caller and its tests name
+ * one string, as `model/jsCellNote.ts`'s `NO_SELECTION_NOTE` does for the chart-slot half of the same decision.
+ */
 export const NO_SELECTION_SPAN_MESSAGE = "No session is selected — choose one in the Data tab.";
 
 /**

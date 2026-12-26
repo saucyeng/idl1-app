@@ -46,16 +46,16 @@ export function cursorRequestFor(viewport: Viewport, pixelX: number, channels: s
   return { tUs, channels };
 }
 
-/** One formatted row for the cursor readout panel. `value` is `null` exactly
- *  when `CursorReadout.values[channel]` is `null` (R31: past the channel's
- *  recorded span, or the channel has no samples/no time axis) — never
- *  coerced to `0`. Rendering `null` as the text "no data" (rather than `0`,
- *  `"—"`, or a blank cell indistinguishable from a real `0` reading) is
- *  `components/CursorReadout.tsx`'s job, not this module's. */
+/**
+ * One formatted row for the cursor readout panel. `value` is `null` exactly when `CursorReadout.values[channel]` is
+ * `null` (past the channel's recorded span, or the channel has no samples/no time axis) — never coerced to `0`.
+ * Rendering `null` as the text "no data" (rather than `0`, `"—"`, or a blank cell indistinguishable from a real `0`
+ * reading) is `components/CursorReadout.tsx`'s job, not this module's.
+ */
 export interface ReadoutRow {
   /** The channel id, as sent in the `cursorReadout` request. */
   channel: string;
-  /** The nearest recorded sample at the readout's `t_us`, or `null` (R31). */
+  /** The nearest recorded sample at the readout's `t_us`, or `null`. */
   value: number | null;
 }
 

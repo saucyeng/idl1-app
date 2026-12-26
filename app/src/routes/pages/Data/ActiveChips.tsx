@@ -28,10 +28,10 @@ function lapTimeChipLabel(range: { startMs: number; endMs: number }): string {
   return `Lap ${formatDurationMs(range.startMs)}–${formatDurationMs(range.endMs)}`;
 }
 
-/** Builds the ordered chip list for the currently active facets — one chip
- *  per active facet value, in the same section order `FilterRail` renders
- *  (idl0's `_ActiveChipRow`). No Track chips — there is no Track facet at
- *  wave 2 (R54). */
+/**
+ * Builds the ordered chip list for the currently active facets — one chip per active facet value, in the same section
+ * order `FilterRail` renders (idl0's `_ActiveChipRow`). No Track chips — there is no Track facet at wave 2.
+ */
 function buildChips(filters: DataFilters, dispatch: Dispatch<FilterAction>): Chip[] {
   const chips: Chip[] = [];
 

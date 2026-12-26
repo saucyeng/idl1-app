@@ -1,9 +1,7 @@
 /**
- * The Properties form's logic for the overlay readouts (video overlay spec
- * §7c, C2 §5.3 `readout_cell`): seeds for a new readout, the channel a
- * chart-type switch carries, and the gauge range's conversion between what
- * is stored (the channel's recorded unit, Isaac 2026-11-15) and what the
- * form shows (the person's display units). Pure.
+ * The Properties form's logic for the overlay readouts (video overlay spec §7c, C2 §5.3 `readout_cell`): seeds for a
+ * new readout, the channel a chart-type switch carries, and the gauge range's conversion between what is stored (the
+ * channel's recorded unit) and what the form shows (the person's display units). Pure.
  */
 import type { ReadoutProps } from "../plotForm/readout";
 import { displayConversion, type DisplayUnits } from "../readout/units";

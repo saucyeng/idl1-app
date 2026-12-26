@@ -95,13 +95,12 @@ export function sessionRowClicked(
   return nextWindows(current, clicked, modifier);
 }
 
-/** Drops every window in `windows` whose `sessionId` is no longer in
- *  `existingSessionIds` — R117 item 5: a session removed from the catalog
- *  (deleted, forgotten, or missing after a rebuild) takes its windows with
- *  it, silently from the selection's point of view but never silently from
- *  the user's (the caller surfaces `droppedCount`, per decision 61/R117.5,
- *  as the Data tab's one-time notice). Pure set difference — no IPC, no
- *  knowledge of *why* a session is gone. */
+/**
+ * Drops every window in `windows` whose `sessionId` is no longer in `existingSessionIds` — R117 item 5: a session
+ * removed from the catalog (deleted, forgotten, or missing after a rebuild) takes its windows with it, silently from
+ * the selection's point of view but never silently from the user's (the caller surfaces `droppedCount`.5, as the Data
+ * tab's one-time notice). Pure set difference — no IPC, no knowledge of *why* a session is gone.
+ */
 export function dropDeletedSessionWindows(
   windows: readonly SelectionWindow[],
   existingSessionIds: ReadonlySet<string>,

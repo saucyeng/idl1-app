@@ -35,13 +35,11 @@ export interface SendBarProps {
 }
 
 /**
- * The Logger's config bar. On the dashboard it appears only when the draft
- * differs from the logger's config. On Logger settings it is always there,
- * with **Read from logger**, which re-reads and drops unsent edits after a
- * second tap, and **Send to logger**, which also re-sends an unchanged
- * config. A push reboots the logger (SPEC §7.2) and needs it idle, so Send
- * stays disabled, with the reason, while it records or has WiFi on. A
- * config that fails validation shows its errors instead.
+ * The Logger's config bar. On the dashboard it appears only when the draft differs from the logger's config. On Logger
+ * settings it is always there, with **Read from logger**, which re-reads and drops unsent edits after a second tap, and
+ * **Send to logger**, which also re-sends an unchanged config. A push reboots the logger and needs it idle, so Send
+ * stays disabled, with the reason, while it records or has WiFi on. A config that fails validation shows its errors
+ * instead.
  */
 export default function SendBar({ deviceId, base, draft, hardware, status, onSent, onDiscard, onRead, reading, alwaysShow = false }: SendBarProps) {
   const [sending, setSending] = useState(false);

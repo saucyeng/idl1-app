@@ -1,8 +1,7 @@
 /**
- * The histogram cell's own grammar arm (C2 §5.3, ruling R215 item 2) —
- * generator, parser, and the byte-exact round trip between them. Kept
- * beside `generate.test.ts`/`parse.test.ts`/`roundTrip.test.ts` rather than
- * appended to all three: one chart kind's arm reads as one file.
+ * The histogram cell's own grammar arm (C2 §5.3) — generator, parser, and the byte-exact round trip between them. Kept
+ * beside `generate.test.ts`/`parse.test.ts`/`roundTrip.test.ts` rather than appended to all three: one chart kind's arm
+ * reads as one file.
  */
 import { describe, expect, it } from "vitest";
 
