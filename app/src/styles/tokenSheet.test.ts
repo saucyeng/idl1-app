@@ -91,7 +91,7 @@ describe("tokens.css — the 8 chart series tokens — present in cycle order", 
   });
 });
 
-describe("tokens.css — the Notebook density scale — present with R212's exact values", () => {
+describe("tokens.css — the Notebook density scale — present with its exact values", () => {
   const density: [string, string][] = [
     ["--nb-control-h", "22px"],
     ["--nb-text-label", "11px"],
@@ -112,7 +112,7 @@ describe("tokens.css — the Notebook density scale — present with R212's exac
   });
 });
 
-describe("notebook.css — the rendered-markdown scale (R247) — is ratios off one stated size", () => {
+describe("notebook.css — the rendered-markdown scale — is ratios off one stated size", () => {
   const notebookCss = readFileSync(join(STYLES_DIR, "notebook.css"), "utf-8");
 
   it("every heading size is a calc() off --nb-prose-body, never its own px value", () => {
@@ -129,7 +129,7 @@ describe("notebook.css — the rendered-markdown scale (R247) — is ratios off 
     }
   });
 
-  it("Dense re-declares the body size and the rhythm, and never a heading ratio (R247: it tightens, it does not vanish)", () => {
+  it("Dense re-declares the body size and the rhythm, and never a heading ratio (it tightens, it does not vanish)", () => {
     // Arrange
     const start = notebookCss.indexOf('.cell-list[data-dense="true"] {');
     const block = notebookCss.slice(start, notebookCss.indexOf("}", start));
@@ -174,7 +174,7 @@ describe("index.css — the .idl-dense scope — sizes controls from the density
     expect(found).toBe(true);
   });
 
-  it("every length inside the .idl-dense block is a var(--nb-*), never a px literal (R212: no per-component ad-hoc sizes)", () => {
+  it("every length inside the .idl-dense block is a var(--nb-*), never a px literal (no per-component ad-hoc sizes)", () => {
     // Arrange
     const start = indexCss.search(/@layer utilities \{\s*\.idl-dense/);
     const block = indexCss.slice(start);
