@@ -1,30 +1,20 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import QRCode from "qrcode";
 
 import { Button } from "../../../components/ui/button";
+import { toIpcError } from "../../../ipc/ipcError";
 import { pairingLink } from "../../../ipc/sync";
 import type { PairingLink } from "../../../ipc/sync";
 import { secondsLeft } from "./qrPair";
+import { useSecondsClock } from "./useSecondsClock";
 
-/**
- * "Pair a phone" with a QR code (2026-10-16, Isaac: click sync on the
- * computer, snap the QR with the phone). The code carries this computer's
- * id, name, LAN addresses and a one-time pairing code; the phone's camera
- * opens the app with it and the app pairs by itself; nothing is synced
- * until the user picks what to copy (2026-11-05, Isaac). The six
- * digits are shown too, for typing by hand.
- */
+/** "Pair a phone": a QR code that opens the app on the phone and pairs it with
+ *  this computer, and the code's six digits for typing by hand. */
 export function QrPairPanel() {
   const [offer, setOffer] = useState<PairingLink | null>(null);
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (offer === null) return;
-    const handle = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(handle);
-  }, [offer]);
+  const nowMs = useSecondsClock(offer !== null);
 
   async function start(): Promise<void> {
     setError(null);
@@ -32,9 +22,8 @@ export function QrPairPanel() {
       const next = await pairingLink();
       setSvg(await QRCode.toString(next.link, { type: "svg", margin: 2, errorCorrectionLevel: "M" }));
       setOffer(next);
-      setNowMs(Date.now());
     } catch (e) {
-      setError(String((e as { message?: string }).message ?? e));
+      setError(toIpcError(e).message);
     }
   }
 

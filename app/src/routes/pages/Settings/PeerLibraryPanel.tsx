@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { peerLibrary, syncSelection, type Progress } from "../../../ipc/sync";
-import { describeIncomplete } from "./syncState";
-import {
-  describeBackendReason,
-  describeTransferred,
-  libraryLoadReducer,
-  runSelectionSync,
-} from "./peerLibraryState";
+import { toIpcError } from "../../../ipc/ipcError";
+import { peerLibrary, type PeerStatus } from "../../../ipc/sync";
+import { libraryLoadReducer } from "./peerLibraryState";
 import {
   buildPullSelection,
   emptyFilters,
@@ -30,31 +24,26 @@ import {
   type PeerSelection,
 } from "./peerLibraryView";
 import { PeerSessionRow } from "./PeerSessionRow";
+import { syncSelection } from "./selectionSync";
+import { describeProgress } from "./syncState";
 
 /** Radix `Select` cannot hold an empty value, so "any" travels as this. */
 const ANY = "__any__";
 
 /** Props for {@link PeerLibraryPanel}. */
 export interface PeerLibraryPanelProps {
-  /** The paired peer whose library is browsed. */
-  peerId: string;
-  /** Its display name, for the heading. */
-  peerName: string;
+  /** The paired device whose library is browsed. */
+  peer: PeerStatus;
 }
 
-/** Option A of the library-tiers browse (§4a): lists a paired device's
- *  sessions and workbooks with filters and checkboxes, and pulls the ticked
- *  ones. Reads the library on mount; every pull refreshes it so rows that
- *  arrived turn into "✓ here". The logic is in `peerLibraryView.ts` and
- *  `peerLibraryState.ts`; this component only wires it to the screen. */
-export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
+/** Lists a paired device's sessions and workbooks with filters and checkboxes,
+ *  and pulls the ticked ones. Reads the library on mount and after every pull,
+ *  so rows that arrived turn into "✓ here". */
+export function PeerLibraryPanel({ peer }: PeerLibraryPanelProps) {
+  const { peer_id: peerId, name: peerName, state } = peer;
   const [load, dispatch] = useReducer(libraryLoadReducer, { status: "loading" });
   const [filters, setFilters] = useState<PeerLibraryFilters>(emptyFilters);
   const [selection, setSelection] = useState<PeerSelection>(emptySelection);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [pullError, setPullError] = useState<string | null>(null);
-  /** Synchronous guard: two fast clicks land before `progress` re-renders. */
-  const pullingRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -75,7 +64,7 @@ export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
         })
         .catch((error: unknown) => {
           if (isCancelled()) return;
-          dispatch({ type: "failed", message: describeBackendReason(error) });
+          dispatch({ type: "failed", message: toIpcError(error).message });
         });
     },
     [peerId],
@@ -93,35 +82,13 @@ export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
   const sessionRows = useMemo(() => (library === null ? [] : viewSessions(library, filters)), [library, filters]);
   const workbookRows = useMemo(() => (library === null ? [] : viewWorkbooks(library, filters)), [library, filters]);
   const options = useMemo(() => (library === null ? { venues: [], riders: [] } : filterOptions(library)), [library]);
-  const pulling = progress !== null;
+  const syncing = state.kind === "running";
   const count = selectionCount(selection);
 
-  function handlePull(): void {
-    if (library === null || count === 0 || pullingRef.current) return;
-    pullingRef.current = true;
-    setPullError(null);
-    setProgress({ done: 0, total: null, phase: "manifest" });
-    void runSelectionSync(
-      { syncSelection, describeError: describeBackendReason },
-      peerId,
-      buildPullSelection(library, selection),
-      (p) => {
-        if (mountedRef.current) setProgress(p);
-      },
-    ).then((outcome) => {
-      pullingRef.current = false;
-      const alive = mountedRef.current;
-      if (alive) setProgress(null);
-      if (outcome.ok) {
-        const incomplete = describeIncomplete(outcome.result.sessions_incomplete);
-        if (incomplete === null) toast.success(`Pulled from ${peerName}`, { description: describeTransferred(outcome.result) });
-        else toast.error(`Pulled from ${peerName}, but not every ride arrived`, { description: incomplete });
-        if (alive) fetchLibrary(() => !mountedRef.current);
-      } else {
-        if (alive) setPullError(outcome.message);
-        toast.error(`Pull from ${peerName} failed`, { description: outcome.message });
-      }
-    });
+  async function handlePull(): Promise<void> {
+    if (library === null || count === 0) return;
+    const ran = await syncSelection(peer, buildPullSelection(library, selection));
+    if (ran && mountedRef.current) fetchLibrary(() => !mountedRef.current);
   }
 
   if (load.status === "loading") {
@@ -180,7 +147,7 @@ export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
             <Button
               type="button"
               size="xs"
-              disabled={!anySelectable || pulling}
+              disabled={!anySelectable || syncing}
               onClick={() => setSelection(selectAllVisible(load.library, selection, filters))}
             >
               Select all shown
@@ -225,20 +192,20 @@ export function PeerLibraryPanel({ peerId, peerName }: PeerLibraryPanelProps) {
         </>
       )}
 
-      {pullError !== null && (
+      {state.kind === "failed" && (
         <p role="alert" className="font-mono text-xs text-brand-accent">
-          {pullError}
+          {state.reason}
         </p>
       )}
 
       <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-rule bg-bg px-4 py-3">
         <span className="font-mono text-xs text-fg-dim">
-          {pulling
-            ? `Pulling — ${progress.phase}${progress.total !== null ? ` (${progress.done}/${progress.total})` : ""}`
+          {syncing
+            ? `Syncing: ${describeProgress(state.progress)}`
             : `${count} selected · ${formatSyncBytes(selectionBytes(load.library, selection))}`}
         </span>
-        <Button type="button" emphasis="info" filled disabled={count === 0 || pulling} onClick={handlePull}>
-          {pulling ? "Pulling…" : "Pull"}
+        <Button type="button" emphasis="info" filled disabled={count === 0 || syncing} onClick={() => void handlePull()}>
+          {syncing ? "Syncing…" : "Pull"}
         </Button>
       </div>
     </div>

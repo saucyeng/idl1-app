@@ -135,8 +135,7 @@ pub fn run() {
             if !missing_root {
                 let peers_path = app_config_dir.join("peers.json");
                 let identity_path = app_config_dir.join("identity.json");
-                let sync_state = tauri::async_runtime::block_on(idl1_bridge::state::SyncState::start(
-                    app.handle().clone(),
+                let sync_state = tauri::async_runtime::block_on(idl1_bridge::sync::SyncState::start(
                     data_dir,
                     peers_path,
                     identity_path,

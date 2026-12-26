@@ -36,7 +36,7 @@ describe("pairFromLink", () => {
     const deps = {
       pairWithLink: async (link: string): Promise<PeerStatus> => {
         paired.push(link);
-        return { peer_id: "p1", name: "DESKTOP", online: true, protocol_version: 1, paired_at_ms: 0, auto_sync: "off" } as PeerStatus;
+        return { peer_id: "p1", name: "DESKTOP", online: true, state: { kind: "idle" }, auto_sync: "off", last_result: null };
       },
     };
 

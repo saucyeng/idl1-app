@@ -1,4 +1,4 @@
-import type { AutoSync, PeerLibrary, PeerStatus, Progress, SyncResult, SyncSelection } from "../../../ipc/sync";
+import type { AutoSync, PeerLibrary, PeerStatus, SyncResult, SyncSelection } from "../../../ipc/sync";
 import { formatSyncBytes } from "./peerLibraryView";
 
 /** Where the browse panel's fetch of a peer's library stands. */
@@ -27,34 +27,6 @@ export function libraryLoadReducer(state: LibraryLoadState, action: LibraryLoadA
   }
 }
 
-/** Injected IO for {@link runSelectionSync}. */
-export interface SelectionSyncDeps {
-  /** `ipc/sync.ts`'s `syncSelection`. */
-  syncSelection: (peerId: string, selection: SyncSelection, onProgress: (p: Progress) => void) => Promise<SyncResult>;
-  /** Turns a rejection into user-facing text that carries the backend reason. */
-  describeError: (error: unknown) => string;
-}
-
-/** What {@link runSelectionSync} settled with. */
-export type SelectionSyncOutcome = { ok: true; result: SyncResult } | { ok: false; message: string };
-
-/** Runs one selective sync against `peerId`, forwarding progress, and settles
- *  with an outcome instead of rejecting so callers have one branch for the
- *  toast and the refresh. */
-export async function runSelectionSync(
-  deps: SelectionSyncDeps,
-  peerId: string,
-  selection: SyncSelection,
-  onProgress: (p: Progress) => void,
-): Promise<SelectionSyncOutcome> {
-  try {
-    const result = await deps.syncSelection(peerId, selection, onProgress);
-    return { ok: true, result };
-  } catch (error) {
-    return { ok: false, message: deps.describeError(error) };
-  }
-}
-
 /** One-line summary of what a selective sync moved, e.g. "2 sessions, 1
  *  workbook · 3 MB". Size is the session, workbook and blob bytes together. */
 export function describeTransferred(result: SyncResult): string {
@@ -78,18 +50,6 @@ export const AUTO_SYNC_OPTIONS: readonly { value: AutoSync; label: string }[] = 
   { value: "send_new", label: "Send new" },
   { value: "mirror", label: "Mirror" },
 ];
-
-/** User-facing text for a rejected library or transfer call that leads with
- *  the backend's own reason (library tiers §4a: "show the backend reason"),
- *  e.g. "peer is still indexing". Anything without a `message` falls back to a
- *  generic line. */
-export function describeBackendReason(error: unknown): string {
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = (error as { message: unknown }).message;
-    if (typeof message === "string" && message.trim() !== "") return message;
-  }
-  return "Something unexpected happened. Please try again.";
-}
 
 /** The `SyncSelection` for pushing `sessionIds`: duplicates removed and
  *  `workbooks` sent as an empty list, because an omitted list means "all of

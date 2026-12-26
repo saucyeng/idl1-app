@@ -1,15 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { PeerLibrary, PeerStatus, Progress, SyncResult, SyncSelection } from "../../../ipc/sync";
+import type { PeerLibrary, PeerStatus, SyncResult } from "../../../ipc/sync";
 import {
   AUTO_SYNC_OPTIONS,
   buildPushSelection,
   visibleSelectedIds,
-  describeBackendReason,
   describeTransferred,
   libraryLoadReducer,
   onlinePeers,
-  runSelectionSync,
   type LibraryLoadState,
 } from "./peerLibraryState";
 
@@ -31,6 +29,9 @@ function result(overrides: Partial<SyncResult> = {}): SyncResult {
     profile_bytes: 0,
     bike_log_bytes: 0,
     elapsed_ms: 0,
+    cancelled: false,
+    failed_items: 0,
+    last_failure: null,
     sessions_decoded: 0,
     sessions_incomplete: [],
     ...overrides,
@@ -38,7 +39,7 @@ function result(overrides: Partial<SyncResult> = {}): SyncResult {
 }
 
 function peer(id: string, online: boolean): PeerStatus {
-  return { peer_id: id, name: id, online, protocol_version: 1, paired_at_ms: 0, auto_sync: "off" };
+  return { peer_id: id, name: id, online, state: { kind: online ? "idle" : "offline" }, auto_sync: "off", last_result: null };
 }
 
 describe("libraryLoadReducer", () => {
@@ -68,38 +69,6 @@ describe("libraryLoadReducer", () => {
     const next = libraryLoadReducer({ status: "error", message: "x" }, { type: "refreshing" });
 
     expect(next).toEqual({ status: "loading" });
-  });
-});
-
-describe("runSelectionSync", () => {
-  it("runSelectionSync — success — returns the result and forwards progress", async () => {
-    const progress: Progress[] = [];
-    const sync = vi.fn(async (_peer: string, _sel: SyncSelection, onProgress: (p: Progress) => void) => {
-      onProgress({ done: 1, total: 2, phase: "sessions" });
-      return result({ sessions_updated: 2 });
-    });
-    const selection: SyncSelection = { direction: "pull", sessions: ["a"], workbooks: [] };
-
-    const outcome = await runSelectionSync({ syncSelection: sync, describeError: () => "x" }, "p1", selection, (p) => progress.push(p));
-
-    expect(outcome).toEqual({ ok: true, result: result({ sessions_updated: 2 }) });
-    expect(sync).toHaveBeenCalledWith("p1", selection, expect.any(Function));
-    expect(progress).toEqual([{ done: 1, total: 2, phase: "sessions" }]);
-  });
-
-  it("runSelectionSync — rejection — returns the described reason instead of throwing", async () => {
-    const sync = vi.fn(async () => {
-      throw { kind: "sync", message: "peer went away" };
-    });
-
-    const outcome = await runSelectionSync(
-      { syncSelection: sync, describeError: (e) => (e as { message: string }).message },
-      "p1",
-      { direction: "push", sessions: ["a"] },
-      () => {},
-    );
-
-    expect(outcome).toEqual({ ok: false, message: "peer went away" });
   });
 });
 
@@ -136,20 +105,6 @@ describe("onlinePeers / autoSync", () => {
     const labels = AUTO_SYNC_OPTIONS.map((o) => o.label);
 
     expect(labels).toEqual(["Off", "Send new", "Mirror"]);
-  });
-});
-
-describe("describeBackendReason", () => {
-  it("describeBackendReason — IPC error shape — returns the backend message", () => {
-    const text = describeBackendReason({ kind: "sync", message: "peer is still indexing" });
-
-    expect(text).toBe("peer is still indexing");
-  });
-
-  it("describeBackendReason — no message — falls back to generic text", () => {
-    const texts = [describeBackendReason(null), describeBackendReason({ kind: "x", message: " " }), describeBackendReason("boom")];
-
-    expect(texts).toEqual(Array(3).fill("Something unexpected happened. Please try again."));
   });
 });
 

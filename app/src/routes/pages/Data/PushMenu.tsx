@@ -1,55 +1,44 @@
 import { SendIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import type { PeerStatus } from "../../../ipc/sync";
+import { useSyncStatus } from "../../../state/syncStatus";
+import { onlinePeers } from "../Settings/peerLibraryState";
+import { pushSessions } from "./pushSessions";
 
 /** Props for {@link PushMenu}. */
 export interface PushMenuProps {
-  /** Paired devices that are online right now; the menu renders nothing when empty. */
-  targets: readonly PeerStatus[];
-  /** Called with the chosen device's id. */
-  onPush: (peerId: string) => void;
-  /** True while a push is running; the trigger is disabled. */
-  busy: boolean;
-  /** `"icon"` is the per-row push icon; `"toolbar"` is the labelled "Push to" control. */
-  variant: "icon" | "toolbar";
-  /** Toolbar label (variant `"toolbar"`), e.g. "Push 3 sessions to". */
-  label?: ReactNode;
+  /** The sessions it pushes. */
+  sessionIds: readonly string[];
+  /** Its text; without one it is an icon. */
+  label?: string;
 }
 
-/** A menu of online paired devices to push session(s) to. Events are stopped
- *  from reaching a session row's own click/key handlers (React bubbles
- *  through the menu's portal), so choosing a device does not also select the
- *  row. */
-export function PushMenu({ targets, onPush, busy, variant, label }: PushMenuProps) {
+/** A menu of the paired devices visible now to push sessions to; nothing when
+ *  there are none. Events are stopped from reaching a session row's own
+ *  handlers (React bubbles through the menu's portal), so choosing a device
+ *  does not also select the row. */
+export function PushMenu({ sessionIds, label }: PushMenuProps) {
+  const targets = onlinePeers(useSyncStatus().status?.paired_peers ?? []);
   if (targets.length === 0) return null;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {variant === "icon" ? (
-          <Button
-            type="button"
-            size="icon-xs"
-            aria-label="Push to another device"
-            disabled={busy}
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <SendIcon aria-hidden />
-          </Button>
-        ) : (
-          <Button type="button" size="sm" disabled={busy} aria-label="Push to another device">
-            <SendIcon aria-hidden /> {label ?? "Push to"}
-          </Button>
-        )}
+        <Button
+          type="button"
+          size={label === undefined ? "icon-xs" : "sm"}
+          aria-label="Push to another device"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          <SendIcon aria-hidden /> {label}
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
         <DropdownMenuLabel>Push to</DropdownMenuLabel>
         {targets.map((peer) => (
-          <DropdownMenuItem key={peer.peer_id} onSelect={() => onPush(peer.peer_id)}>
+          <DropdownMenuItem key={peer.peer_id} disabled={peer.state.kind === "running"} onSelect={() => void pushSessions(peer, sessionIds)}>
             {peer.name}
           </DropdownMenuItem>
         ))}

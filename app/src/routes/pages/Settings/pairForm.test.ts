@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatMmSs,
-  isSyncNowDisabled,
   pairButtonLabel,
   pairingCodeState,
   pairingCodeStatusText,
   showCodeButtonLabel,
-  syncNowButtonLabel,
   validatePairForm,
   validatePeerId,
 } from "./pairForm";
@@ -79,50 +77,6 @@ describe("pairButtonLabel", () => {
 
     // Assert
     expect(label).toBe("Pairing…");
-  });
-});
-
-describe("syncNowButtonLabel", () => {
-  it("syncNowButtonLabel — this peer is the running one — Syncing…", () => {
-    // Act
-    const label = syncNowButtonLabel("a", "a");
-
-    // Assert
-    expect(label).toBe("Syncing…");
-  });
-
-  it("syncNowButtonLabel — a different peer is running — Sync now", () => {
-    // Act
-    const label = syncNowButtonLabel("a", "b");
-
-    // Assert
-    expect(label).toBe("Sync now");
-  });
-
-  it("syncNowButtonLabel — nothing running — Sync now", () => {
-    // Act
-    const label = syncNowButtonLabel("a", null);
-
-    // Assert
-    expect(label).toBe("Sync now");
-  });
-});
-
-describe("isSyncNowDisabled", () => {
-  it("isSyncNowDisabled — a run in flight — disabled", () => {
-    // Act
-    const disabled = isSyncNowDisabled("a");
-
-    // Assert
-    expect(disabled).toBe(true);
-  });
-
-  it("isSyncNowDisabled — nothing running — enabled", () => {
-    // Act
-    const disabled = isSyncNowDisabled(null);
-
-    // Assert
-    expect(disabled).toBe(false);
   });
 });
 

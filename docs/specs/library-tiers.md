@@ -172,20 +172,19 @@ shows "the other device is still indexing". Nullable text fields are
 **Per-peer automatic rule.** `Peer` gains
 `auto_sync: "off" | "send_new" | "mirror"`, `#[serde(default = off)]`, so
 every existing pairing reads as Off after the update (Isaac: off by
-default). `should_auto_sync` fires only for `send_new` (selection
+default). An automatic sync runs only for `send_new` (selection
 `{Push, None, None, absent_only: true}`) and `mirror`
 (`SyncSelection::everything()`).
 
-**C3 §3.9 commands (idl1-bridge, all `async`, progress on a `Channel`):**
+**C3 §3.9 commands (idl1-bridge, all `async`; progress is in `sync_watch`'s status):**
 
 - `peer_library(peer_id) -> PeerLibraryDto`: the endpoint above, plus
   per-row `here: "absent" | "same" | "differs"` against the local
   manifest. Peer not visible → `not_found`.
-- `sync_selection(peer_id, selection, on_progress) -> SyncResult`:
-  `selection` = `{ direction, sessions?, workbooks?, absent_only }`.
-  `sync_now` stays (= everything).
-- `set_peer_auto_sync(peer_id, rule) -> PeerStatusDto`; `PeerStatusDto`
-  gains `auto_sync`.
+- `sync_now(peer_id, selection?) -> SyncResult`:
+  `selection` = `{ direction, sessions?, workbooks?, absent_only }`, omitted
+  for everything.
+- `set_peer_auto_sync(peer_id, rule)`; `PeerStatus` has `auto_sync`.
 
 **Speed (§5) in the same run.** `SyncRunResult` gains per-class
 `bytes` and `elapsed_ms` so every sync reports its own throughput; the
