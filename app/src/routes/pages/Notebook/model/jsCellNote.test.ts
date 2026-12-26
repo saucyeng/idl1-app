@@ -68,9 +68,10 @@ describe("jsCellNote", () => {
   });
 });
 
-/** Decision 61: clearing the selection empties everything that depended on
- *  it, with one honest message and no Fix button. These pin the ordering
- *  change — an empty selection outranks every name-specific cause. */
+/**
+ * Clearing the selection empties everything that depended on it, with one honest message and no Fix button: an empty
+ * selection outranks every name-specific cause.
+ */
 describe("jsCellNote — decision 61, an empty selection outranks every other cause", () => {
   it("jsCellNote — no session and an unresolved channel — says no session, not the missing channel", () => {
     const note = jsCellNote(input({ windowCount: 0, unresolvedName: "front_shock" }));

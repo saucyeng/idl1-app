@@ -14,14 +14,11 @@ export interface CursorCardProps {
 
 /**
  * The cursor value card: a small card at the cursor showing each overlaid window's own value for this chart's series at
- * the cursor's X, positioned by its caller (`ChartCell.tsx`) exactly like the existing per-cell hover tooltip. Renders
- * `"no data"` for a `null` value (R31's own convention, `model/cursor.ts`'s `formatReadout` doc comment) -- never `0`
- * or a blank cell indistinguishable from a real reading of zero. A row's own `windowLabel` is shown only when set (more
- * than one window selected) -- a single-window card shows no window text at all, byte-identical to the pre-multi-window
- * shape.
+ * the cursor's X, positioned by its caller (`ChartCell.tsx`). Renders `"no data"` for a `null` value -- never `0` or a
+ * blank indistinguishable from a real reading of zero. A row's own `windowLabel` is shown only when set (more than one
+ * window selected).
  *
- * Not unit-tested (rendering is not unit-tested) -- every row decision this renders is `model/cursorCard.ts`'s own
- * tested pure function.
+ * Not unit-tested -- every row decision this renders is `model/cursorCard.ts`'s own tested pure function.
  */
 export default function CursorCard({ pixelX, rows }: CursorCardProps) {
   return (

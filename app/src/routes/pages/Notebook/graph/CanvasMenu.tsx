@@ -226,10 +226,8 @@ export default function CanvasMenu(props: CanvasMenuProps) {
     );
   }
 
-  // Portalled to `document.body`: the canvas sits inside a dockview panel
-  // whose wrapper has a transform and `contain: paint`, which makes
-  // `position: fixed` relative to the panel and clips the menu out of sight
-  // (seen on the 2026-11-04 nightly).
+  // Portalled to `document.body`: the canvas sits inside a dockview panel whose wrapper has a transform and `contain:
+  // paint`, which makes `position: fixed` relative to the panel and clips the menu out of sight.
   return createPortal(
     <>
       {/* A transparent backdrop: a click (or another right-click) anywhere

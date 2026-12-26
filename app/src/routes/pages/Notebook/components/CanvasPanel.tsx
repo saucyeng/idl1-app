@@ -82,11 +82,9 @@ type ExportState =
   | { kind: "failed"; text: string };
 
 /**
- * The overlay canvas (video step 2) and its export (step 3), 2026-11-23: the
- * frame with the video and the readouts placed by the workbook's `canvas`
- * key, following the cursor and playback; presets to start a layout; Draft
- * and Full export through the person's own ffmpeg. The readouts are drawn
- * here by `overlayLayer.ts` from the same values the notebook's readouts get.
+ * The overlay canvas and its export:the frame with the video and the readouts placed by the workbook's `canvas` key,
+ * following the cursor and playback; presets to start a layout; Draft and Full export through the person's own ffmpeg.
+ * The readouts are drawn here by `overlayLayer.ts` from the same values the notebook's readouts get.
  */
 export function CanvasPanel(props: CanvasPanelProps) {
   const { markdown, videoCellId, jsCells, videos, cursorUs, playing } = props;
@@ -136,8 +134,8 @@ export function CanvasPanel(props: CanvasPanelProps) {
     const t0 = Math.max(0, Math.floor(props.windowUs.startUs - leadUs));
     const t1 = Math.ceil(props.windowUs.endUs + lagUs);
     const window = { session_id: props.sessionId, span: { kind: "range" as const, t0_us: t0, t1_us: t1 }, colour: "--chart-1" };
-    // 2026-11-23: 128-sample segments (0.28 s at the pods' 461 Hz; 256 smeared a hit half a
-    // segment, ~7 video frames, ahead of itself), a 17 ms step, and a column per step.
+    // 128-sample segments (0.28 s at the pods' 461 Hz; 256 smeared a hit half a segment, ~7 video frames, ahead of
+    // itself), a 17 ms step, and a column per step.
     const width = Math.min(8192, Math.max(64, Math.ceil(((t1 - t0) / 1e6) * 60)));
     const params: SpectrogramParams = { window_size: 128, hop_size: 8, window: "hann", detrend: "mean", scaling: "density" };
     const names = [...new Set(wanted.map((c) => c.name))];
@@ -226,7 +224,7 @@ export function CanvasPanel(props: CanvasPanelProps) {
     }
     cancelRef.current = false;
     setExportState({ kind: "running", done: 0, total: plan.frames });
-    // Local time, as the person reads their clock (2026-11-23: a UTC stamp read five hours off).
+    // Local time, as the person reads their clock.
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;

@@ -1,10 +1,7 @@
 /**
- * Shown when `saveFlow`'s state reaches `"conflict"` (a `save_workbook`
- * rejection with the `conflict` kind, R44, C3 §2) -- the file on disk
- * changed since this document's `hash` was last read. Offers the two
- * coarse resolutions this lane implements; the real per-cell merge C4 §4
- * names as the eventual answer is L11's job (design §7), not this
- * component's.
+ * Shown when `saveFlow`'s state reaches `"conflict"` (a `save_workbook` rejection with the `conflict` kind, C3 §2) --
+ * the file on disk changed since this document's `hash` was last read. Offers two coarse resolutions, reload or
+ * overwrite; there is no per-cell merge (C4 §4) yet.
  */
 export interface ConflictBannerProps {
   /** Discard local edits: re-run `readWorkbook`/N1's replacement and replace `workbookState`'s markdown/cells/hash with disk's current content. */
@@ -13,19 +10,11 @@ export interface ConflictBannerProps {
   onOverwrite: () => void;
 }
 
-/**
- * review-task14.md's Minor: "Reload from disk" discards every local,
- * unsaved edit, but the banner's own copy never said so -- a reader could
- * click it believing it only refreshed the view. `window.confirm` is a
- * deliberately coarse stand-in (no new dependency, matches this lane's
- * "coarse stand-in" framing for the whole banner) -- not this task's job to
- * design a real confirmation dialog component.
- */
+/** "Reload from disk" discards every local, unsaved edit, so it asks first. */
 const RELOAD_DISCARDS_EDITS_MESSAGE =
   "Reload from disk? This discards your unsaved edits in this document.";
 
-// TODO: replace this banner's two buttons with L11's per-cell merge UI (C4 §4, design §7) once it lands --
-// reload-or-overwrite is a coarse stand-in, not the final conflict-resolution surface.
+// TODO: replace this banner's two buttons with a per-cell merge UI (C4 §4).
 export default function ConflictBanner({ onReloadFromDisk, onOverwrite }: ConflictBannerProps) {
   function handleReloadFromDisk() {
     if (window.confirm(RELOAD_DISCARDS_EDITS_MESSAGE)) {

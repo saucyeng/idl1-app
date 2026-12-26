@@ -14,13 +14,10 @@ import { brandEditorTheme, brandHighlightStyle } from "../editor/cmTheme";
 import { completionExtension, languageFor } from "../editor/idl1Language";
 import { documentVars } from "../theme/series";
 
-/** How long typing pauses in the Code pane before {@link CodePaneProps.onChange}
- *  fires (P6: no IPC on the interaction path — only a debounced settle
- *  should reach the caller, which decides whether/when to re-evaluate).
- *  No spec number is given; 400ms follows the same order of magnitude as
- *  `Settings/ProfileSection.tsx`'s 500ms field-write debounce, chosen a
- *  little shorter here since a code edit's feedback (re-evaluation) is
- *  more central to what the pane is for than a settings field's write. */
+/**
+ * How long typing pauses in the Code pane before {@link CodePaneProps.onChange} fires: only a debounced settle should
+ * reach the caller, which decides whether/when to re-evaluate.
+ */
 export const CODE_CHANGE_DEBOUNCE_MS = 400;
 
 /** Props for {@link CodePane}. */
@@ -30,12 +27,11 @@ export interface CodePaneProps {
   /** The cell's current source text (one cell's body, not the whole
    *  document — addressed by `model/cells.ts`'s byte ranges one layer up). */
   code: string;
-  /** Called with the pane's new text, debounced by
-   *  {@link CODE_CHANGE_DEBOUNCE_MS} after the user stops typing. Never
-   *  called for a programmatic `code` prop change this component itself
-   *  applied. This component never calls IPC, `evalWorkbook`, or any
-   *  `ipc/*` function — a later task decides whether/when a change here
-   *  triggers re-evaluation (P1, P6). */
+  /**
+   * Called with the pane's new text, debounced by {@link CODE_CHANGE_DEBOUNCE_MS} after the user stops typing. Never
+   * called for a programmatic `code` prop change this component itself applied. This component never calls IPC; the
+   * caller decides whether/when a change here triggers re-evaluation.
+   */
   onChange(nextCode: string): void;
   /** Known channel ids offered as completions, independent of the cell's
    *  own kind. */

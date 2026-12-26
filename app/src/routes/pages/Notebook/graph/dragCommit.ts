@@ -8,11 +8,11 @@
 
 import { readGraphLayout, writeGraphLayout } from "../model/graphLayout";
 
-/** What was dragged — a `"definition"` node (keyed by name, `graph.nodes`),
- *  a `"channel"` source node (keyed by channel id, `graph.channels`, since
- *  2026-11-04), or a math cell's subgraph frame (keyed by `hex8` id,
- *  `graph.cells`). A chart node has no stored-position home and is not a
- *  value this type can express. */
+/**
+ * What was dragged — a `"definition"` node (keyed by name, `graph.nodes`), a `"channel"` source node (keyed by channel
+ * id, `graph.channels`), or a math cell's subgraph frame (keyed by `hex8` id, `graph.cells`). A chart node has no
+ * stored-position home and is not a value this type can express.
+ */
 export type DragTarget = { kind: "node"; name: string } | { kind: "channel"; name: string } | { kind: "group"; cellId: string };
 
 /**
@@ -57,9 +57,9 @@ export function removePlacedChannel(markdown: string, name: string): string {
 
 /**
  * Writes a whole freshly computed auto-layout into the document's `graph` key in **one** settle — the "Tidy" button's
- * commit (as amended 2026-09-11: positions are schematic, they live in the file and travel with it). One
- * `writeGraphLayout` call, not one per node, because §3.7.1 specifies the writer as a byte-range replacement of the
- * whole `graph:` block; running it once per card would rewrite that block N times for a single gesture.
+ * commit. One `writeGraphLayout` call, not one per node, because §3.7.1 specifies the writer as a byte-range
+ * replacement of the whole `graph:` block; running it once per card would rewrite that block N times for a single
+ * gesture.
  *
  * Existing entries are **merged over, never dropped**: an entry naming a definition this model no longer has is an
  * orphan, and §3.7.1 requires it be "preserved on write, never pruned" so that a commented-out definition keeps its

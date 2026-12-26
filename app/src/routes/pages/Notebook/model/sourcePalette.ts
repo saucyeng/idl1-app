@@ -1,33 +1,23 @@
 /**
  * The maths graph's source palette: the three droppable source kinds a canvas gesture can mint a node from — a raw
  * channel of the current selection's session(s), a workbook constant, or a definition already declared elsewhere in the
- * document — grouped, searched, and scoped to the selection. Pure — no `@/components/*`, no `@xyflow/react` (vitest's
- * node env cannot resolve either, per this module's own dispatch); `GraphCanvas.tsx`/`SourcePaletteRail.tsx` render
- * what this module decides.
+ * document — grouped, searched, and scoped to the selection. `GraphCanvas.tsx`/`SourcePaletteRail.tsx` render what this
+ * module decides.
  *
- * **Union, honestly.** Channels exist per session, so with several selected windows this module unions their channel
- * lists and marks a channel `partial` when it is missing from at least one *resolved* session — never hidden. A session
- * whose `SessionDetail` hasn't resolved yet contributes nothing to the union and is *not* read as "this session has no
- * channels" (the same convention `graphStatus.ts` already applies) — {@link SourcePalette.channelsAvailability}/{@link
- * SourcePalette.pendingSessionCount} say so explicitly (an unresolved selection must say it is unresolved, not render
- * as an empty — and therefore ordinary-looking — list).
+ * **Union.** Channels exist per session, so with several selected windows this module unions their channel lists and
+ * marks a channel `partial` when it is missing from at least one *resolved* session — never hidden. A session whose
+ * `SessionDetail` hasn't resolved yet contributes nothing to the union and is *not* read as "this session has no
+ * channels": {@link SourcePalette.channelsAvailability}/{@link SourcePalette.pendingSessionCount} say so explicitly.
  *
- * **Two non-authoritative mirrors, same pattern as `graphModel.ts` and `cells.ts`.** A math cell's own `const NAME =
- * value` lines are read via `mathMode.ts`'s `tokenizeMath`, exactly as `graphModel.ts` reads `def_line`s. Front-matter
- * `constants:` (C2 §1/§3.1, a YAML map of name → bare number or `"<number> <unit>"` string) has no existing TS reader —
- * `cells.ts` deliberately parses only its byte range, "front-matter *content* is Rust's to parse" — so {@link
- * scanFrontMatterConstants} is a narrow, display-only mirror of `core`'s `ConstantRaw` deserialisation (ledger
- * precedent: `cells.ts`'s own doc comment on `scanFrontMatter`), covering the flow (`constants: { g: 9.80665 }`) and
- * block (`constants:\n g: 9.80665`) YAML shapes `render_front_matter` actually emits. It is never used to evaluate
- * anything — only to list a constant's name and display value in the palette — so a value this scan cannot parse
- * (nested YAML, an anchor, …) is simply omitted, not guessed.
+ * **Two non-authoritative mirrors.** A math cell's own `const NAME = value` lines are read via `mathMode.ts`'s
+ * `tokenizeMath`, as `graphModel.ts` reads `def_line`s. Front-matter `constants:` (C2 §1/§3.1, a YAML map of name →
+ * bare number or `"<number> <unit>"` string) is read by {@link scanFrontMatterConstants}, a display-only mirror of
+ * `core`'s `ConstantRaw` deserialisation covering the flow (`constants: { g: 9.80665 }`) and block (`constants:\n g:
+ * 9.80665`) YAML shapes `render_front_matter` emits. Neither evaluates anything; a value this scan cannot parse (nested
+ * YAML, an anchor, …) is omitted, not guessed.
  *
- * **Rate is honest about what's on the wire.** A channel row always has a rate (`ChannelSummary.nominal_rate_hz`). A
- * definition row's `sampleRateHz` is `null` until `CellDefResult` gains the sample-rate field that ruling describes —
- * this module never fabricates one. Its `unit` column, by contrast, is populated now (R154/R164 landed): a channel
- * row's from `ChannelSummary.unit`, a definition row's from the primary window's own `CellDefResult.unit` ({@link
- * SourcePaletteInputs. outputs}) — R160's original "leave the unit column out entirely" applied only while the field
- * did not exist yet.
+ * A channel row's rate is `ChannelSummary.nominal_rate_hz`. Units come from `ChannelSummary.unit` for a channel row and
+ * from the primary window's own `CellDefResult.unit` for a definition row ({@link SourcePaletteInputs.outputs}).
  */
 
 import type { SessionDetail } from "../../../../ipc/catalog";
@@ -46,13 +36,10 @@ export interface PaletteChannelRow {
   name: string;
   /** Hz, `ChannelSummary.nominal_rate_hz` (0 for an event channel). */
   rateHz: number;
-  /** True when this channel is present on at least one resolved selected
-   *  session but absent from at least one other — decision 44's grey rule.
-   *  Never true for a channel present on every resolved session. */
+  /** True when this channel is present on at least one resolved selected session but absent from at least one other. */
   partial: boolean;
   /**
-   * This channel's three-state unit (decision 45/R160's unit column — landed now that the field exists), from
-   * `ChannelSummary.unit` (C1 §4.1) via `model/unitLabel.ts`'s `rawUnitToLabel`.
+   * This channel's three-state unit, from `ChannelSummary.unit` (C1 §4.1) via `model/unitLabel.ts`'s `rawUnitToLabel`.
    */
   unit: UnitLabel;
 }
@@ -89,10 +76,10 @@ export type PaletteRow = PaletteChannelRow | PaletteConstantRow | PaletteDefinit
 
 /** One collapsible group of same-kind rows (search-first, collapsible groups, not a flat scroll). */
 export interface PaletteGroup<Row extends PaletteRow> {
-  /** Channel groups: the prefix before the first `_` (`"IMU0"`, `"GPS"`,
-   *  …), or `"Other"` when a channel id has none. Constants/definitions:
-   *  one fixed group each (`"Constants"`/`"Definitions"`) — this module
-   *  never sub-groups by prefix for a kind decision 42 didn't ask for. */
+  /**
+   * Channel groups: the prefix before the first `_` (`"IMU0"`, `"GPS"`, …), or `"Other"` when a channel id has none.
+   * Constants/definitions: one fixed group each (`"Constants"`/`"Definitions"`).
+   */
   label: string;
   rows: Row[];
 }
@@ -360,8 +347,7 @@ export function buildSourcePalette({ markdown, model, selectedWindows, sessionDe
   };
 }
 
-/** Case-insensitive substring match on a row's own name — decision 42's
- *  search-first behaviour. */
+/** Case-insensitive substring match on a row's own name. */
 function rowMatches(row: PaletteRow, query: string): boolean {
   return row.name.toLowerCase().includes(query);
 }

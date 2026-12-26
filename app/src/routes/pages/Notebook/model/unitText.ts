@@ -1,11 +1,7 @@
 /**
- * Renders `CellDefResult`'s three-state `UnitLabel` (`ipc/workbook.ts`) as display text — the one shared helper
- * `MathCell.tsx` and `model/report/document.ts`'s `defTable` both call, so the screen and the printed report can never
- * disagree about what a definition's unit says (task R3, `runs/2026-09-09/report-plan.md`).
- *
- * Extracted from `model/report/document.ts`'s own inline copy (task R1) — that was the report's own stopgap;
- * `MathCell.tsx` still shows no unit or rate at all today, the live gap R166's ruling called out while surveying the
- * report lane. Fixing both here, once.
+ * Renders `CellDefResult`'s three-state `UnitLabel` (`ipc/workbook.ts`) as display text. `MathCell.tsx` and
+ * `model/report/document.ts`'s `defTable` both call it, so the screen and the printed report can never disagree about
+ * what a definition's unit says.
  */
 import type { UnitLabel } from "../../../../ipc/workbook";
 

@@ -6,7 +6,10 @@ import type { Window as SelectedWindow } from "../../../../ipc/workbook";
 import { MAX_TIER } from "./tiers";
 import { spanFromCoarsestTile } from "./sessionSpan";
 
-/** `columnCount` for the one-off coarsest-tile fallback fetch (lead pre-ruling #1) — an arbitrary but stable choice, since this tile's samples are only read for their column *times*, never rendered at this resolution. */
+/**
+ * `columnCount` for the one-off coarsest-tile fallback fetch — an arbitrary but stable choice, since this tile's
+ * samples are only read for their column *times*, never rendered at this resolution.
+ */
 export const FALLBACK_TILE_COLUMN_COUNT = 256;
 
 /** The IPC calls this driver needs, injected so it never imports `ipc/*` directly. */
@@ -58,12 +61,8 @@ export async function runSessionSpan(
   try {
     detail = await deps.getSession(sessionId);
   } catch (error) {
-    // A `getSession` rejection dispatches the same `null` a caller sees
-    // for "no window selected" -- deliberately, so every consumer keeps
-    // one "nothing to bind against" state rather than two. Too risky to
-    // narrow into its own visible state within this task (it would need a
-    // new dispatch variant and a UI treatment, R153 audit note): flagged
-    // here so the failure is at least not silent everywhere.
+    // A `getSession` rejection dispatches the same `null` a caller sees for "no window selected", so the failure shows
+    // no error of its own.
     if (!isStale()) {
       console.warn(`[sessionSpanDriver] getSession(${JSON.stringify(sessionId)}) failed:`, error);
       dispatch({ type: "sessionDetail", detail: null });
@@ -83,8 +82,7 @@ export async function runSessionSpan(
       return;
     }
 
-    // Fallback (lead pre-ruling #1): no `duration_ms` from the catalog —
-    // read the recorded span off the first channel's coarsest tile
+    // Fallback: no `duration_ms` from the catalog — read the recorded span off the first channel's coarsest tile
     // (`MAX_TIER`, index 0), never `sample_count / nominal_rate_hz`.
     if (detail.channels.length === 0) {
       dispatch({ type: "sessionSpan", spanUs: null });
@@ -96,9 +94,7 @@ export async function runSessionSpan(
     const span = spanFromCoarsestTile(tile);
     dispatch({ type: "sessionSpan", spanUs: span === null ? null : span.endUs - span.startUs });
   } catch (error) {
-    // Same shape as the `getSession` catch above: `spanUs: null` reads as
-    // "still resolving" to `bindingFor`, not as a failure. Flagged rather
-    // than fixed here for the same reason (R153 audit note).
+    // As in the `getSession` catch above: `spanUs: null` reads as "still resolving" to `bindingFor`, not as a failure.
     if (!isStale()) {
       console.warn(`[sessionSpanDriver] resolving the session span for ${JSON.stringify(sessionId)} failed:`, error);
       dispatch({ type: "sessionSpan", spanUs: null });

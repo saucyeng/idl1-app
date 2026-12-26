@@ -26,36 +26,30 @@ export interface PaperViewProps {
 }
 
 /**
- * The mobile **paper** view (design doc line 154): the report document rendered to the screen, in the app's own theme,
- * in place of the notebook's cell list at `paperViewActive` widths (`model/paperView.ts`).
+ * The mobile **paper** view: the report document rendered to the screen, in the app's own theme, in place of the
+ * notebook's cell list at `paperViewActive` widths (`model/paperView.ts`).
  *
- * It is the same document print gets, drawn by the same per-block renderer (`reportBlocks.tsx`), differing in exactly
- * three ways, each deliberate:
+ * It is the same document print gets, drawn by the same per-block renderer (`reportBlocks.tsx`), differing in three
+ * ways:
  *
  * 1. **Which blocks.** `toPaperDocument` drops `cover` and `appendix`, print furniture a live viewer does not need.
- *   Every `absence` block survives — a phone must still say why something is missing rather than leaving a gap.
+ *   Every `absence` block survives.
  * 2. **Which palette.** `model/report/paperPalette.ts`, chosen by the `scheme` prop — the app's live `--chart-N` tokens
- *   on dark, paper's own fixed values on light. Never `printPalette.ts`: that palette belongs to the printed page.
+ *   on dark, paper's own fixed values on light. Never `printPalette.ts`.
  * 3. **Taps.** Every block that belongs to a cell carries that cell's id in `data-cell-id`, and one delegated handler
  *   on the container turns a tap into `onSelectCell` — `Notebook/index.tsx` then opens its narrow `Sheet` over the
- *   paper: Properties beside Code for a `js` cell, the code editor alone for every other kind (which replaced R184's
- *   `js`-only sheet). Paper and the editor alternate on a phone; they never share the screen.
+ *   paper: Properties beside Code for a `js` cell, the code editor alone for every other kind.
  *
- * Charts are `renderChart`'s static SVG, not the live sandbox iframe: outputs rendered, with no `position: fixed`
- * layout tracking and no IPC on a gesture. The consequence, named rather than discovered: no hover, pan or zoom on
- * paper in v1.
+ * Charts are `renderChart`'s static SVG, not the live sandbox iframe, so there is no hover, pan or zoom on paper.
  *
- * `ReportBlockView`'s chart-settle callback is print's own bookkeeping (it decides when `window.print()` may start).
- * Paper has nothing to wait for, so it passes a no-op.
+ * `ReportBlockView`'s chart-settle callback is print's own bookkeeping (it decides when `window.print()` may start), so
+ * paper passes a no-op.
  *
- * Rendering only — not unit-tested; `paperDocument.test.ts` and `screenPalette.test.ts` cover the decisions this
- * component makes.
+ * Not unit-tested; `paperDocument.test.ts` and `screenPalette.test.ts` cover the decisions this component makes.
  */
 export default function PaperView({ document, onSelectCell, scheme }: PaperViewProps) {
-  // Resolved once per document render, exactly as `ReportView` resolves its
-  // print palette (R174's "one place that turns a `--chart-N` into a
-  // colour"): every swatch, every border and every chart on this page is
-  // fed this one value, so a chip and a line can never disagree.
+  // Resolved once per document render: every swatch, every border and every chart on this page is fed this one value,
+  // so a chip and a line can never disagree.
   const palette = useMemo(() => buildPaperPalette(scheme, documentVars()), [scheme]);
   const paper = useMemo(() => toPaperDocument(document), [document]);
 

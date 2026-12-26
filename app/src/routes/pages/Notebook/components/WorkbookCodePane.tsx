@@ -77,10 +77,10 @@ export interface WorkbookCodePaneProps {
   /** The Notebook's selected cell, or `null`. The pane scrolls to it and
    *  bands its range; it never changes the text selection for it. */
   selectedCellId: string | null;
-  /** Fired when the caret moves into a different cell's range (or out of
-   *  every cell, with `null`) — R214 item 3's inbound half of the two-way
-   *  highlight. Never fired for a selection this pane's own
-   *  {@link selectedCellId} prop already names. */
+  /**
+   * Fired when the caret moves into a different cell's range (or out of every cell, with `null`). Never fired for a
+   * selection this pane's own {@link selectedCellId} prop already names.
+   */
   onSelectCell: (cellId: string | null) => void;
   /**
    * Fired with the whole new document text, debounced by the same {@link CODE_CHANGE_DEBOUNCE_MS} a per-cell edit uses
@@ -186,9 +186,7 @@ export default function WorkbookCodePane({ markdown, selectedCellId, onSelectCel
     view.dispatch({ changes: { from: 0, to: currentText.length, insert: markdown } });
   }, [markdown]);
 
-  // Selection in: scroll the document to the selected cell and band its
-  // range. Never touches the text selection — R214 item 3 is explicit that
-  // this is a band, not a selection.
+  // Selection in: scroll the document to the selected cell and band its range. Never touches the text selection.
   useEffect(() => {
     const view = viewRef.current;
     if (view === null) return;

@@ -85,7 +85,5 @@ export function windowChipGroups(windows: readonly SelectionWindow[], detailsByW
   return groups;
 }
 
-/** The chip's text when nothing is selected — an invitation to act, not a
- *  blank (UI-DIRECTION "Empty state"). The Data tab is where a selection is
- *  made, so that is what it names. */
+/** The chip's text when nothing is selected: it names the Data tab, where a selection is made. */
 export const NO_SELECTION_TEXT = "No session — pick one in Data";

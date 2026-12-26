@@ -1,8 +1,6 @@
 /**
- * The overlay canvas's layouts and export plan (video steps 2–3,
- * 2026-11-23). Pure: what a preset puts where, what part of a clip an export
- * covers, the output frame and the video's box in pixels, and each frame's
- * session time.
+ * The overlay canvas's layouts and export plan. What a preset puts where, what part of a clip an export covers, the
+ * output frame and the video's box in pixels, and each frame's session time.
  */
 import type { VideoLink } from "../../../../ipc/video";
 import { aspectOf, type CanvasBox, type CanvasLayout, type CanvasSize } from "./canvasLayout";
@@ -90,8 +88,8 @@ export function presetLayout(preset: OverlayPreset, videoCellId: string, readout
   const m = 0.02;
 
   if (preset === "classic") {
-    // 2026-11-23, Isaac: gauges small and side by side top left, the g-g top
-    // right, spectrograms full width along the bottom, traces above them.
+    // Gauges small and side by side top left, the g-g top right, spectrograms full width along the bottom, traces above
+    // them.
     cells[videoCellId] = { x: 0, y: 0, w: 1, h: 1, z: 0 };
     const gauges = dials.filter((r) => r.kind === "gauge");
     const ggs = dials.filter((r) => r.kind === "gg");

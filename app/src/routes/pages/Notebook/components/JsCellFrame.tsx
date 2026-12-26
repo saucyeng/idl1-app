@@ -23,14 +23,15 @@ export interface JsCellFrameProps {
   heightPx: number | null;
   /** This cell's last `cellError.message`, if it threw. */
   error?: string;
-  /** A visible note distinguishing "form-generated but names a channel this session doesn't have" from plain custom code (this task's dispatch). */
+  /**
+   * A visible note distinguishing "form-generated but names a channel this session doesn't have" from plain custom
+   * code.
+   */
   note?: string;
   /**
-   * Opens the cell decision 58's "Fix" button should point at
-   * (`model/fixTarget.ts`'s `fixTargetCellId` — the failing definition's own
-   * cell when known, this cell otherwise). `undefined` hides the button
-   * entirely: a frame with neither `note` nor `error` never shows one, and
-   * the same is true for a frame from before this task's callers.
+   * Opens the cell the "Fix" button should point at (`model/fixTarget.ts`'s `fixTargetCellId` — the failing
+   * definition's own cell when known, this cell otherwise). `undefined` hides the button entirely, as does a frame with
+   * neither `note` nor `error`.
    */
   onFix?: () => void;
   /** Sends this cell's current on-screen rectangle to the sandbox (`host/SandboxHost.ts`'s `sendLayout`), same contract as `ChartCellProps.sendLayout`. */
@@ -38,22 +39,16 @@ export interface JsCellFrameProps {
 }
 
 /**
- * The host-side frame for a `js` cell that is **not** bound through
- * `ChartCell` (R66 item 1's plain-mount path: custom code, or
- * form-generated code naming a channel this session doesn't have). Same
- * pointer-events-none-underneath-the-iframe shape as `ChartCell` (R69 item
- * (c)) but with no pan/zoom/hover gesture handling -- a plain-mount cell
- * has no bound channel to re-fetch tiles for. Reserves `heightPx` (or the
- * pre-render fallback) and keeps the sandbox's own rendered container
- * positioned under this frame via `sendLayout`, exactly like `ChartCell`'s
- * own layout effect.
+ * The host-side frame for a `js` cell that is **not** bound through `ChartCell` (custom code, or form-generated code
+ * naming a channel this session doesn't have). Same pointer-events-none-underneath-the-iframe shape as `ChartCell` but
+ * with no pan/zoom/hover gesture handling -- a plain-mount cell has no bound channel to re-fetch tiles for. Reserves
+ * `heightPx` (or the pre-render fallback) and keeps the sandbox's own rendered container positioned under this frame
+ * via `sendLayout`, like `ChartCell`'s own layout effect.
  */
 /**
- * Decision 58's affordance: shown beside a note or error `NoteBlock`, opens
- * `onFix`'s target cell (`model/fixTarget.ts`) — never this frame's own
- * `onSelect`-equivalent, since `CellFrame`'s wrapping `onClick` would
- * otherwise re-select *this* cell right after `onFix` opens the actual
- * offending one; `stopPropagation` keeps the two from racing.
+ * Shown beside a note or error `NoteBlock`; opens `onFix`'s target cell (`model/fixTarget.ts`). `stopPropagation`
+ * because `CellFrame`'s wrapping `onClick` would otherwise re-select *this* cell right after `onFix` opens the
+ * offending one.
  */
 function FixButton({ onFix }: { onFix: () => void }) {
   return (

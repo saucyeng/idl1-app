@@ -5,8 +5,7 @@ import type { CollapsedSubgraphNode } from "../model/graphSubgraphFrame";
 /** `SubgraphCollapsedNode`'s own `data` shape. */
 export interface SubgraphCollapsedData extends Record<string, unknown> {
   collapsed: CollapsedSubgraphNode;
-  /** Fired when the node's header is clicked — expands the cell back open
-   *  (decision 43's KiCad-subsheet open gesture). */
+  /** Fired when the node's header is clicked; expands the cell back open. */
   onExpand: (cellId: string) => void;
   /**
    * What the closed sheet titles itself with: the cell's `# label:`, else `"Cell N"` by document order

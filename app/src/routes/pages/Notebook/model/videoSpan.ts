@@ -98,14 +98,12 @@ export function nudgedOffsetS(offsetS: number, nudge: OffsetNudge, fps: number):
   return offsetS + nudge.frames / fps;
 }
 
-/** One video-only step on a paused cell (lead ruling 2026-10-18, E4). */
+/** One video-only step on a paused cell. */
 export type VideoStep = { kind: "frames"; frames: number } | { kind: "seconds"; seconds: number };
 
 /**
- * The paused video's time (s) after a video-only step (lead ruling E4:
- * −1 s / −1 frame / +1 frame / +1 s, moving the video and not the cursor),
- * clamped to `[0, duration_s]`. A frame step with no usable `fps` leaves the
- * time unchanged.
+ * The paused video's time (s) after a video-only step (−1 s / −1 frame / +1 frame / +1 s, moving the video and not the
+ * cursor), clamped to `[0, duration_s]`. A frame step with no usable `fps` leaves the time unchanged.
  */
 export function steppedVideoTimeS(videoTimeS: number, step: VideoStep, link: Pick<VideoLink, "fps" | "duration_s">): number {
   let next = videoTimeS;
@@ -115,8 +113,7 @@ export function steppedVideoTimeS(videoTimeS: number, step: VideoStep, link: Pic
 }
 
 /**
- * The cell's display aspect, height over width (lead ruling E1, provisional):
- * from the entry at the cursor, 9/16 when there is none or its size is
+ * The cell's display aspect, height over width: from the entry at the cursor, 9/16 when there is none or its size is
  * unknown (0 px).
  */
 export function videoAspect(link: Pick<VideoLink, "width_px" | "height_px"> | null): number {
@@ -125,9 +122,8 @@ export function videoAspect(link: Pick<VideoLink, "width_px" | "height_px"> | nu
 }
 
 /**
- * Whether deleting `blobSha256`'s file should be ticked by default in the
- * unlink prompt (video spec §10 item 2): only when no other session links
- * it (`SessionVideo.other_links === 0`, lead ruling E8).
+ * Whether deleting `blobSha256`'s file should be ticked by default in the unlink prompt: only when no other session
+ * links it (`SessionVideo.other_links === 0`).
  */
 export function deleteFileByDefault(link: Pick<SessionVideo, "other_links">): boolean {
   return link.other_links === 0;
@@ -149,8 +145,10 @@ export function playbackErrorText(link: Pick<VideoLink, "file_name" | "video_cod
   return `${link.file_name} can't be played here: it is ${codecName(link.video_codec)}. Set the GoPro to "Most Compatible" (H.264) for footage this app can play.`;
 }
 
-/** `bytes` as the unlink prompt's size text, e.g. "4.1 GB" (spec §10 item 2),
- *  in decimal units, one decimal place from GB down to MB, whole KB below. */
+/**
+ * `bytes` as the unlink prompt's size text, e.g. "4.1 GB", in decimal units, one decimal place from GB down to MB,
+ * whole KB below.
+ */
 export function formatVideoSize(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;

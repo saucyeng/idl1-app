@@ -1,13 +1,8 @@
 /**
- * What a chart cell's chrome shows, and when. Isaac, 2026-09-11: "the (JS 01 · Settled · Show code) shell should merge
- * into the plot so the plot is as big as possible".
- *
- * The strip stops existing as a row. Everything it carried either becomes an overlay inside the plot's own margins (the
- * status glyph, a title, a legend) or moves off the surface entirely (Show code, into the plot's right-click menu and a
- * keyboard shortcut). This module decides all of that; `components/CellFrame.tsx` draws it.
- *
- * Pure and dependency-free apart from the `CellStatus` type it switches on (`toolbarLayout.ts`'s pattern): no `react`,
- * no DOM, no clock — the caller passes elapsed milliseconds in.
+ * What a chart cell's chrome shows, and when. A chart has no header row, so the plot is as big as possible: the status
+ * glyph, title and legend are overlays inside the plot's own margins, and Show code is in the plot's right-click menu
+ * and on a keyboard shortcut. This module decides all of that; `components/CellFrame.tsx` draws it. The caller passes
+ * elapsed milliseconds in.
  */
 import type { CellStatus } from "./cellStatus";
 
@@ -15,13 +10,12 @@ import type { CellStatus } from "./cellStatus";
 export type CellChromeMode =
   /** Overlaid inside the output: chart cells, whose output fills the frame. */
   | "overlay"
-  /** The R210 status band above the output: every other kind. */
+  /** The status band above the output: every other kind. */
   | "band";
 
 /**
- * `js` cells render a plot that wants every pixel; everything else (`math`, `table`) renders a line or two of text that
- * the R210 band sits above without costing anything. "the R210 gutter band goes away for chart cells (it stays for
- * non-chart cells)".
+ * `js` cells render a plot that wants every pixel; everything else (`math`, `table`) renders a line or two of text
+ * under a status band.
  *
  * Keyed on the cell *kind* rather than on whether a particular `js` cell resolved to a bound `ChartCell` or to the
  * plain-mount `JsCellFrame`: a cell that is a chart when a session is selected and a note when it is not would
@@ -43,14 +37,12 @@ export const SETTLE_FADE_MS = 2000;
 /**
  * The glyph to overlay on a plot's top-left corner.
  *
- * An error is shown **persistently** — it is the one state a reader must not miss, and it is the one with something to
- * say (the tooltip on hover). A settle is shown briefly and then gets out of the way. The waiting states spin for as
- * long as they last — including `"stale"`, which is decision 59's spinner sitting over the greyed previous result
- * rather than over an empty box.
+ * An error is shown **persistently**, with its text in the tooltip. A settle is shown briefly and then gets out of the
+ * way. The waiting states spin for as long as they last, including `"stale"`, whose spinner sits over the greyed
+ * previous result.
  *
- * **`"idle"` and `"blocked"` draw nothing**. A glyph implies the cell was asked to run; neither of these was, and a
- * spinner on a cell that is never going to run is the spinner that spins forever. Both say what they are through
- * `model/cellStateLine.ts` instead, which has room for the reason.
+ * **`"idle"` and `"blocked"` draw nothing**: a glyph implies the cell was asked to run, and neither of these was. Both
+ * say what they are through `model/cellStateLine.ts` instead.
  *
  * @param status The cell's evaluation state (`model/cellStatus.ts`).
  * @param msSinceSettle Milliseconds since this cell last settled, or `null` when it has not settled since it was
@@ -89,12 +81,9 @@ export function legendColourCss(colour: string): string {
 export const DEFAULT_MARK_COLOUR = "--fg-dim";
 
 /**
- * The colour a form mark is actually drawn in, for its legend swatch: its
- * own `stroke` (a `var(--token)` becomes the token name, any other colour
- * is passed through), or {@link DEFAULT_MARK_COLOUR} when it has none.
- * Never guessed from the mark's position: a legend that names a colour the
- * line isn't drawn in is worse than no legend (2026-11-05: every swatch was
- * `--chart-N` by order while the lines were grey or stroked otherwise).
+ * The colour a form mark is actually drawn in, for its legend swatch: its own `stroke` (a `var(--token)` becomes the
+ * token name, any other colour is passed through), or {@link DEFAULT_MARK_COLOUR} when it has none. Never guessed from
+ * the mark's position: a legend that names a colour the line isn't drawn in is worse than no legend.
  */
 export function markColour(stroke: string | undefined | null): string {
   if (stroke === undefined || stroke === null || stroke.trim() === "") return DEFAULT_MARK_COLOUR;
@@ -119,9 +108,8 @@ export interface PlotSeries {
   unit?: string | null;
   /**
    * This series' own `--chart-N` token, when the caller already knows it — a lap-progression cell draws one series per
-   * **selected window**, and a window's colour comes from its own R127 descriptor, which is the colour the selection
-   * chips and the plot itself already use. Absent for a per-channel legend, whose colours are assigned by mark order
-   * below.
+   * **selected window**, in the colour the selection chips and the plot itself use. Absent for a per-channel legend,
+   * whose colours are assigned by mark order below.
    */
   colour?: string | null;
 }
@@ -129,12 +117,10 @@ export interface PlotSeries {
 /**
  * The legend for a plot of `series`.
  *
- * **Empty for a single-series plot**: one line in one colour needs no key, and the axis label already names it. Two or
- * more and the reader has to be told which trace is which, so every series is listed — including the first, because a
- * legend that omits one entry is worse than none.
+ * **Empty for a single-series plot**: one line in one colour needs no key, and the axis label already names it. With
+ * two or more every series is listed, including the first.
  *
- * Colours are assigned by position in `--chart-N` order, matching the selection swatches and the report's own palette
- * (R174's print rule is the same token set, so a legend that is right on screen is right on paper).
+ * Colours are assigned by position in `--chart-N` order, matching the selection swatches and the report's own palette.
  *
  * @param series The plot's series, in the order their marks are drawn. A series may carry its own `colour`; one that
  *   does not is assigned the `--chart-N` token its position names.
@@ -150,19 +136,8 @@ export function plotLegendEntries(series: readonly PlotSeries[]): PlotLegendEntr
 }
 
 /*
- * A plot's title, and where it does *not* come from.
- *
- * R216 item 2 gives two sources: the cell's `# label:` (C2 §2.4) or "the
- * plot form's title field". Only the first exists. C2 §5.3's `plot_options`
- * grammar — `plotForm/types.ts`'s `TimePlotProps`/`FftPlotProps` — carries
- * `x`, `y`, `marks` and `color`, and no title of any kind; adding one is a
- * C2 contract change and belongs to the lead, not to this lane. So the
- * title is read from the cell body alone, through the graph lane's
- * `graph/cellDisplayName.ts`'s `cellLabelFromBody` (the single definition
- * of C2's label rule — this module deliberately does not parse it a second
- * time), and a cell with no label line shows no title row, which is R216
- * item 2's own "no label = no title row". Recorded here rather than
- * silently dropped.
+ * A plot's title: the cell's `# label:` line (C2 §2.4), read through `graph/cellDisplayName.ts`'s `cellLabelFromBody`,
+ * the single definition of C2's label rule. A cell with no label line shows no title row.
  */
 
 /** The keyboard-event fields {@link isShowCodeShortcut} reads — a plain

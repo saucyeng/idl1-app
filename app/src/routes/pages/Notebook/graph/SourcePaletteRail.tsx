@@ -37,11 +37,9 @@ export interface SourcePaletteRailProps {
 type CollapsedGroups = Set<string>;
 
 /**
- * The unit badge's own text/tooltip for a channel or definition row (R160's unit column — landed now that the field
- * exists). Renders the three states distinctly, per this task's own rule: `known` shows the unit itself;
- * `dimensionless` shows nothing at all (`null`, not an empty-looking placeholder — a count genuinely has no unit);
- * `unknown` shows an explicit `?` marker with the reason as its tooltip, so a reader can tell "no unit" apart from "we
- * don't know" at a glance.
+ * The unit badge's own text/tooltip for a channel or definition row: `known` shows the unit itself; `dimensionless`
+ * shows nothing at all (a count genuinely has no unit); `unknown` shows an explicit `?` marker with the reason as its
+ * tooltip.
  */
 function unitBadge(unit: UnitLabel): { text: string; title?: string } | null {
   if (unit.state === "known") return { text: unit.text };
@@ -120,9 +118,10 @@ function PaletteGroupView({ group, collapsed, onToggle }: { group: PaletteGroup<
   );
 }
 
-/** The channel groups' own status line when they aren't a plain, ready
- *  union — R153: an unresolved selection says so, never renders as an
- *  ordinary empty list. */
+/**
+ * The channel groups' own status line when they aren't a plain, ready union: an unresolved selection says so, never
+ * renders as an ordinary empty list.
+ */
 function channelsStatusLine(palette: SourcePalette): string | null {
   if (palette.channelsAvailability === "no-selection") return "Select a session on the Data tab to see its channels.";
   if (palette.channelsAvailability === "loading") return "Loading channels…";

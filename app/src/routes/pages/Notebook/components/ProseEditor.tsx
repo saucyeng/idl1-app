@@ -34,15 +34,13 @@ export interface ProseEditorProps {
 }
 
 /**
- * The prose mini-editor ruling R226 item 1 puts in place of a rendered prose block while it is being edited: one
- * CodeMirror 6 view over that block's own Markdown, committed with Ctrl/Cmd+Enter or blur and abandoned with Esc.
+ * The prose mini-editor, shown in place of a rendered prose block while it is being edited: one CodeMirror 6 view over
+ * that block's own Markdown, committed with Ctrl/Cmd+Enter or blur and abandoned with Esc.
  *
- * Not unit-tested (UI rendering is not unit-tested) — the open/commit/cancel decisions and the document transform live
- * in `model/proseEdit.ts`, which is.
+ * Not unit-tested — the open/commit/cancel decisions and the document transform live in `model/proseEdit.ts`, which is.
  *
- * The draft is deliberately **not** lifted into the notebook's state on every keystroke: a prose block sits inside the
- * cell list, and a state update per character would re-render the whole notebook on the interaction path. The caller
- * sees the text once, when the editor commits.
+ * The draft is deliberately **not** lifted into the notebook's state on every keystroke: a state update per character
+ * would re-render the whole notebook on the interaction path. The caller sees the text once, when the editor commits.
  */
 export default function ProseEditor({ source, status, error, onCommit, onCancel }: ProseEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);

@@ -78,7 +78,7 @@ describe("pointBudget", () => {
 
 describe("planTiles", () => {
   it("planTiles — an event channel (rate 0) over a whole ride — every tile of the channel at tier 0, not just tile 0", () => {
-    // Act — the 2026-11-04 Beacon ride's GPS: 17,968 samples over 99.7 min.
+    // Act: a real ride's GPS (2026-11-04), 17,968 samples over 99.7 min.
     const plan = planTiles(0, 5_982_000_000, 800, 0, 17_968);
 
     // Assert

@@ -29,8 +29,7 @@ const STATUS_DOT_CLASS: Record<Exclude<NodeEvalState, "grey" | "blocked">, strin
   error: "text-accent",
 };
 
-/** The word each state shows in its status dot. `split` (R132's "2 of 3
- *  windows") still wins over it when the windows disagree. */
+/** The word each state shows in its status dot. `split` ("2 of 3 windows") wins over it when the windows disagree. */
 const STATE_TEXT: Record<Exclude<NodeEvalState, "grey" | "blocked">, string> = {
   pending: "pending",
   fetching: "fetching",
@@ -41,9 +40,8 @@ const STATE_TEXT: Record<Exclude<NodeEvalState, "grey" | "blocked">, string> = {
 };
 
 /**
- * The progress arc a `"fetching"` node draws (the R221 ring one size down). An SVG dash sweep rather than an animation:
- * a decode that has stopped moving shows an arc that has stopped moving, which is the honest picture and the one a
- * spinner cannot draw.
+ * The progress arc a `"fetching"` node draws. An SVG dash sweep rather than an animation, so a decode that has stopped
+ * moving shows an arc that has stopped moving.
  */
 function ProgressArc({ fraction }: { fraction: number }) {
   const RADIUS = 4;
@@ -74,9 +72,8 @@ function ProgressArc({ fraction }: { fraction: number }) {
 export interface MathNodeData extends Record<string, unknown> {
   graphNode: GraphNode;
   /**
-   * What this node is doing right now (`model/graphEvalView.ts`) — `computeNodeStatuses`' four states plus the live
-   * ones and the blocked subgraph. Carries R132's named split, this node's error text and its decode fraction, so the
-   * card and its hover card read from one value rather than four parallel props.
+   * What this node is doing right now (`model/graphEvalView.ts`). Carries the split across windows, this node's error
+   * text and its decode fraction, so the card and its hover card read from one value.
    */
   evalView: NodeEvalView;
   /**
@@ -136,14 +133,14 @@ export interface MathNodeData extends Record<string, unknown> {
    * on it: shape, glyph and face already carry the kind.
    */
   colourCoded: boolean;
-  /** True when this node's own cell is the Notebook's selected cell (R214
-   *  item 3's two-way highlight) — the graph shows the same selection the
-   *  code pane's gutter band and the Cells column do. */
+  /**
+   * True when this node's own cell is the Notebook's selected cell: the same selection the code pane's gutter band and
+   * the Cells column show.
+   */
   selected: boolean;
 }
 
-/** R214 item 1's source glyph — "a small waveform glyph in the header".
- *  Inline SVG, `currentColor`, same convention as `chartTypeIcons.tsx`. */
+/** The source glyph: a small waveform in the header. Inline SVG, `currentColor`. */
 function WaveformGlyph() {
   return (
     <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" className="shrink-0">
@@ -234,30 +231,23 @@ function EditableArg({ value, onCommit }: { value: string; onCommit: (newText: s
 export default function NodeCard({ data }: NodeProps<Node<MathNodeData, "mathNode">>) {
   const { graphNode, evalView, shape, call, unit, onChart, highlighted, onRename, onEditArg, colourCoded, selected } = data;
   const { state, split } = evalView;
-  // A node that was never asked to run is dimmed and carries no glyph — decision 44's session gap and an upstream
-  // failure alike. The difference between the two is in the edges (dashed for blocked, in `GraphCanvas.tsx`) and in the
-  // hover text, not in the card's fill.
+  // A node that was never asked to run is dimmed and carries no glyph, for a session gap and an upstream failure alike.
+  // The difference between the two is in the edges (dashed for blocked, in `GraphCanvas.tsx`) and in the hover text.
   const dimmed = state === "grey" || state === "blocked";
   const isChannel = graphNode.kind === "channel";
   const isChart = graphNode.kind === "chart";
   const kind: NodeKind = nodeKindOf(graphNode.kind);
   const cue = NODE_KIND_CUES[kind];
   const displayName = isChart ? data.displayName ?? graphNode.name : graphNode.label ?? graphNode.name;
-  // Ruling R250's hover/focus card: what the node is, then what it is
-  // doing, its split, its error and its "blocked by" — `describeNodeEval`
-  // decides the wording. No duration is timed per node (the engine reports
-  // no per-cell boundary until the C3 §3.4 progress channel lands), so
+  // The hover/focus card: what the node is, then what it is doing, its split, its error and its "blocked by" —
+  // `describeNodeEval` decides the wording. No duration is timed per node (the engine reports no per-cell boundary), so
   // `null` is passed rather than a guess.
   const hoverText = `${graphNode.exprText !== null ? `${graphNode.name} = ${graphNode.exprText}` : graphNode.name}
 ${describeNodeEval(evalView, null)}`;
   const eligibility = chartEligibilityFor(shape, call);
-  // Decision 45's own row order: "name, unit, the key parameters…". The
-  // three states render distinctly (this task's own rule) — `known` shows
-  // the unit itself, `dimensionless` shows no row at all (a count
-  // genuinely has no unit — not a blank that reads as missing), `unknown`
-  // shows an explicit `?` with the reason as its tooltip so a reader can
-  // tell the two apart, and `null` (nothing has resolved yet, e.g. before
-  // the first evaluation) shows nothing either, same as `dimensionless`.
+  // The three unit states render distinctly: `known` shows the unit itself, `dimensionless` shows no row at all (a
+  // count genuinely has no unit), `unknown` shows an explicit `?` with the reason as its tooltip. `null` (nothing has
+  // resolved yet) shows nothing either.
   const unitText = unit !== null && unit.state === "known" ? unit.text : unit !== null && unit.state === "unknown" ? "?" : null;
   const unitTitle = unit !== null && unit.state === "unknown" ? unit.reason : undefined;
 
@@ -358,8 +348,7 @@ ${describeNodeEval(evalView, null)}`;
       {((graphNode.kind === "definition" && eligibility === "chart") || isChannel) && onChart !== undefined && (
         <ChartTypePicker onSelect={(chartType) => onChart(graphNode.name, chartType)} />
       )}
-      {/* R214 item 1's third chart cue — a thin bottom rule, so a chart
-          card is told from a derived one by more than its glyph. */}
+      {/* A thin bottom rule, so a chart card is told from a derived one by more than its glyph. */}
       {cue.bottomRule && <div className="mt-[var(--nb-pad)] -mb-1 h-px bg-rule" />}
       {!isChart && <Handle type="source" position={Position.Right} />}
     </div>

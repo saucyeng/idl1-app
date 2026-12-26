@@ -1,25 +1,14 @@
 /**
- * A narrow, **non-authoritative** C2 §3.2 scan of one `def_line`/`const_line`
- * right-hand side (an `expression`), for the maths graph view: what it
- * references, and — when the whole expression is exactly one catalog-function
- * call — that call's name and its literal argument text.
- * `rust/core/src/math/{token,parse,eval}.rs` remains the sole authority on
- * whether an expression is valid or what it evaluates to (C3 §3.4, C2 §3.2);
- * this module's job is only to feed the graph's edges and a node card's
- * parameter display, on the same "fast and good-enough" footing `cells.ts`
- * documents for `scanCells` (ruling R52 Q3(a)).
+ * A narrow, **non-authoritative** C2 §3.2 scan of one `def_line`/`const_line` right-hand side (an `expression`), for
+ * the maths graph view: what it references, and — when the whole expression is exactly one catalog-function call — that
+ * call's name and its literal argument text. `rust/core/src/math/{token,parse,eval}.rs` is the sole authority on
+ * whether an expression is valid or what it evaluates to.
  *
- * **Reuses `tokenizeMath` rather than re-tokenizing.** Reference extraction
- * ({@link scanMathExpr}'s `refs`) is built entirely on `mathMode.ts`'s
- * `tokenizeMath` — the same tokenizer `CodePane.tsx` highlights with — so
- * the graph's edges and the editor's highlighting can never disagree about
- * what a `[Name]` reference is. `tokenizeMath` does not classify parentheses,
- * commas, or string-literal quotes at all (its own doc comment: they are
- * "punctuation with no highlighted `MathTokenKind`"), so the outer-call and
- * argument-splitting logic below tracks bracket depth and quote state
- * directly over the character stream — this is call *structure*, a
- * different grammar layer than token *classification*, and not a second
- * implementation of anything `tokenizeMath` already does.
+ * Reference extraction ({@link scanMathExpr}'s `refs`) uses `mathMode.ts`'s `tokenizeMath`, the tokenizer
+ * `CodePane.tsx` highlights with, so the graph's edges and the editor's highlighting can't disagree about what a
+ * `[Name]` reference is. `tokenizeMath` does not classify parentheses, commas, or string-literal quotes, so the
+ * outer-call and argument-splitting logic below tracks bracket depth and quote state directly over the character
+ * stream.
  */
 
 import { MATH_FUNCTIONS } from "./functionCatalog";

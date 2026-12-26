@@ -8,15 +8,7 @@ interface IconProps {
   className?: string;
 }
 
-/**
- * `MARK_NAMES`' five pictograms ("idl0 pictograms carry over"). **No pictogram asset exists anywhere in this repo** —
- * idl0's own picker (`chart_type_catalog.dart`) used Material Design glyphs (`Icons.show_chart`, `Icons.scatter_plot`,
- * …), themselves a bundled font, not an image file this app could import; there is nothing to carry over as an asset.
- * These five are drawn as inline SVG instead — offline-first (no CDN, ever), no new dependency, and small enough that a
- * miniature of the mark itself reads faster than a generic chart glyph would. Report note: if a real pictogram asset
- * set turns up later (exported from idl0's design source, say), swap these for `<img>`s against that asset without
- * changing `ChartTypePicker.tsx`'s own contract — it only imports `CHART_TYPE_ICONS[mark]`.
- */
+/** `MARK_NAMES`' five pictograms, drawn as inline SVG: a miniature of the mark itself, bundled with the app. */
 function LineIcon({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" width="16" height="16" className={className} aria-hidden="true">

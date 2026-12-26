@@ -2,15 +2,11 @@
  * The app-side view model for a `table` cell (C2 §4), and with it the lap table: a mirror of
  * `idl_rs::table::TableModel`'s camelCase wire shape, plus the four things the grid needs that the wire does not state
  * — which row is the Main row, what each column is called, what unit its numbers are in, and what each evaluated cell
- * should read as.
- *
- * Pure: no React, no DOM, no IPC. `components/TableCell.tsx` draws what this returns and decides nothing itself, so the
- * notebook and any other reader of a table cannot disagree about which row is Main.
+ * should read as. `components/TableCell.tsx` draws what this returns and decides nothing itself.
  *
  * **Rows are the engine's, never re-derived here.** Under C2 §4's `rowSource: "windowLaps"` the engine derives one row
- * per lap of the selected window and returns *the model as evaluated* (C3 §3.4, amended), so `model.rows` already is
- * the derived row set and `results` is indexed against it. This module reads that; it never expands a row source of its
- * own, which would give two orderings and no rule for reconciling them.
+ * per lap of the selected window and returns *the model as evaluated* (C3 §3.4), so `model.rows` already is the derived
+ * row set and `results` is indexed against it.
  */
 
 /** One column of `idl_rs::table::Column`. */
@@ -22,9 +18,10 @@ export interface TableColumn {
   template?: string | null;
 }
 
-/** `idl_rs::table::RowContext` — which lap of which session a row stands
- *  for. `lapNumber` is **1-based** (C2 §4.4, ruling R217 item 2.4), and
- *  absent on a whole-session row (`rowSource: "sessions"`). */
+/**
+ * `idl_rs::table::RowContext` — which lap of which session a row stands for. `lapNumber` is **1-based** (C2 §4.4), and
+ * absent on a whole-session row (`rowSource: "sessions"`).
+ */
 export interface TableRowContext {
   sessionId: string;
   lapNumber?: number;
@@ -185,10 +182,8 @@ export function mainRowIndex(model: TableModel, lapTimeSecs: LapTimeLookup): num
 }
 
 /**
- * One evaluated grid cell as the view draws it. `status` is R210's per-cell
- * state narrowed to what a table can actually be in: a grid cell is either
- * evaluated or it failed — the queued/evaluating states belong to the cell
- * as a whole, which `CellFrame` already shows.
+ * One evaluated grid cell as the view draws it: it either evaluated or it failed. The queued/evaluating states belong
+ * to the cell as a whole, which `CellFrame` shows.
  */
 export interface TableViewCell {
   key: string;

@@ -34,7 +34,7 @@ export interface SessionTableGroup {
 export interface SessionTableView {
   headers: TableHeader[];
   groups: SessionTableGroup[];
-  /** Q3 warnings for this table and for the whole set, in that order. */
+  /** Warnings for this table and for the whole set, in that order. */
   warnings: SetWarning[];
   /** Every session id the warnings name, once each, for the offer to fetch. */
   missing: string[];

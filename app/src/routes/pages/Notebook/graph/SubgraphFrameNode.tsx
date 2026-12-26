@@ -6,8 +6,7 @@ import type { SubgraphFrame } from "../model/graphSubgraphFrame";
 /** `SubgraphFrameNode`'s own `data` shape. */
 export interface SubgraphFrameData extends Record<string, unknown> {
   frame: SubgraphFrame;
-  /** Fired when the frame's own header disclosure is clicked — collapses
-   *  the cell (decision 43's KiCad-subsheet close gesture). */
+  /** Fired when the frame's own header disclosure is clicked; collapses the cell. */
   onCollapse: (cellId: string) => void;
   /**
    * What the frame titles itself with: the cell's `# label:`, else `"Cell N"` by document order (`cellDisplayName.ts`).
@@ -31,16 +30,16 @@ export interface SubgraphFrameData extends Record<string, unknown> {
 }
 
 /**
- * The KiCad-subsheet boundary box for one expanded math cell: a labelled rectangle drawn behind the cell's own member
- * cards, sized by `model/graphSubgraphFrame.ts`'s pure `subgraphFrameFor`. Rendered as an ordinary xyflow node with
- * `zIndex: -1` (`GraphCanvas.tsx` sets this) so it sits behind every real card without needing a parent/child node
+ * The boundary box for one expanded math cell, like a KiCad subsheet: a labelled rectangle drawn behind the cell's own
+ * member cards, sized by `model/graphSubgraphFrame.ts`'s pure `subgraphFrameFor`. Rendered as an ordinary xyflow node
+ * with `zIndex: -1` (`GraphCanvas.tsx` sets this) so it sits behind every real card without needing a parent/child node
  * relationship. Pointer events pass through everywhere except the header label, which is the click target for
  * selecting, renaming and collapsing.
  *
- * The title is R214 item 2's display name — `# label:` else "Cell N", with the `hex8` id demoted to a tooltip; a
- * double-click on it (on a `math` cell) edits that label in place and commits through `onRename`, which writes the `#
- * label:` line via the ordinary cell-edit path. Rendering only; not unit-tested — the geometry is tested on
- * `subgraphFrameFor` and the naming on `cellDisplayName.ts`.
+ * The title is the cell's display name — `# label:` else "Cell N", with the `hex8` id in a tooltip; a double-click on
+ * it (on a `math` cell) edits that label in place and commits through `onRename`, which writes the `# label:` line via
+ * the ordinary cell-edit path. Not unit-tested — the geometry is tested on `subgraphFrameFor` and the naming on
+ * `cellDisplayName.ts`.
  */
 export default function SubgraphFrameNode({ data }: NodeProps<Node<SubgraphFrameData, "subgraphFrame">>) {
   const { frame, onCollapse, displayName, renameable, onRename, onSelect, selected } = data;

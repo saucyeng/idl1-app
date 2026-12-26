@@ -51,13 +51,9 @@ export default function TimelineStrip({ windows, detailsByWindow, spanUsByWindow
   const [drag, setDrag] = useState<DragState | null>(null);
   const [dragCandidateUs, setDragCandidateUs] = useState<AbsoluteSpan | null>(null);
 
-  // Measured through a ref callback, not a mount effect: the strip renders
-  // nothing until a window's session has loaded (`lanes.length === 0`
-  // below), so on mount there is no element to observe. A mount-only effect
-  // never observed it at all, and every handle was drawn, and every drag
-  // mapped, against DEFAULT_STRIP_WIDTH_PX instead of the real lane
-  // (2026-11-05: the Beacon ride's whole-session window filled half the
-  // strip, and dragging a handle landed at the wrong time).
+  // Measured through a ref callback, not a mount effect: the strip renders nothing until a window's session has loaded
+  // (`lanes.length === 0` below), so on mount there is no element to observe, and every handle and drag would be mapped
+  // against DEFAULT_STRIP_WIDTH_PX instead of the real lane.
   const observerRef = useRef<ResizeObserver | null>(null);
   const containerRef = useCallback((el: HTMLDivElement | null) => {
     observerRef.current?.disconnect();

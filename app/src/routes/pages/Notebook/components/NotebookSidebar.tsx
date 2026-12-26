@@ -26,15 +26,8 @@ function unnamedLabel(cell: ScannedCell, index: number): string {
 }
 
 /**
- * The Notebook activity's sidebar content: the workbook picker and the cells list.
- *
- * There are no worksheet tabs. R220 item 1 names them, but this document model has no worksheet — a workbook is one
- * markdown file of cells, and "worksheet" appears in the code only as prose for that one document. An empty tab strip
- * over a concept that does not exist would be furniture.
- *
- * The cells list is an outline, not a second copy of the notebook: one line per cell, its display name, click to
- * select. It is how you get to a cell in a long document without scrolling for it, which is the job a sidebar list
- * does.
+ * The Notebook activity's sidebar content: the workbook picker and the cells list. The cells list is an outline, one
+ * line per cell, its display name, click to select: how you get to a cell in a long document without scrolling for it.
  */
 export default function NotebookSidebar({
   entry,

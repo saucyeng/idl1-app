@@ -1,17 +1,14 @@
 /**
  * Click-to-edit prose: opening one rendered prose block as its own Markdown source, and folding the edited source back
- * into the whole document.
- *
- * Pure — no React, no DOM, no IPC. `Notebook/components/ProseEditor.tsx` renders the mini-editor this module decides
- * the contents of, and `Notebook/index.tsx` writes a commit through the same `editCell` action every other cell edit
- * uses (R214's range map keeps the whole-workbook code column in step, because there is only ever one document string).
+ * into the whole document. `Notebook/components/ProseEditor.tsx` renders the mini-editor this module decides the
+ * contents of, and `Notebook/index.tsx` writes a commit through the same `editCell` action every other cell edit uses.
  *
  * **Not WYSIWYG**. The editor holds the block's Markdown verbatim, inline `${…}` spans included; a rich-text layer
- * would have to round-trip Markdown through HTML and back, which is lossy, and the file is the truth.
+ * would have to round-trip Markdown through HTML and back, which is lossy.
  *
  * **Bytes in, characters out.** `model/cells.ts` reports UTF-8 byte offsets; every offset this module returns is a JS
- * string index over the same document, so a caller may slice with it directly. The same convention
- * `model/documentRanges.ts` follows.
+ * string index over the same document, so a caller may slice with it directly. `model/documentRanges.ts` follows the
+ * same convention.
  */
 
 import { scanCells, type ScannedCell } from "./cells";

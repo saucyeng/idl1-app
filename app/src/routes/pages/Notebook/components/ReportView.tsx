@@ -11,18 +11,16 @@ export interface ReportViewProps {
 }
 
 /**
- * Renders a {@link ReportDocument} (`model/report/document.ts`, task R1) as the **printed** document — not the notebook
- * column, which cannot be printed (`report-plan.md` §1.2: every chart container is `position: fixed` in viewport pixels
- * in a different document). `styles/report-print.css` paginates this output when `window.print()` runs; this component
- * makes no layout decisions of its own beyond block order, matching `CellList.tsx`'s own "iterate, dispatch by kind"
- * shape.
+ * Renders a {@link ReportDocument} (`model/report/document.ts`) as the **printed** document — not the notebook column,
+ * which cannot be printed (every chart container is `position: fixed` in viewport pixels in a different document).
+ * `styles/report-print.css` paginates this output when `window.print()` runs; this component makes no layout decisions
+ * of its own beyond block order.
  *
- * Rendering only — not unit-tested; `document.test.ts` covers the block list this component merely walks.
+ * Not unit-tested; `document.test.ts` covers the block list this component merely walks.
  *
- * Task R6: counts this `document`'s own `chartSlot` blocks once (a fresh count per `document` identity, `useMemo`'s
- * dependency) and fires `onReady` once every one of them has settled — immediately, on mount, when there are none.
- * `settledCountRef`/`firedRef` are plain refs rather than state: a settle count is bookkeeping for one `onReady` call,
- * not something this component itself ever renders.
+ * Counts this `document`'s own `chartSlot` blocks once per `document` identity and fires `onReady` once every one of
+ * them has settled — immediately, on mount, when there are none. `settledCountRef`/`firedRef` are plain refs because
+ * nothing renders them.
  */
 export default function ReportView({ document, onReady }: ReportViewProps) {
   // Resolved once per report render — every `--chart-N` swatch/border and every `chartSlot` chart below is fed this one

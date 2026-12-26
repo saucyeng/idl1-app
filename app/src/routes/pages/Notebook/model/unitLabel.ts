@@ -1,9 +1,7 @@
 /**
- * Small, shared helpers over `ipc/workbook.ts`'s three-state `UnitLabel` — kept out of any one caller's own model file
- * since both a raw C1 channel (`cursorCard.ts`'s cursor-value card, ruling R154 item 6; `jsCellBinding.ts`'s
- * host-variable binding, `sourcePalette.ts`'s channel rows) and an evaluated `math` definition (`CellDefResult.unit`)
- * need the same "no unit string" → `UnitLabel` conversion and the same "what text does a reader see" projection. Pure,
- * no `@/components/*`.
+ * Small, shared helpers over `ipc/workbook.ts`'s three-state `UnitLabel`: a raw C1 channel and an evaluated `math`
+ * definition (`CellDefResult.unit`) need the same "no unit string" → `UnitLabel` conversion and the same "what text
+ * does a reader see" projection.
  */
 import type { UnitLabel } from "../../../../ipc/workbook";
 
@@ -21,12 +19,10 @@ export function rawUnitToLabel(unit: string): UnitLabel {
 }
 
 /**
- * The display text for a {@link UnitLabel} where a caller wants one plain
- * string and nowhere to show the other two states distinctly (e.g. a
- * legacy `"{value} {unit}"` suffix) — `known`'s own text, `""` for both
- * `dimensionless` and `unknown` alike. A caller that must tell "no unit"
- * apart from "we don't know" (C2 §3.3.1's whole point) reads `.state`
- * itself instead of calling this.
+ * The display text for a {@link UnitLabel} where a caller wants one plain string and nowhere to show the other two
+ * states distinctly (e.g. a `"{value} {unit}"` suffix) — `known`'s own text, `""` for both `dimensionless` and
+ * `unknown` alike. A caller that must tell "no unit" apart from "we don't know" (C2 §3.3.1's whole point) reads
+ * `.state` itself instead of calling this.
  */
 export function unitLabelText(unit: UnitLabel): string {
   return unit.state === "known" ? unit.text : "";

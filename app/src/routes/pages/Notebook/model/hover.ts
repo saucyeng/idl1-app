@@ -21,12 +21,10 @@ export interface HoverGeometry {
 }
 
 /**
- * Reads the tile column under `pixelX`, with no IPC (performance budget
- * P2 — hover never calls `cursor_readout`). Returns `null` when `pixelX`
- * falls outside `[geometry.originPx, geometry.originPx + geometry.pixelWidth)`,
- * when `tiles` has no columns at all, or when the resolved column carries
- * the `COLUMN_T_US_EMPTY` sentinel (checked as `bigint`, before any
- * conversion to `Number`, so the sentinel comparison is exact).
+ * Reads the tile column under `pixelX`, with no IPC. Returns `null` when `pixelX` falls outside `[geometry.originPx,
+ * geometry.originPx + geometry.pixelWidth)`, when `tiles` has no columns at all, or when the resolved column carries
+ * the `COLUMN_T_US_EMPTY` sentinel (checked as `bigint`, before any conversion to `Number`, so the sentinel comparison
+ * is exact).
  *
  * @param tiles Decoded tiles covering the plotted area, in ascending time order.
  * @param pixelX Pointer position, in CSS px, in the same coordinate space as `geometry`.

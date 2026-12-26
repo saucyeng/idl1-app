@@ -1,9 +1,7 @@
 /**
- * A debouncer for gesture settle (design §6; C3 §4 "Interaction budget"):
- * fires `onSettle` once a gesture stops producing new frames for `delayMs`,
- * and never in between. `ChartCell`'s `onWheel`/`onPointerMove` handlers call
- * `notify` on every frame; the callback this schedules is the **only**
- * reachable caller of Task 6's `ensureTiles`/`fetchTile` from a gesture.
+ * A debouncer for gesture settle (C3 §4 "Interaction budget"): fires `onSettle` once a gesture stops producing new
+ * frames for `delayMs`, and never in between. `ChartCell`'s `onWheel`/`onPointerMove` handlers call `notify` on every
+ * frame; the callback this schedules is the **only** reachable caller of `ensureTiles`/`fetchTile` from a gesture.
  */
 
 /**
@@ -49,33 +47,23 @@ const REAL_TIMER: SettleTimer = {
 };
 
 /**
- * Builds a settle debouncer. `notify(value)` records `value` as the latest
- * and (re)starts a `delayMs` timer; `onSettle` fires with the latest
- * recorded value once `delayMs` ms pass with no further `notify` call.
- * `cancel()` stops a pending timer without firing `onSettle` — call it on
- * unmount so a component teardown never fires a stale settle.
+ * Builds a settle debouncer. `notify(value)` records `value` as the latest and (re)starts a `delayMs` timer; `onSettle`
+ * fires with the latest recorded value once `delayMs` ms pass with no further `notify` call. `cancel()` stops a pending
+ * timer without firing `onSettle` — call it on unmount so a component teardown never fires a stale settle.
  *
- * `latestSeq()` returns a strictly increasing counter, incremented
- * immediately before each `onSettle` firing (starting at `0`, meaning "no
- * settle has fired yet") — a caller whose `onSettle` starts async work (e.g.
- * a tile or raster fetch) reads `latestSeq()` synchronously inside its own
- * `onSettle` callback to capture *this* firing's sequence number, then
- * compares it against `latestSeq()` again once the async work resolves: if a
- * newer settle has fired in between, `latestSeq()` has moved on and the
- * async result is stale (review-task8.md's "no stale-settle guard" finding
- * — two settles can be in flight concurrently under real fetch latency, and
- * without this check whichever resolves *last* wins even if it is the
- * older, already-superseded one). See {@link isStaleSettleResult}, the pure
- * comparison this check reduces to.
+ * `latestSeq()` returns a strictly increasing counter, incremented immediately before each `onSettle` firing (starting
+ * at `0`, meaning "no settle has fired yet") — a caller whose `onSettle` starts async work (e.g. a tile or raster
+ * fetch) reads `latestSeq()` synchronously inside its own `onSettle` callback to capture *this* firing's sequence
+ * number, then compares it against `latestSeq()` again once the async work resolves: if a newer settle has fired in
+ * between, `latestSeq()` has moved on and the async result is stale (two settles can be in flight at once, and without
+ * this check whichever resolves *last* would win even if it is the older one). See {@link isStaleSettleResult}, the
+ * pure comparison this check reduces to.
  *
- * `notifyThrottled(value, minIntervalMs)` is for a source that never stops
- * producing frames, which a debounce would starve: playback pans every
- * chart on every frame, so `notify` alone would hold the settle off until
- * the pause. It records `value` as the latest and fires `onSettle` no more
- * often than once per `minIntervalMs`: at once (on the next timer turn) when
- * that long has passed since the last firing, otherwise when it has. A timer
- * already pending, from either method, is left to fire with the latest
- * value. Both methods share one sequence counter.
+ * `notifyThrottled(value, minIntervalMs)` is for a source that never stops producing frames, which a debounce would
+ * starve: playback pans every chart on every frame, so `notify` alone would hold the settle off until the pause. It
+ * records `value` as the latest and fires `onSettle` no more often than once per `minIntervalMs`: at once (on the next
+ * timer turn) when that long has passed since the last firing, otherwise when it has. A timer already pending, from
+ * either method, is left to fire with the latest value. Both methods share one sequence counter.
  *
  * @param delayMs Debounce delay, in ms.
  * @param onSettle Called with the latest `notify`-ed value once the gesture has settled.

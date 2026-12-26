@@ -10,10 +10,9 @@ function ErrorText({ error }: { error: IpcError }) {
 }
 
 /**
- * One `math`-cell definition's row: its name/label, its `HostChannelRef` summary or its own error (ledger R21/R22), and
- * — since task R3 — its unit and sample rate, the gap this component used to leave blank even though
- * `CellDefResult.unit`/`.sample_rate_hz` were already on the wire. Uses `formatUnit` and `defRateText` so this exact
- * text can never disagree with what the report prints for the same definition.
+ * One `math`-cell definition's row: its name/label, its `HostChannelRef` summary or its own error, its unit and its
+ * sample rate. Uses `formatUnit` and `defRateText` so this text can never disagree with what the report prints for the
+ * same definition.
  */
 function DefRow({ def }: { def: CellDefResult }) {
   const unit = formatUnit(def.unit);
@@ -53,13 +52,12 @@ const IDLE_LINE = cellStateLine({ status: "idle", decodeFraction: null, decoding
 
 /**
  * Renders one `math`-kind `CellOutput` (C3 §3.4): every definition's `HostChannelRef` summary or per-definition error,
- * plus the cell's own `errors` (structural problems that never made it into `defs` at all — ledger R22). A cell with
- * errors still renders its definitions, if any — a per-cell failure never blanks the cell (C3 §3.4).
+ * plus the cell's own `errors` (structural problems that never made it into `defs` at all). A cell with errors still
+ * renders its definitions, if any — a per-cell failure never blanks the cell (C3 §3.4).
  *
- * `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result — `null` with zero or one window selected (no
- * marker, byte-identical to today), otherwise the primary window's label. Every value below is that window's own
- * `eval_workbook_v2` result (this component has never read any other window's), so ruling R132 requires saying which
- * window when more than one is selected — the reading stays, the silence does not.
+ * `windowNote` is `model/jsCellNote.ts`'s `primaryWindowNote` result — `null` with zero or one window selected,
+ * otherwise the primary window's label. Every value below is that window's own `eval_workbook_v2` result, so with more
+ * than one selected the cell must say which.
  *
  * `rows` (`model/mathAwaitsSelection.ts`'s `mathRowsAwaitingSelection`) replaces `output.defs` for a cell waiting on a
  * ride while some of its definitions need none: those draw as usual, and its one `awaitingSelection` row draws the idle

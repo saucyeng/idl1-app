@@ -1,10 +1,10 @@
 import type { DecodedTile } from "../../../../ipc/tiles";
 
-/** Identifies one decoded tile. `columnCount` is part of the key per lead
- *  ruling R43 (C3 §3.5): `column_count` is chosen by the caller to match
- *  the rendered chart width and is independent of the bucket grid, so the
- *  same `(session, channel, tier, tileIndex)` at two chart widths is two
- *  different payloads, not two views of one payload. */
+/**
+ * Identifies one decoded tile. `columnCount` is part of the key (C3 §3.5): `column_count` is chosen by the caller to
+ * match the rendered chart width and is independent of the bucket grid, so the same `(session, channel, tier,
+ * tileIndex)` at two chart widths is two different payloads.
+ */
 export interface TileCacheKey {
   sessionId: string;
   channelId: string;
@@ -13,14 +13,10 @@ export interface TileCacheKey {
   columnCount: number;
 }
 
-/** Default byte cap for the in-memory tile cache. Mirrors idl0's
- *  `ChartTileCache.defaultMaxBytes`
- *  (`idl0-app/app/lib/ui/tabs/analyze/chart_tile_cache.dart:24-25`:
- *  `static const int defaultMaxBytes = 30 * 1024 * 1024; // Default cache
- *  size cap — 30 MB allows ~1900 tiles cached.`) rather than picking a new
- *  number, per the brief's own preference for a documented idl0 figure over
- *  an implementation-time guess. Callers needing a different budget (e.g.
- *  mobile) pass their own cap to the `TileCache` constructor. */
+/**
+ * Default byte cap for the in-memory tile cache: 30 MB, about 1900 tiles. Callers needing a different budget (e.g.
+ * mobile) pass their own cap to the `TileCache` constructor.
+ */
 export const DEFAULT_CACHE_BYTES = 30 * 1024 * 1024; // 30 MiB
 
 /** Builds the deterministic string key `TileCache` and `ensureTiles` use

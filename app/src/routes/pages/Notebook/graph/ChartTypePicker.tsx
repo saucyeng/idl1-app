@@ -12,12 +12,10 @@ export interface ChartTypePickerProps {
 }
 
 /**
- * The card's chart-type picker ("idl0 pictograms carry over"): a row of small pictogram buttons, one per
- * `CHART_TYPE_IDS` entry (`chartTypeCatalog.ts`) — C2 §5.3's five time-cell marks plus one per whole-cell chart kind
- * the grammar has a production for — replacing `NodeCard.tsx`'s previous single "Chart" button that always inserted a
- * fixed `lineY` mark. A click opens the row; a click on a pictogram commits that chart type and closes it again.
- * Rendering only; not unit-tested — the catalog itself (which chart types exist, their labels) is tested on
- * `CHART_TYPE_CATALOG`.
+ * The card's chart-type picker: a row of small pictogram buttons, one per `CHART_TYPE_IDS` entry
+ * (`chartTypeCatalog.ts`) — C2 §5.3's five time-cell marks plus one per whole-cell chart kind the grammar has a
+ * production for. A click opens the row; a click on a pictogram commits that chart type and closes it again. Not
+ * unit-tested — the catalog itself is tested on `CHART_TYPE_CATALOG`.
  */
 export default function ChartTypePicker({ onSelect }: ChartTypePickerProps) {
   const [open, setOpen] = useState(false);
@@ -38,10 +36,8 @@ export default function ChartTypePicker({ onSelect }: ChartTypePickerProps) {
   }
 
   return (
-    // `flex-wrap`: the row grew past the original five marks (ruling R215
-    // adds one entry per whole-cell chart kind), and a graph card is
-    // narrow — wrapping keeps every pictogram reachable instead of
-    // overflowing the card's own box.
+    // `flex-wrap`: a graph card is narrow, and wrapping keeps every pictogram reachable instead of overflowing the
+    // card's own box.
     <div className="mt-1 flex flex-wrap items-center justify-between gap-1 rounded-[var(--radius-structural)] border border-rule bg-control px-1 py-0.5">
       {CHART_TYPE_CATALOG.map(({ id, label, blurb }) => {
         const Icon = CHART_TYPE_ICONS[id];
