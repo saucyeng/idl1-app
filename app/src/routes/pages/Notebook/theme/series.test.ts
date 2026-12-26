@@ -75,12 +75,8 @@ describe("seriesPalette — a reader returning empty strings — throws the docu
 });
 
 describe("documentVars — the document's computed root properties — reads through getComputedStyle", () => {
-  // This project's vitest environment is "node" (no real DOM; jsdom is not
-  // an installed dependency, and this task adds none). These tests stub the
-  // two browser globals `documentVars` calls (`getComputedStyle`, and
-  // `document` for the no-argument case) directly on `globalThis`, then
-  // restore them — exercising the real function against a fake `Document`-
-  // shaped object rather than reimplementing its logic in the test.
+  // The vitest environment is "node" (no DOM). These tests stub the two browser globals `documentVars` calls
+  // (`getComputedStyle`, and `document` for the no-argument case) directly on `globalThis`, then restore them.
   const values: Record<string, string> = { "--chart-1": "#123456" };
   const stubGetComputedStyle = (el: unknown) =>
     ({

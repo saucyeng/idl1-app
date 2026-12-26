@@ -1,8 +1,8 @@
 /**
- * The overlay's readout layer (video steps 2–3, 2026-11-23): every readout cell on the canvas drawn at its box, on a
- * transparent frame. The canvas view shows it over the video; export rasterises it to a PNG per frame for ffmpeg to lay
- * over the clip. Drawing is `draw.ts`'s, so the canvas, export and the notebook's own readouts look the same. DOM glue:
- * not unit-tested; what it draws is tested in `frame.ts` and `draw.ts`.
+ * The overlay's readout layer: every readout cell on the canvas drawn at its box, on a transparent frame. The canvas
+ * view shows it over the video; export rasterises it to a PNG per frame for ffmpeg to lay over the clip. Drawing is
+ * `draw.ts`'s, so the canvas, export and the notebook's own readouts look the same. DOM glue: not unit-tested; what it
+ * draws is tested in `frame.ts` and `draw.ts`.
  */
 import type { CanvasLayout } from "../model/canvasLayout";
 import type { ReadoutCall } from "./call";

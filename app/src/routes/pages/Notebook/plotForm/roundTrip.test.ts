@@ -56,10 +56,10 @@ function buildProps(
   return p;
 }
 
-/** The exhaustive enumeration over the closed grammar named in the brief:
- *  5 mark names × 2 lap states × 2 stroke states × 2 strokeWidth states ×
- *  3 x states × 6 y states × 2 color states = 1440 cases, hand-enumerated
- *  with nested loops (no randomisation). */
+/**
+ * The exhaustive enumeration over the closed grammar: 5 mark names × 2 lap states × 2 stroke states × 2 strokeWidth
+ * states × 3 x states × 6 y states × 2 color states = 1440 cases.
+ */
 function enumerateCases(): PlotProps[] {
   const cases: PlotProps[] = [];
   for (const mark of MARK_NAMES) {
@@ -80,21 +80,14 @@ function enumerateCases(): PlotProps[] {
   return cases;
 }
 
-// ---------------------------------------------------------------------------
-// FFT enumeration (C2 §5.3, added 2026-09-06). Every value of every FFT
-// parameter, crossed with the two windowSize/hopSize forms a sample count
-// takes ("all" is always available; a bare sample count is only ever
-// produced by the form alongside a non-"none" averaging — `updateFftParams`
-// forces window/hop to "all" whenever averaging is "none", R76 — so the
-// enumeration below only pairs "none" with the "all" form, the pairing the
-// form can actually produce), the three spectrum mark names, both x.type
-// values, and stroke/strokeWidth present/absent.
-// ---------------------------------------------------------------------------
+// FFT enumeration (C2 §5.3). Every value of every FFT parameter, crossed with the two windowSize/hopSize forms a sample
+// count takes ("all" is always available; a bare sample count only occurs with a non-"none" averaging —
+// `updateFftParams` forces window/hop to "all" whenever averaging is "none", so "none" is only paired with the "all"
+// form), the three spectrum mark names, both x.type values, and stroke/strokeWidth present/absent.
 
 const FFT_WINDOW_FUNCTIONS: FftParams["window"][] = ["rectangular", "hann", "hamming"];
 const FFT_DETRENDS: FftParams["detrend"][] = ["none", "mean", "linear"];
-// The three offered scalings — the retired "magnitude" spelling gets its own dedicated back-compat case below instead,
-// since it is never newly-generated.
+// The three offered scalings. The older "magnitude" spelling has its own case below, since it is never newly generated.
 const FFT_SCALINGS: FftParams["scaling"][] = ["density", "spectrum", "raw_magnitude"];
 const FFT_AVERAGINGS: FftParams["averaging"][] = ["none", "mean", "median", "max"];
 const FFT_MARK_NAMES: SpectrumMarkProps["mark"][] = ["lineY", "dot", "areaY"];

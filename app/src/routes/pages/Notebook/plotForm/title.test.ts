@@ -1,7 +1,6 @@
 /**
- * The plot's own `title` option (C2 §5.3, added 2026-09-11) — one field
- * shared by every chart kind, so this file crosses it with all seven rather
- * than testing it once on the time cell.
+ * The plot's own `title` option (C2 §5.3): one field shared by every chart kind, so this file crosses it with all seven
+ * rather than testing it once on the time cell.
  */
 import { describe, expect, it } from "vitest";
 
@@ -105,7 +104,7 @@ describe("plotForm round trip — the plot title", () => {
         cases++;
       }
     }
-    // Seven chart kinds, each titled and untitled (R217 took this from four).
+    // Seven chart kinds, each titled and untitled.
     expect(cases).toBe(14);
   });
 

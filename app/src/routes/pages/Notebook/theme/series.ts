@@ -1,10 +1,8 @@
 /**
- * The 8-hue chart series cycle (idl0's `brandChartPalette`, `FLUTTER-UI-SURVEY.md` §1; `UI-DIRECTION.md` "Chart style
- * rules for Plot"): azure, green, amber, orange, violet, teal, rose, coral, assigned by series order and wrapped `%
- * length` — a per-channel override persists in the workbook (out of this module's scope; this is only the default
- * cycle). The eight hues live in `app/src/styles/tokens.css` as `--chart-1` … `--chart-8`; this module never writes a
- * hex literal itself and resolves every colour through an injected {@link CssVarReader} so it stays pure and DOM-free
- * for testing, and so the palette can never drift from the token sheet `tokenSheet.test.ts` enforces.
+ * The 8-hue chart series cycle: azure, green, amber, orange, violet, teal, rose, coral, assigned by series order and
+ * wrapped `% length`. The hues live in `app/src/styles/tokens.css` as `--chart-1` … `--chart-8`; this module never
+ * writes a hex literal itself and resolves every colour through an injected {@link CssVarReader}, so it stays DOM-free
+ * for testing.
  */
 
 /** Reads one CSS custom property's resolved value (e.g. `getComputedStyle`
@@ -45,11 +43,9 @@ export class MissingChartTokenError extends Error {
 }
 
 /**
- * Resolves the series colour for `index`, wrapping by `% 8` (idl0's
- * `brandChartPalette` behaviour, `FLUTTER-UI-SURVEY.md` §1) — series 8 reuses
- * series 0's colour, series 15 reuses series 7's, and so on. `index` may be
- * any non-negative integer; a negative or non-integer index is out of this
- * function's contract (callers only ever pass a series's ordinal position).
+ * Resolves the series colour for `index`, wrapping by `% 8` — series 8 reuses series 0's colour, series 15 reuses
+ * series 7's, and so on. `index` may be any non-negative integer; a negative or non-integer index is out of this
+ * function's contract.
  */
 export function seriesColor(index: number, read: CssVarReader): string {
   const tokenName = CHART_TOKEN_NAMES[index % CHART_TOKEN_NAMES.length];

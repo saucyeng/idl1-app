@@ -1,31 +1,16 @@
 /**
- * Pure gesture input-map presets (which withdraws R134 item 2's "shift-drag pans"; amended, which moves zoom off the
- * plain wheel). Isaac: "mouse and trackpad are different... i could imagine this being a part of the user config in the
- * form of an interchangeable table that can have a few presets for me to try at runtime." The chart surface reads which
- * action a given pointer/wheel event maps to from a table, selected at runtime by preset name; it is **not** wired to
- * `ChartCell.tsx` by this module -- this lane's Task 5 (`interaction/gestureVerbs.ts`, not yet dispatched) is where the
- * gesture handler starts reading a preset. Landing the table now, ahead of that wiring, means adding a fourth preset
- * later never touches the handler (R137's own constraint).
- *
- * The map is a **renderer-only preference** (no number depends on it): it belongs in user prefs
- * (`Settings/prefsStore.ts`'s `PrefsStore`, the same document `Notebook/index.tsx`'s `notebookPrefsStore` already
- * wraps), never in a workbook, never synced. Persisting the *chosen preset name* into that store, and re-reading it on
- * preset switch with no reload, is also Task 5/12's wiring, not this module's -- this file only defines the table and
- * the three shipped presets, plus the pure lookup over them.
- *
- * No React, no DOM.
+ * Gesture input-map presets: which action a given pointer/wheel event maps to on the chart surface, as a table selected
+ * at runtime by preset name, so adding a preset never touches the handler (`interaction/gestureVerbs.ts`). A
+ * **renderer-only preference** (no number depends on it): the chosen preset lives in user prefs, never in a workbook,
+ * never synced.
  */
 
 /**
- * The seven pointer/wheel input events a preset maps, per R137's own list plus R149's `ctrlWheel`. `"drag"` is a plain
- * left-button drag with no modifier; `"shiftDrag"` is the same with Shift held. `"wheel"`/ `"horizontalWheel"` are a
- * mouse wheel's vertical/horizontal deltas (the MX Master's second wheel is an ordinary horizontal-wheel event, R137's
- * own note — no special-casing by device). `"ctrlWheel"` is a vertical wheel delta with the Ctrl modifier held — the
- * universal zoom convention — kept distinct from plain `"wheel"` because a notebook is a document and the plain wheel's
- * meaning belongs to it, not to a chart under the pointer. `"pinch"`/`"twoFingerPan"` are trackpad-only gestures with
- * no desktop DOM event of their own (see `ChartCell.tsx`'s existing note on wheel-as-pinch-substitute) — presets that
- * use them are meaningful once Task 5 maps a real trackpad gesture source onto these names; this table does not depend
- * on how that mapping is done.
+ * The seven pointer/wheel input events a preset maps. `"drag"` is a plain left-button drag with no modifier;
+ * `"shiftDrag"` is the same with Shift held. `"wheel"`/`"horizontalWheel"` are a mouse wheel's vertical/horizontal
+ * deltas (a mouse's second wheel is an ordinary horizontal-wheel event). `"ctrlWheel"` is a vertical wheel delta with
+ * Ctrl held, the universal zoom convention. `"pinch"`/`"twoFingerPan"` are trackpad-only gestures with no desktop DOM
+ * event of their own (see `gestureVerbs.ts`).
  */
 export type InputEventKind = "drag" | "shiftDrag" | "wheel" | "horizontalWheel" | "ctrlWheel" | "pinch" | "twoFingerPan";
 
@@ -49,12 +34,10 @@ export interface InputMapPreset {
 }
 
 /**
- * Trackpad preset (amended): pinch zooms, a two-finger drag pans, a plain drag stays decision 56's zoom-to-region
- * default. `wheel` is deliberately `"none"` — a trackpad's two-finger vertical scroll is delivered as a plain wheel
- * event, and R149 reserves that for scrolling the notebook document, not the chart under the pointer. `ctrlWheel` binds
- * to zoom-x anyway: a user who holds Ctrl while scrolling a trackpad (rather than pinching) still gets the universal
- * zoom gesture, matching both mouse presets. Shift-drag/horizontal-wheel are unbound — a trackpad's own gestures cover
- * pan and zoom without them.
+ * Trackpad preset: pinch zooms, a two-finger drag pans, a plain drag zooms to region. `wheel` is deliberately `"none"`:
+ * a two-finger vertical scroll is delivered as a plain wheel event, which scrolls the notebook document. `ctrlWheel`
+ * binds to zoom-x for a user who holds Ctrl while scrolling. Shift-drag/horizontal-wheel are unbound — a trackpad's own
+ * gestures cover pan and zoom without them.
  */
 export const TRACKPAD_PRESET: InputMapPreset = {
   id: "trackpad",
@@ -71,13 +54,9 @@ export const TRACKPAD_PRESET: InputMapPreset = {
 };
 
 /**
- * Two-wheel mouse preset (amended), written for the MX Master's second wheel: the horizontal wheel pans, drag stays
- * zoom-to-region. The vertical `wheel` is deliberately `"none"`, not zoom — R149: a notebook is a document, and the
- * plain wheel's meaning belongs to it (scrolling past the chart), not to whichever chart happens to be under the
- * pointer. Do not rebind `wheel` back to zoom; that is the exact regression R149 fixes. `ctrlWheel` carries zoom
- * instead — the universal browser/editor convention, and it cannot collide with scrolling because holding Ctrl already
- * means "not scrolling". Shift-drag/pinch/two-finger-pan are unbound — this preset has no trackpad gestures to bind
- * them to.
+ * Two-wheel mouse preset (e.g. the MX Master): the horizontal wheel pans, drag zooms to region. The vertical `wheel` is
+ * deliberately `"none"`: a notebook is a document, and the plain wheel must scroll past the chart under the pointer. Do
+ * not bind `wheel` to zoom. `ctrlWheel` carries zoom instead. Shift-drag/pinch/two-finger-pan are unbound.
  */
 export const TWO_WHEEL_MOUSE_PRESET: InputMapPreset = {
   id: "two-wheel-mouse",
@@ -94,11 +73,9 @@ export const TWO_WHEEL_MOUSE_PRESET: InputMapPreset = {
 };
 
 /**
- * Basic mouse preset (amended): the single-wheel case. Drag stays zoom-to-region, shift-drag pans (R134 item 2's
- * original ruling, kept here as this preset's own binding rather than the app's only one). The plain `wheel` is
- * deliberately `"none"`, not zoom — R149: it must scroll the notebook past this chart, like any other page content. Do
- * not rebind `wheel` back to zoom; that is the exact regression R149 fixes. `ctrlWheel` carries zoom instead, the
- * universal convention. Horizontal-wheel/pinch/two-finger-pan are unbound — a basic mouse has none of them.
+ * Basic mouse preset, the single-wheel case. Drag zooms to region, shift-drag pans. The plain `wheel` is deliberately
+ * `"none"`: it must scroll the notebook past this chart. Do not bind `wheel` to zoom. `ctrlWheel` carries zoom instead.
+ * Horizontal-wheel/pinch/two-finger-pan are unbound — a basic mouse has none of them.
  */
 export const BASIC_MOUSE_PRESET: InputMapPreset = {
   id: "basic-mouse",

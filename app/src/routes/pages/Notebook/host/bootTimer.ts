@@ -1,15 +1,8 @@
 /**
- * The pure boot-timeout decision for a sandbox iframe generation (design
- * §6): a freshly created iframe must send `ready` within {@link
- * BOOT_TIMEOUT_MS} of being armed, or this timer reports it unavailable
- * exactly once. Real trigger (2026-09-07, Isaac's WebView console): a
- * broken dev-server CORS path made the sandbox's own `main.ts` module fetch
- * fail outright, so `ready` never arrived and nothing was watching for
- * that — the output column just stayed blank with no error and no retry.
- * This is a one-shot deadline, independent of `watchdog.ts`'s repeating
- * ping/stall loop. Pure and deterministic — `schedule` and `cancel` are
- * injected so tests never need a real timer, the same intent as
- * `watchdog.ts`'s own dependency injection.
+ * The boot-timeout decision for a sandbox iframe generation: a freshly created iframe must send `ready` within {@link
+ * BOOT_TIMEOUT_MS} of being armed, or this timer reports it unavailable exactly once. Without it a sandbox whose
+ * `main.ts` module fetch failed would leave the output column blank with no error. A one-shot deadline, independent of
+ * `watchdog.ts`'s repeating ping/stall loop. `schedule` and `cancel` are injected so tests never need a real timer.
  */
 
 /**

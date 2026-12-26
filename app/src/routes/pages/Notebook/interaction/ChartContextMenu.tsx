@@ -16,16 +16,16 @@ export interface ChartContextMenuProps {
   ctx: ChartActionContext;
   /** Called with the chosen action; `ChartCell` dispatches it to the matching viewport/cursor/code handler. */
   onAction: (action: ChartAction) => void;
-  /** The chart surface the menu opens over (UI-3's `context-menu`, right-click). */
+  /** The chart surface the menu opens over (right-click). */
   children: ReactNode;
 }
 
 /**
- * The chart's right-click action menu, over UI-3's `context-menu` primitive: renders `chartActions.ts`'s
- * `actionsFor(ctx)` in order, with `ContextMenuSeparator` for every `"-"` and a keyboard hint (`ContextMenuShortcut`)
- * exactly when `actionLabel` reports one. This component holds no state of its own — `ctx` and `onAction` are supplied
- * fresh on every open by `ChartCell`, which is also the only place any action's effect (a viewport change, a cursor
- * move, a code toggle) is actually applied.
+ * The chart's right-click action menu: renders `chartActions.ts`'s `actionsFor(ctx)` in order, with
+ * `ContextMenuSeparator` for every `"-"` and a keyboard hint (`ContextMenuShortcut`) exactly when `actionLabel` reports
+ * one. This component holds no state of its own — `ctx` and `onAction` are supplied fresh on every open by `ChartCell`,
+ * which is also the only place any action's effect (a viewport change, a cursor move, a code toggle) is actually
+ * applied.
  *
  * @param props See {@link ChartContextMenuProps}.
  */

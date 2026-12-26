@@ -57,15 +57,12 @@ export class TileCache {
    *  `ensureTiles`'s only entry point into this bookkeeping. */
   private readonly inFlight = new Map<string, Promise<void>>();
 
-  /** @param capBytes Maximum total tile bytes retained before the
-   *   least-recently-used entries are evicted. Defaults to
+  /**
+   * @param capBytes Maximum total tile bytes retained before the least-recently-used entries are evicted. Defaults to
    *   {@link DEFAULT_CACHE_BYTES}.
-   *  @param onChange Called after every {@link TileCache.put} with the
-   *   cache's total bytes and its cap, for an owner that wants to report
-   *   the number (the shell's status-bar memory meter, ruling R220 item 1,
-   *   through `shell/memoryBudget.ts`). Injected rather than imported: this
-   *   module stays pure in-memory bookkeeping with no store and no React
-   *   dependency, the same way `ensureTiles` takes its `fetcher`. */
+   * @param onChange Called after every {@link TileCache.put} with the cache's total bytes and its cap, for an owner
+   *   that wants to report the number (the shell's status-bar memory meter, through `shell/memoryBudget.ts`).
+   */
   constructor(
     private readonly capBytes: number = DEFAULT_CACHE_BYTES,
     private readonly onChange?: (usedBytes: number, capBytes: number) => void

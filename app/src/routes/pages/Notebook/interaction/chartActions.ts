@@ -1,9 +1,6 @@
 /**
- * The Notebook chart's action set (decision 27's right-click action menu), ported from idl0's `ChartAction` enum
- * (`FLUTTER-UI-SURVEY.md` §7) and narrowed to what the landed `model/viewport.ts` / `model/cursor.ts` /
- * `model/codeVisibility.ts` code can actually do today — idl0's Y-axis zoom, multi-cursor swap and figure export have
- * no landed equivalent (decision 28 defers export explicitly) and are dropped rather than shipped as dead menu entries:
- * "a menu item that does nothing is worse than an absent one."
+ * The Notebook chart's action set for the right-click menu: only what `model/viewport.ts` / `model/cursor.ts` /
+ * `model/codeVisibility.ts` can actually do, since a menu item that does nothing is worse than an absent one.
  */
 export type ChartAction =
   | "zoomIn"
@@ -22,8 +19,7 @@ export type ChartAction =
  *  actions apply (below) — never which viewport/cursor state they read;
  *  that stays in `ChartCell.tsx`'s own action handlers. */
 export interface ChartActionContext {
-  /** The worksheet's shared cursor (`UI-DIRECTION` "Cursor/hover") is set
-   *  on this worksheet right now — gates `clearCursor`/`copyValue`. */
+  /** The worksheet's shared cursor is set on this worksheet right now — gates `clearCursor`/`copyValue`. */
   hasCursor: boolean;
   /** A drag-rectangle selection is pending on this chart — gates `zoomToSelection`. */
   hasSelection: boolean;

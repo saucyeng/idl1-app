@@ -145,11 +145,7 @@ export default function ProseEditor({ source, status, error, onCommit, onCancel 
   );
 }
 
-/**
- * The status glyph's accessible name — R210's states as amended by decision 59 (which split
- * waiting-with-a-previous-result out of `"evaluating"`) and, which added the four states an inline `${…}` span can also
- * be in.
- */
+/** The status glyph's accessible name, for a cell's states and the ones an inline `${…}` span can be in. */
 function statusLabel(status: CellStatus): string {
   switch (status) {
     case "idle":

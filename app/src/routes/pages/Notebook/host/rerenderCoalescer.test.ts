@@ -36,9 +36,8 @@ function makeFakeTimer(): { timer: SettleTimer; advance(ms: number): void } {
 
 describe("makeRerenderCoalescer", () => {
   it("makeRerenderCoalescer — a burst of ~50 notify calls spread across separate tasks — fires onFire exactly once", () => {
-    // Arrange: this is the real page-load shape (SandboxHost's brief) --
-    // one `notify()` per channel/spectrum publish, each landing in its own
-    // task once its own IPC round trip resolves, but all close together.
+    // Arrange: the real page-load shape -- one `notify()` per channel/spectrum publish, each landing in its own task
+    // once its own IPC round trip resolves, but all close together.
     const { timer, advance } = makeFakeTimer();
     const onFire = vi.fn();
     const coalescer = makeRerenderCoalescer(50, onFire, timer);
@@ -66,9 +65,7 @@ describe("makeRerenderCoalescer", () => {
   });
 
   it("makeRerenderCoalescer — a late notify after the burst has settled — still reaches onFire (a late-bound host var still re-renders)", () => {
-    // This is the behaviour Task 4's dispatch says must not regress:
-    // without coalescing (or with it broken), a host variable bound after
-    // `setCells` never reaches its cell.
+    // Without coalescing (or with it broken), a host variable bound after `setCells` never reaches its cell.
     const { timer, advance } = makeFakeTimer();
     const onFire = vi.fn();
     const coalescer = makeRerenderCoalescer(50, onFire, timer);

@@ -3,18 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { ELAPSED_VISIBLE_AFTER_MS } from "../model/cellStateLine";
 
 /**
- * How long the current spell of `active` has lasted, in milliseconds, or `null` when it is not active — the elapsed
- * time ruling R250 shows beside a cell's state line once a wait passes {@link ELAPSED_VISIBLE_AFTER_MS}.
+ * How long the current spell of `active` has lasted, in milliseconds, or `null` when it is not active — shown beside a
+ * cell's state line once a wait passes {@link ELAPSED_VISIBLE_AFTER_MS}.
  *
- * **Nothing ticks until there is something to say.** One `setTimeout` is armed when `active` becomes true, for exactly
- * the two seconds before the number is first shown; only then does a one-second interval start. A notebook whose cells
- * all settle inside two seconds — the common case — therefore runs one timer per cell and re-renders not once, and a
- * notebook waiting on a long decode re-renders once a second per waiting cell, which is the rate the number changes at.
- * No `requestAnimationFrame` loop, the same reasoning as `CellFrame`'s own `useMsSinceSettle` (nothing on the
- * interaction path).
- *
- * The clock is read here rather than passed in because a *component* is necessarily where the clock lives; every rule
- * about what the number means is in `model/cellStateLine.ts`, which stays pure and takes the answer as an argument.
+ * **Nothing ticks until there is something to say.** One `setTimeout` is armed when `active` becomes true, for the two
+ * seconds before the number is first shown; only then does a one-second interval start. A cell that settles inside two
+ * seconds therefore causes no re-render. No `requestAnimationFrame` loop.
  *
  * @param active Whether the thing being timed is happening right now. Every transition to `true` restarts the clock.
  */

@@ -1,18 +1,12 @@
 /**
- * Pure "hold outbound sandbox messages until the iframe is ready" queue, split out so it can be unit-tested without a
- * live iframe (`SandboxHost` itself is not unit-tested).
- *
- * Fixes review-task5b.md's Critical finding: `SandboxHost.rebuild()` previously posted `init`/`setCells` (via
- * `replayAfterRebuild`) synchronously, immediately after creating the new iframe — before that iframe had navigated,
- * run its module script, and attached its own `message` listener. A `postMessage` delivered before that listener exists
- * is dropped, not queued for a listener that attaches later, so the replay this fixed was, on real rebuild timing, very
- * likely to be lost to the exact race it was meant to close.
+ * Holds outbound sandbox messages until the iframe is ready. A `postMessage` delivered before the iframe has navigated,
+ * run its module script and attached its own `message` listener is dropped, not queued for a listener that attaches
+ * later, so `SandboxHost.rebuild()`'s replay would be lost without this. (`SandboxHost` itself is not unit-tested; this
+ * is.)
  *
  * Each iframe "generation" gets its own logical queue lifetime: `startGeneration()` is called once per newly created
  * iframe and returns that generation's id; `markReady()` only flushes when passed the *current* generation's id, so a
- * `ready` message that arrives from a torn-down previous iframe (still in flight in the event loop when a second
- * rebuild starts a third generation before the first one's `ready` lands) can never flush into a newer generation's
- * queue.
+ * `ready` message that arrives from a torn-down previous iframe can never flush into a newer generation's queue.
  */
 export class OutboundQueue<Message> {
   private currentGeneration = 0;

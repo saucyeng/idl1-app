@@ -1,11 +1,9 @@
 import type { ChartAction } from "./chartActions";
 
-/** The subset of a `KeyboardEvent` {@link actionForKey} reads — a plain
- *  record so every binding is tested with no DOM and no synthetic event
- *  construction (`chartActions.test.ts`'s pairing test relies on this same
- *  shape). `altKey` is deliberately not part of this shape (idl0's
- *  Alt-modified bindings, `Settings/controls.ts`'s provisional table,
- *  could not be ported exactly — see this module's own doc comment). */
+/**
+ * The subset of a `KeyboardEvent` {@link actionForKey} reads — a plain record so every binding is tested with no DOM.
+ * `altKey` is deliberately not part of it, so no binding uses Alt.
+ */
 export interface KeyLike {
   key: string;
   ctrlKey: boolean;
@@ -14,18 +12,10 @@ export interface KeyLike {
 }
 
 /**
- * Keyboard zoom/pan bindings. Pure: a `KeyLike` in, an action or `null` out, so every binding — and a modifier
- * collision — is a test, not a runtime surprise.
+ * Keyboard zoom/pan bindings: a `KeyLike` in, an action or `null` out.
  *
- * **Diverges from `Settings/controls.ts`'s provisional table** (ported verbatim from idl0's Flutter app): that table
- * binds zoom to `Alt + →/←` and reset to `F2`, but this module's given signature carries no `altKey`, so an `Alt`-gated
- * binding cannot be distinguished from a plain arrow press here. Landed bindings instead use the vertical arrows for
- * zoom (there is no Y-axis to pan, so `ArrowUp`/`ArrowDown` are free) and the horizontal arrows for pan, both with no
- * modifier; `0` resets (mirroring idl0's numeric reset convention elsewhere in the codebase more than its own `F2`,
- * since function keys are easy to intercept unintentionally in a browser tab); `z`/`Z` zooms to the pending
- * drag-rectangle selection (idl0's `Z` = "zoom to cursors", the nearest analogue); `Ctrl+Shift+C` copies the cursor's
- * readout values, matching idl0's own binding exactly. The lead's report should reconcile `Settings/controls.ts`
- * against this table (this file, not that one, now reflects what the landed viewport code can actually do).
+ * The vertical arrows zoom (there is no Y-axis to pan) and the horizontal arrows pan, both with no modifier; `0`
+ * resets; `z`/`Z` zooms to the pending drag-rectangle selection; `Ctrl+Shift+C` copies the cursor's readout values.
  *
  * @param e The key event's `key`/`ctrlKey`/`metaKey`/`shiftKey` fields.
  */

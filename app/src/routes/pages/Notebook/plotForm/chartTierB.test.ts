@@ -1,9 +1,7 @@
 /**
- * The three chart kinds ruling R217 added to C2 §5.3 — map, lap progression
- * and spectrogram — through the same `generate`/`parse` pair every other kind
- * goes through. What is tested here is the grammar's own rules: the literals
- * that are required rather than defaulted, the discriminant each kind is
- * recognised by, and the pairings that make a cell custom code.
+ * Three of C2 §5.3's chart kinds — map, lap progression and spectrogram — through the same `generate`/`parse` pair
+ * every other kind goes through. What is tested here is the grammar's own rules: the literals that are required rather
+ * than defaulted, the discriminant each kind is recognised by, and the pairings that make a cell custom code.
  */
 import { describe, expect, it } from "vitest";
 
@@ -151,8 +149,8 @@ describe("the spectrogram cell", () => {
     // Assert — one raster per window, faceted: pixels cannot interleave.
     expect(code).toContain('fx: "w"');
     expect(code).toContain('Plot.image(spectrogram("Fork travel",');
-    // `iw`/`ih`, not `w`/`h`: the same cell fixes `fx: "w"`, and `w` is the
-    // window index every payload in the app keys by (corrected 2026-09-11).
+    // `iw`/`ih`, not `w`/`h`: the same cell fixes `fx: "w"`, and `w` is the window index every payload in the app keys
+    // by.
     expect(code).toContain('{x:"x", y:"y", width:"iw", height:"ih", src:"src"}');
   });
 

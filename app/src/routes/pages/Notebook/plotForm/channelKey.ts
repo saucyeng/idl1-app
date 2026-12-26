@@ -1,18 +1,14 @@
 /**
- * `channelKey` (C2 §5.3 "Channel scope", added 2026-11-05) -- the one shared
- * pure function that names the sandbox host variable one `channel(...)`
- * call's data is published under. Dependency-free, beside `spectrumKey.ts`,
- * for the same reason: `sandbox/main.ts` (a separate bundle) imports it.
+ * `channelKey` (C2 §5.3 "Channel scope") -- the one shared pure function that names the sandbox host variable one
+ * `channel(...)` call's data is published under. Dependency-free, beside `spectrumKey.ts`, for the same reason:
+ * `sandbox/main.ts` (a separate bundle) imports it.
  *
- * A call without a scope follows the chart's viewport and is published under
- * the bare name, exactly as before. A scoped call (`{ lap: n }` or
- * `{ from: a, to: b }`) has its own fixed range, so it gets its own key:
- * otherwise two calls over different ranges of one channel would overwrite
- * each other's data, the last fetch winning for every cell.
+ * A call without a scope follows the chart's viewport and is published under the bare name. A scoped call (`{ lap: n }`
+ * or `{ from: a, to: b }`) has its own fixed range, so it gets its own key: otherwise two calls over different ranges
+ * of one channel would overwrite each other's data, the last fetch winning for every cell.
  *
- * Computed on the host from the parsed literals (`jsCellCalls.ts`) and in the
- * sandbox from the call's own runtime arguments; both format numbers through
- * {@link formatScopeNumber}, so the two agree for any literal the parser
+ * Computed on the host from the parsed literals (`jsCellCalls.ts`) and in the sandbox from the call's own runtime
+ * arguments; both format numbers through {@link formatScopeNumber}, so the two agree for any literal the parser
  * accepts.
  */
 

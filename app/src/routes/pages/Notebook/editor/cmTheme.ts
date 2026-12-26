@@ -1,18 +1,12 @@
 /**
- * The Code pane's brand theme (`UI-DIRECTION.md` decision 32): the editor stops looking like default CodeMirror and
- * starts sharing this app's palette — syntax colours from the 8-hue chart series cycle (`theme/series.ts`), chrome from
- * the surface/rule ladder (`styles/tokens.css`). No hex literal lives in this file; every colour is resolved at build
- * time from a document's own custom properties through the same {@link CssVarReader} contract `theme/series.ts`
- * defines, so the theme can never drift from `tokens.css` (enforced the same way `tokenSheet.test.ts` enforces it
- * repo-wide) and this module stays DOM-free for testing (a stub reader in `cmTheme.test.ts`, `documentVars()` at real
- * call sites, `CodePane.tsx`).
+ * The Code pane's theme: syntax colours from the 8-hue chart series cycle (`theme/series.ts`), chrome from the
+ * surface/rule ladder (`styles/tokens.css`). No hex literal lives in this file; every colour is resolved at build time
+ * from a document's own custom properties through the {@link CssVarReader} contract `theme/series.ts` defines (a stub
+ * reader in `cmTheme.test.ts`, `documentVars()` in `CodePane.tsx`).
  *
- * Two colour families, deliberately: the eight roles that map onto `--chart-1`…`--chart-8` are the "paint" —
- * keyword/function/string/number/ the two idl-specific reference kinds/operator/the label-comment form. `identifier`
- * and the plain `comment` role stay neutral (`--fg`/ `--fg-faint`) rather than joining the cycle: an eight-colour
- * rainbow with nothing neutral to rest the eye on reads as noisier than idl0's chrome, and decision 32 says syntax
- * colour *comes from* the series cycle, not that literally every token must be coloured by it (brief-ui-9.md open
- * question 1).
+ * Eight roles map onto `--chart-1`…`--chart-8`: keyword/function/string/number, the two idl-specific reference kinds,
+ * operator, and the label-comment form. `identifier` and the plain `comment` role stay neutral (`--fg`/`--fg-faint`) so
+ * the eye has somewhere to rest.
  */
 import { HighlightStyle } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";

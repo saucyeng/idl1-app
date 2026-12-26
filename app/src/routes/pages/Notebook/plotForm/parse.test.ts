@@ -40,11 +40,8 @@ describe("parse", () => {
       "  ]",
       "})",
     ].join("\n");
-    // brief-task2.md's example 2 props literal omits `lap` on each mark
-    // (session scope). `channel(...)` with no `{lap: ...}` object cannot be
-    // distinguished from an explicit `lap: null`, so parse always reports
-    // `lap: null` for session scope (matches MarkProps.lap's doc comment) —
-    // this "original" includes it explicitly for that reason.
+    // `channel(...)` with no `{lap: ...}` object cannot be distinguished from an explicit `lap: null`, so parse always
+    // reports `lap: null` for session scope and this "original" includes it explicitly.
     const original: PlotProps = {
       chart: "time",
       marks: [

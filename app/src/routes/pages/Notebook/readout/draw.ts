@@ -1,7 +1,7 @@
 /**
- * SVG drawing for the overlay readouts (video overlay spec §4, §7c). Each function takes values already at the cursor
- * and already converted for display, and returns one `<svg>` that scales to its cell (a `viewBox`, width 100 %).
- * Colours are CSS tokens with fallbacks, so the overlay theme (spec §5) restyles them without a chart parameter:
+ * SVG drawing for the overlay readouts. Each function takes values already at the cursor and already converted for
+ * display, and returns one `<svg>` that scales to its cell (a `viewBox`, width 100 %). Colours are CSS tokens with
+ * fallbacks, so the overlay theme restyles them without a chart parameter:
  *
  * - `--readout-fg`: text and ticks (fallback `currentColor`).
  * - `--readout-accent`: needle, sweep and dot (fallback `--chart-1`).
@@ -9,7 +9,7 @@
  * - `--readout-outline`: a halo behind text so it reads over footage (fallback transparent; the overlay theme sets it
  *   dark).
  * - `--readout-plate`: a rounded plate behind the whole readout (fallback transparent; the overlay theme sets it dark
- *   and translucent, 2026-11-23: readouts were unreadable over sunlit leaves).
+ *   and translucent, for reading over sunlit leaves).
  * - `--readout-zone-1` … `--readout-zone-5`: a dial's zone colours.
  *
  * Rendering, so not unit-tested; the numbers it draws come from `geometry.ts`, which is.
@@ -67,11 +67,9 @@ function text(content: string, attrs: Record<string, string | number>): SVGEleme
 }
 
 /**
- * The root `<svg>`: `w` × `h` user units, scaled to the cell's width up to
- * `--readout-max-w` × `--readout-max-h` and centred (2026-11-23: in the
- * notebook a full-column readout filled the screen). Tokens, not chart
- * parameters: the overlay canvas sets both to `none` so a readout fills
- * its box.
+ * The root `<svg>`: `w` × `h` user units, scaled to the cell's width up to `--readout-max-w` × `--readout-max-h` and
+ * centred, so a full-column readout doesn't fill the screen. Tokens, not chart parameters: the overlay canvas sets both
+ * to `none` so a readout fills its box.
  */
 function root(w: number, h: number, label: string, plate: "rect" | "none" = "rect"): SVGSVGElement {
   const svg = el("svg", {
@@ -226,15 +224,14 @@ export function drawGg(v: GgView): SVGSVGElement {
   for (const g of rings) {
     svg.appendChild(el("circle", { cx, cy, r: (g / v.limit) * r, fill: "none", stroke: TRACK, "stroke-width": g === rings[rings.length - 1] ? 2 : 1 }));
   }
-  // Every ring labelled, along the upper-right diagonal (2026-11-23: "1.0 and 0.5").
+  // Every ring labelled, along the upper-right diagonal.
   rings.forEach((g, i) => {
     const rr = (g / v.limit) * r;
     const last = i === rings.length - 1;
     svg.appendChild(text(last ? `${g.toFixed(1)} g` : g.toFixed(1), { x: cx + rr * 0.72, y: cy - rr * 0.72 - 2, "font-size": 10, "stroke-width": 3 }));
   });
   const count = Math.min(v.tailX.length, v.tailY.length);
-  // The tail as a line fading with age, oldest first so newer segments paint
-  // over older ones (2026-11-23: a continuous tail instead of dots).
+  // The tail as a line fading with age, oldest first so newer segments paint over older ones.
   const segments: SVGElement[] = [];
   let prev = ggPoint(v.x, v.y, v.limit, cx, cy, r);
   for (let k = 1; k <= count; k++) {
@@ -282,7 +279,7 @@ export interface TraceSeries {
 
 /** What {@link drawTrace} draws. */
 export interface TraceView {
-  /** One or two lines (2026-11-23: front and rear travel on one chart). */
+  /** One or two lines, e.g. front and rear travel on one chart. */
   series: TraceSeries[];
   unit: string | null;
   /** The drawing's width in user units at a height of 120: the box's own shape, so a wide box is filled. Default 400. */

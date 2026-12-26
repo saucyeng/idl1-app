@@ -1,9 +1,7 @@
 /**
- * A readout cell's call, read from its source so the host can draw it
- * outside the sandbox (the overlay canvas and export, 2026-11-23). C2 §5.3's
- * readout grammar: the cell's whole value is one `Readout.<kind>(names…,
- * options)` call with string-literal names and a literal options object.
- * Pure.
+ * A readout cell's call, read from its source so the host can draw it outside the sandbox (the overlay canvas and
+ * export). C2 §5.3's readout grammar: the cell's whole value is one `Readout.<kind>(names…, options)` call with
+ * string-literal names and a literal options object. Pure.
  */
 import type { GaugeOptions, GgOptions, NumberOptions, SpectrogramOptions, TraceOptions } from "./frame";
 

@@ -1,10 +1,6 @@
 /**
- * Ambient module declarations for two of the eight approved sandbox
- * dependencies that ship no `.d.ts` of their own and have no
- * `@types/observablehq__*` package on npm (checked 2026-09-05) — adding one
- * would be a ninth dependency the brief rules out, so these are hand-written
- * instead. `@observablehq/plot`, `d3`, and `htl` all ship or already have
- * types and need no shim here.
+ * Ambient module declarations for two sandbox dependencies that ship no `.d.ts` of their own and have no
+ * `@types/observablehq__*` package on npm.
  */
 declare module "@observablehq/runtime" {
   /** A single cell's live binding inside a {@link Module}. */

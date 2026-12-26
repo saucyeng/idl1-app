@@ -31,11 +31,9 @@ export interface SliceRect {
 }
 
 /**
- * The part of `r` the strip shows, below `fmaxHz`, or `null` when none of
- * it overlaps the raster. The strip spans `windowS` with the cursor
- * `aheadS` seconds before its right edge (0: the cursor at the right edge;
- * half the window: in the middle, showing what is coming, 2026-11-23).
- * Time outside the raster is left empty.
+ * The part of `r` the strip shows, below `fmaxHz`, or `null` when none of it overlaps the raster. The strip spans
+ * `windowS` with the cursor `aheadS` seconds before its right edge (0: the cursor at the right edge; half the window:
+ * in the middle, showing what is coming). Time outside the raster is left empty.
  */
 export function sliceRect(r: RasterExtent, tUs: number, windowS: number, fmaxHz: number, aheadS = 0): SliceRect | null {
   const spanUs = r.t1Us - r.t0Us;
@@ -81,13 +79,10 @@ export function logFrequencyTicks(fminHz: number, fmaxHz: number): number[] {
 }
 
 /**
- * The time extent, µs, to give a spectrogram raster fetched from `t0Us`,
- * so each pixel column sits at its FFT segment's centre (2026-11-23: the
- * strip led the video by half a segment, because its columns were spread
- * from the fetch's start to its end, which ignores the half segment the
- * first and last centres sit inside). `xDomainS` is the raster meta's
- * `x_domain`, the first and last segment centres in seconds from the first
- * sample; `width` its pixel columns. Pure.
+ * The time extent, µs, to give a spectrogram raster fetched from `t0Us`, so each pixel column sits at its FFT segment's
+ * centre: the first and last centres sit half a segment inside the fetch's start and end, so spreading the columns from
+ * start to end would lead the video by half a segment. `xDomainS` is the raster meta's `x_domain`, the first and last
+ * segment centres in seconds from the first sample; `width` its pixel columns.
  */
 export function spectroExtentUs(t0Us: number, xDomainS: readonly [number, number], width: number): [number, number] {
   const [a, b] = [t0Us + xDomainS[0] * 1e6, t0Us + xDomainS[1] * 1e6];
