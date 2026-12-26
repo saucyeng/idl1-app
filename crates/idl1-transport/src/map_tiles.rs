@@ -20,7 +20,7 @@ pub const MAX_ZOOM: u8 = 19;
 /// A basemap the map can draw.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileSource {
-    /// Esri World Imagery, satellite (as idl0 had).
+    /// Esri World Imagery, satellite.
     EsriWorldImagery,
 }
 

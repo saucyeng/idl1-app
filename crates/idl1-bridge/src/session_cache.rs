@@ -1,11 +1,8 @@
 //! One decode per session channel, bounded by bytes.
 //!
-//! Before this cache every tile, cursor and raster call re-read the whole
-//! `data.parquet` from disk and threw all but one channel away — dozens of
-//! full-session-sized allocations a minute while panning. [`SessionCache`]
-//! holds `session_id -> channel -> Arc<ChannelSamples>` instead: a channel
-//! is decoded at most once while it is resident, and every consumer shares
-//! the same `Arc` rather than its own copy.
+//! [`SessionCache`] holds `session_id -> channel -> Arc<ChannelSamples>`: a
+//! channel is decoded at most once while it is resident, and every consumer
+//! shares the same `Arc` rather than its own copy.
 //!
 //! Residency is capped in bytes, not entries — channels differ in size by
 //! orders of magnitude, so an entry count would bound nothing. The budget
@@ -89,7 +86,7 @@ pub const PROGRESS_AFTER: Duration = Duration::from_millis(200);
 pub const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
 /// C3 §3.2 `decode_progress` — one observation of one channel's decode. Field
-/// names are the contract; `app/src/ipc/ decode_progress.ts` mirrors them byte
+/// names are the contract; `app/src/ipc/decode_progress.ts` mirrors them byte
 /// for byte.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct DecodeProgressEvent {
@@ -582,12 +579,10 @@ impl SessionCache {
     /// What is counted is **decodes in flight**, not residency: the LRU keeps
     /// resident bytes under the same budget separately, so the app's ceiling
     /// is one budget of cached channels plus one budget of decodes running
-    /// right now. Charging residency to the same counter was tried and
-    /// rejected — a decode whose estimate approaches the budget would then
-    /// have to evict the entire cache to start, which turns every large
-    /// channel into a cache flush and re-reads the file on the next hover.
-    /// The transient peak is what the incident ran out of, and that is what
-    /// this bounds.
+    /// right now. With residency charged to the same counter, a decode whose
+    /// estimate approaches the budget would then have to evict the entire
+    /// cache to start, which turns every large channel into a cache flush and
+    /// re-reads the file on the next hover.
     ///
     /// # Errors
     /// [`IpcErrorKind::ResourceExhausted`] in two cases, deliberately the

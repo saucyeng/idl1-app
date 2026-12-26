@@ -12,8 +12,8 @@ pub const PROTOCOL_VERSION: u32 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AutoSync {
-    /// Never sync this peer automatically. The default, so every pairing made
-    /// before this field existed reads as `Off`.
+    /// Never sync this peer automatically. The default, also for a peer file
+    /// without this field.
     #[default]
     Off,
     /// Push only sessions and items the peer does not have at all.

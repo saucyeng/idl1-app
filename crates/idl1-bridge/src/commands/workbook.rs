@@ -443,13 +443,8 @@ fn build_cell_outputs(
     lap_ctx: &MathLapContext,
     session_bound: bool,
 ) -> Vec<CellOutput> {
-    // `eval_cells` used to panic here whenever a definition name repeated
-    // anywhere in the document (`resolve_workbook_defs`'s output was keyed by
-    // bare name, so a duplicate collapsed to one entry and the second owning
-    // cell's `math_cell_defs` found nothing left to remove). Fixed at the
-    // root: `resolve_workbook_defs`/`math_cell_defs` now key by `(cell_id,
-    // name)`, so every cell — including the offending one — always gets its
-    // own result back; no defensive net needed here.
+    // Definitions are keyed by `(cell_id, name)`, so when a name repeats,
+    // every cell still gets its own result.
     let cell_results = idl_rs::workbook::v3::eval_cells(doc, structural, handle, lap_ctx);
     cell_outputs_from(&cell_results, doc, handle, lap_ctx, session_bound, &RowSessions::new())
 }
@@ -1152,10 +1147,11 @@ fn index_workbook_after_write(data_dir: &Path, target: &Path, workbook_id: &str,
 }
 
 /// Transport-agnostic core of `create_workbook` (C3 §3.4). Mints a UUIDv4 id,
-/// writes a minimal valid v3 document (front matter only, `id`/`name`/
-/// `version: 3`, no cells/constants), and returns the new [`WorkbookHandle`].
-/// `file_name` is derived from `name`, filesystem- sanitised, never from the
-/// minted id, by the same rule as [`save_workbook_via`].
+/// writes a minimal valid v3 document (front matter only,
+/// `id`/`name`/`version: 3`, no cells/constants), and returns the new
+/// [`WorkbookHandle`]. `file_name` is derived from `name`,
+/// filesystem-sanitised, never from the minted id, by the same rule as
+/// [`save_workbook_via`].
 fn create_workbook_via(data_dir: &Path, name: &str) -> Result<WorkbookHandle, IpcError> {
     if name.trim().is_empty() {
         return Err(IpcError::new(IpcErrorKind::InvalidArgument, "workbook name must not be empty"));

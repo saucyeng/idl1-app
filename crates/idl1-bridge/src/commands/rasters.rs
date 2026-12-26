@@ -432,7 +432,7 @@ pub fn fetch_raster_via(
 
 /// Transport-agnostic core of `fetch_raster_meta_v2`. Same argument validation
 /// as [`fetch_raster_via`] — see its doc comment. `vmin`/`vmax` come from the
-/// meta functions, never from encoded pixel bytes; `width`/ `height` are never
+/// meta functions, never from encoded pixel bytes; `width`/`height` are never
 /// passed into the meta functions (they take none, deliberately —
 /// `core/src/raster.rs:192-206`/`:217-…`).
 pub fn fetch_raster_meta_via(
@@ -491,7 +491,7 @@ pub fn fetch_raster_meta_via(
             let xs = windowed_samples(&x_ch, span);
             let ys = windowed_samples(&y_ch, span);
             if xs.len() != ys.len() {
-                // TODO: see fetch_raster_via — same deferred resampling decision.
+                // TODO: see fetch_raster_via — the same missing resampling.
                 return Err(IpcError::with_detail(
                     IpcErrorKind::InvalidArgument,
                     format!(

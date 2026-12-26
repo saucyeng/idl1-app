@@ -16,8 +16,8 @@ use tokio::sync::mpsc;
 
 use super::call;
 
-/// SPEC §7.2's FF06 read loop ends on an empty read; this caps a device
-/// that never sends one (idl0-app uses the same bound).
+/// SPEC §7.2's FF06 read loop ends on an empty read; this caps a device that
+/// never sends one.
 const MAX_CONFIG_READS: usize = 1024;
 
 /// ATT write-request overhead, bytes (opcode + handle).

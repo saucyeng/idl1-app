@@ -25,8 +25,7 @@ pub struct DeviceStatus {
     pub firmware: Option<String>,
     /// `true` only while the `OTA: PENDING_VERIFY` line is present.
     pub ota_pending_verify: bool,
-    /// Raw HR line value (`ABSENT`, `SEARCHING`, `"CONNECTED 132"`, …) — kept
-    /// as a string pending a typed enum decision, see Open question 4.
+    /// Raw HR line value (`ABSENT`, `SEARCHING`, `"CONNECTED 132"`, …).
     pub hr: Option<String>,
     /// Heart-rate strap battery, percent (`HR_Battery: NN%` line).
     pub hr_battery_pct: Option<u8>,

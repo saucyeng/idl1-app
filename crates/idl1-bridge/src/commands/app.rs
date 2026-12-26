@@ -8,16 +8,9 @@
 //! tests exercise directly with temp dirs — `tauri::AppHandle`/
 //! `tauri::State` cannot be constructed outside a running app.
 //!
-//! Deviation from the plan's own interface sketch (documented, not a wire
-//! shape change): `unit_system` is typed as
-//! `idl_library::settings::UnitSystem` directly rather than a plain
-//! `String` with hand-written mapping functions. `UnitSystem` already
-//! derives `Serialize`/`Deserialize` with `#[serde(rename_all =
-//! "snake_case")]`, so it already serialises to exactly `"imperial"` /
-//! `"metric"` and deserialises from exactly those two strings — an
-//! unrecognised string becomes a Tauri-level argument-deserialisation
-//! failure before the command body runs, rather than inventing silent-default
-//! or reject fallback behaviour C3 §3.10 does not specify.
+//! `unit_system` is [`idl_library::settings::UnitSystem`], which serialises to
+//! exactly `"imperial"`/`"metric"`; any other string fails argument
+//! deserialisation before the command body runs.
 
 use std::path::{Path, PathBuf};
 

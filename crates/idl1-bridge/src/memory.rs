@@ -26,7 +26,7 @@ pub const BUDGET_FRACTION: (u64, u64) = (1, 2);
 /// session on such a machine rather than merely the large ones.
 pub const MIN_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
 
-/// Floor on the commit headroom an admission must leave: 512 MiB ( `headroom =
+/// Floor on the commit headroom an admission must leave: 512 MiB (`headroom =
 /// max(512 MB, 5 % of RAM)`).
 pub const MIN_HEADROOM_BYTES: u64 = 512 * 1024 * 1024;
 

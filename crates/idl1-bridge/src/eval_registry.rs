@@ -1,13 +1,11 @@
 //! Shared, single-flight workbook evaluations.
 //!
-//! Before this, every `fetch_host_channel_v2` re-parsed the workbook and re-ran
-//! `eval_cells` over every definition to return one of them, so a notebook with
-//! five charts ran six evaluations at once, each holding gigabytes. Now an
-//! evaluation is identified by its inputs ([`EvalKey`]); the first caller for a
-//! key runs it, every concurrent caller for the same key waits for that one
-//! result, and a finished result stays in a byte-accounted LRU so a later
-//! caller reads it instead of recomputing. A change in any input is a new key,
-//! so the next call evaluates again.
+//! An evaluation holds gigabytes, and each chart of a notebook asks for one of
+//! its definitions. So an evaluation is identified by its inputs ([`EvalKey`]);
+//! the first caller for a key runs it, every concurrent caller for the same key
+//! waits for that one result, and a finished result stays in a byte-accounted
+//! LRU so a later caller reads it instead of recomputing. A change in any input
+//! is a new key, so the next call evaluates again.
 //!
 //! Results that are errors are never kept: a refused decode is a statement
 //! about the machine's state right now, and the next caller deserves a fresh

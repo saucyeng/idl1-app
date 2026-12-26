@@ -138,7 +138,7 @@ mod tests {
     fn cursor_readout_axis_less_channel_is_none() {
         // Arrange — a scalar/rate-0 result has an empty t_us with non-empty
         // values; emptiness is decided by min(t_us.len(), v.len()) == 0, never
-        // by is_nan() (G12.3).
+        // by is_nan().
         let t_us: [i64; 0] = [];
         let samples = [1.0, 2.0, 3.0];
         let channels = [("ch", &t_us[..], &samples[..])];
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn cursor_readout_nan_sample_at_nearest_index_is_some_nan() {
-        // Arrange — a NaN sample is a real value, not absence (G12.2).
+        // Arrange — a NaN sample is a real value, not absence.
         let t_us = [0_i64, 1_000_000];
         let samples = [1.0, f64::NAN];
         let channels = [("ch", &t_us[..], &samples[..])];

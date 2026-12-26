@@ -124,13 +124,12 @@ pub struct BtleplugBle {
 ///
 /// On Linux every `Manager::new` opens its own system D-Bus connection and
 /// detaches the task that drives it (btleplug 0.13 drops the `JoinHandle`
-/// bluez-async hands back), so the connection is never closed, even after
-/// the `Manager` and every `Adapter` from it are dropped. A `Manager` per
-/// transport leaked one connection per link retry (two a second), and at
-/// dbus-daemon's 256-per-user cap Bluetooth stopped working for the whole
-/// desktop session. One shared `Manager` holds one connection
-/// for the life of the process. A failed build is not cached, so the next
-/// call tries again.
+/// bluez-async hands back), so the connection is never closed, even after the
+/// `Manager` and every `Adapter` from it are dropped. A `Manager` per
+/// transport would leak one connection per link retry, and at dbus-daemon's
+/// 256-per-user cap Bluetooth stops working for the whole desktop session. One
+/// shared `Manager` holds one connection for the life of the process. A failed
+/// build is not cached, so the next call tries again.
 static MANAGER: tokio::sync::OnceCell<Manager> = tokio::sync::OnceCell::const_new();
 
 /// How many `scan`s are running in this process. Every transport now shares

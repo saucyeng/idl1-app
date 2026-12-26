@@ -1,5 +1,5 @@
 //! Chart tile command (C3 §3.5): `fetch_tile` over
-//! `crate::tile::build_tile_bytes` v2 encoder.
+//! `crate::tile::build_tile_bytes`.
 //!
 //! Same idiom as `commands/rasters.rs`: the `#[tauri::command]` is a
 //! one-line wrapper over a `_via`-suffixed plain function taking

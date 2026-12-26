@@ -11,7 +11,7 @@ use idl_rs::session::handle::SessionHandle;
 /// `xs`/`ys` are index-aligned and equal length; `colors` (when present) matches
 /// that length. `x_min`…`y_max` are the finite data extent over the window
 /// *before* decimation, so an equal-aspect caller squares its axes from this one
-/// result — no second bounds call crosses the FRB boundary.
+/// result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScatterPoints {
     pub xs: Vec<f64>,

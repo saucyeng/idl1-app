@@ -2050,10 +2050,9 @@ mod tests {
 
     #[test]
     fn lap_detail_serialises_sectors_and_neutral_zone_visits_byte_identical_to_the_old_value_path() {
-        // Arrange — the expected JSON is built literally with `json!`, not
-        // by calling any of this module's own code, so this test would
-        // catch a field-name or shape drift the refactor from
-        // `serde_json::Value` introduced.
+        // Arrange — the expected JSON is built literally with `json!`, not by
+        // calling any of this module's own code, to catch a field-name or
+        // shape drift.
         let detail = LapDetail {
             lap_number: 1,
             kind: idl_rs::laps::LapKind::Normal,
@@ -2619,7 +2618,7 @@ mod tests {
             fixes
         }
 
-        /// A track whose reference polyline covers the same lat range/ longitude
+        /// A track whose reference polyline covers the same lat range/longitude
         /// as [`three_lap_fixes`], with a circuit start/finish gate at lat 0.05:
         /// three crossings, so two laps (the stretch before the first crossing is
         /// not a lap).

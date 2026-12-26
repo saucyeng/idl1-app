@@ -20,7 +20,7 @@ pub struct Hashes(pub Arc<crate::watcher::ExpectedHashSet>);
 /// handle on drop). `unwatch_workbook` removes an entry by id; re-subscribing
 /// to the same id also replaces — and so stops — the previous one, which stays
 /// the backstop for a frontend that never calls unwatch (Tauri v2 gives no
-/// channel-close signal ).
+/// channel-close signal).
 pub struct Watchers(pub Mutex<HashMap<String, crate::watcher::WorkbookWatcher>>);
 
 

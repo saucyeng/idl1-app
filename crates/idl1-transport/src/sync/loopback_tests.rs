@@ -321,15 +321,7 @@ async fn two_peers_a_workbook_edited_on_a_only_b_has_as_version() {
 }
 
 /// Sets `cell_id`'s fence body to `new_body` on a cloned in-memory
-/// [`WorkbookDoc`] — building a sibling edit by mutating the parsed
-/// structure and rendering it exactly once, rather than by re-parsing an
-/// already-rendered string (which this task found is *not* a fixed point
-/// of `parse_workbook`/`render_workbook`: re-parsing rendered markdown and
-/// rendering it again shifts blank-line spacing even for an untouched
-/// cell, which C2 §7.3 — "prose travels with its cell" — then correctly,
-/// but spuriously here, reports as a second `Changed` cell; a real UI
-/// keeps a workbook open as a parsed document and renders once per save,
-/// which is what this mirrors).
+/// [`WorkbookDoc`] and renders it once, as the app does on save.
 fn edit_cell(doc: &idl_rs::workbook::v3::WorkbookDoc, cell_id: &str, new_body: &str) -> String {
     let mut doc = doc.clone();
     let cell = doc.cells.iter_mut().find(|c| c.id == cell_id).unwrap();

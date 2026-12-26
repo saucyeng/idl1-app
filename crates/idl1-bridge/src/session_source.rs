@@ -215,7 +215,7 @@ pub enum SpanDto {
 /// the same sample — e.g. an event-driven channel's first `t_us` can be well
 /// after `0` — so the session's own start is the min across all of them and
 /// the end is one past the max, not any one channel's own span (contrast
-/// [`idl_rs::session::handle:: SessionMeta::duration_ms`], which is the
+/// [`idl_rs::session::handle::SessionMeta::duration_ms`], which is the
 /// *longest single channel's* span and does not track the start offset at
 /// all). `(0, 0)` for a session with no channels or only empty channels.
 /// [`full_session_span_secs`] is this in seconds, the unit [`resolve_window`]
@@ -296,8 +296,8 @@ fn invalid_range_order(session_id: &str, t0_us: i64, t1_us: i64, session_span_us
 ///
 /// **A resolved window is half-open `[t0, t1)`** (C1 §6.1): `t1` is one
 /// microsecond past the window's last sample, never that sample's own
-/// timestamp. `idl-rs`'s `window_index_range` (`core/src/math/ eval.rs`)
-/// relies on this to reduce over every sample in the window, and
+/// timestamp. `idl-rs`'s `window_index_range` (`core/src/math/eval.rs`) relies
+/// on this to reduce over every sample in the window, and
 /// `full_session_span_us`'s `last_us + 1` is what makes `Session` honour it.
 ///
 /// - `Session` resolves to [`full_session_span_secs`] — the full recorded
@@ -392,15 +392,13 @@ pub fn resolve_window_with(
 /// Builds a [`MathLapContext`] scoped to a single resolved [`WindowDto`] (C1
 /// §6.1) — used by `eval_workbook_v2` and its siblings.
 ///
-/// `main_lap_bounds` is always a one-entry vec — [`resolve_window`]'s
-/// bounds for `window` — and `main_lap_number` is always `Some(1)`,
-/// regardless of `window.span`'s kind: a window is not "the Nth lap of the
-/// session", it is *the* selected span, so lap number must never again be
-/// read as a position in `main_lap_bounds` (the fix to `core`'s private
-/// `main_lap_window`, this same commit, closes the indexing bug this
-/// coupling caused). `main_sectors`/`overlay`/`baseline_row` are empty —
-/// a window carries no overlay of its own; `handle` is accepted for
-/// signature stability and is not read here.
+/// `main_lap_bounds` is always a one-entry vec — [`resolve_window`]'s bounds
+/// for `window` — and `main_lap_number` is always `Some(1)`, regardless of
+/// `window.span`'s kind: a window is not "the Nth lap of the session", it is
+/// *the* selected span, so lap number must never be read as a position in
+/// `main_lap_bounds`. `main_sectors`/`overlay`/`baseline_row` are empty — a
+/// window carries no overlay of its own; `handle` is accepted for signature
+/// stability and is not read here.
 ///
 /// Errors are [`resolve_window`]'s: `not_found` for a missing session on
 /// the `Session`/`Range` kinds, `invalid_argument` (`detail: { "lap": n }`)
