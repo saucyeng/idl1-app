@@ -1,16 +1,11 @@
 import type { QuarantineEntry, VerifyReport } from "../../../ipc/maintenance";
-import { formatDateMs } from "./format";
+import { formatDateMs, plural } from "../../../state/format";
 
 /** Pure display/aggregation logic for the Data tab's maintenance panel
  *  (C3 §3.2 `list_quarantine`/`resolve_quarantine`, C3 §3.10
  *  `verify_data_dir`, ruling R86). No IPC here — every function takes an
  *  already-fetched report/entry and returns text or a derived value
  *  (CLAUDE.md §2). */
-
-/** "1 x" / "3 xs" — never "1 xs". */
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 /** One quarantine entry's display line, e.g. "hash mismatch — quarantined
  *  Sep 6, 2026 (from /data/blobs/sha256/ab/c...)". `original_path` empty

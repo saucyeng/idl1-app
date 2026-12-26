@@ -19,6 +19,7 @@ import { useCatalogRevision } from "../../../state/catalogRevision";
 import { useAppState } from "../../../state/AppState";
 import { lapKindMark } from "../../../state/lapKind";
 import type { SelectionWindow } from "../../../state/selection";
+import { windowWidth } from "../../../state/windowWidth";
 import { ActiveChips } from "./ActiveChips";
 import { NewRidesSection } from "./NewRidesSection";
 import NotesSheet from "../Device/NotesSheet";
@@ -28,7 +29,7 @@ import { MENU_COMMAND_IDS } from "../../../shell/menuModel";
 import { prefsStore } from "../Settings/appPrefsStore";
 import { DetailPane } from "./DetailPane";
 import { dataLayout } from "./layout";
-import { formatLapTimeMs } from "./format";
+import { formatLapTimeMs } from "../../../state/format";
 import { MaintenancePanel } from "./MaintenancePanel";
 import { describeIpcError } from "./errors";
 import { facetCounts, matchesFilters } from "./facets";
@@ -139,23 +140,6 @@ function groupSessionRows(rows: SessionRow[]): SessionGroup[] {
     }
   }
   return [...groups.entries()].map(([groupKey, groupRows]) => ({ groupKey, rows: groupRows }));
-}
-
-/** The current `window.innerWidth`, updated on `resize` — the same pattern
- *  `shell/AppShell.tsx`'s `useWindowWidth` and `Toaster.tsx`'s `usePosition`
- *  use for their own pure width-to-layout functions. Width-dependent layout
- *  itself lives in the pure `dataLayout`; this hook is only the resize
- *  listener that feeds it. */
-function useWindowWidth(): number {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1200 : window.innerWidth));
-
-  useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  return width;
 }
 
 /** One session row, plus (only when it is the *focused* row — the one the
@@ -351,8 +335,7 @@ export default function Data() {
    *  drop. Not re-derived from `state`/`selection` on every render, so
    *  dismissing it stays dismissed until the next real drop. */
   const [deletedSessionNotice, setDeletedSessionNotice] = useState<string | null>(null);
-  const width = useWindowWidth();
-  const layout = dataLayout(width);
+  const layout = dataLayout(windowWidth.use());
   const phone = layout.rail === "sheet";
 
   /** Fetches `list_sessions` and applies the result, ignoring a stale

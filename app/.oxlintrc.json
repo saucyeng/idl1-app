@@ -135,15 +135,6 @@
     },
     {
       "files": [
-        "src/components/Toaster.tsx",
-        "src/components/brand/BrandSheet.tsx",
-        "src/components/brand/DenseRow.tsx",
-        "src/components/brand/NoteBlock.tsx",
-        "src/components/brand/PulsingDot.tsx",
-        "src/components/brand/SectionHead.tsx",
-        "src/components/brand/SpecRow.tsx",
-        "src/components/brand/StatusDot.tsx",
-        "src/components/brand/ToolGroup.tsx",
         "src/routes/pages/Notebook/components/CanvasPanel.tsx",
         "src/routes/pages/Notebook/components/NotebookToolbar.tsx",
         "src/shell/AppShell.tsx",

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { fetchEngineVersion } from "../ipc/engine";
 import { useAppState } from "../state/AppState";
 import { useImportQueue } from "../state/ImportQueue";
+import { windowWidth } from "../state/windowWidth";
 import type { RouteId } from "../routes/types";
 import { ROUTES } from "../routes/types";
 import { navPlacement, resolveLayout } from "./layout";
@@ -27,7 +28,7 @@ import { registerCommand, runCommand, unregisterCommand, useRegisteredCommands }
 import { commandForEvent, formatShortcut, MENU_COMMAND_IDS, MENUS, usesCommandGlyph } from "./menuModel";
 import { DEFAULT_SIDEBAR_STATE, withSidebarState, type SidebarState } from "./sidebarPrefs";
 import { helpPaletteCommands, tabSwitchCommands, tieredPaletteCommands } from "./commands";
-import { Toaster } from "../components/Toaster";
+import { Toaster } from "../components/ui/sonner";
 import { BUILD, updateWiring } from "./channelUpdate";
 import { sendFeedback } from "./feedback";
 import { aboutRows } from "../routes/pages/Settings/about";
@@ -39,22 +40,6 @@ import RideFormSheet from "./RideFormSheet";
 import { useDeepLinkPairing } from "./deepLinkPairing";
 import { openDocs } from "./docsPanelStore";
 import { libraryRoot } from "./libraryRoot";
-
-/** The current `window.innerWidth`, updated on `resize` (width-dependent
- *  layout is decided by the pure `shell/layout.ts`; this hook is only the
- *  resize listener that feeds it, the same pattern `Toaster.tsx`'s
- *  `usePosition` already uses for `sheetSideFor`). */
-function useWindowWidth(): number {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1200 : window.innerWidth));
-
-  useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  return width;
-}
 
 /**
  * The viewport's aspect class, both published into `shell/layoutPreset.ts`
@@ -131,8 +116,7 @@ export default function AppShell() {
   useDeepLinkPairing();
   const [state, dispatch] = useAppState();
   const [importQueue] = useImportQueue();
-  const width = useWindowWidth();
-  const layout = resolveLayout(width);
+  const layout = windowWidth.use(resolveLayout);
   const placement = navPlacement(layout);
   const narrow = placement === "bottom";
   const aspectClass = useAspectClass();

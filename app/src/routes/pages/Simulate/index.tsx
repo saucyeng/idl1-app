@@ -11,6 +11,7 @@ import { copyBike, createBike, listBikes, type Bike, type BikeNaming } from "@/i
 import { resolveLayout } from "@/shell/layout";
 import { sidebarSlots } from "@/shell/slots";
 import { getActiveRoute } from "@/shell/routeVisibility";
+import { windowWidth } from "@/state/windowWidth";
 import {
   DEFAULT_BUMPS,
   getBikePhoto,
@@ -71,18 +72,6 @@ function message(e: unknown): string {
   return String(e);
 }
 
-/** Tracks `window.innerWidth` for `shell/layout.ts` — each width-dependent
- *  page keeps its own copy of this listener (`Notebook/index.tsx`). */
-function useWindowWidth(): number {
-  const [widthPx, setWidthPx] = useState(() => window.innerWidth);
-  useEffect(() => {
-    const onResize = () => setWidthPx(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return widthPx;
-}
-
 /**
  * The Simulate tab (drivetrain sim spec §7): the bike's photo with its
  * linkage and drivetrain placed on it, the chain's growth through travel,
@@ -128,7 +117,7 @@ export default function SimulatePage() {
   const [speed, setSpeed] = useState(0.25);
   const [status, setStatus] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
-  const phone = resolveLayout(useWindowWidth()) === "narrow";
+  const phone = windowWidth.use(resolveLayout) === "narrow";
   const [stageOpen, setStageOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const openBikeName = bikes.find((b) => b.bike_id === bikeId)?.name ?? null;

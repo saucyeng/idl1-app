@@ -4,6 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showOccasional } from "@/shell/ribbonPrefs";
+import { windowWidth } from "@/state/windowWidth";
 import type { PrefsStore } from "./prefsStore";
 import { resolveRegister, themeAttribute, type OutputRegister, type PaperTheme, type ThemeChoice } from "./theme";
 
@@ -33,21 +34,6 @@ function usePrefersLight(): boolean {
   return prefersLight;
 }
 
-/** The current viewport width, for {@link resolveRegister}. Width-dependent
- *  layout stays in the pure `resolveRegister`; this hook is only the resize
- *  listener that feeds it (per the lane's effects rule). */
-function useViewportWidth(): number {
-  const [widthPx, setWidthPx] = useState<number>(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
-
-  useEffect(() => {
-    const onResize = () => setWidthPx(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  return widthPx;
-}
-
 /** The Theme section: the app's dark / follow-OS choice, the paper view's
  *  own theme (ruling R185 item 3), and the notebook output
  *  register (UI-DIRECTION decision 5, 31; R92/R93). Both are `ui` keys
@@ -61,7 +47,7 @@ export default function ThemeSection({ store }: ThemeSectionProps) {
   const [paperTheme, setPaperTheme] = useState<PaperTheme>("app");
   const [graphNodeColour, setGraphNodeColour] = useState(false);
   const prefersLight = usePrefersLight();
-  const widthPx = useViewportWidth();
+  const widthPx = windowWidth.use();
 
   useEffect(() => {
     let cancelled = false;

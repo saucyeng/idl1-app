@@ -1,6 +1,6 @@
 import type { SessionSummary } from "../../../ipc/catalog";
 import { assignColour, nextWindows, venueLabel, type SelectionModifier, type SelectionWindow } from "../../../state/selection";
-import { formatDateMs, formatDurationMs, formatTimeMs, localIsoDate } from "./format";
+import { formatDateMs, formatDurationMs, formatTimeMs, localIsoDate } from "../../../state/format";
 
 /** Synthetic label for a `timestamp_utc_ms` of 0 (C1 §3.1: 0 means
  *  "unknown", never rendered as the 1970 epoch). */

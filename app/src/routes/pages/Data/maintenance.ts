@@ -1,3 +1,4 @@
+import { plural } from "../../../state/format";
 import type { RescanReport } from "../../../ipc/catalog";
 import type { RebuildRunSummary } from "../../../ipc/rebuild_job";
 import { describeIpcError } from "./errors";
@@ -45,12 +46,6 @@ export function maintenanceReducer(state: MaintenanceState, action: MaintenanceA
     case "FAILED":
       return { action: action.action, status: "failed", error: action.error };
   }
-}
-
-/** "1 session" / "42 sessions" — [[summarizeRebuildReport]] never says "1
- *  sessions". */
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 /** Turns a finished rebuild's counts (C3 §3.2 `RebuildRunSummary`) into the

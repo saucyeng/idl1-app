@@ -1,5 +1,5 @@
 import type { Here, PeerLibrary, SyncSelection } from "../../../ipc/sync";
-import { formatDateMs, formatDurationMs, formatTimeMs, localIsoDate } from "../Data/format";
+import { formatDateMs, formatDurationMs, formatTimeMs, localIsoDate } from "../../../state/format";
 
 // Pure view logic for browsing a paired device's library (library tiers
 // §4a): filtering, newest-first ordering, selection, byte totals and the

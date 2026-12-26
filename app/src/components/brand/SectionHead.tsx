@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /** idl0's `MinimalSectionHead`: an uppercase tracked kicker with a hairline
@@ -9,7 +9,7 @@ export function SectionHead({
   trailing,
   className,
   ...props
-}: React.ComponentProps<"div"> & { trailing?: React.ReactNode }) {
+}: ComponentProps<"div"> & { trailing?: ReactNode }) {
   return (
     <div className={cn("flex items-center gap-3", className)} {...props}>
       <span className="shrink-0 font-mono text-xs font-medium tracking-[var(--tracking-kicker)] text-fg-dim uppercase">

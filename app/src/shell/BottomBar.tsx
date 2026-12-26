@@ -2,7 +2,8 @@ import { cn } from "@/lib/utils";
 import { ROUTES, type RouteId } from "../routes/types";
 import { PHONE_SCREENS } from "./menuModel";
 import { ACTIVITY_ICONS } from "./activityIcons";
-import { badgeLabel, type ActivityBadges } from "./activityBadges";
+import { ActivityBadge } from "./ActivityBadge";
+import type { ActivityBadges } from "./activityBadges";
 
 /** Props for {@link BottomBar}. */
 export interface BottomBarProps {
@@ -13,12 +14,6 @@ export interface BottomBarProps {
    *  and the device's link are what the status bar had to say. */
   badges: ActivityBadges;
 }
-
-const BADGE_TONE_CLASS = {
-  neutral: "bg-surface-2 text-fg-dim border-rule",
-  good: "bg-good text-bg border-good",
-  warn: "bg-hivis text-bg border-hivis",
-} as const;
 
 /**
  * The narrow-layout (< 600 px) navigation bar (ruling R220 item 3): the
@@ -64,21 +59,7 @@ export default function BottomBar({ activeRoute, onNavigate, badges }: BottomBar
             <span className={cn("rounded-[var(--radius-structural)] px-3", active && "border border-hivis bg-surface-2")}>
               {PHONE_SCREENS[route.id].title}
             </span>
-            {badge !== null && (
-              <span
-                title={badge.title}
-                className={cn(
-                  "absolute top-1 right-[22%] border",
-                  badge.kind === "dot"
-                    ? "size-2 rounded-full"
-                    : "min-w-4 rounded-full px-1 text-center font-mono text-[length:var(--nb-text-label)] leading-4",
-                  BADGE_TONE_CLASS[badge.tone],
-                )}
-              >
-                <span className="sr-only">{badge.title}</span>
-                {badge.kind === "count" && <span aria-hidden>{badgeLabel(badge)}</span>}
-              </span>
-            )}
+            <ActivityBadge badge={badge} className="top-1 right-[22%]" />
           </button>
         );
       })}

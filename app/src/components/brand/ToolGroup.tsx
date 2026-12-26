@@ -1,4 +1,4 @@
-import * as React from "react"
+import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 import type { LucideIcon } from "lucide-react"
 
@@ -9,7 +9,7 @@ export function IconBtn({
   label,
   className,
   ...props
-}: React.ComponentProps<"button"> & { icon: LucideIcon; label: string }) {
+}: ComponentProps<"button"> & { icon: LucideIcon; label: string }) {
   return (
     <button
       type="button"
@@ -28,7 +28,7 @@ export function IconBtn({
 
 /** idl0's `ToolGroup`: a segmented icon cluster (New / Duplicate / Import /
  *  Export, …) — a hairline-bordered row of `IconBtn`s with dividers. */
-export function ToolGroup({ className, children, ...props }: React.ComponentProps<"div">) {
+export function ToolGroup({ className, children, ...props }: ComponentProps<"div">) {
   return (
     <div
       role="group"
