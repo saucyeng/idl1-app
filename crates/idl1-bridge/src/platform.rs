@@ -1,12 +1,5 @@
-//! The one place the concrete device transports are named (SPEC §14b.1):
-//! `PlatformBle` is `BtleplugBle` on desktop and the Kotlin-plugin-backed
-//! `AndroidBle` on Android, and `open_device_wifi` hands back an
-//! identity-checked HTTP client for a logger already in WiFi mode.
-//!
-//! Step 1 of SPEC §14b.6: the per-command flow is kept, so the logger's
-//! advertised name (the SSID, and what `/ping` must report) is remembered
-//! here from scans and connects. Step 2's `DeviceSessions` replaces the
-//! registry with per-device state.
+//! What differs between desktop and Android: joining the logger's WiFi network and the Bluetooth
+//! switch. Also remembers loggers' names, which their networks carry.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -15,14 +8,6 @@ use std::time::Duration;
 use idl1_transport::wifi_transport::{verify_device_identity, ReqwestWifi, WifiTransport};
 
 use crate::error::{IpcError, IpcErrorKind};
-
-/// The BLE transport this build uses.
-#[cfg(not(target_os = "android"))]
-pub type PlatformBle = idl1_transport::ble_transport::BtleplugBle;
-
-/// The BLE transport this build uses.
-#[cfg(target_os = "android")]
-pub type PlatformBle = crate::mobile::ble::AndroidBle;
 
 /// WiFi control-protocol major version this app speaks (SPEC §6.1 `proto`).
 const SUPPORTED_PROTO: u32 = 1;
@@ -67,14 +52,14 @@ pub(crate) fn name_for(device_id: &str) -> Result<String, IpcError> {
 /// Android requests the AP and routes through the plugin's loopback proxy
 /// (SPEC §6.2); desktop talks to `192.168.4.1` on whatever network the user
 /// joined, so a `/ping` that never answers there means "join the AP".
-pub(crate) async fn open_device_wifi(expected_name: &str) -> Result<ReqwestWifi, IpcError> {
+pub(crate) async fn open_device_wifi(expected_name: String) -> Result<ReqwestWifi, IpcError> {
     #[cfg(target_os = "android")]
-    let base_url = crate::mobile::wifi::link(expected_name).await?;
+    let base_url = crate::mobile::wifi::link(&expected_name).await?;
     #[cfg(not(target_os = "android"))]
     let base_url = idl1_transport::wifi_transport::DEVICE_BASE_URL.to_string();
 
     let wifi = ReqwestWifi::new(base_url);
-    verify_link(&wifi, expected_name).await?;
+    verify_link(&wifi, &expected_name).await?;
     Ok(wifi)
 }
 
@@ -97,7 +82,7 @@ pub(crate) async fn verify_link(wifi: &impl WifiTransport, expected_name: &str) 
             }
         }
     };
-    verify_device_identity(&ping, expected_name).map_err(IpcError::from)?;
+    verify_device_identity(&ping, expected_name)?;
     if ping.proto_version != SUPPORTED_PROTO {
         return Err(IpcError::with_detail(
             IpcErrorKind::Wifi,
@@ -118,8 +103,7 @@ pub(crate) async fn release_device_wifi() {
     crate::mobile::wifi::release().await;
 }
 
-/// C3 §3.8 `bluetooth_state` / `request_bluetooth_on` (added 2026-10-19):
-/// whether the phone's Bluetooth is there and on.
+/// Whether Bluetooth is there and on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub struct BluetoothState {
     /// The device has a Bluetooth adapter.
@@ -136,7 +120,7 @@ pub struct BluetoothState {
 pub(crate) async fn bluetooth_state() -> Result<BluetoothState, IpcError> {
     #[cfg(target_os = "android")]
     {
-        let s = crate::mobile::ble::adapter_state().await.map_err(IpcError::from)?;
+        let s = crate::mobile::ble::adapter_state().await?;
         Ok(BluetoothState { present: s.present, on: s.on, can_request: true })
     }
     #[cfg(not(target_os = "android"))]
@@ -149,7 +133,7 @@ pub(crate) async fn bluetooth_state() -> Result<BluetoothState, IpcError> {
 pub(crate) async fn request_bluetooth_on() -> Result<BluetoothState, IpcError> {
     #[cfg(target_os = "android")]
     {
-        let s = crate::mobile::ble::request_adapter_on().await.map_err(IpcError::from)?;
+        let s = crate::mobile::ble::request_adapter_on().await?;
         Ok(BluetoothState { present: s.present, on: s.on, can_request: true })
     }
     #[cfg(not(target_os = "android"))]
