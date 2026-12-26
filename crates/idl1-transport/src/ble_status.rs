@@ -32,7 +32,7 @@ pub struct DeviceStatus {
     pub hr_battery_pct: Option<u8>,
     /// Seconds elapsed since the current logging session started
     /// (`LoggingElapsed: N` line), device-monotonic (`esp_timer`). Present
-    /// only while `logging` is `Some(true)` (SPEC §7.3, R113); the device
+    /// only while `logging` is `Some(true)` (SPEC §7.3); the device
     /// clock is not wall-clock-anchored until first GPS fix, so the app uses
     /// this elapsed counter rather than a start timestamp. `None` when the
     /// line is absent — the caller falls back to client-observed elapsed
@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn parse_status_logging_elapsed_absent_while_stopped_is_normal() {
-        // Arrange: R113 — LoggingElapsed is present only while RUNNING.
+        // Arrange: LoggingElapsed is present only while RUNNING.
         let text = "Logging: STOPPED";
 
         // Act

@@ -1,23 +1,5 @@
 import type { RouteId } from "../routes/types";
 
-/**
- * The activity bar's badges (ruling R220 item 1: "badges for live counts —
- * import queue length, device connected dot, sync pending").
- *
- * Pure and dependency-free (`aspectClass.ts`'s pattern): the caller reads
- * the stores and hands the numbers here, and this module decides what each
- * activity shows. Nothing polls — R220 item 4: every input below is
- * already produced by something the app runs anyway (the import queue's own
- * reducer, the Device tab's existing 1 Hz status poll).
- *
- * Sync has no badge. R220 item 1 names one, but no sync state exists in the
- * app today — there is no LAN peer store to read a "pending" count from, and
- * a badge fed by nothing would be a number the shell made up (CLAUDE.md §5,
- * and the same call `TopBar.tsx`'s device dot already made out loud). The
- * badge lands with the sync lane that produces the state; {@link
- * ActivityBadgeInput} is where its field goes.
- */
-
 /** How a badge draws: a number in a pill, or a bare status dot. */
 export type BadgeKind = "count" | "dot";
 
@@ -36,8 +18,8 @@ export interface ActivityBadge {
 }
 
 /** The device's link, as the Device tab already knows it: no device
- *  connected, one connected and answering, or one connected whose status
- *  poll has stopped answering (`Device/statusPoll.ts`'s `isLinkLost`). */
+ *  connected, one connected and answering, or a wanted
+ *  one that can't be reached. */
 export type DeviceLink = "disconnected" | "connected" | "lost";
 
 /** Everything the badges are computed from. */

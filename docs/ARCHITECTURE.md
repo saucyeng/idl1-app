@@ -27,7 +27,7 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 | A maths function a workbook can call | one entry in `rust/core/src/math/builtins` (evaluator, docs and editor read it) |
 | A command an agent or a person can run | one row in `rust/cli/src/table.rs` (help, docs and the app read it) |
 | Bikes, setup sheets and changes | `rust/library/src/bikelog.rs` |
-| The Bluetooth link to a logger | `crates/idl1-bridge/src/link.rs` |
+| The Bluetooth link to a logger | `crates/idl1-bridge/src/link/owner.rs`, states in `machine.rs` ([diagram](diagrams/logger-link.md)) |
 | Work over the whole library in the background | `crates/idl1-bridge/src/job.rs` |
 | Syncing with another device | `crates/idl1-bridge/src/sync.rs` |
 | Which files two devices exchange, and merging them | `rust/library/src/sync` |
@@ -37,6 +37,8 @@ Each layer uses only what is above it in this list. `npm run lint` enforces the 
 | Turn a failed command into an error value | `toIpcError` (`app/src/ipc/ipcError.ts`) |
 | Put a failed command into words | `errorDescriber` (`app/src/ipc/ipcError.ts`), given the screen's own sentences |
 | A setting the user picks | `prefsStore` (`app/src/state/prefs.ts`) |
+| Which loggers are wanted, and their state on screen | `app/src/shell/links.ts` |
+| Rides coming in from a logger | `app/src/shell/rideFlow.ts`, run by `Device/transfers.ts` |
 | Files being imported | `app/src/state/ImportQueue.ts` |
 | Where a page puts its toolbar, timeline or sidebar in the shell | `app/src/shell/slots.ts` |
 

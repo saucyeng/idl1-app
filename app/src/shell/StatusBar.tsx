@@ -12,7 +12,7 @@ import { describeEvalSummary, summaryNeedsAttention } from "../state/evalSummary
 import AskAnAgentButton from "./AskAnAgentButton";
 import { useDecodeStatus } from "./decodeStatus";
 import { requestOpenMaths, useEvalSummary } from "./evalStatus";
-import { useDeviceLink } from "./deviceLink";
+import { deviceLink as deviceLinkOf, links } from "./links";
 import ImportStatusChip from "./ImportStatusChip";
 import { LAYOUT_PRESETS, type ActivePreset } from "./layoutPresets";
 import { memoryLabel, memoryUse } from "./memoryBudget";
@@ -79,7 +79,7 @@ function StatusItem({
  *  what you are reading. */
 export default function StatusBar({ selection, activePreset, onCyclePreset, onNavigate }: StatusBarProps) {
   const [sessionNamesById, setSessionNamesById] = useState<Map<string, string>>(new Map());
-  const deviceLink = useDeviceLink();
+  const deviceLink = links.use(deviceLinkOf);
   const memory = memoryUse.use();
   const decoding = useDecodeStatus();
   const evalSummary = useEvalSummary();

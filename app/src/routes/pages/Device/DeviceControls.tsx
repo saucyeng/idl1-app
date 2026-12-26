@@ -3,9 +3,7 @@ import { Button } from "../../../components/ui/button";
 import type { DeviceControlCommand, DeviceStatus } from "../../../ipc/device";
 import { controlAvailability } from "./control";
 
-/** One outcome of a `device_control` call this bar has shown, from
- *  `transitionObserved` (`control.ts`) — kept by `index.tsx`, which owns the
- *  `deviceControl` call itself. */
+/** A command that ran, and whether the logger's status shows it. */
 export interface ControlOutcomeView {
   command: DeviceControlCommand;
   outcome: "observed" | "not-observed" | "unreported";
@@ -13,16 +11,9 @@ export interface ControlOutcomeView {
 
 /** Props for {@link DeviceControls}. */
 export interface DeviceControlsProps {
-  /** The last known `DeviceStatus`, or null before the first poll returns —
-   *  the sole source `controlAvailability` reads to decide which buttons
-   *  are offered. */
   status: DeviceStatus | null;
-  /** The command currently in flight, or null — every button is disabled
-   *  while one is pending, so a double click can never send a second
-   *  command before the first's status read-back completes. */
+  /** The command being sent; every button waits for it. */
   pending: DeviceControlCommand | null;
-  /** The most recent `device_control` call's result, or null before any
-   *  control has been used this session. */
   lastOutcome: ControlOutcomeView | null;
   onControl: (command: DeviceControlCommand) => void;
 }
@@ -36,9 +27,7 @@ const COMMAND_LABEL: Record<DeviceControlCommand, string> = {
   wifi_off: "Turn WiFi off",
 };
 
-/** Renders `lastOutcome` as one line of text — SPEC/lane-brief rule: a
- *  `"not-observed"` outcome must never read as success (R63 item 1, R71
- *  correction). */
+/** Says what is known; only `observed` may read as success. */
 export function outcomeText(outcome: ControlOutcomeView): string {
   const label = COMMAND_LABEL[outcome.command];
   switch (outcome.outcome) {
@@ -51,19 +40,7 @@ export function outcomeText(outcome: ControlOutcomeView): string {
   }
 }
 
-/**
- * The Device tab's provisional WiFi controls (lane brief Interface 6,
- * R53/R63.1/R71). Recording start/stop moved onto `HeroCard`'s three-state
- * CTA in the UI-5 restyle (UI-DIRECTION Device) — this component now offers
- * only the WiFi toggle, still gated by `controlAvailability` (`control.ts`,
- * SPEC §23.9's mutual exclusion and null-field withholding) and disabled
- * while a command is `pending`, and still reports whichever command
- * (`lastOutcome`) last ran, including one sent from the hero CTA. The
- * banner states the honesty constraint plainly: this desktop BLE stack
- * never surfaces the SPEC §7.2 acknowledgement byte, so a resolved
- * `deviceControl` promise is not evidence of anything — only the status
- * line is.
- */
+/** The WiFi buttons, and how the last command turned out. */
 export default function DeviceControls({ status, pending, lastOutcome, onControl }: DeviceControlsProps) {
   const availability = controlAvailability(status);
   const busy = pending !== null;

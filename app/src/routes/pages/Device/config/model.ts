@@ -72,8 +72,7 @@ export interface ImuSlot {
   channels: { accel_x: boolean; accel_y: boolean; accel_z: boolean; gyro_x: boolean; gyro_y: boolean; gyro_z: boolean };
   /** Records the high-g accelerometer's three axes as well (SPEC §8;
    *  registry channels 24–29 for the pods, the frame's not yet assigned).
-   *  Any IMU (pods 2026-10-14, the frame too 2026-10-15, Isaac); off by
-   *  default. Absent in a config means off. */
+   *  Off by default. Absent in a config means off. */
   hg_enabled?: boolean;
 }
 
@@ -119,7 +118,7 @@ export interface AnalogChannel {
   key: string;
   label: string;
   /** `null` means unassigned — a draft channel the user has not wired to a
-   *  physical pin yet (ruling R58). SPEC §8 states no valid `adc_pin` range,
+   *  physical pin yet. SPEC §8 states no valid `adc_pin` range,
    *  so the app never invents one or auto-selects a pin; `validateConfig`
    *  treats an unassigned pin as a push-blocking error. Omitted entirely on
    *  serialise when `null` — the schema itself has no null-pin shape. */
@@ -136,7 +135,7 @@ export interface DigitalChannel {
   label: string;
   kind: "marker" | "level" | "pwm";
   /** `null` means unassigned, same rule and rationale as
-   *  {@link AnalogChannel.adc_pin} (ruling R58). */
+   *  {@link AnalogChannel.adc_pin}. */
   gpio_pin: number | null;
   active_low: boolean;
   /** ms. Software debounce window for `marker`/`level` kinds. */
@@ -360,12 +359,9 @@ function readObjectArray<T>(
   return result;
 }
 
-/** Reads `imu.sample_rate_hz`. A deliberate difference from idl0: idl0's
- *  `ImuSettingsDialog` snapped a stored 800 Hz to the nearest valid ODR on
- *  open, silently. This model keeps the read value exactly and records a
- *  `Repair` instead — snapping edits a user's device configuration without
- *  telling them. Task 3's validator turns an off-list rate into a blocking
- *  error before push; this function only reports it. */
+/** Reads `imu.sample_rate_hz`. An off-list rate is kept and reported, never
+ *  snapped to a valid one: that would change a rider's settings without
+ *  telling them. The validator blocks sending it. */
 function readImuSampleRate(obj: Record<string, unknown>, path: string, repairs: Repair[]): number {
   const value = obj["sample_rate_hz"];
   if (value === undefined) return DEFAULT_IMU_SAMPLE_RATE_HZ;
@@ -514,7 +510,7 @@ function readGps(value: unknown, path: string, repairs: Repair[]): GpsBlock {
 }
 
 /** Reads `obj[key]` as a physical pin number (`adc_pin`/`gpio_pin`): absence
- *  is a legal draft state — unassigned, `null`, no `Repair` (ruling R58) —
+ *  is a legal draft state — unassigned, `null`, no `Repair` —
  *  since SPEC §8 states no default pin and the app never invents one; a
  *  present value that is not an integer is malformed and is repaired to
  *  `null` (unassigned) rather than to a guessed pin number, so a malformed
@@ -690,7 +686,7 @@ export function parseConfig(json: unknown): ParseResult {
 /** Serialises one `AnalogChannel`, omitting `adc_pin` entirely when
  *  unassigned (`null`) — SPEC §8's schema has no null-pin shape, so an
  *  unassigned channel is written the same way idl0 wrote a channel that
- *  had never had the field set at all (ruling R58). Field order matches
+ *  had never had the field set at all. Field order matches
  *  SPEC §8's worked example. */
 function serializeAnalogChannel(channel: AnalogChannel): Record<string, unknown> {
   const out: Record<string, unknown> = { key: channel.key, label: channel.label };

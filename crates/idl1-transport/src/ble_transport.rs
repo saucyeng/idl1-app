@@ -1,6 +1,7 @@
 //! `BleTransport`: the trait L9's mobile plugins implement against, and
 //! `BtleplugBle`, the `btleplug`-backed desktop implementation (SPEC §7).
 
+use std::future::Future;
 use std::time::Duration;
 
 use btleplug::api::{
@@ -36,79 +37,50 @@ pub mod uuids {
     pub const CONFIG_TX: &str = "0000ff06-0000-1000-8000-00805f9b34fb";
 }
 
-/// Abstraction over the BLE control/status/config link to one IDL0 device
-/// (SPEC §7). `BtleplugBle` (below) implements it for desktop; a Tauri
-/// mobile plugin (L9) implements it against the platform BLE stack behind
-/// the same trait, so `idl1-bridge`'s device commands (C3 §3.8) are one
-/// code path on every platform — the desktop and mobile Tauri app crates
-/// each pick their concrete implementation at compile time (separate build
-/// targets), so this trait does not need to be `dyn`-safe; see Open
-/// question 2. For the same reason the `async fn`s need no `Send` bound
-/// spelled out, so `async_fn_in_trait` is allowed.
-#[allow(async_fn_in_trait)]
-pub trait BleTransport {
-    /// Scans for `uuids::SERVICE` for up to `timeout`. Devices found are
-    /// sent on the returned channel as they're discovered — resolves this
-    /// lane's shape for C3 §3.8's `ble_scan` (C3 open question 6: "the
-    /// transport crate's actual `btleplug` usage will make the natural
-    /// shape obvious" — a live channel, not a batch return, because
-    /// `btleplug`'s own scan API is event-based). L5 drains this channel
-    /// into the command's `Channel<DeviceDiscovered>` argument.
-    async fn scan(
+/// The Bluetooth link to one logger (SPEC §7): `BtleplugBle` on desktop, the Kotlin-plugin-backed
+/// `AndroidBle` in the bridge. Picked at compile time, so it need not be `dyn`-safe.
+///
+/// Every method may hang on a dead link: the caller bounds it. Dropping a `connect` part way leaves
+/// something for [`Self::disconnect`] to close.
+pub trait BleTransport: Send + Sync {
+    /// Scans for `uuids::SERVICE` for up to `timeout`, sending each device as it is found.
+    fn scan(
         &self,
         timeout: Duration,
-    ) -> Result<mpsc::Receiver<DiscoveredDevice>, TransportError>;
+    ) -> impl Future<Output = Result<mpsc::Receiver<DiscoveredDevice>, TransportError>> + Send;
 
-    /// Connects, negotiates MTU (see Open question 7 — `btleplug`'s MTU API
-    /// is not uniform across platforms), enables Status notifications and
-    /// reads the initial status (SPEC §7.4).
-    async fn connect(&mut self, device_id: &str) -> Result<ConnectionInfo, TransportError>;
+    /// Connects, enables Status notifications and reads the first status (SPEC §7.4).
+    fn connect(&self, device_id: &str) -> impl Future<Output = Result<ConnectionInfo, TransportError>> + Send;
 
-    /// Disconnects the current GATT link, if any (SPEC §7.4).
-    async fn disconnect(&mut self) -> Result<(), TransportError>;
+    /// Closes the GATT link, if any (SPEC §7.4).
+    fn disconnect(&self) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// One-shot status read (SPEC §7.4 step 4).
-    async fn read_status(&self) -> Result<DeviceStatus, TransportError>;
+    /// Reads Status (FF04) once.
+    fn read_status(&self) -> impl Future<Output = Result<DeviceStatus, TransportError>> + Send;
 
-    /// Subscribes to Status (FF04) notifications; each parsed `DeviceStatus`
-    /// is sent on the returned channel until `disconnect` or the sender is
-    /// dropped device-side.
-    async fn watch_status(&self) -> Result<mpsc::Receiver<DeviceStatus>, TransportError>;
+    /// Each status the logger notifies, until the link closes.
+    fn watch_status(&self) -> impl Future<Output = Result<mpsc::Receiver<DeviceStatus>, TransportError>> + Send;
 
-    /// Writes one command byte to Control (FF03), Write with Response, and
-    /// maps the ACK (SPEC §7.2). Returns `Ok(())` only for `AckCode::Success`
-    /// — any other code is a `TransportErrorKind::Ble` with the code in the
-    /// message (mutex refusals per SPEC §7.2 "Mutex" included — this trait
-    /// does not special-case them, callers read the message).
-    async fn send_command(&self, cmd: ControlCommand) -> Result<(), TransportError>;
+    /// Writes one command byte to Control (FF03) and maps the ACK (SPEC §7.2). Any code but
+    /// `AckCode::Success` is an error with the code in the message.
+    fn send_command(&self, cmd: ControlCommand) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// Pushes an already-validated config JSON string over FF05, framed
-    /// BEGIN/chunks/COMMIT (SPEC §7.2, `ble_config::chunk_config`). Returns
-    /// once COMMIT is ACKed `Success` — the device then reboots; awaiting
-    /// the reboot/reconnect and the read-back verify (SPEC §7.2) is the
-    /// caller's job (L5), composed from this method plus `connect` and
-    /// `read_config`, not folded into one call here.
-    async fn push_config(&self, config_json: &[u8]) -> Result<(), TransportError>;
+    /// Pushes a config JSON over FF05 as BEGIN, chunks, COMMIT (SPEC §7.2). The logger then restarts.
+    fn push_config(&self, config_json: &[u8]) -> impl Future<Output = Result<(), TransportError>> + Send;
 
-    /// Starts a read-back with `begin` (`ConfigReadBegin` or
-    /// `FilesReadBegin`) and drains the FF06 read loop until an empty read
-    /// (SPEC §7.2, `ble_config::reassemble_config_reads`). Returns
-    /// `TransportErrorKind::Ble` if `begin` is not ACKed `Success`.
-    async fn read_back(&self, begin: ControlCommand) -> Result<Vec<u8>, TransportError>;
+    /// Starts a read-back with `begin` (`ConfigReadBegin` or `FilesReadBegin`) and reads FF06 until
+    /// an empty read (SPEC §7.2).
+    fn read_back(&self, begin: ControlCommand) -> impl Future<Output = Result<Vec<u8>, TransportError>> + Send;
 
-    /// Reads the live config back via CMD_CONFIG_READ_BEGIN (SPEC §7.2).
-    /// Returns `TransportErrorKind::Config` if READ_BEGIN ACKs `0x81` (no
-    /// config file) on a backend that reports the ACK byte
-    /// (`ble_control::ack_result`), and `Ble` for any other failure.
-    async fn read_config(&self) -> Result<Vec<u8>, TransportError> {
-        self.read_back(ControlCommand::ConfigReadBegin).await
+    /// Reads the logger's config. `TransportErrorKind::Config` if it has no config file, on a
+    /// backend that reports the ACK byte.
+    fn read_config(&self) -> impl Future<Output = Result<Vec<u8>, TransportError>> + Send {
+        self.read_back(ControlCommand::ConfigReadBegin)
     }
 
-    /// Reads the logger's newest session files via CMD_FILES_READ_BEGIN
-    /// (SPEC §7.2), without switching it to WiFi.
-    async fn read_recent_files(&self) -> Result<crate::device::RecentFiles, TransportError> {
-        let bytes = self.read_back(ControlCommand::FilesReadBegin).await?;
-        crate::device::parse_recent_files(&bytes)
+    /// Reads the logger's newest session files without switching it to WiFi.
+    fn read_recent_files(&self) -> impl Future<Output = Result<crate::device::RecentFiles, TransportError>> + Send {
+        async { crate::device::parse_recent_files(&self.read_back(ControlCommand::FilesReadBegin).await?) }
     }
 }
 
@@ -144,11 +116,7 @@ pub struct BtleplugBle {
     /// reports). `btleplug`'s `Adapter` is cheaply `Clone` (an `Arc`
     /// handle), so this is shared with the background task `scan` spawns.
     adapter: Adapter,
-    /// Set by `connect`, cleared by `disconnect`. A `Mutex` rather than a
-    /// plain field because `connect`/`disconnect` take `&mut self` but every
-    /// other method (`read_status`, `send_command`, ...) takes `&self` and
-    /// needs to read it — `Peripheral` is itself a cheap `Clone` handle, so
-    /// callers clone out of the lock rather than holding it.
+    /// Set as `connect` starts, cleared by `disconnect`.
     peripheral: Mutex<Option<Peripheral>>,
 }
 
@@ -160,7 +128,7 @@ pub struct BtleplugBle {
 /// the `Manager` and every `Adapter` from it are dropped. A `Manager` per
 /// transport leaked one connection per link retry (two a second), and at
 /// dbus-daemon's 256-per-user cap Bluetooth stopped working for the whole
-/// desktop session (2026-11-02). One shared `Manager` holds one connection
+/// desktop session. One shared `Manager` holds one connection
 /// for the life of the process. A failed build is not cached, so the next
 /// call tries again.
 static MANAGER: tokio::sync::OnceCell<Manager> = tokio::sync::OnceCell::const_new();
@@ -275,7 +243,7 @@ impl BleTransport for BtleplugBle {
                     // The Bluetooth address, not `PeripheralId`'s `Display`:
                     // the latter is a MAC on Windows, a bluez object path on
                     // Linux and a UUID on macOS, and `connect` needs one
-                    // spelling it can look up on every platform (R193).
+                    // spelling it can look up on every platform.
                     device_id: props.address.to_string(),
                     name: props.local_name.unwrap_or_default(),
                     // `props.rssi` is `None` on some backends until the
@@ -306,10 +274,10 @@ impl BleTransport for BtleplugBle {
     /// firmware_version`. `device_id` is whatever `scan` handed back: the
     /// device's Bluetooth address, colon-delimited — parsed back via
     /// `BDAddr`'s `FromStr` and looked up among the adapter's known
-    /// peripherals by address (R193: `PeripheralId: From<BDAddr>` exists
+    /// peripherals by address (`PeripheralId: From<BDAddr>` exists
     /// only on Windows), so the device must already be known to this
     /// adapter (from a prior `scan` call) or this errors.
-    async fn connect(&mut self, device_id: &str) -> Result<ConnectionInfo, TransportError> {
+    async fn connect(&self, device_id: &str) -> Result<ConnectionInfo, TransportError> {
         let addr: BDAddr = device_id
             .parse()
             .map_err(|e| ble_error(format!("device id {device_id:?} is not a BLE address: {e}")))?;
@@ -332,6 +300,7 @@ impl BleTransport for BtleplugBle {
         let peripheral = found.ok_or_else(|| {
             ble_error(format!("device {device_id} not known to this adapter — scan for it first"))
         })?;
+        *self.peripheral.lock().await = Some(peripheral.clone());
         peripheral
             .connect()
             .await
@@ -353,12 +322,10 @@ impl BleTransport for BtleplugBle {
         let status = ble_status::parse_status(&String::from_utf8_lossy(&raw));
         let firmware_version = status.firmware.unwrap_or_default();
 
-        *self.peripheral.lock().await = Some(peripheral);
-
         Ok(ConnectionInfo { device_id: device_id.to_string(), name, firmware_version, connected: true })
     }
 
-    async fn disconnect(&mut self) -> Result<(), TransportError> {
+    async fn disconnect(&self) -> Result<(), TransportError> {
         let maybe_peripheral = self.peripheral.lock().await.take();
         if let Some(peripheral) = maybe_peripheral {
             peripheral
@@ -495,7 +462,7 @@ impl BleTransport for BtleplugBle {
 
 /// Task 8: the composed download+config *sequencing* — BLE `send_command`
 /// entering WiFi mode, polled via `read_status`, followed by the WiFi calls
-/// L5's `download_file`/`list_device_files` Tauri commands (C3 §3.8)
+/// L5's `download_files`/`list_device_files` Tauri commands (C3 §3.8)
 /// actually run in that order. Proved once here with a canned-response
 /// `BleTransport` stub (not real `btleplug` — Open question 9: this crate
 /// has no in-process fake GATT peripheral) plus Task 7's mock HTTP device
@@ -540,11 +507,11 @@ mod sequencing {
             Err(ble_error("StubBle::scan is not exercised by this test"))
         }
 
-        async fn connect(&mut self, _device_id: &str) -> Result<ConnectionInfo, TransportError> {
+        async fn connect(&self, _device_id: &str) -> Result<ConnectionInfo, TransportError> {
             Err(ble_error("StubBle::connect is not exercised by this test"))
         }
 
-        async fn disconnect(&mut self) -> Result<(), TransportError> {
+        async fn disconnect(&self) -> Result<(), TransportError> {
             Ok(())
         }
 

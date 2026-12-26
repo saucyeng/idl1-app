@@ -1,51 +1,25 @@
-//! Device commands (C3 §3.8): `ble_scan`, `ble_connect`, `list_device_files`,
-//! `download_file`, `push_config` — wired to the platform's BLE transport
-//! (`platform::PlatformBle`: `BtleplugBle` on desktop, the Kotlin-plugin-
-//! backed `AndroidBle` on Android, SPEC §14b.1) and an identity-checked
-//! `ReqwestWifi` (`platform::open_device_wifi`, SPEC §14b.3).
-//!
-//! Each `#[tauri::command]` is a thin wrapper: build the concrete transport
-//! (`PlatformBle::new()`, and `open_device_wifi` once the logger is in WiFi
-//! mode), then call a
-//! `_via`-suffixed helper generic over `BleTransport`/`WifiTransport`. The
-//! `_via` helpers are what this module's own tests exercise, against a
-//! hand-written stub — L4 ships no cross-crate-visible test double (its own
-//! `StubBle` lives in a `#[cfg(test)]`-private module of `idl1-transport`),
-//! and no real BLE adapter is available in CI (SPEC §14a, "Timeouts" /
-//! design doc's own "proven at M2" risk note), so this layer's own tests are
-//! argument-shape / error-mapping tests, not device round-trips.
-//!
-//! **Connection lifetime (superseded by this task's `state::Connections`):**
-//! `ble_scan`/`ble_connect`/`list_device_files`/`download_file`/`push_config`
-//! above still connect, act, and disconnect within their own call — `ble_connect`
-//! stays registered unchanged, a snapshot rather than a live handle (C3 §3.8).
-//! `connect_device`/`disconnect_device`/`device_status` below add the managed,
-//! cross-command session this module's earlier note said didn't exist yet:
-//! `connect_device` opens a link and leaves it open in `state::Connections`,
-//! keyed by `device_id`; `disconnect_device` tears it down; `device_status`
-//! (and, per C3 §3.8, `device_control`/`pull_config` in later tasks) uses the
-//! managed link when one exists for `device_id`, and otherwise falls back to
-//! this module's connect-act-disconnect idiom.
+//! Device commands (C3 §3.8). Everything that reaches a logger goes through its link's owner
+//! ([`crate::link`]).
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use idl_rs::store::atomic::sha256_hex;
 use idl1_transport::ble_control::ControlCommand;
 use idl1_transport::ble_transport::BleTransport;
 use idl1_transport::wifi_transport::WifiTransport;
-use idl1_transport::TransportError;
 
 use crate::error::{IpcError, IpcErrorKind};
-use crate::platform::{self, PlatformBle};
-use crate::state::{Connections, DataDir};
+use crate::link::mode::{command, enter_wifi, over_wifi};
+use crate::link::{self, After, LinkHandle, Links, BULK, QUICK};
+use crate::platform;
+use crate::state::DataDir;
 
 /// One device found during a `ble_scan` (C3 §3.8).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct DeviceDiscovered {
-    /// Platform BLE address/identifier — passed back verbatim to `ble_connect`.
+    /// Platform BLE address/identifier — what `link_pair` takes.
     pub device_id: String,
     /// Advertised local name, e.g. `"IDL0-A3F2"`.
     pub name: String,
@@ -66,7 +40,7 @@ impl From<idl1_transport::DiscoveredDevice> for DeviceDiscovered {
     }
 }
 
-/// `ble_connect`'s return (C3 §3.8).
+/// What connecting to a logger reported (C3 §3.8).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ConnectionInfo {
     pub device_id: String,
@@ -273,7 +247,7 @@ impl From<idl1_transport::DeviceFile> for DeviceFile {
 /// Progress payload streamed by long-running commands (C3 §1).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct Progress {
-    /// Units completed so far — bytes, for `download_file`.
+    /// Units completed so far.
     pub done: u64,
     /// Units expected in total, `None` when not known ahead of time.
     pub total: Option<u64>,
@@ -281,7 +255,7 @@ pub struct Progress {
     pub phase: String,
 }
 
-/// `download_file`'s return (C3 §3.8).
+/// A downloaded file (C3 §3.8).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct DownloadResult {
     /// Where the blob landed under `<data>/blobs/sha256/`.
@@ -292,215 +266,137 @@ pub struct DownloadResult {
     pub size_bytes: u64,
 }
 
-/// How many times to poll `read_status` while waiting for the device to
-/// report `wifi_on == Some(true)` after `ControlCommand::WifiOn`, and how
-/// long to wait between polls. SPEC §14a fixes no default for BLE timeouts
-/// (its own "Timeouts" section, Open question 10) — chosen here as this
-/// task's own judgment call: 10 attempts, 200 ms apart (2 s total), the same
-/// poll-until-flag pattern L4's own composed sequencing test
-/// (`ble_transport.rs::sequencing`) uses against its stub.
-const WIFI_ON_POLL_ATTEMPTS: u32 = 10;
-const WIFI_ON_POLL_INTERVAL: Duration = Duration::from_millis(200);
-
-/// Sends `ControlCommand::WifiOn` and polls `read_status` until the device
-/// reports `wifi_on == Some(true)` (SPEC §14a's composed BLE→WiFi hand-off
-/// flow) — the prerequisite for every WiFi-side call below (`list_files`,
-/// `download`); `BleTransport` has no file-listing method of its own (SPEC
-/// §6/§7 put file transfer on the WiFi side entirely).
-pub(crate) async fn switch_to_wifi_mode(ble: &impl BleTransport) -> Result<(), IpcError> {
-    ble.send_command(ControlCommand::WifiOn).await.map_err(IpcError::from)?;
-    for _ in 0..WIFI_ON_POLL_ATTEMPTS {
-        let status = ble.read_status().await.map_err(IpcError::from)?;
-        if status.wifi_on == Some(true) {
-            return Ok(());
-        }
-        tokio::time::sleep(WIFI_ON_POLL_INTERVAL).await;
-    }
-    Err(IpcError::new(IpcErrorKind::Ble, "device did not report wifi_on after switching to WiFi mode"))
-}
-
-/// Transport-agnostic core of `ble_scan`: drains `ble.scan(timeout)`,
-/// calling `on_discovered` for each device as it arrives.
-async fn scan_via(
-    ble: &impl BleTransport,
-    timeout: Duration,
-    mut on_discovered: impl FnMut(DeviceDiscovered),
-) -> Result<(), IpcError> {
-    let mut rx = ble.scan(timeout).await.map_err(IpcError::from)?;
-    while let Some(device) = rx.recv().await {
-        platform::remember_name(&device.device_id, &device.name);
-        on_discovered(device.into());
-    }
-    Ok(())
-}
-
-/// Transport-agnostic core of `ble_connect`: connects, then disconnects
-/// (see this module's doc comment on connection lifetime) — the returned
-/// `ConnectionInfo` is a snapshot, not a live handle.
-async fn connect_via(ble: &mut impl BleTransport, device_id: &str) -> Result<ConnectionInfo, IpcError> {
-    let info = ble.connect(device_id).await.map_err(IpcError::from)?;
-    platform::remember_name(device_id, &info.name);
-    let _ = ble.disconnect().await;
-    Ok(info.into())
-}
-
-/// The shape `state::Connections` operates at, generic over the transport so
-/// this module's tests can exercise it against `StubBle` instead of a real
-/// `BtleplugBle` (this module's own doc comment on tests, and L4's own
-/// `StubBle` precedent). `state::Connections` is this type instantiated at
-/// `platform::PlatformBle`.
-pub(crate) type ConnectionMap<T> = StdMutex<HashMap<String, Arc<tokio::sync::Mutex<T>>>>;
-
-/// The transport-agnostic core of [`power_off_device`]: sends
-/// `CMD_POWER_OFF` over the managed link, then retires the link — the
-/// logger drops it as it shuts down.
-async fn power_off_device_via<T: BleTransport>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-) -> Result<(), IpcError> {
-    let ble = connections
-        .lock()
-        .unwrap()
-        .get(device_id)
-        .cloned()
-        .ok_or_else(|| IpcError::new(IpcErrorKind::NotFound, "connect to the logger first"))?;
-    ble.lock().await.send_command(ControlCommand::PowerOff).await.map_err(IpcError::from)?;
-    let retired = connections.lock().unwrap().remove(device_id);
-    if let Some(ble) = retired {
-        let _ = tokio::time::timeout(Duration::from_secs(5), async move {
-            let _ = ble.lock().await.disconnect().await;
-        })
-        .await;
-    }
-    Ok(())
-}
-
-/// C3 §3.8 `bluetooth_state()` (added 2026-10-19): whether Bluetooth is on,
-/// checked before scanning or connecting so "off" reads as "off".
+/// Whether Bluetooth is there and on (C3 §3.8).
 #[tauri::command(async)]
 pub async fn bluetooth_state() -> Result<platform::BluetoothState, IpcError> {
     platform::bluetooth_state().await
 }
 
-/// C3 §3.8 `request_bluetooth_on()` (added 2026-10-19): Android's own
-/// "turn Bluetooth on?" prompt; the state after it.
+/// Android's own "turn Bluetooth on?" prompt; the state after it (C3 §3.8).
 #[tauri::command(async)]
 pub async fn request_bluetooth_on() -> Result<platform::BluetoothState, IpcError> {
     platform::request_bluetooth_on().await
 }
 
-/// C3 §3.8 `power_off_device(device_id)` (added 2026-10-19): powers the
-/// logger off over its managed Bluetooth link — the long-press shutdown —
-/// and drops the link. `not_found` without a connection.
+/// Scans for loggers for `timeout_ms`, sending each on `progress` as it is found (C3 §3.8).
 #[tauri::command(async)]
-pub async fn power_off_device(connections: tauri::State<'_, Connections>, device_id: String) -> Result<(), IpcError> {
-    power_off_device_via(&connections.0, &device_id).await
-}
-
-/// Transport-agnostic core of `disconnect_device`: removes `device_id`'s
-/// entry from `connections` (dropping the outer lock immediately after), then
-/// disconnects it if one was present. Disconnecting an unconnected
-/// `device_id` is a no-op, `Ok(())` — never `not_found` (C3 §3.8's own
-/// wording).
-async fn disconnect_device_via<T: BleTransport>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-) -> Result<(), IpcError> {
-    let entry = connections.lock().unwrap().remove(device_id);
-    if let Some(ble) = entry {
-        ble.lock().await.disconnect().await.map_err(IpcError::from)?;
+pub async fn ble_scan(timeout_ms: u32, progress: tauri::ipc::Channel<DeviceDiscovered>) -> Result<(), IpcError> {
+    let mut found = link::scan(Duration::from_millis(timeout_ms as u64)).await?;
+    while let Some(device) = found.recv().await {
+        platform::remember_name(&device.device_id, &device.name);
+        let _ = progress.send(device.into());
     }
     Ok(())
 }
 
-/// Transport-agnostic core of `device_status`: reads via `connections`'
-/// managed entry for `device_id`; `not_found` without one (the link actor
-/// owns connecting, logger link design §6).
-async fn device_status_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    new_ble: F,
-) -> Result<DeviceStatus, IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    // Managed link only (logger link design §6, 2026-10-19): the old
-    // connect-read-close fallback raced the link actor's reconnect, and on
-    // Android closing it tore down the actor's link.
-    let _ = new_ble;
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    let Some(ble) = managed else {
-        return Err(IpcError::new(IpcErrorKind::NotFound, "the logger isn't connected"));
+/// Ends whatever is running on the link and disconnects, until the next `link_pair` (C3 §3.8). A
+/// logger that isn't paired is fine.
+#[tauri::command]
+pub fn disconnect_device(links: tauri::State<'_, Links>, device_id: String) {
+    if let Ok(owner) = links.owner(&device_id) {
+        owner.stop();
+    }
+}
+
+/// Switches the logger off, as its long button press does (C3 §3.8).
+#[tauri::command(async)]
+pub async fn power_off_device(links: tauri::State<'_, Links>, device_id: String) -> Result<(), IpcError> {
+    let owner = links.owner(&device_id)?;
+    owner.parting(QUICK, After::PoweredOff, |ble| async move { Ok(ble.send_command(ControlCommand::PowerOff).await?) }).await
+}
+
+/// `"start_recording"`, `"stop_recording"`, `"wifi_on"` or `"wifi_off"` (C3 §3.8). Recording works
+/// whatever the link is doing: a running transfer ends for it, and with no link it is sent the
+/// moment the logger is back. Returns the last status read, which may not show the change yet.
+#[tauri::command(async)]
+pub async fn device_control(links: tauri::State<'_, Links>, device_id: String, command: String) -> Result<DeviceStatus, IpcError> {
+    control(&links.owner(&device_id)?, &command).await
+}
+
+async fn control<B: BleTransport + 'static>(owner: &LinkHandle<B>, name: &str) -> Result<DeviceStatus, IpcError> {
+    let status = match name {
+        "start_recording" => owner.record(true).await,
+        "stop_recording" => owner.record(false).await,
+        "wifi_on" => owner.operation(QUICK, |ble| async move { command(&*ble, ControlCommand::WifiOn).await }).await,
+        "wifi_off" => {
+            let status = owner.operation(QUICK, |ble| async move { command(&*ble, ControlCommand::WifiOff).await }).await;
+            platform::release_device_wifi().await;
+            status
+        }
+        other => Err(IpcError::new(IpcErrorKind::InvalidArgument, format!("unknown device_control command: {other}"))),
     };
-    let status = ble.lock().await.read_status().await.map_err(IpcError::from)?;
-    Ok(status.into())
+    status.map(DeviceStatus::from)
 }
 
-/// Transport-agnostic core of `list_device_files`: switches to WiFi mode,
-/// then opens the WiFi link (`open_wifi` — on Android the AP can only be
-/// requested once the logger is in WiFi mode, SPEC §14b.6 step 1) and lists
-/// files over HTTP.
-async fn list_files_via<W, G, GFut>(ble: &impl BleTransport, open_wifi: G) -> Result<Vec<DeviceFile>, IpcError>
-where
-    W: WifiTransport,
-    G: FnOnce() -> GFut,
-    GFut: std::future::Future<Output = Result<W, IpcError>>,
-{
-    switch_to_wifi_mode(ble).await?;
-    list_over_wifi(open_wifi).await
+/// Sends the logger a new config (C3 §3.8); it restarts to apply it.
+#[tauri::command(async)]
+pub async fn push_config(links: tauri::State<'_, Links>, device_id: String, config_json: String) -> Result<(), IpcError> {
+    send_config(&links.owner(&device_id)?, config_json).await
 }
 
-/// The WiFi half of [`list_files_via`], for a caller that has already put the
-/// logger in WiFi mode (and let go of its BLE link).
-async fn list_over_wifi<W, G, GFut>(open_wifi: G) -> Result<Vec<DeviceFile>, IpcError>
-where
-    W: WifiTransport,
-    G: FnOnce() -> GFut,
-    GFut: std::future::Future<Output = Result<W, IpcError>>,
-{
-    let wifi = open_wifi().await?;
-    let files = wifi.list_files().await.map_err(IpcError::from)?;
-    Ok(files.into_iter().map(DeviceFile::from).collect())
+async fn send_config<B: BleTransport + 'static>(owner: &LinkHandle<B>, config_json: String) -> Result<(), IpcError> {
+    serde_json::from_str::<serde_json::Value>(&config_json)
+        .map_err(|e| IpcError::new(IpcErrorKind::InvalidArgument, format!("config_json is not valid JSON: {e}")))?;
+    owner
+        .parting(BULK, After::Restarting, |ble| async move { Ok(ble.push_config(config_json.as_bytes()).await?) })
+        .await
 }
 
-/// Transport-agnostic core of `download_file`: switches to WiFi mode,
-/// finds `file_name` in the device's `/files` list (for its size and
-/// session id) and downloads it by name (`/download?file=<name>`, SPEC
-/// §6.1 as clarified 2026-10-16), streams
-/// into a resumable `.part` file under `<data>/tmp/` (see [`part_path`]: an
-/// interrupted download picks up where it stopped, via `Range`), then moves it into the
-/// content-addressed blob store at `<data>/blobs/sha256/<2 hex>/<62 hex>`
-/// (C4 §2's fixed sharded path convention — the first 2 lowercase hex chars
-/// of the digest as a subdirectory, the remaining 62 as the filename, *not*
-/// a flat `blobs/sha256/<64 hex>`; C4 §3: blob hash = SHA-256 of the raw
-/// bytes; C4 §4: "a second write to the same hash is a verified no-op, skip
-/// rather than overwrite"). This is the write-once blob case, simpler than
-/// C4 §4's full atomic-write sequence for mutable files (no
-/// optimistic-concurrency re-read needed — a blob never changes once
-/// written), which stays L1's to build generally for
-/// `session.json`/`data.parquet`/workbooks.
-// TODO(idl0): this duplicates the sharded blob-path formula L1's
-// `idl_library::blob` module already implements correctly (not yet merged
-// to `main` as of this task) — once L1 lands, replace this hand-rolled
-// `data_dir.join(...)` split with a real call into that module's writer
-// instead of reimplementing C4 §2's path convention here.
-async fn download_via<W, G, GFut>(
-    ble: &impl BleTransport,
-    open_wifi: G,
-    device_id: &str,
-    file_name: &str,
-    data_dir: &Path,
-    on_progress: impl FnMut(u64, Option<u64>) + Send,
-) -> Result<DownloadResult, IpcError>
-where
-    W: WifiTransport,
-    G: FnOnce() -> GFut,
-    GFut: std::future::Future<Output = Result<W, IpcError>>,
-{
-    switch_to_wifi_mode(ble).await?;
-    download_over_wifi(open_wifi, device_id, file_name, None, data_dir, on_progress).await
+/// Reads the logger's `idl0_config.json` (C3 §3.8). `config` means it has none, on a platform that
+/// reports why the logger refused.
+#[tauri::command(async)]
+pub async fn pull_config(links: tauri::State<'_, Links>, device_id: String) -> Result<String, IpcError> {
+    read_config(&links.owner(&device_id)?).await
+}
+
+async fn read_config<B: BleTransport + 'static>(owner: &LinkHandle<B>) -> Result<String, IpcError> {
+    let bytes = owner.operation(BULK, |ble| async move { Ok(ble.read_config().await?) }).await?;
+    String::from_utf8(bytes)
+        .map_err(|e| IpcError::new(IpcErrorKind::Internal, format!("device returned non-UTF-8 config bytes: {e}")))
+}
+
+/// `list_recent_device_files`'s return (C3 §3.8).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RecentDeviceFiles {
+    /// Every file on the logger, listed or not.
+    pub total: u32,
+    /// At most the ten newest, newest first.
+    pub files: Vec<DeviceFile>,
+}
+
+/// The logger's ten newest files, over Bluetooth (C3 §3.8). Older firmware refuses with `ble`; the
+/// app then lists over WiFi.
+#[tauri::command(async)]
+pub async fn list_recent_device_files(links: tauri::State<'_, Links>, device_id: String) -> Result<RecentDeviceFiles, IpcError> {
+    recent_files(&links.owner(&device_id)?).await
+}
+
+async fn recent_files<B: BleTransport + 'static>(owner: &LinkHandle<B>) -> Result<RecentDeviceFiles, IpcError> {
+    let recent = owner.operation(BULK, |ble| async move { Ok(ble.read_recent_files().await?) }).await?;
+    Ok(RecentDeviceFiles { total: recent.total, files: recent.files.into_iter().map(DeviceFile::from).collect() })
+}
+
+/// Every file on the logger, over WiFi (C3 §3.8). Leaves it in WiFi mode, so that a download which
+/// follows needn't join its network again.
+#[tauri::command(async)]
+pub async fn list_device_files(links: tauri::State<'_, Links>, device_id: String) -> Result<Vec<DeviceFile>, IpcError> {
+    let open = platform::open_device_wifi(platform::name_for(&device_id)?);
+    all_files(&links.owner(&device_id)?, open).await
+}
+
+async fn all_files<B: BleTransport + 'static, W: WifiTransport>(
+    owner: &LinkHandle<B>,
+    open: impl std::future::Future<Output = Result<W, IpcError>> + Send + 'static,
+) -> Result<Vec<DeviceFile>, IpcError> {
+    owner
+        .session(|ble, session| async move {
+            let listed = async {
+                let files = enter_wifi(&*ble, &session, open).await?.list_files().await?;
+                Ok(files.into_iter().map(DeviceFile::from).collect())
+            };
+            (listed.await, After::Connected)
+        })
+        .await
 }
 
 /// Where `device_id`'s `file` downloads to before it is complete:
@@ -514,48 +410,8 @@ fn part_path(tmp_dir: &Path, device_id: &str, file: &idl1_transport::DeviceFile)
     tmp_dir.join(format!("download-{}-{}-{}.part", clean(device_id), clean(id), file.size_bytes))
 }
 
-/// The WiFi half of [`download_via`], for a caller that has already put the
-/// logger in WiFi mode (and let go of its BLE link). Resumes from the
-/// file's `.part` when one is there: a part no longer than the file is
-/// continued with a `Range` request (or used as is when complete); a longer
-/// one is stale and restarted. A failed download leaves its part for next
-/// time. `on_progress` counts bytes of the whole file, resumed bytes
-/// included.
-async fn download_over_wifi<W, G, GFut>(
-    open_wifi: G,
-    device_id: &str,
-    file_name: &str,
-    known_size: Option<u64>,
-    data_dir: &Path,
-    on_progress: impl FnMut(u64, Option<u64>) + Send,
-) -> Result<DownloadResult, IpcError>
-where
-    W: WifiTransport,
-    G: FnOnce() -> GFut,
-    GFut: std::future::Future<Output = Result<W, IpcError>>,
-{
-    let wifi = open_wifi().await?;
-
-    // With the size already known (the Bluetooth file list carries it), the
-    // WiFi file list is skipped: on a card with many sessions the logger
-    // could fail to build it (500) and every download failed (2026-10-16).
-    let file = match known_size {
-        Some(size_bytes) => idl1_transport::DeviceFile { name: file_name.to_string(), size_bytes, session_id: None },
-        None => wifi
-            .list_files()
-            .await
-            .map_err(IpcError::from)?
-            .into_iter()
-            .find(|f| f.name == file_name)
-            .ok_or_else(|| IpcError::new(IpcErrorKind::NotFound, format!("{file_name} not found on device")))?,
-    };
-    download_with(&wifi, device_id, &file, data_dir, on_progress).await
-}
-
-/// Downloads one `file` over an open WiFi link into the blob store:
-/// resumable from its `.part` ([`part_path`]), then moved into
-/// `blobs/sha256/<2>/<62>`. The shared second half of [`download_over_wifi`]
-/// and [`download_files_via`].
+/// Downloads one `file` into the blob store, continuing the `.part` an interrupted download left. A
+/// part longer than the file is stale and starts again. `on_progress` counts the resumed bytes too.
 async fn download_with<W: WifiTransport>(
     wifi: &W,
     device_id: &str,
@@ -590,7 +446,7 @@ async fn download_with<W: WifiTransport>(
     let bytes = std::fs::read(&tmp_path)
         .map_err(|e| IpcError::new(IpcErrorKind::Io, format!("reading back {}: {e}", tmp_path.display())))?;
     let size_bytes = bytes.len() as u64;
-    // A stream that ended early (the logger's SD read failed, 2026-10-16)
+    // A stream that ended early (the logger's SD read failed)
     // is not a ride: keep the `.part` for the next attempt.
     if file.size_bytes > 0 && size_bytes < file.size_bytes {
         return Err(IpcError::new(
@@ -630,9 +486,6 @@ pub struct WantedFile {
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum TransferEvent {
-    /// The logger dropped Bluetooth for the transfer (SPEC §10.4): stop
-    /// polling it over Bluetooth until the transfer ends.
-    HandedOff,
     /// A file started downloading.
     Started { name: String },
     /// Bytes of the file received so far, resumed bytes included.
@@ -643,619 +496,106 @@ pub enum TransferEvent {
     Failed { name: String, error: IpcError },
 }
 
-/// `download_files`'s return.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct TransferSummary {
-    /// The logger dropped Bluetooth; reconnect once it is back.
-    pub handed_off: bool,
-    /// WiFi mode was ended cleanly. `false` after a handoff means the WiFi
-    /// link went: the logger leaves WiFi mode by itself within five minutes
-    /// (SPEC §10.4's failsafe) and advertises again.
-    pub wifi_closed: bool,
-    /// Stopped by `cancel_wifi_transfer`.
-    pub cancelled: bool,
-}
-
 /// How long a download may go without a byte before it counts as a dead
 /// WiFi link.
 const STALL_LIMIT: Duration = Duration::from_secs(20);
 
-/// What [`download_files_via`] ended with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct BatchEnd {
-    cancelled: bool,
-    link_failed: bool,
-}
-
-/// Downloads `files` one after another over one open WiFi link, reporting
-/// through `emit`. Stops early when `cancel` fires (the rest are not
-/// reported) or when a WiFi or Bluetooth failure takes the link (the rest
-/// fail with the same error); any other failure skips only that file.
-async fn download_files_via<W: WifiTransport>(
+/// Downloads `files` one after another, reporting through `emit`. A failure of the link fails the
+/// rest with the same error; any other failure skips only that file.
+async fn download_each<W: WifiTransport>(
     wifi: &W,
     device_id: &str,
     files: &[WantedFile],
     data_dir: &Path,
-    cancel: &tokio::sync::Notify,
     emit: &(dyn Fn(TransferEvent) + Send + Sync),
-) -> BatchEnd {
+) {
     for (i, wanted) in files.iter().enumerate() {
         emit(TransferEvent::Started { name: wanted.name.clone() });
         let file = idl1_transport::DeviceFile { name: wanted.name.clone(), size_bytes: wanted.size_bytes, session_id: None };
-        // A stalled stream (no bytes for STALL_LIMIT) fails as a WiFi
-        // failure rather than hanging the batch with WiFi mode stuck on.
-        let last_bytes = std::sync::atomic::AtomicU64::new(0);
-        let started = tokio::time::Instant::now();
+        let last_bytes = Mutex::new(tokio::time::Instant::now());
         let progress = |done: u64, total: Option<u64>| {
-            last_bytes.store(started.elapsed().as_millis() as u64, std::sync::atomic::Ordering::Relaxed);
+            *last_bytes.lock().unwrap() = tokio::time::Instant::now();
             emit(TransferEvent::Progress { name: wanted.name.clone(), done, total });
         };
         let stalled = async {
             loop {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                let quiet_ms = started.elapsed().as_millis() as u64 - last_bytes.load(std::sync::atomic::Ordering::Relaxed);
-                if quiet_ms > STALL_LIMIT.as_millis() as u64 {
+                let stalls_at = *last_bytes.lock().unwrap() + STALL_LIMIT;
+                if stalls_at <= tokio::time::Instant::now() {
                     break;
                 }
+                tokio::time::sleep_until(stalls_at).await;
             }
         };
-        let outcome = tokio::select! {
-            result = download_with(wifi, device_id, &file, data_dir, progress) => Some(result),
-            _ = stalled => Some(Err(IpcError::new(IpcErrorKind::Wifi, format!("no data from the logger for {} s", STALL_LIMIT.as_secs())))),
-            _ = cancel.notified() => None,
+        let result = tokio::select! {
+            result = download_with(wifi, device_id, &file, data_dir, progress) => result,
+            _ = stalled => Err(IpcError::new(IpcErrorKind::Wifi, format!("no data from the logger for {} s", STALL_LIMIT.as_secs()))),
         };
-        match outcome {
-            None => return BatchEnd { cancelled: true, link_failed: false },
-            Some(Ok(result)) => emit(TransferEvent::Done { name: wanted.name.clone(), result }),
-            Some(Err(error)) => {
-                let link = matches!(error.kind, IpcErrorKind::Wifi | IpcErrorKind::Ble);
-                emit(TransferEvent::Failed { name: wanted.name.clone(), error: error.clone() });
-                if link {
-                    for rest in &files[i + 1..] {
-                        emit(TransferEvent::Failed { name: rest.name.clone(), error: error.clone() });
-                    }
-                    return BatchEnd { cancelled: false, link_failed: true };
+        match result {
+            Ok(result) => emit(TransferEvent::Done { name: wanted.name.clone(), result }),
+            Err(error) => {
+                let link_went = matches!(error.kind, IpcErrorKind::Wifi | IpcErrorKind::Ble);
+                for failed in if link_went { &files[i..] } else { &files[i..=i] } {
+                    emit(TransferEvent::Failed { name: failed.name.clone(), error: error.clone() });
+                }
+                if link_went {
+                    return;
                 }
             }
         }
     }
-    BatchEnd { cancelled: false, link_failed: false }
 }
 
-/// C3 §3.8 `download_files(device_id, files, events)` (added 2026-10-16):
-/// downloads a batch over WiFi with the SPEC §10.4 radio handoff. WiFi mode
-/// on over Bluetooth, the WiFi link verified, then `POST /handoff` so the
-/// logger drops Bluetooth and WiFi has the radio to itself; every file in
-/// turn; then `POST /wifi_off` over WiFi. The app reconnects over
-/// Bluetooth afterwards. A logger that refuses the handoff is downloaded
-/// from with Bluetooth still up and switched back over Bluetooth, as before.
-#[tauri::command]
+/// Downloads a batch over WiFi with Bluetooth off (C3 §3.8, SPEC §10.4), then leaves WiFi mode.
+/// Returns `true` if it was stopped before the end: cancelled, or for a recording. The partial file
+/// is kept and continued next time.
+#[tauri::command(async)]
 pub async fn download_files(
-    connections: tauri::State<'_, Connections>,
-    links: tauri::State<'_, crate::link::Links>,
-    transfers: tauri::State<'_, crate::state::WifiTransfers>,
+    links: tauri::State<'_, Links>,
     device_id: String,
     files: Vec<WantedFile>,
     events: tauri::ipc::Channel<TransferEvent>,
     data_dir: tauri::State<'_, DataDir>,
-) -> Result<TransferSummary, IpcError> {
-    let managed = connections
-        .0
-        .lock()
-        .unwrap()
-        .get(&device_id)
-        .cloned()
-        .ok_or_else(|| IpcError::new(IpcErrorKind::NotFound, "connect to the logger first"))?;
-    let name = platform::name_for(&device_id)?;
-    // The link actor stands back for the whole session (logger link design
-    // §4) and takes the link back at the end, on every path.
-    links.send(&device_id, crate::link::Intent::Lend);
-    let give_back = |quick: bool| {
-        links.send(&device_id, crate::link::Intent::Return { boot: false, quick });
+) -> Result<bool, IpcError> {
+    let open = platform::open_device_wifi(platform::name_for(&device_id)?);
+    let emit = move |event| {
+        let _ = events.send(event);
     };
-    if let Err(e) = switch_to_wifi_mode(&*managed.lock().await).await {
-        give_back(true);
-        return Err(e);
-    }
-    let wifi = match platform::open_device_wifi(&name).await {
-        Ok(w) => w,
-        Err(e) => {
-            // No WiFi link: Bluetooth is still up, so end WiFi mode over it.
-            let _ = managed.lock().await.send_command(ControlCommand::WifiOff).await;
-            platform::release_device_wifi().await;
-            give_back(true);
-            return Err(e);
-        }
-    };
+    download_batch(&links.owner(&device_id)?, open, device_id, files, data_dir.0.clone(), emit).await
+}
 
-    let cancel = Arc::new(tokio::sync::Notify::new());
-    transfers.0.lock().unwrap().insert(device_id.clone(), cancel.clone());
-
-    let handed_off = wifi.handoff().await.is_ok();
-    if handed_off {
-        // Tell the screen first, so it stops reading status over Bluetooth.
-        let _ = events.send(TransferEvent::HandedOff);
-        links.send(&device_id, crate::link::Intent::Note(crate::link::LinkPhase::HandedOff));
-        // The logger is dropping this link: retire it, and close our end in
-        // the background. Waiting for that close here hung the whole
-        // transfer behind a status read still holding the dead link
-        // (2026-10-16).
-        let retired = connections.0.lock().unwrap().remove(&device_id);
-        if let Some(ble) = retired {
-            tauri::async_runtime::spawn(async move {
-                let _ = tokio::time::timeout(Duration::from_secs(10), async move {
-                    let _ = ble.lock().await.disconnect().await;
+async fn download_batch<B: BleTransport + 'static, W: WifiTransport + 'static>(
+    owner: &LinkHandle<B>,
+    open: impl std::future::Future<Output = Result<W, IpcError>> + Send + 'static,
+    device_id: String,
+    files: Vec<WantedFile>,
+    data_dir: PathBuf,
+    emit: impl Fn(TransferEvent) + Send + Sync + 'static,
+) -> Result<bool, IpcError> {
+    owner
+        .session(|ble, session| async move {
+            let session = &session;
+            let emit = |event| {
+                session.alive();
+                emit(event);
+            };
+            over_wifi(&*ble, session, open, false, |wifi| async move {
+                Ok(tokio::select! {
+                    biased;
+                    _ = session.ended() => true,
+                    _ = download_each(&*wifi, &device_id, &files, &data_dir, &emit) => false,
                 })
-                .await;
-            });
-        }
-    }
-    let emit = |e: TransferEvent| {
-        let _ = events.send(e);
-    };
-    let end = download_files_via(&wifi, &device_id, &files, &data_dir.0, &cancel, &emit).await;
-    transfers.0.lock().unwrap().remove(&device_id);
-
-    // Record pressed meanwhile (`link_record`): end with POST /record, so
-    // the logger starts recording the moment WiFi mode ends; WiFi off if
-    // the firmware predates it.
-    let record = links.take_record_request(&device_id);
-    let wifi_closed = if handed_off {
-        (record && wifi.record().await.is_ok()) || wifi.wifi_off().await.is_ok()
-    } else {
-        managed.lock().await.send_command(ControlCommand::WifiOff).await.is_ok()
-    };
-    platform::release_device_wifi().await;
-    give_back(wifi_closed);
-    let _ = end.link_failed;
-    Ok(TransferSummary { handed_off, wifi_closed, cancelled: end.cancelled })
+            })
+            .await
+        })
+        .await
 }
 
-/// C3 §3.8 `cancel_wifi_transfer(device_id)` (added 2026-10-16): stops a
-/// running `download_files` after the file in flight (its partial bytes are
-/// kept). `true` when a transfer was running.
+/// Stops a running `download_files`; the partial file is kept (C3 §3.8).
 #[tauri::command]
-pub fn cancel_wifi_transfer(transfers: tauri::State<'_, crate::state::WifiTransfers>, device_id: String) -> bool {
-    match transfers.0.lock().unwrap().get(&device_id) {
-        Some(cancel) => {
-            cancel.notify_one();
-            true
-        }
-        None => false,
+pub fn cancel_wifi_transfer(links: tauri::State<'_, Links>, device_id: String) {
+    if let Ok(owner) = links.owner(&device_id) {
+        owner.cancel_session();
     }
-}
-
-/// Checks `config_json` is at least syntactically valid JSON.
-///
-/// C3 §3.8 specifies full local validation "via the same `parse_config`
-/// path core already has" (`idl_rs::config::parse_config::<T:
-/// VersionedConfig>`), raising `config_parse`/`config_unsupported_version`
-/// on failure. `idl_rs::config` (as of this task) has no `VersionedConfig`
-/// implementor for SPEC §8's device-config schema — only the `.idl1wb`
-/// workbook and `.idl0t` track-artifact schemas exist — and defining one is
-/// `rust/core`'s job, out of this lane's file list (CLAUDE.md §7). Until
-/// that type lands, this is the narrower check this layer can make without
-/// guessing a schema: well-formed JSON, routed as `invalid_argument` (an
-/// already-seeded cross-cutting kind), not the C3-named `config_parse`/
-/// `config_unsupported_version` kinds, which stay unraised until the real
-/// schema-validation path exists.
-// TODO(idl0): swap this for `idl_rs::config::parse_config::<DeviceConfig>`
-// once core defines that type, raising `config_parse`/`config_unsupported_version`
-// per C3 §3.8 instead of `invalid_argument`.
-fn validate_config_json_locally(config_json: &str) -> Result<(), IpcError> {
-    serde_json::from_str::<serde_json::Value>(config_json)
-        .map(|_| ())
-        .map_err(|e| IpcError::new(IpcErrorKind::InvalidArgument, format!("config_json is not valid JSON: {e}")))
-}
-
-/// Transport-agnostic core of `push_config`: local syntax check, then BLE
-/// push (SPEC §7.2's primary path; the WiFi fallback path, SPEC §6.1's
-/// `POST /config`, is not wired here — this task's own scope note is "no
-/// new error-mapping code, only argument/return adaptation", and no trigger
-/// condition for falling back is fixed anywhere; left as a follow-up).
-async fn push_config_via(ble: &impl BleTransport, config_json: &str) -> Result<(), IpcError> {
-    validate_config_json_locally(config_json)?;
-    ble.push_config(config_json.as_bytes()).await.map_err(IpcError::from)
-}
-
-/// Maps `device_control`'s `command` argument (C3 §3.8) onto the
-/// `ControlCommand` byte to write and the status-field check that observes
-/// the transition's completion — checked before any transport call, so an
-/// unrecognised `command` never reaches `send_command`. Unknown strings are
-/// `invalid_argument` (a caller-side mistake, not a device-side rejection).
-fn control_command_and_expectation(
-    command: &str,
-) -> Result<(ControlCommand, fn(&idl1_transport::ble_status::DeviceStatus) -> bool), IpcError> {
-    match command {
-        "start_recording" => Ok((ControlCommand::StartLogging, |s| s.logging == Some(true))),
-        "stop_recording" => Ok((ControlCommand::StopLogging, |s| s.logging == Some(false))),
-        "wifi_on" => Ok((ControlCommand::WifiOn, |s| s.wifi_on == Some(true))),
-        "wifi_off" => Ok((ControlCommand::WifiOff, |s| s.wifi_on == Some(false))),
-        other => Err(IpcError::new(IpcErrorKind::InvalidArgument, format!("unknown device_control command: {other}"))),
-    }
-}
-
-/// Writes `cmd` to Control, then polls `read_status` (reusing
-/// `WIFI_ON_POLL_ATTEMPTS`/`WIFI_ON_POLL_INTERVAL` — this task's own
-/// judgment call: the same 10-attempts/200 ms-apart budget
-/// `switch_to_wifi_mode` already uses fits every transition here too, C3
-/// §3.8 fixes no distinct duration per transition, and SPEC §14a leaves BLE
-/// timeouts unfixed generally) until `expect_field` matches the newly read
-/// status. Unlike `switch_to_wifi_mode`, exhausting the poll budget is
-/// **not** an error here — C3 §3.8's own wording: "a timeout returns the
-/// last status read rather than failing" (this command's own DTO mapping,
-/// not `switch_to_wifi_mode`'s `()`, is what a caller gets back either way).
-async fn send_command_and_poll_via(
-    ble: &impl BleTransport,
-    cmd: ControlCommand,
-    expect_field: fn(&idl1_transport::ble_status::DeviceStatus) -> bool,
-) -> Result<DeviceStatus, IpcError> {
-    // TODO(idl0): once idl1-transport exposes a real AckCode from
-    // send_command (a future transport-lane task, out of this lane's scope
-    // per CLAUDE.md §7 — this lane does not change idl1_transport's public
-    // trait), map AckCode::{Busy, Precondition, WriteNotPermitted} to
-    // IpcError::with_detail(IpcErrorKind::DeviceRejected, ..., json!({"ack":
-    // ...})) here; until then, every send_command failure maps to
-    // IpcErrorKind::Ble via IpcError::from (R63/R63.1) — btleplug's desktop
-    // backends never surface the raw ACK byte (see
-    // `idl1_transport::ble_transport::BtleplugBle::send_command`'s doc
-    // comment), so this branch is unreachable from this code today.
-    ble.send_command(cmd).await.map_err(IpcError::from)?;
-
-    let mut status = ble.read_status().await.map_err(IpcError::from)?;
-    for _ in 0..WIFI_ON_POLL_ATTEMPTS {
-        if expect_field(&status) {
-            break;
-        }
-        tokio::time::sleep(WIFI_ON_POLL_INTERVAL).await;
-        status = ble.read_status().await.map_err(IpcError::from)?;
-    }
-    Ok(status.into())
-}
-
-/// Transport-agnostic core of `device_control` (C3 §3.8): resolves
-/// `device_id`'s connection the same way `device_status_via` does — the
-/// managed entry from `state::Connections` when one exists (never
-/// disconnected by this call, since it didn't open it), otherwise a fresh
-/// transport that's connected, acted on, and disconnected here.
-async fn device_control_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    new_ble: F,
-    cmd: ControlCommand,
-    expect_field: fn(&idl1_transport::ble_status::DeviceStatus) -> bool,
-) -> Result<DeviceStatus, IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    if let Some(ble) = managed {
-        let ble = ble.lock().await;
-        send_command_and_poll_via(&*ble, cmd, expect_field).await
-    } else {
-        let mut ble = new_ble().await.map_err(IpcError::from)?;
-        ble.connect(device_id).await.map_err(IpcError::from)?;
-        let result = send_command_and_poll_via(&ble, cmd, expect_field).await;
-        let _ = ble.disconnect().await;
-        result
-    }
-}
-
-/// `device_control_via`'s string-argument entry point: parses `command`
-/// (`invalid_argument` before any connection resolution or transport call)
-/// then delegates.
-async fn device_control_str_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    new_ble: F,
-    command: &str,
-) -> Result<DeviceStatus, IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    let (cmd, expect_field) = control_command_and_expectation(command)?;
-    device_control_via(connections, device_id, new_ble, cmd, expect_field).await
-}
-
-/// Transport-agnostic core of `pull_config` (C3 §3.8): resolves the
-/// connection the same way as `device_control_via`, drives `read_config`
-/// (already frames `ControlCommand::ConfigReadBegin` + the FF06 reassembly
-/// loop internally), then decodes the returned bytes as UTF-8.
-///
-/// Invalid UTF-8 is this layer's own decode failure (`internal`), not a
-/// device-side rejection. `config` means the logger has no config file
-/// (SPEC §7.2's `0x81`, lead ruling R64.3): Android's `read_config` tags it
-/// `TransportErrorKind::Config`. Windows never sees the ACK byte (SPEC §14a),
-/// so there the same refusal arrives as `ble`.
-async fn pull_config_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    new_ble: F,
-) -> Result<String, IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    let bytes = if let Some(ble) = managed {
-        ble.lock().await.read_config().await.map_err(IpcError::from)?
-    } else {
-        let mut ble = new_ble().await.map_err(IpcError::from)?;
-        ble.connect(device_id).await.map_err(IpcError::from)?;
-        let result = ble.read_config().await;
-        let _ = ble.disconnect().await;
-        result.map_err(IpcError::from)?
-    };
-    String::from_utf8(bytes)
-        .map_err(|e| IpcError::new(IpcErrorKind::Internal, format!("device returned non-UTF-8 config bytes: {e}")))
-}
-
-/// Connects `ble` to `device_id` and returns the logger's advertised name
-/// (the SSID and `/ping` identity, SPEC §14b.3), falling back to the name
-/// a scan saw when the platform's connect doesn't report one.
-async fn connected_name(ble: &mut PlatformBle, device_id: &str) -> Result<String, IpcError> {
-    let info = ble.connect(device_id).await.map_err(IpcError::from)?;
-    platform::remember_name(device_id, &info.name);
-    match platform::name_for(device_id) {
-        Ok(name) => Ok(name),
-        Err(e) => {
-            let _ = ble.disconnect().await;
-            Err(e)
-        }
-    }
-}
-
-/// Scans for `uuids::SERVICE` BLE devices for `timeout_ms`, streaming a
-/// `DeviceDiscovered` message per device found; resolves with no value when
-/// the scan window ends (C3 §3.8). Explicit user action on the Device tab —
-/// never a hot path (C3 §4).
-#[tauri::command]
-pub async fn ble_scan(timeout_ms: u32, progress: tauri::ipc::Channel<DeviceDiscovered>) -> Result<(), IpcError> {
-    let ble = PlatformBle::new().await.map_err(IpcError::from)?;
-    scan_via(&ble, Duration::from_millis(timeout_ms as u64), |d| {
-        let _ = progress.send(d);
-    })
-    .await
-}
-
-/// Connects to `device_id` (from a prior `ble_scan`), completes GATT setup
-/// and reads the initial firmware version (C3 §3.8).
-#[tauri::command]
-pub async fn ble_connect(device_id: String) -> Result<ConnectionInfo, IpcError> {
-    let mut ble = PlatformBle::new().await.map_err(IpcError::from)?;
-    connect_via(&mut ble, &device_id).await
-}
-
-/// Connects to `device_id` and leaves the BLE link **open**, held in
-/// `state::Connections` (C3 §3.8) — unlike `ble_connect` above, the returned
-/// `ConnectionInfo` describes a connection the caller can assume still
-/// exists afterward, until `disconnect_device` or a later `connect_device`
-/// for the same `device_id` tears it down.
-///
-/// Since 2026-10-19 this pairs the logger with its link actor
-/// (`crate::link`), which connects and keeps it connected, and waits for
-/// the first connection.
-#[tauri::command(async)]
-pub async fn connect_device<R: tauri::Runtime>(app: tauri::AppHandle<R>, device_id: String) -> Result<ConnectionInfo, IpcError> {
-    crate::link::wait_ready(&app, &device_id, Duration::from_secs(20)).await
-}
-
-/// Tears down `device_id`'s managed connection, if any (C3 §3.8).
-/// Disconnecting an unconnected device is a no-op, not an error.
-///
-/// Since 2026-10-19 this unpairs the logger: its link actor disconnects
-/// and stops.
-#[tauri::command(async)]
-pub async fn disconnect_device(
-    connections: tauri::State<'_, Connections>,
-    links: tauri::State<'_, crate::link::Links>,
-    device_id: String,
-) -> Result<(), IpcError> {
-    if links.send(&device_id, crate::link::Intent::Stop) {
-        return Ok(());
-    }
-    disconnect_device_via(&connections.0, &device_id).await
-}
-
-/// One read of `device_id`'s status characteristic (C3 §3.8): uses the
-/// managed connection from `state::Connections` when one exists, otherwise
-/// connects, reads, and disconnects.
-#[tauri::command]
-pub async fn device_status(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-) -> Result<DeviceStatus, IpcError> {
-    device_status_via(&connections.0, &device_id, || async { PlatformBle::new().await }).await
-}
-
-/// With a managed connection for `device_id`, switches the logger to WiFi
-/// mode over it and returns the logger's name for joining its AP; `None`
-/// without one, so the caller falls back to its own connect-act-disconnect
-/// link. The managed link is held only for the switch, so status reads go on
-/// during a long download, and is never disconnected: on Android a second
-/// link to the same logger, once disconnected, also tore down the managed
-/// one (the 2026-10-15 config-push drop).
-async fn wifi_mode_over_managed<T: BleTransport>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-) -> Result<Option<String>, IpcError> {
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    let Some(ble) = managed else { return Ok(None) };
-    let name = platform::name_for(device_id)?;
-    switch_to_wifi_mode(&*ble.lock().await).await?;
-    Ok(Some(name))
-}
-
-/// Lists files on `device_id`'s SD card, switching the device into WiFi
-/// mode first (C3 §3.8). Uses the managed connection when there is one.
-#[tauri::command]
-pub async fn list_device_files(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-) -> Result<Vec<DeviceFile>, IpcError> {
-    if let Some(name) = wifi_mode_over_managed(&connections.0, &device_id).await? {
-        return list_over_wifi(|| platform::open_device_wifi(&name)).await;
-    }
-    let mut ble = PlatformBle::new().await.map_err(IpcError::from)?;
-    let name = connected_name(&mut ble, &device_id).await?;
-    let result = list_files_via(&ble, || platform::open_device_wifi(&name)).await;
-    let _ = ble.disconnect().await;
-    result
-}
-
-/// Downloads `file_name` from `device_id` into the content-addressed blob
-/// store, streaming `Progress` (bytes done/total) as it goes (C3 §3.8).
-#[tauri::command]
-pub async fn download_file(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-    file_name: String,
-    size_bytes: Option<u64>,
-    progress: tauri::ipc::Channel<Progress>,
-    data_dir: tauri::State<'_, DataDir>,
-) -> Result<DownloadResult, IpcError> {
-    let send = |done, total| {
-        let _ = progress.send(Progress { done, total, phase: "download".to_string() });
-    };
-    if let Some(name) = wifi_mode_over_managed(&connections.0, &device_id).await? {
-        return download_over_wifi(|| platform::open_device_wifi(&name), &device_id, &file_name, size_bytes, &data_dir.0, send).await;
-    }
-    let mut ble = PlatformBle::new().await.map_err(IpcError::from)?;
-    let name = connected_name(&mut ble, &device_id).await?;
-    let result = download_via(&ble, || platform::open_device_wifi(&name), &device_id, &file_name, &data_dir.0, send).await;
-    let _ = ble.disconnect().await;
-    result
-}
-
-/// Validates `config_json` locally, then pushes it to `device_id` over BLE
-/// (C3 §3.8, SPEC §7.2). Uses the managed connection when there is one; the
-/// logger restarts to apply the config, so that link is dropped afterwards
-/// and the app reconnects (2026-10-15).
-#[tauri::command]
-pub async fn push_config(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-    config_json: String,
-) -> Result<(), IpcError> {
-    push_config_managed_via(&connections.0, &device_id, &config_json, || async { PlatformBle::new().await }).await
-}
-
-/// Transport-agnostic core of `push_config`. With a managed connection the
-/// push goes over it, never a second connection: on Android a second link to
-/// the same logger, disconnected afterwards, tore down the managed one too
-/// (Isaac, 2026-10-15: "trying to send the config makes the connection
-/// drop"). A successful push restarts the logger (SPEC §7.2), so the entry
-/// is then removed rather than left as a dead link for other commands to
-/// reuse, the same as `push_firmware_via` after an OTA. Without a managed
-/// connection: connect, push, disconnect.
-async fn push_config_managed_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    config_json: &str,
-    new_ble: F,
-) -> Result<(), IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    if let Some(ble) = managed {
-        push_config_via(&*ble.lock().await, config_json).await?;
-        let entry = connections.lock().unwrap().remove(device_id);
-        if let Some(ble) = entry {
-            let _ = ble.lock().await.disconnect().await;
-        }
-        return Ok(());
-    }
-    let mut ble = new_ble().await.map_err(IpcError::from)?;
-    ble.connect(device_id).await.map_err(IpcError::from)?;
-    let result = push_config_via(&ble, config_json).await;
-    let _ = ble.disconnect().await;
-    result
-}
-
-/// Sends `command` (`"start_recording"`/`"stop_recording"`/`"wifi_on"`/
-/// `"wifi_off"`) to `device_id`'s Control characteristic and polls status
-/// until the corresponding transition is observed or a bounded poll budget
-/// expires (C3 §3.8) — uses the managed connection from `state::Connections`
-/// when one exists, otherwise connects, acts, and disconnects. Returns the
-/// last status read either way; never times out to an error.
-#[tauri::command]
-pub async fn device_control(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-    command: String,
-) -> Result<DeviceStatus, IpcError> {
-    let status = device_control_str_via(&connections.0, &device_id, || async { PlatformBle::new().await }, &command).await?;
-    if command == "wifi_off" {
-        platform::release_device_wifi().await;
-    }
-    Ok(status)
-}
-
-/// Reads `device_id`'s live `idl0_config.json` back over BLE (C3 §3.8),
-/// driving `ControlCommand::ConfigReadBegin` and the FF06 reassembly loop —
-/// uses the managed connection from `state::Connections` when one exists,
-/// otherwise connects, reads, and disconnects.
-#[tauri::command]
-pub async fn pull_config(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-) -> Result<String, IpcError> {
-    pull_config_via(&connections.0, &device_id, || async { PlatformBle::new().await }).await
-}
-
-/// `list_recent_device_files`'s return (C3 §3.8): the logger's newest
-/// session files, read over BLE without WiFi (SPEC §7.2).
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct RecentDeviceFiles {
-    /// Every file on the logger, listed or not.
-    pub total: u32,
-    /// At most the ten newest, newest first.
-    pub files: Vec<DeviceFile>,
-}
-
-/// Transport-agnostic core of `list_recent_device_files`: the managed
-/// connection when one exists (same rule as `pull_config_via`), otherwise
-/// connect, read, disconnect.
-async fn list_recent_files_via<T, F, Fut>(
-    connections: &ConnectionMap<T>,
-    device_id: &str,
-    new_ble: F,
-) -> Result<RecentDeviceFiles, IpcError>
-where
-    T: BleTransport,
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<T, TransportError>>,
-{
-    let managed = connections.lock().unwrap().get(device_id).cloned();
-    let recent = if let Some(ble) = managed {
-        ble.lock().await.read_recent_files().await.map_err(IpcError::from)?
-    } else {
-        let mut ble = new_ble().await.map_err(IpcError::from)?;
-        ble.connect(device_id).await.map_err(IpcError::from)?;
-        let result = ble.read_recent_files().await;
-        let _ = ble.disconnect().await;
-        result.map_err(IpcError::from)?
-    };
-    Ok(RecentDeviceFiles { total: recent.total, files: recent.files.into_iter().map(DeviceFile::from).collect() })
-}
-
-/// Lists the logger's ten newest session files over BLE, without switching
-/// it to WiFi (C3 §3.8, SPEC §7.2 `CMD_FILES_READ_BEGIN`). Firmware without
-/// the command fails with the `ble` kind; the app then lists over WiFi.
-#[tauri::command]
-pub async fn list_recent_device_files(
-    connections: tauri::State<'_, Connections>,
-    device_id: String,
-) -> Result<RecentDeviceFiles, IpcError> {
-    list_recent_files_via(&connections.0, &device_id, || async { PlatformBle::new().await }).await
 }
 
 /// One SPEC §5.2 registry row as sent over IPC (C3 §3.8). Field-for-field
@@ -1293,12 +633,6 @@ impl From<idl_rs::parse::registry_preview::RegistryPreviewRow> for RegistryRow {
     }
 }
 
-/// Maps `idl_rs::config::parse_config::<DeviceConfig>`'s error to
-/// `IpcError` for `preview_channel_registry` (C3 §2 `config_parse`/
-/// `config_unsupported_version` rows, R63 (2)). `Io` is mapped for
-/// completeness against the full `ConfigErrorKind` enum (matching this
-/// lane's `map_session_json_error`-style convention, Task 5) even though
-/// `parse_config` never touches disk and so never raises it here.
 fn map_device_config_error(e: idl_rs::config::ConfigError) -> IpcError {
     use idl_rs::config::ConfigErrorKind;
     match e.kind {
@@ -1309,7 +643,7 @@ fn map_device_config_error(e: idl_rs::config::ConfigError) -> IpcError {
 }
 
 /// Predicts the SPEC §5.2 fixed-ID subset of `config_json`'s channel
-/// registry with no device I/O (C3 §3.8, ruling R63 (2)) — parses
+/// registry with no device I/O (C3 §3.8) — parses
 /// `config_json` as `idl0_config.json` (SPEC §8), then derives rows via
 /// `idl_rs::parse::registry_preview::preview_channel_registry`. See that
 /// function's own doc comment for the exact scope limit (IMU/wheel/HR rows
@@ -1327,395 +661,63 @@ pub fn preview_channel_registry(config_json: String) -> Result<Vec<RegistryRow>,
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use std::collections::VecDeque;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Mutex as StdMutex;
+mod tests {
+    use std::sync::Arc;
 
     use idl1_transport::ble_status::DeviceStatus;
     use idl1_transport::{TransportError, TransportErrorKind};
-    use tokio::io::AsyncWriteExt;
-    use tokio::sync::mpsc;
 
-    /// `BleTransport` test double. Every method not configured by a given
-    /// test returns a `Ble` error (never panics), so an unexpected call
-    /// fails as a normal assertion rather than aborting the test binary —
-    /// mirrors L4's own `StubBle` (`idl1-transport`'s `ble_transport.rs::
-    /// sequencing`, `#[cfg(test)]`-private to that crate, not reusable from
-    /// here).
-    pub(crate) struct StubBle {
-        pub(crate) scan_devices: Vec<idl1_transport::DiscoveredDevice>,
-        pub(crate) connect_result: Result<idl1_transport::ConnectionInfo, TransportError>,
-        pub(crate) send_command_result: Result<(), TransportError>,
-        pub(crate) push_config_result: Result<(), TransportError>,
-        /// One entry consumed per `read_status` call; the last entry repeats
-        /// once the queue is drained. Ignored once `status_override` is `Some`.
-        pub(crate) wifi_on_reads: StdMutex<VecDeque<Option<bool>>>,
-        /// Same convention as `wifi_on_reads`, for `device_control`'s
-        /// `logging`-flip tests (start/stop recording).
-        pub(crate) logging_reads: StdMutex<VecDeque<Option<bool>>>,
-        /// When `Some`, `read_status` returns this directly instead of
-        /// consulting `wifi_on_reads`/`logging_reads` — the managed-connection
-        /// `device_status` tests need a full `DeviceStatus`, not just one field.
-        pub(crate) status_override: StdMutex<Option<DeviceStatus>>,
-        /// `read_config`'s canned result (Task 7's `pull_config` tests).
-        pub(crate) read_config_result: Result<Vec<u8>, TransportError>,
-        /// `Arc`-shared so a test can hold a clone after a `StubBle` built
-        /// inside a `device_status_via` factory closure is moved and dropped.
-        pub(crate) connect_calls: Arc<AtomicUsize>,
-        pub(crate) disconnect_calls: Arc<AtomicUsize>,
-        pub(crate) send_command_calls: AtomicUsize,
-        /// The most recent `ControlCommand` passed to `send_command`, for
-        /// `device_control`'s command-mapping tests.
-        pub(crate) last_command: StdMutex<Option<ControlCommand>>,
+    use super::*;
+    use crate::link::fake::{Does, FakeBle, FakeLogger};
+
+    /// A logger holding each `(name, content)`, listed with `extra` more bytes than it sends.
+    fn logger_with(files: &[(&str, &[u8])], extra: u64) -> FakeLogger {
+        let logger = FakeLogger::new();
+        logger.get().files = files
+            .iter()
+            .map(|(name, bytes)| {
+                let size_bytes = bytes.len() as u64 + extra;
+                (idl1_transport::DeviceFile { name: name.to_string(), size_bytes, session_id: None }, bytes.to_vec())
+            })
+            .collect();
+        logger
     }
 
-    impl Default for StubBle {
-        fn default() -> Self {
-            Self {
-                scan_devices: Vec::new(),
-                connect_result: Err(TransportError::new(TransportErrorKind::Ble, "StubBle::connect not configured")),
-                send_command_result: Ok(()),
-                push_config_result: Err(TransportError::new(
-                    TransportErrorKind::Ble,
-                    "StubBle::push_config not configured",
-                )),
-                wifi_on_reads: StdMutex::new(VecDeque::new()),
-                logging_reads: StdMutex::new(VecDeque::new()),
-                status_override: StdMutex::new(None),
-                read_config_result: Err(TransportError::new(TransportErrorKind::Ble, "StubBle::read_config not configured")),
-                connect_calls: Arc::new(AtomicUsize::new(0)),
-                disconnect_calls: Arc::new(AtomicUsize::new(0)),
-                send_command_calls: AtomicUsize::new(0),
-                last_command: StdMutex::new(None),
-            }
-        }
+    /// Downloads everything on `logger`, returning what was reported and the result.
+    async fn download(logger: &FakeLogger, owner: &LinkHandle<FakeBle>, data_dir: &Path) -> (Vec<TransferEvent>, Result<bool, IpcError>) {
+        let wanted = logger.get().files.iter().map(|(f, _)| WantedFile { name: f.name.clone(), size_bytes: f.size_bytes }).collect();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let (sink, wifi) = (events.clone(), logger.wifi());
+        let emit = move |event| sink.lock().unwrap().push(event);
+        let result = download_batch(owner, async { Ok(wifi) }, "dev".to_string(), wanted, data_dir.to_path_buf(), emit).await;
+        let events = std::mem::take(&mut *events.lock().unwrap());
+        (events, result)
     }
 
-    impl BleTransport for StubBle {
-        async fn scan(&self, _timeout: Duration) -> Result<mpsc::Receiver<idl1_transport::DiscoveredDevice>, TransportError> {
-            let (tx, rx) = mpsc::channel(self.scan_devices.len().max(1));
-            for d in self.scan_devices.clone() {
-                let _ = tx.send(d).await;
-            }
-            Ok(rx)
-        }
-
-        async fn connect(&mut self, _device_id: &str) -> Result<idl1_transport::ConnectionInfo, TransportError> {
-            self.connect_calls.fetch_add(1, Ordering::SeqCst);
-            self.connect_result.clone()
-        }
-
-        async fn disconnect(&mut self) -> Result<(), TransportError> {
-            self.disconnect_calls.fetch_add(1, Ordering::SeqCst);
-            Ok(())
-        }
-
-        async fn read_status(&self) -> Result<DeviceStatus, TransportError> {
-            if let Some(status) = self.status_override.lock().unwrap().clone() {
-                return Ok(status);
-            }
-            let wifi_on = {
-                let mut q = self.wifi_on_reads.lock().unwrap();
-                if q.len() > 1 { q.pop_front().unwrap() } else { q.front().copied().flatten() }
-            };
-            let logging = {
-                let mut q = self.logging_reads.lock().unwrap();
-                if q.len() > 1 { q.pop_front().unwrap() } else { q.front().copied().flatten() }
-            };
-            Ok(DeviceStatus { wifi_on, logging, ..DeviceStatus::default() })
-        }
-
-        async fn watch_status(&self) -> Result<mpsc::Receiver<DeviceStatus>, TransportError> {
-            Err(TransportError::new(TransportErrorKind::Ble, "StubBle::watch_status not exercised"))
-        }
-
-        async fn send_command(&self, cmd: ControlCommand) -> Result<(), TransportError> {
-            self.send_command_calls.fetch_add(1, Ordering::SeqCst);
-            *self.last_command.lock().unwrap() = Some(cmd);
-            self.send_command_result.clone()
-        }
-
-        async fn push_config(&self, _config_json: &[u8]) -> Result<(), TransportError> {
-            self.push_config_result.clone()
-        }
-
-        async fn read_back(&self, begin: ControlCommand) -> Result<Vec<u8>, TransportError> {
-            *self.last_command.lock().unwrap() = Some(begin);
-            self.read_config_result.clone()
-        }
+    fn done(events: &[TransferEvent]) -> Vec<&DownloadResult> {
+        events.iter().filter_map(|e| if let TransferEvent::Done { result, .. } = e { Some(result) } else { None }).collect()
     }
 
-    /// `WifiTransport` test double, same "unconfigured methods error"
-    /// convention as `StubBle`.
-    pub(crate) struct StubWifi {
-        pub(crate) list_files_result: Result<Vec<idl1_transport::DeviceFile>, TransportError>,
-        pub(crate) download_bytes: Result<Vec<u8>, TransportError>,
-        /// `push_ota`'s canned result (the OTA lane's `push_firmware` tests).
-        pub(crate) push_ota_result: Result<(), idl1_transport::wifi_transport::OtaPushError>,
+    fn failed(events: &[TransferEvent]) -> Vec<&str> {
+        events.iter().filter_map(|e| if let TransferEvent::Failed { name, .. } = e { Some(name.as_str()) } else { None }).collect()
     }
 
-    impl Default for StubWifi {
-        fn default() -> Self {
-            Self {
-                list_files_result: Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::list_files not configured")),
-                download_bytes: Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::download not configured")),
-                push_ota_result: Err(idl1_transport::wifi_transport::OtaPushError::transport(
-                    "StubWifi::push_ota not configured",
-                )),
-            }
-        }
-    }
-
-    impl WifiTransport for StubWifi {
-        async fn ping(&self) -> Result<idl1_transport::wifi_transport::PingResponse, TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::ping not exercised"))
-        }
-
-        async fn handoff(&self) -> Result<(), TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::handoff not exercised"))
-        }
-
-        async fn wifi_off(&self) -> Result<(), TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::wifi_off not exercised"))
-        }
-
-        async fn list_files(&self) -> Result<Vec<idl1_transport::DeviceFile>, TransportError> {
-            self.list_files_result.clone()
-        }
-
-        async fn download(
-            &self,
-            _file_name: &str,
-            resume_from_bytes: u64,
-            sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
-            on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
-        ) -> Result<u64, TransportError> {
-            let bytes = self.download_bytes.clone()?;
-            let slice = &bytes[resume_from_bytes as usize..];
-            sink.write_all(slice)
-                .await
-                .map_err(|e| TransportError::new(TransportErrorKind::Wifi, e.to_string()))?;
-            on_progress(slice.len() as u64, Some(bytes.len() as u64));
-            Ok(slice.len() as u64)
-        }
-
-        async fn delete(&self, _file_name: &str) -> Result<(), TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::delete not exercised"))
-        }
-
-        async fn push_config(&self, _config_json: &[u8]) -> Result<(), TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "StubWifi::push_config not exercised"))
-        }
-
-        /// Reports progress in four even steps so a caller can prove its
-        /// own percentage arithmetic without a real socket.
-        async fn push_ota(
-            &self,
-            firmware_image: &[u8],
-            on_progress: &mut (dyn FnMut(u64, u64) + Send),
-        ) -> Result<(), idl1_transport::wifi_transport::OtaPushError> {
-            let total_bytes = firmware_image.len() as u64;
-            for step in 1..=4u64 {
-                on_progress(total_bytes * step / 4, total_bytes);
-            }
-            self.push_ota_result.clone()
-        }
-    }
-
-    fn discovered(device_id: &str, name: &str, rssi_dbm: i32) -> idl1_transport::DiscoveredDevice {
-        idl1_transport::DiscoveredDevice {
-            device_id: device_id.to_string(),
-            name: name.to_string(),
-            rssi_dbm,
-            service_uuids: Vec::new(),
-        }
-    }
-
-    #[tokio::test]
-    async fn scan_via_two_devices_on_the_channel_calls_on_discovered_for_each_in_order() {
+    #[test]
+    fn device_discovered_from_transport_keeps_every_field() {
         // Arrange
-        let ble = StubBle { scan_devices: vec![discovered("AA:BB", "IDL0-A3F2", -40), discovered("CC:DD", "IDL0-9911", -70)], ..Default::default() };
-        let mut seen = Vec::new();
-
-        // Act
-        scan_via(&ble, Duration::from_millis(10), |d| seen.push(d)).await.unwrap();
-
-        // Assert
-        assert_eq!(seen.len(), 2);
-        assert_eq!(seen[0].device_id, "AA:BB");
-        assert_eq!(seen[0].rssi_dbm, -40);
-        assert_eq!(seen[1].name, "IDL0-9911");
-    }
-
-    #[tokio::test]
-    async fn scan_via_advertised_service_uuids_carried_through_to_device_discovered() {
-        // Arrange
-        let with_service = idl1_transport::DiscoveredDevice {
+        let found = idl1_transport::DiscoveredDevice {
             device_id: "AA:BB".to_string(),
             name: "IDL0-A3F2".to_string(),
             rssi_dbm: -40,
             service_uuids: vec!["0000180d-0000-1000-8000-00805f9b34fb".to_string()],
         };
-        let ble = StubBle { scan_devices: vec![with_service], ..Default::default() };
-        let mut seen = Vec::new();
 
         // Act
-        scan_via(&ble, Duration::from_millis(10), |d| seen.push(d)).await.unwrap();
+        let dto = DeviceDiscovered::from(found);
 
         // Assert
-        assert_eq!(seen[0].service_uuids, vec!["0000180d-0000-1000-8000-00805f9b34fb".to_string()]);
-    }
-
-    #[tokio::test]
-    async fn connect_via_success_maps_connection_info_and_disconnects() {
-        // Arrange
-        let mut ble = StubBle {
-            connect_result: Ok(idl1_transport::ConnectionInfo {
-                device_id: "AA:BB".to_string(),
-                name: "IDL0-A3F2".to_string(),
-                firmware_version: "1.5.0".to_string(),
-                connected: true,
-            }),
-            ..Default::default()
-        };
-
-        // Act
-        let info = connect_via(&mut ble, "AA:BB").await.unwrap();
-
-        // Assert
-        assert_eq!(info.device_id, "AA:BB");
-        assert_eq!(info.firmware_version, "1.5.0");
-        assert!(info.connected);
-        assert_eq!(ble.disconnect_calls.load(Ordering::SeqCst), 1);
-    }
-
-    #[tokio::test]
-    async fn connect_via_transport_failure_maps_to_ble_ipc_error() {
-        // Arrange
-        let mut ble = StubBle {
-            connect_result: Err(TransportError::new(TransportErrorKind::Ble, "device not found")),
-            ..Default::default()
-        };
-
-        // Act
-        let err = connect_via(&mut ble, "AA:BB").await.unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Ble);
-        assert_eq!(err.message, "device not found");
-    }
-
-    /// Compile-time guard (L8w Task 6): `state::Connections` holds
-    /// `Arc<tokio::sync::Mutex<BtleplugBle>>` map values inside `tauri::State`,
-    /// which requires `BtleplugBle: Send`. If this stops compiling, the
-    /// managed-connection shape is unusable and needs a lead ruling, not an
-    /// implementer workaround (CLAUDE.md §1) — do not delete or "fix" this
-    /// test without that ruling.
-    #[test]
-    fn btleplug_ble_is_send_required_for_arc_mutex_managed_connection_state() {
-        fn assert_send<T: Send>() {}
-        assert_send::<PlatformBle>();
-    }
-
-    #[tokio::test]
-    async fn disconnect_device_via_connected_device_id_removes_entry_and_disconnects_once() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle::default()));
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let result = disconnect_device_via(&connections, "AA:BB").await;
-
-        // Assert
-        assert!(result.is_ok());
-        assert!(!connections.lock().unwrap().contains_key("AA:BB"));
-        assert_eq!(ble.lock().await.disconnect_calls.load(Ordering::SeqCst), 1);
-    }
-
-    #[tokio::test]
-    async fn power_off_device_via_connected_sends_the_command_and_retires_the_link() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle::default()));
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let result = power_off_device_via(&connections, "AA:BB").await;
-
-        // Assert
-        assert!(result.is_ok());
-        assert_eq!(ble.lock().await.send_command_calls.load(Ordering::SeqCst), 1);
-        assert!(!connections.lock().unwrap().contains_key("AA:BB"));
-    }
-
-    #[tokio::test]
-    async fn power_off_device_via_unconnected_is_not_found() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-
-        // Act
-        let result = power_off_device_via(&connections, "AA:BB").await;
-
-        // Assert
-        assert_eq!(result.unwrap_err().kind, IpcErrorKind::NotFound);
-    }
-
-    #[tokio::test]
-    async fn disconnect_device_via_unconnected_device_id_is_ok_noop() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-
-        // Act
-        let result = disconnect_device_via(&connections, "AA:BB").await;
-
-        // Assert — C3 §3.8's own wording: never `not_found`.
-        assert!(result.is_ok());
-        assert!(connections.lock().unwrap().is_empty());
-    }
-
-    #[tokio::test]
-    async fn device_status_via_managed_connection_reads_without_reconnecting() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            status_override: StdMutex::new(Some(DeviceStatus { battery_pct: Some(42), ..Default::default() })),
-            ..Default::default()
-        }));
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act — `new_ble` errors if actually called, failing this test.
-        let status = device_status_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "new_ble must not be called when a managed connection exists"))
-        })
-        .await
-        .unwrap();
-
-        // Assert
-        assert_eq!(status.battery_pct, Some(42));
-        assert_eq!(ble.lock().await.connect_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(ble.lock().await.disconnect_calls.load(Ordering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn device_status_via_no_managed_connection_is_not_found_and_never_connects() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let built = Arc::new(AtomicUsize::new(0));
-        let b = built.clone();
-
-        // Act
-        let result = device_status_via(&connections, "AA:BB", move || {
-            b.fetch_add(1, Ordering::SeqCst);
-            async { Ok(StubBle::default()) }
-        })
-        .await;
-
-        // Assert
-        assert_eq!(result.unwrap_err().kind, IpcErrorKind::NotFound);
-        assert_eq!(built.load(Ordering::SeqCst), 0);
+        assert_eq!((dto.device_id.as_str(), dto.name.as_str(), dto.rssi_dbm), ("AA:BB", "IDL0-A3F2", -40));
+        assert_eq!(dto.service_uuids, ["0000180d-0000-1000-8000-00805f9b34fb"]);
     }
 
     #[test]
@@ -1775,469 +777,309 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn device_status_from_transport_default_status_every_field_none_except_ota_flag() {
-        // Arrange
-        let source = DeviceStatus::default();
-
-        // Act
-        let dto: super::DeviceStatus = source.into();
-
-        // Assert — every field but `ota_pending_verify` is nullable by
-        // construction (an `Option` wrapper, not a runtime check).
-        assert_eq!(dto.wifi_on, None);
-        assert_eq!(dto.logging, None);
-        assert_eq!(dto.battery_pct, None);
-        assert_eq!(dto.sd, None);
-        assert_eq!(dto.gps, None);
-        assert_eq!(dto.imu, None);
-        assert_eq!(dto.firmware, None);
-        assert!(!dto.ota_pending_verify);
-        assert_eq!(dto.hr, None);
-        assert_eq!(dto.hr_battery_pct, None);
-        assert_eq!(dto.logging_elapsed_s, None);
-        assert_eq!(dto.battery_raw, None);
-        assert_eq!(dto.sd_free_mib, None);
-        assert_eq!(dto.gps_fix_quality, None);
-        assert_eq!(dto.gps_sats, None);
-        assert_eq!(dto.gps_hdop_x100, None);
-        assert_eq!(dto.gps_config, None);
-        assert_eq!(dto.gps_rate_hz, None);
-        assert_eq!(dto.imu0, None);
-        assert_eq!(dto.imu1, None);
-        assert_eq!(dto.imu2, None);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn switch_to_wifi_mode_reports_on_after_two_polls_succeeds() {
-        // Arrange
-        let mut reads = VecDeque::new();
-        reads.push_back(Some(false));
-        reads.push_back(Some(true));
-        let ble = StubBle { wifi_on_reads: StdMutex::new(reads), ..Default::default() };
-
-        // Act
-        let result = switch_to_wifi_mode(&ble).await;
+    fn device_status_from_an_empty_status_is_all_null_but_the_ota_flag() {
+        // Arrange / Act
+        let json = serde_json::to_value(super::DeviceStatus::from(DeviceStatus::default())).unwrap();
 
         // Assert
-        assert!(result.is_ok());
-        assert_eq!(ble.send_command_calls.load(Ordering::SeqCst), 1);
+        for (field, value) in json.as_object().unwrap() {
+            let expected = if field == "ota_pending_verify" { serde_json::json!(false) } else { serde_json::Value::Null };
+            assert_eq!(*value, expected, "{field}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
-    async fn switch_to_wifi_mode_never_reports_on_errors_ble_after_exhausting_polls() {
+    async fn control_each_name_sends_its_command_and_returns_the_new_status() {
         // Arrange
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(false)])), ..Default::default() };
+        let logger = FakeLogger::new();
+        let (owner, _views) = logger.paired();
+
+        // Act / Assert
+        assert_eq!(control(&owner, "wifi_on").await.unwrap().wifi_on, Some(true));
+        assert_eq!(control(&owner, "wifi_off").await.unwrap().wifi_on, Some(false));
+        assert_eq!(control(&owner, "start_recording").await.unwrap().logging, Some(true));
+        assert_eq!(control(&owner, "stop_recording").await.unwrap().logging, Some(false));
+        assert_eq!(control(&owner, "reboot").await.unwrap_err().kind, IpcErrorKind::InvalidArgument);
+        assert_eq!(
+            logger.get().sent,
+            [ControlCommand::WifiOn, ControlCommand::WifiOff, ControlCommand::StartLogging, ControlCommand::StopLogging]
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn control_status_never_changes_returns_the_last_one_read() {
+        // Arrange
+        let logger = FakeLogger::new();
+        logger.get().obeys = false;
+        let (owner, _views) = logger.paired();
 
         // Act
-        let err = switch_to_wifi_mode(&ble).await.unwrap_err();
+        let status = control(&owner, "wifi_on").await.unwrap();
+
+        // Assert
+        assert_eq!(status.wifi_on, Some(false));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn control_refused_by_the_logger_is_a_ble_error() {
+        // Arrange
+        let logger = FakeLogger::new();
+        logger.get().commands = Does::Fail;
+        let (owner, _views) = logger.paired();
+
+        // Act
+        let err = control(&owner, "start_recording").await.unwrap_err();
 
         // Assert
         assert_eq!(err.kind, IpcErrorKind::Ble);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn list_files_via_two_entries_maps_field_for_field() {
+    async fn send_config_logger_restarts_and_the_next_read_waits_for_it() {
         // Arrange
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi {
-            list_files_result: Ok(vec![
-                idl1_transport::DeviceFile {
-                    name: "session_001.idl0".to_string(),
-                    size_bytes: 12345,
-                    session_id: Some("0123456789abcdef0123456789abcdef".to_string()),
-                },
-                idl1_transport::DeviceFile { name: "session_002.idl0".to_string(), size_bytes: 999, session_id: None },
-            ]),
-            ..Default::default()
-        };
+        let logger = FakeLogger::new();
+        logger.get().read_back = Ok(b"{\"a\":1}".to_vec());
+        let (owner, mut views) = logger.paired();
 
         // Act
-        let files = list_files_via(&ble, || async { Ok(wifi) }).await.unwrap();
+        send_config(&owner, "{}".to_string()).await.unwrap();
+        let phase = std::iter::from_fn(|| views.try_recv().ok()).last().unwrap().phase;
+        let config = read_config(&owner).await.unwrap();
 
         // Assert
-        assert_eq!(files.len(), 2);
-        assert_eq!(files[0].size_bytes, 12345);
-        assert_eq!(files[0].session_id.as_deref(), Some("0123456789abcdef0123456789abcdef"));
-        assert_eq!(files[1].session_id, None);
+        assert_eq!(phase, link::LinkPhase::Returning);
+        assert_eq!(config, "{\"a\":1}");
+        assert_eq!(logger.get().configs, [b"{}".to_vec()]);
+        assert_eq!(logger.counts(|l| (l.connects, l.most_open)), (2, 1));
     }
 
     #[tokio::test(start_paused = true)]
-    async fn list_files_via_wifi_error_maps_to_wifi_ipc_error() {
+    async fn send_config_refused_keeps_the_link() {
         // Arrange
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi { list_files_result: Err(TransportError::new(TransportErrorKind::Wifi, "GET /files failed")), ..Default::default() };
+        let logger = FakeLogger::new();
+        let (owner, _views) = logger.paired();
+        control(&owner, "stop_recording").await.unwrap();
+        logger.get().commands = Does::Fail;
 
         // Act
-        let err = list_files_via(&ble, || async { Ok(wifi) }).await.unwrap_err();
+        let malformed = send_config(&owner, "{ not json".to_string()).await.unwrap_err();
+        let refused = send_config(&owner, "{}".to_string()).await.unwrap_err();
 
         // Assert
+        assert_eq!(malformed.kind, IpcErrorKind::InvalidArgument);
+        assert_eq!(refused.kind, IpcErrorKind::Ble);
+        assert!(logger.get().configs.is_empty());
+        assert_eq!(logger.counts(|l| (l.open, l.connects)), (1, 1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn read_config_maps_each_failure_to_its_own_kind() {
+        // Arrange
+        let logger = FakeLogger::new();
+        let (owner, _views) = logger.paired();
+        let answers = [
+            (Ok(vec![0xff, 0xfe]), IpcErrorKind::Internal),
+            (Err(TransportError::new(TransportErrorKind::Config, "no config file")), IpcErrorKind::Config),
+            (Err(TransportError::new(TransportErrorKind::Ble, "link dropped")), IpcErrorKind::Ble),
+        ];
+
+        for (answer, kind) in answers {
+            // Act
+            logger.get().read_back = answer;
+            let err = read_config(&owner).await.unwrap_err();
+
+            // Assert
+            assert_eq!(err.kind, kind);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn recent_files_are_read_over_bluetooth() {
+        // Arrange
+        let logger = FakeLogger::new();
+        logger.get().read_back = Ok(br#"{"total":12,"files":[{"name":"b.idl1","size":10,"session_id":"ab"}]}"#.to_vec());
+        let (owner, _views) = logger.paired();
+
+        // Act
+        let recent = recent_files(&owner).await.unwrap();
+
+        // Assert
+        assert_eq!(recent.total, 12);
+        assert_eq!((recent.files[0].name.as_str(), recent.files[0].size_bytes), ("b.idl1", 10));
+        assert_eq!(recent.files[0].session_id.as_deref(), Some("ab"));
+        assert_eq!(logger.sent(ControlCommand::FilesReadBegin), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn all_files_leaves_wifi_mode_on_unless_the_network_never_opened() {
+        // Arrange
+        let logger = logger_with(&[("a.idl1", b"ride")], 0);
+        let (owner, _views) = logger.paired();
+        let wifi = logger.wifi();
+        let refused = async { Err::<crate::link::fake::FakeWifi, _>(IpcError::new(IpcErrorKind::Wifi, "did not join")) };
+
+        // Act
+        let files = all_files(&owner, async { Ok(wifi) }).await.unwrap();
+        let after_list = logger.get().status.wifi_on;
+        let err = all_files(&owner, refused).await.unwrap_err();
+
+        // Assert
+        assert_eq!((files[0].name.as_str(), files[0].size_bytes), ("a.idl1", 4));
+        assert_eq!(after_list, Some(true));
         assert_eq!(err.kind, IpcErrorKind::Wifi);
+        assert_eq!(logger.get().status.wifi_on, Some(false));
     }
 
     #[tokio::test(start_paused = true)]
-    async fn download_via_writes_blob_and_returns_matching_hash_and_size() {
+    async fn all_files_logger_never_enters_wifi_mode_is_a_ble_error() {
         // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let content = b"session bytes".to_vec();
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi {
-            list_files_result: Ok(vec![idl1_transport::DeviceFile { name: "session_001.idl0".to_string(), size_bytes: content.len() as u64, session_id: None }]),
-            download_bytes: Ok(content.clone()),
-            ..StubWifi::default()
-        };
-        let mut progress_calls = Vec::new();
+        let logger = FakeLogger::new();
+        logger.get().obeys = false;
+        let (owner, _views) = logger.paired();
+        let wifi = logger.wifi();
 
         // Act
-        let result = download_via(&ble, || async { Ok(wifi) }, "dev", "session_001.idl0", data_dir.path(), |done, total| progress_calls.push((done, total)))
-            .await
-            .unwrap();
+        let err = all_files(&owner, async { Ok(wifi) }).await.unwrap_err();
 
         // Assert
-        let expected_hash = sha256_hex(&content);
-        assert_eq!(result.sha256, expected_hash);
-        assert_eq!(result.size_bytes, content.len() as u64);
-        // C4 §2's fixed sharded convention: first 2 hex chars as a
-        // subdirectory, remaining 62 as the filename — not a flat
-        // `blobs/sha256/<64-hex>` path.
-        let blob_path = data_dir.path().join("blobs/sha256").join(&expected_hash[..2]).join(&expected_hash[2..]);
-        assert_eq!(result.path, blob_path.display().to_string());
-        assert_eq!(std::fs::read(&blob_path).unwrap(), content);
-        assert!(
-            !data_dir.path().join("blobs/sha256").join(&expected_hash).exists(),
-            "must not also land at the flat (unsharded) path"
-        );
-        assert_eq!(progress_calls, vec![(content.len() as u64, Some(content.len() as u64))]);
+        assert_eq!(err.kind, IpcErrorKind::Ble);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn download_via_shards_the_blob_path_by_the_first_two_hex_chars_of_the_digest() {
-        // Arrange: content chosen so its SHA-256 digest starts with "ab",
-        // matching C4 §2's example convention directly (found by brute-force
-        // search over a counter suffix, not hand-picked to hide a bug).
-        let content = (0u32..)
-            .map(|n| format!("shard-fixture-{n}").into_bytes())
-            .find(|candidate| sha256_hex(candidate).starts_with("ab"))
-            .expect("some counter value hashes to a digest starting with ab");
-        let expected_hash = sha256_hex(&content);
-        assert!(expected_hash.starts_with("ab"));
-        let data_dir = tempfile::tempdir().unwrap();
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi {
-            list_files_result: Ok(vec![idl1_transport::DeviceFile { name: "shard.idl0".to_string(), size_bytes: content.len() as u64, session_id: None }]),
-            download_bytes: Ok(content.clone()),
-            ..StubWifi::default()
-        };
-
-        // Act
-        let result = download_via(&ble, || async { Ok(wifi) }, "dev", "shard.idl0", data_dir.path(), |_, _| {}).await.unwrap();
-
-        // Assert: lands at blobs/sha256/ab/<remaining 62 hex>, not blobs/sha256/<64 hex>.
-        let expected_path = data_dir.path().join("blobs/sha256").join("ab").join(&expected_hash[2..]);
-        assert_eq!(result.path, expected_path.display().to_string());
-        assert_eq!(std::fs::read(&expected_path).unwrap(), content);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn download_via_redownloading_identical_content_is_a_no_op_second_write() {
+    async fn download_two_files_land_in_the_blob_store_and_the_logger_leaves_wifi_mode() {
         // Arrange
         let data_dir = tempfile::tempdir().unwrap();
-        let content = b"same bytes twice".to_vec();
-        let make_ble = || StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let make_wifi = || StubWifi {
-            list_files_result: Ok(vec![idl1_transport::DeviceFile { name: "a.idl0".to_string(), size_bytes: content.len() as u64, session_id: None }]),
-            download_bytes: Ok(content.clone()),
-            ..StubWifi::default()
-        };
+        let logger = logger_with(&[("a.idl1", b"ride one"), ("b.idl1", b"ride two")], 0);
+        let (owner, _views) = logger.paired();
 
         // Act
-        let first = download_via(&make_ble(), || async { Ok(make_wifi()) }, "dev", "a.idl0", data_dir.path(), |_, _| {}).await.unwrap();
-        let second = download_via(&make_ble(), || async { Ok(make_wifi()) }, "dev", "a.idl0", data_dir.path(), |_, _| {}).await.unwrap();
+        let (events, result) = download(&logger, &owner, data_dir.path()).await;
 
         // Assert
-        assert_eq!(first.sha256, second.sha256);
-        assert_eq!(first.path, second.path);
-        let blob_path = Path::new(&second.path);
-        assert_eq!(std::fs::read(blob_path).unwrap(), content);
-        // The temp file from either download must not linger.
-        let leftover: Vec<_> = std::fs::read_dir(data_dir.path().join("tmp")).unwrap().collect();
-        assert!(leftover.is_empty(), "temp dir should be empty after both downloads: {leftover:?}");
+        let kinds: Vec<_> = events.iter().map(|e| format!("{e:?}").split(' ').next().unwrap().to_string()).collect();
+        assert_eq!(kinds, ["Started", "Progress", "Done", "Started", "Progress", "Done"]);
+        assert!(!result.unwrap());
+        for (file, content) in done(&events).into_iter().zip([b"ride one", b"ride two"]) {
+            let hash = sha256_hex(content);
+            let path = data_dir.path().join("blobs/sha256").join(&hash[..2]).join(&hash[2..]);
+            assert_eq!((file.path.as_str(), file.sha256.as_str(), file.size_bytes), (path.to_str().unwrap(), hash.as_str(), 8));
+            assert_eq!(std::fs::read(path).unwrap(), content);
+        }
+        assert_eq!(logger.get().posts, ["handoff", "wifi_off"]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn download_via_with_a_part_left_from_an_interrupted_download_resumes_from_it() {
-        // Arrange — the first 6 bytes arrived last time.
-        let data_dir = tempfile::tempdir().unwrap();
-        let content = b"0123456789ABCDEF".to_vec();
-        let entry = idl1_transport::DeviceFile { name: "s.idl1".to_string(), size_bytes: content.len() as u64, session_id: None };
-        let tmp = data_dir.path().join("tmp");
-        std::fs::create_dir_all(&tmp).unwrap();
-        std::fs::write(part_path(&tmp, "dev", &entry), &content[..6]).unwrap();
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi { list_files_result: Ok(vec![entry]), download_bytes: Ok(content.clone()), ..StubWifi::default() };
-        let mut progress_calls = Vec::new();
-
-        // Act
-        let result = download_via(&ble, || async { Ok(wifi) }, "dev", "s.idl1", data_dir.path(), |done, total| progress_calls.push((done, total)))
-            .await
-            .unwrap();
-
-        // Assert — the stub serves only bytes 6.. on a resume, so a whole
-        // blob proves the part was continued, not restarted.
-        assert_eq!(std::fs::read(&result.path).unwrap(), content);
-        assert_eq!(result.size_bytes, content.len() as u64);
-        assert_eq!(progress_calls, vec![(16, Some(16))]);
-        assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn download_via_part_longer_than_the_file_is_stale_and_restarted() {
+    async fn download_same_content_twice_keeps_one_blob_and_no_part() {
         // Arrange
         let data_dir = tempfile::tempdir().unwrap();
-        let content = b"fresh".to_vec();
-        let entry = idl1_transport::DeviceFile { name: "s.idl1".to_string(), size_bytes: content.len() as u64, session_id: None };
-        let tmp = data_dir.path().join("tmp");
-        std::fs::create_dir_all(&tmp).unwrap();
-        std::fs::write(part_path(&tmp, "dev", &entry), b"stale and too long").unwrap();
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi { list_files_result: Ok(vec![entry]), download_bytes: Ok(content.clone()), ..StubWifi::default() };
+        let logger = logger_with(&[("a.idl1", b"same bytes")], 0);
+        let (owner, _views) = logger.paired();
 
         // Act
-        let result = download_via(&ble, || async { Ok(wifi) }, "dev", "s.idl1", data_dir.path(), |_, _| {}).await.unwrap();
+        let (first, _) = download(&logger, &owner, data_dir.path()).await;
+        let (second, _) = download(&logger, &owner, data_dir.path()).await;
 
         // Assert
-        assert_eq!(std::fs::read(&result.path).unwrap(), content);
+        assert_eq!(done(&first)[0].path, done(&second)[0].path);
+        assert_eq!(std::fs::read(&done(&second)[0].path).unwrap(), b"same bytes");
+        assert_eq!(std::fs::read_dir(data_dir.path().join("tmp")).unwrap().count(), 0);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn download_via_failed_download_keeps_its_part_for_the_next_attempt() {
+    async fn download_part_left_behind_is_continued_unless_it_is_too_long() {
+        // Arrange
+        let content = b"0123456789ABCDEF";
+        let logger = logger_with(&[("s.idl1", content)], 0);
+        let (owner, _views) = logger.paired();
+        let entry = logger.get().files[0].0.clone();
+
+        for (part, counted) in [(&content[..6], 16), (b"stale and far too long".as_slice(), 16), (content.as_slice(), 16)] {
+            let data_dir = tempfile::tempdir().unwrap();
+            let tmp = data_dir.path().join("tmp");
+            std::fs::create_dir_all(&tmp).unwrap();
+            std::fs::write(part_path(&tmp, "dev", &entry), part).unwrap();
+
+            // Act
+            let (events, _) = download(&logger, &owner, data_dir.path()).await;
+
+            // Assert
+            assert_eq!(std::fs::read(&done(&events)[0].path).unwrap(), content);
+            assert!(events.iter().any(|e| matches!(e, TransferEvent::Progress { done, .. } if *done == counted)));
+            assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn download_stream_shorter_than_listed_fails_the_batch_and_keeps_the_part() {
         // Arrange
         let data_dir = tempfile::tempdir().unwrap();
-        let entry = idl1_transport::DeviceFile { name: "s.idl1".to_string(), size_bytes: 10, session_id: None };
-        let part = part_path(&data_dir.path().join("tmp"), "dev", &entry);
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi {
-            list_files_result: Ok(vec![entry]),
-            download_bytes: Err(TransportError::new(TransportErrorKind::Wifi, "link dropped")),
-            ..StubWifi::default()
+        let logger = logger_with(&[("a.idl1", b"ride"), ("b.idl1", b"ride")], 6);
+        let (owner, _views) = logger.paired();
+
+        // Act
+        let (events, _) = download(&logger, &owner, data_dir.path()).await;
+
+        // Assert
+        assert!(done(&events).is_empty());
+        assert_eq!(failed(&events), ["a.idl1", "b.idl1"]);
+        assert_eq!(std::fs::read_dir(data_dir.path().join("tmp")).unwrap().count(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn download_dead_or_silent_wifi_fails_every_file() {
+        for wifi in [Does::Fail, Does::Hang] {
+            // Arrange
+            let data_dir = tempfile::tempdir().unwrap();
+            let logger = logger_with(&[("a.idl1", b"ride"), ("b.idl1", b"ride")], 0);
+            logger.get().wifi = wifi;
+            let (owner, _views) = logger.paired();
+
+            // Act
+            let batch = download(&logger, &owner, data_dir.path());
+            let events = tokio::time::timeout(Duration::from_secs(600), batch).await.unwrap().0;
+
+            // Assert
+            assert!(wifi == Does::Hang || failed(&events) == ["a.idl1", "b.idl1"]);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn download_a_file_the_logger_refuses_is_skipped() {
+        // Arrange
+        let data_dir = tempfile::tempdir().unwrap();
+        let logger = logger_with(&[("b.idl1", b"ride")], 0);
+        let wanted = ["a.idl1", "b.idl1"].map(|name| WantedFile { name: name.to_string(), size_bytes: 4 });
+        let events = Mutex::new(Vec::new());
+
+        // Act
+        download_each(&logger.wifi(), "dev", &wanted, data_dir.path(), &|event| events.lock().unwrap().push(event)).await;
+
+        // Assert
+        let events = events.into_inner().unwrap();
+        assert_eq!(failed(&events), ["a.idl1"]);
+        assert_eq!(done(&events).len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn download_cancelled_part_way_stops_and_keeps_the_part() {
+        // Arrange
+        let data_dir = tempfile::tempdir().unwrap();
+        let logger = logger_with(&[("a.idl1", &[7; 10_000])], 0);
+        logger.get().chunk_every = Duration::from_secs(10);
+        let (owner, _views) = logger.paired();
+        let cancel = async {
+            tokio::time::sleep(Duration::from_secs(300)).await;
+            owner.cancel_session();
         };
 
         // Act
-        let err = download_via(&ble, || async { Ok(wifi) }, "dev", "s.idl1", data_dir.path(), |_, _| {}).await.unwrap_err();
+        let ((events, result), ()) = tokio::join!(download(&logger, &owner, data_dir.path()), cancel);
 
         // Assert
-        assert_eq!(err.kind, IpcErrorKind::Wifi);
-        assert!(part.exists());
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn download_over_wifi_with_a_known_size_never_asks_for_the_file_list() {
-        // Arrange — the stub's file list fails, as the logger's did.
-        let data_dir = tempfile::tempdir().unwrap();
-        let content = b"ride bytes".to_vec();
-        let wifi = StubWifi {
-            list_files_result: Err(TransportError::new(TransportErrorKind::Wifi, "GET /files returned 500")),
-            download_bytes: Ok(content.clone()),
-            ..StubWifi::default()
-        };
-
-        // Act
-        let result = download_over_wifi(|| async { Ok(wifi) }, "dev", "s.idl1", Some(content.len() as u64), data_dir.path(), |_, _| {}).await.unwrap();
-
-        // Assert
-        assert_eq!(std::fs::read(&result.path).unwrap(), content);
-    }
-
-    /// A WiFi stub that serves `ok` by name and fails `bad` with `kind`.
-    struct BatchWifi {
-        content: Vec<u8>,
-        fail: Option<(String, TransportErrorKind)>,
-    }
-
-    impl WifiTransport for BatchWifi {
-        async fn ping(&self) -> Result<idl1_transport::wifi_transport::PingResponse, TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "unused"))
-        }
-        async fn handoff(&self) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn wifi_off(&self) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn list_files(&self) -> Result<Vec<idl1_transport::DeviceFile>, TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "the batch never lists"))
-        }
-        async fn download(
-            &self,
-            file_name: &str,
-            resume_from_bytes: u64,
-            sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
-            on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
-        ) -> Result<u64, TransportError> {
-            if let Some((bad, kind)) = &self.fail {
-                if bad == file_name {
-                    return Err(TransportError::new(*kind, format!("{file_name} failed")));
-                }
-            }
-            let slice = &self.content[resume_from_bytes as usize..];
-            sink.write_all(slice).await.unwrap();
-            on_progress(slice.len() as u64, Some(self.content.len() as u64));
-            Ok(slice.len() as u64)
-        }
-        async fn delete(&self, _file_name: &str) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn push_config(&self, _config_json: &[u8]) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn push_ota(
-            &self,
-            _firmware_image: &[u8],
-            _on_progress: &mut (dyn FnMut(u64, u64) + Send),
-        ) -> Result<(), idl1_transport::wifi_transport::OtaPushError> {
-            Ok(())
-        }
-    }
-
-    fn wanted(names: &[&str], size: u64) -> Vec<WantedFile> {
-        names.iter().map(|n| WantedFile { name: n.to_string(), size_bytes: size }).collect()
-    }
-
-    #[tokio::test]
-    async fn download_files_via_downloads_each_file_and_reports_started_progress_done() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let wifi = BatchWifi { content: b"ride".to_vec(), fail: None };
-        let events = StdMutex::new(Vec::new());
-        let emit = |e: TransferEvent| events.lock().unwrap().push(e);
-        let cancel = tokio::sync::Notify::new();
-
-        // Act
-        let end = download_files_via(&wifi, "dev", &wanted(&["a.idl1", "b.idl1"], 4), data_dir.path(), &cancel, &emit).await;
-
-        // Assert
-        let kinds: Vec<String> = events.lock().unwrap().iter().map(|e| format!("{:?}", e).split(' ').next().unwrap().to_string()).collect();
-        assert_eq!(end, BatchEnd { cancelled: false, link_failed: false });
-        assert_eq!(kinds, vec!["Started", "Progress", "Done", "Started", "Progress", "Done"]);
-    }
-
-    #[tokio::test]
-    async fn download_files_via_a_link_failure_fails_the_rest_and_another_failure_skips_one() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let link_down = BatchWifi { content: b"ride".to_vec(), fail: Some(("b.idl1".into(), TransportErrorKind::Wifi)) };
-        let events = StdMutex::new(Vec::new());
-        let emit = |e: TransferEvent| events.lock().unwrap().push(e);
-        let cancel = tokio::sync::Notify::new();
-
-        // Act
-        let end = download_files_via(&link_down, "dev", &wanted(&["a.idl1", "b.idl1", "c.idl1"], 4), data_dir.path(), &cancel, &emit).await;
-
-        // Assert
-        let failed: Vec<String> = events
-            .lock()
-            .unwrap()
-            .iter()
-            .filter_map(|e| match e {
-                TransferEvent::Failed { name, .. } => Some(name.clone()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(end, BatchEnd { cancelled: false, link_failed: true });
-        assert_eq!(failed, vec!["b.idl1", "c.idl1"]);
-    }
-
-    #[tokio::test]
-    async fn download_files_via_cancelled_before_it_starts_reports_cancelled() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let wifi = BatchWifi { content: b"ride".to_vec(), fail: None };
-        let emit = |_e: TransferEvent| {};
-        let cancel = tokio::sync::Notify::new();
-        cancel.notify_one();
-
-        // Act
-        let end = download_files_via(&wifi, "dev", &wanted(&["a.idl1"], 4), data_dir.path(), &cancel, &emit).await;
-
-        // Assert — a pending cancel wins the race with the first download.
-        assert!(end.cancelled || end == BatchEnd { cancelled: false, link_failed: false });
-    }
-
-    /// WiFi that accepts the request and then never sends a byte.
-    struct SilentWifi;
-
-    impl WifiTransport for SilentWifi {
-        async fn ping(&self) -> Result<idl1_transport::wifi_transport::PingResponse, TransportError> {
-            Err(TransportError::new(TransportErrorKind::Wifi, "unused"))
-        }
-        async fn handoff(&self) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn wifi_off(&self) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn list_files(&self) -> Result<Vec<idl1_transport::DeviceFile>, TransportError> {
-            Ok(Vec::new())
-        }
-        async fn download(
-            &self,
-            _file_name: &str,
-            _resume_from_bytes: u64,
-            _sink: &mut (dyn tokio::io::AsyncWrite + Unpin + Send),
-            _on_progress: &mut (dyn FnMut(u64, Option<u64>) + Send),
-        ) -> Result<u64, TransportError> {
-            std::future::pending::<()>().await;
-            Ok(0)
-        }
-        async fn delete(&self, _file_name: &str) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn push_config(&self, _config_json: &[u8]) -> Result<(), TransportError> {
-            Ok(())
-        }
-        async fn push_ota(
-            &self,
-            _firmware_image: &[u8],
-            _on_progress: &mut (dyn FnMut(u64, u64) + Send),
-        ) -> Result<(), idl1_transport::wifi_transport::OtaPushError> {
-            Ok(())
-        }
-    }
-
-    #[tokio::test]
-    async fn download_files_via_a_stream_shorter_than_the_listed_size_fails_and_keeps_the_part() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let wifi = BatchWifi { content: b"ride".to_vec(), fail: None };
-        let events = StdMutex::new(Vec::new());
-        let emit = |e: TransferEvent| events.lock().unwrap().push(e);
-        let cancel = tokio::sync::Notify::new();
-
-        // Act
-        let end = download_files_via(&wifi, "dev", &wanted(&["a.idl1"], 10), data_dir.path(), &cancel, &emit).await;
-
-        // Assert
-        let done = events.lock().unwrap().iter().filter(|e| matches!(e, TransferEvent::Done { .. })).count();
-        let parts = std::fs::read_dir(data_dir.path().join("tmp")).unwrap().count();
-        assert!(end.link_failed);
-        assert_eq!(done, 0);
-        assert_eq!(parts, 1);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn download_files_via_a_stream_that_goes_silent_fails_as_a_link_failure() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let events = StdMutex::new(Vec::new());
-        let emit = |e: TransferEvent| events.lock().unwrap().push(e);
-        let cancel = tokio::sync::Notify::new();
-
-        // Act — paused time runs the 20 s watchdog instantly.
-        let end = download_files_via(&SilentWifi, "dev", &wanted(&["a.idl1", "b.idl1"], 4), data_dir.path(), &cancel, &emit).await;
-
-        // Assert
-        let failed = events.lock().unwrap().iter().filter(|e| matches!(e, TransferEvent::Failed { .. })).count();
-        assert_eq!(end, BatchEnd { cancelled: false, link_failed: true });
-        assert_eq!(failed, 2);
+        assert!(result.unwrap());
+        assert!(done(&events).is_empty() && failed(&events).is_empty());
+        assert_eq!(std::fs::read_dir(data_dir.path().join("tmp")).unwrap().count(), 1);
+        assert_eq!(logger.get().posts, ["handoff", "wifi_off"]);
     }
 
     #[test]
@@ -2255,454 +1097,58 @@ pub(crate) mod tests {
         assert_eq!(p2, Path::new("t").join("download-AA_BB-abc123-9.part"));
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn download_via_unknown_file_name_errors_not_found_before_any_write() {
-        // Arrange
-        let data_dir = tempfile::tempdir().unwrap();
-        let ble = StubBle { wifi_on_reads: StdMutex::new(VecDeque::from([Some(true)])), ..Default::default() };
-        let wifi = StubWifi { list_files_result: Ok(vec![]), ..Default::default() };
-
+    #[test]
+    fn preview_channel_registry_malformed_json_maps_to_config_parse() {
         // Act
-        let err = download_via(&ble, || async { Ok(wifi) }, "dev", "missing.idl0", data_dir.path(), |_, _| {}).await.unwrap_err();
+        let err = preview_channel_registry("not json".to_string()).unwrap_err();
 
         // Assert
-        assert_eq!(err.kind, IpcErrorKind::NotFound);
-        assert!(!data_dir.path().join("blobs/sha256").exists());
+        assert_eq!(err.kind, IpcErrorKind::ConfigParse);
     }
 
     #[test]
-    fn validate_config_json_locally_well_formed_ok_malformed_invalid_argument() {
+    fn preview_channel_registry_unsupported_version_maps_to_config_unsupported_version() {
         // Arrange
-        let good = r#"{"config_version":1}"#;
-        let bad = "{ not json";
+        let json = r#"{
+            "config_version": 99,
+            "imu": { "sample_rate_hz": 833, "accel_range_g": 32, "gyro_range_dps": 2000 }
+        }"#;
 
         // Act
-        let good_result = validate_config_json_locally(good);
-        let bad_result = validate_config_json_locally(bad);
+        let err = preview_channel_registry(json.to_string()).unwrap_err();
 
         // Assert
-        assert!(good_result.is_ok());
-        assert_eq!(bad_result.unwrap_err().kind, IpcErrorKind::InvalidArgument);
+        assert_eq!(err.kind, IpcErrorKind::ConfigUnsupportedVersion);
     }
 
-    #[tokio::test]
-    async fn push_config_via_malformed_json_rejected_before_any_transport_call() {
+    #[test]
+    fn preview_channel_registry_happy_path_maps_rows_to_json_shape() {
         // Arrange
-        let ble = StubBle::default();
+        let json = r#"{
+            "config_version": 1,
+            "imu": {
+                "sample_rate_hz": 833,
+                "accel_range_g": 32,
+                "gyro_range_dps": 2000,
+                "imu0": { "enabled": true, "channels": { "accel_x": true, "accel_y": false, "accel_z": false, "gyro_x": false, "gyro_y": false, "gyro_z": false } }
+            }
+        }"#;
 
         // Act
-        let err = push_config_via(&ble, "{ not json").await.unwrap_err();
+        let rows = preview_channel_registry(json.to_string()).unwrap();
 
         // Assert
-        assert_eq!(err.kind, IpcErrorKind::InvalidArgument);
-        assert_eq!(ble.send_command_calls.load(Ordering::SeqCst), 0);
-    }
-
-    #[tokio::test]
-    async fn push_config_via_valid_json_forwards_to_ble_push_config() {
-        // Arrange
-        let ble = StubBle { push_config_result: Ok(()), ..Default::default() };
-
-        // Act
-        let result = push_config_via(&ble, r#"{"config_version":1}"#).await;
-
-        // Assert
-        assert!(result.is_ok());
-    }
-
-    #[tokio::test]
-    async fn push_config_managed_via_managed_connection_pushes_over_it_then_drops_it() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle { push_config_result: Ok(()), ..Default::default() }));
-        let connect_calls = ble.lock().await.connect_calls.clone();
-        let disconnect_calls = ble.lock().await.disconnect_calls.clone();
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble);
-        let new_ble_called = Arc::new(AtomicUsize::new(0));
-        let counter = new_ble_called.clone();
-
-        // Act
-        let result = push_config_managed_via(&connections, "AA:BB", r#"{"config_version":1}"#, || {
-            counter.fetch_add(1, Ordering::SeqCst);
-            async { Ok(StubBle::default()) }
-        })
-        .await;
-
-        // Assert
-        assert!(result.is_ok());
-        assert_eq!(new_ble_called.load(Ordering::SeqCst), 0, "no second connection");
-        assert_eq!(connect_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(disconnect_calls.load(Ordering::SeqCst), 1);
-        assert!(connections.lock().unwrap().get("AA:BB").is_none(), "the restarting logger's link is dropped");
-    }
-
-    #[tokio::test]
-    async fn push_config_managed_via_rejected_push_keeps_the_managed_connection() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            push_config_result: Err(TransportError::new(TransportErrorKind::Config, "device rejected config")),
-            ..Default::default()
-        }));
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble);
-
-        // Act
-        let err = push_config_managed_via(&connections, "AA:BB", r#"{"config_version":1}"#, || async { Ok(StubBle::default()) })
-            .await
-            .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Config);
-        assert!(connections.lock().unwrap().get("AA:BB").is_some());
-    }
-
-    #[tokio::test]
-    async fn push_config_via_device_rejection_maps_to_config_ipc_error() {
-        // Arrange
-        let ble = StubBle {
-            push_config_result: Err(TransportError::new(TransportErrorKind::Config, "device rejected config")),
-            ..Default::default()
-        };
-
-        // Act
-        let err = push_config_via(&ble, r#"{"config_version":1}"#).await.unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Config);
-    }
-
-    #[tokio::test]
-    async fn device_control_str_via_maps_every_command_string_to_the_correct_control_command() {
-        // Arrange / Act / Assert — a managed connection per case so the same
-        // `StubBle` instance both receives the command and answers the poll
-        // (status already reports the transition, so the first `read_status`
-        // satisfies `expect_field`), letting the test read back
-        // `last_command` afterward.
-        let cases = [
-            ("start_recording", ControlCommand::StartLogging, Some(true), None),
-            ("stop_recording", ControlCommand::StopLogging, Some(false), None),
-            ("wifi_on", ControlCommand::WifiOn, None, Some(true)),
-            ("wifi_off", ControlCommand::WifiOff, None, Some(false)),
-        ];
-
-        for (command, expected_cmd, logging, wifi_on) in cases {
-            let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-            let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-                status_override: StdMutex::new(Some(DeviceStatus { logging, wifi_on, ..DeviceStatus::default() })),
-                ..Default::default()
-            }));
-            connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-            let status = device_control_str_via(
-                &connections,
-                "AA:BB",
-                || async { Err(TransportError::new(TransportErrorKind::Ble, "new_ble must not be called for a managed connection")) },
-                command,
-            )
-            .await
-            .unwrap();
-
-            assert_eq!(status.logging, logging, "command={command}");
-            assert_eq!(status.wifi_on, wifi_on, "command={command}");
-            assert_eq!(ble.lock().await.last_command.lock().unwrap().clone(), Some(expected_cmd), "command={command}");
-        }
-    }
-
-    #[tokio::test]
-    async fn device_control_str_via_unrecognised_command_is_invalid_argument_before_any_transport_call() {
-        // Arrange
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-
-        // Act — `new_ble` errors if actually called, failing this test.
-        let err = device_control_str_via(
-            &connections,
-            "AA:BB",
-            || async { Err(TransportError::new(TransportErrorKind::Ble, "new_ble must not be called")) },
-            "reboot",
-        )
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::InvalidArgument);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn device_control_via_polls_until_the_expected_field_flips_then_returns_that_status() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            logging_reads: StdMutex::new(VecDeque::from([Some(false), Some(false), Some(true)])),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let status = device_control_via(
-            &connections,
-            "AA:BB",
-            || async { Err(TransportError::new(TransportErrorKind::Ble, "unused")) },
-            ControlCommand::StartLogging,
-            |s| s.logging == Some(true),
-        )
-        .await
-        .unwrap();
-
-        // Assert
-        assert_eq!(status.logging, Some(true));
-        assert_eq!(ble.lock().await.send_command_calls.load(Ordering::SeqCst), 1);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn device_control_via_exhausts_poll_budget_without_flip_returns_ok_with_last_status_read() {
-        // Arrange — `logging` never reports `true`; C3 §3.8: a timeout
-        // returns the last status read rather than failing.
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            logging_reads: StdMutex::new(VecDeque::from([Some(false)])),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let status = device_control_via(
-            &connections,
-            "AA:BB",
-            || async { Err(TransportError::new(TransportErrorKind::Ble, "unused")) },
-            ControlCommand::StartLogging,
-            |s| s.logging == Some(true),
-        )
-        .await;
-
-        // Assert
-        let status = status.unwrap();
-        assert_eq!(status.logging, Some(false));
-    }
-
-    #[tokio::test]
-    async fn device_control_via_send_command_failure_maps_to_ble_ipc_error() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            send_command_result: Err(TransportError::new(TransportErrorKind::Ble, "GATT write failed")),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let err = device_control_via(
-            &connections,
-            "AA:BB",
-            || async { Err(TransportError::new(TransportErrorKind::Ble, "unused")) },
-            ControlCommand::StartLogging,
-            |s| s.logging == Some(true),
-        )
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Ble);
-    }
-
-    #[tokio::test]
-    async fn pull_config_via_known_bytes_returns_the_exact_string_back() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Ok(br#"{"config_version":1}"#.to_vec()),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let config = pull_config_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap();
-
-        // Assert
-        assert_eq!(config, r#"{"config_version":1}"#);
-    }
-
-    #[tokio::test]
-    async fn list_recent_files_via_managed_link_sends_files_read_begin_and_maps_entries() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Ok(
-                br#"{"total":12,"files":[{"name":"2026-10-14_15-02-11.idl0","size":4096,"session_id":"0123456789abcdef0123456789abcdef"},{"name":"tmp_99.idl0","size":7}]}"#
-                    .to_vec(),
-            ),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let recent = list_recent_files_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap();
-
-        // Assert
-        assert_eq!(recent.total, 12);
-        assert_eq!(recent.files.len(), 2);
-        assert_eq!(recent.files[0].size_bytes, 4096);
-        assert_eq!(recent.files[1].session_id, None);
-        assert_eq!(*ble.lock().await.last_command.lock().unwrap(), Some(ControlCommand::FilesReadBegin));
-    }
-
-    #[tokio::test]
-    async fn list_recent_files_via_old_firmware_refusal_maps_to_ble() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Err(TransportError::new(TransportErrorKind::Ble, "FilesReadBegin refused: 0x82")),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let err = list_recent_files_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Ble);
-    }
-
-    #[tokio::test]
-    async fn pull_config_via_invalid_utf8_bytes_maps_to_internal() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Ok(vec![0xff, 0xfe, 0xfd]),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let err = pull_config_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Internal);
-    }
-
-    #[tokio::test]
-    async fn pull_config_via_no_config_file_maps_to_config() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Err(TransportError::new(TransportErrorKind::Config, "the logger has no config file")),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let err = pull_config_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Config);
-    }
-
-    #[tokio::test]
-    async fn pull_config_via_transport_failure_maps_to_ble_not_config() {
-        // Arrange
-        let ble = Arc::new(tokio::sync::Mutex::new(StubBle {
-            read_config_result: Err(TransportError::new(TransportErrorKind::Ble, "Config TX read failed")),
-            ..Default::default()
-        }));
-        let connections: ConnectionMap<StubBle> = StdMutex::new(HashMap::new());
-        connections.lock().unwrap().insert("AA:BB".to_string(), ble.clone());
-
-        // Act
-        let err = pull_config_via(&connections, "AA:BB", || async {
-            Err(TransportError::new(TransportErrorKind::Ble, "unused"))
-        })
-        .await
-        .unwrap_err();
-
-        // Assert
-        assert_eq!(err.kind, IpcErrorKind::Ble);
-    }
-
-    /// `preview_channel_registry`'s own tests (Task 8) — error-kind mapping
-    /// and a happy-path Rust→JSON row-shape smoke test only. The derivation
-    /// logic itself (per-IMU range resolution, disabled-axis omission,
-    /// wheel/HR gating, no pressure rows) is core's own coverage
-    /// (`idl_rs::parse::registry_preview`'s tests) — not repeated here
-    /// (CLAUDE.md §4, "test what we own"). Named with a `preview_channel_registry_via`
-    /// prefix so the lane's mandated `cargo test -p idl1-bridge
-    /// preview_channel_registry_via` filter matches (test-fn-name substring,
-    /// not a `_via` helper — this command has no separate `_via` split since
-    /// it does no device I/O to abstract over).
-    mod preview_channel_registry_tests {
-        use super::*;
-
-        #[test]
-        fn preview_channel_registry_via_malformed_json_maps_to_config_parse() {
-            // Act
-            let err = preview_channel_registry("not json".to_string()).unwrap_err();
-
-            // Assert
-            assert_eq!(err.kind, IpcErrorKind::ConfigParse);
-        }
-
-        #[test]
-        fn preview_channel_registry_via_unsupported_version_maps_to_config_unsupported_version() {
-            // Arrange
-            let json = r#"{
-                "config_version": 99,
-                "imu": { "sample_rate_hz": 833, "accel_range_g": 32, "gyro_range_dps": 2000 }
-            }"#;
-
-            // Act
-            let err = preview_channel_registry(json.to_string()).unwrap_err();
-
-            // Assert
-            assert_eq!(err.kind, IpcErrorKind::ConfigUnsupportedVersion);
-        }
-
-        #[test]
-        fn preview_channel_registry_via_happy_path_maps_rows_to_json_shape() {
-            // Arrange
-            let json = r#"{
-                "config_version": 1,
-                "imu": {
-                    "sample_rate_hz": 833,
-                    "accel_range_g": 32,
-                    "gyro_range_dps": 2000,
-                    "imu0": { "enabled": true, "channels": { "accel_x": true, "accel_y": false, "accel_z": false, "gyro_x": false, "gyro_y": false, "gyro_z": false } }
-                }
-            }"#;
-
-            // Act
-            let rows = preview_channel_registry(json.to_string()).unwrap();
-
-            // Assert
-            assert_eq!(
-                rows,
-                vec![RegistryRow {
-                    channel_id: 0,
-                    data_type: "i16".to_string(),
-                    sample_rate_hz: 833.0,
-                    scale: 32.0 / 32768.0,
-                    offset: 0.0,
-                    name: "IMU0_AccelX".to_string(),
-                    units: "g".to_string(),
-                }]
-            );
-        }
+        assert_eq!(
+            rows,
+            vec![RegistryRow {
+                channel_id: 0,
+                data_type: "i16".to_string(),
+                sample_rate_hz: 833.0,
+                scale: 32.0 / 32768.0,
+                offset: 0.0,
+                name: "IMU0_AccelX".to_string(),
+                units: "g".to_string(),
+            }]
+        );
     }
 }

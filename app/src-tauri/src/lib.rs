@@ -70,8 +70,6 @@ pub fn run() {
             app.manage(idl1_bridge::state::DataDir(data_dir.clone()));
             app.manage(idl1_bridge::state::Hashes(std::sync::Arc::new(idl1_bridge::watcher::ExpectedHashSet::new())));
             app.manage(idl1_bridge::state::Watchers(std::sync::Mutex::new(std::collections::HashMap::new())));
-            app.manage(idl1_bridge::state::Connections(std::sync::Mutex::new(std::collections::HashMap::new())));
-            app.manage(idl1_bridge::state::WifiTransfers::default());
             app.manage(idl1_bridge::link::Links::default());
             // Decoded per-channel samples, LRU by bytes against a budget of
             // min(2 GiB, 25 % of physical RAM) read once here (ruling R203.2).

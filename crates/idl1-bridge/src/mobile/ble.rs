@@ -23,6 +23,9 @@ const MAX_CONFIG_READS: usize = 1024;
 /// ATT write-request overhead, bytes (opcode + handle).
 const ATT_WRITE_OVERHEAD: usize = 3;
 
+/// The MTU until one is negotiated, bytes.
+const DEFAULT_MTU: usize = 23;
+
 /// One event from a plugin stream (`bleScan`/`bleConnect`'s `onEvent`).
 #[derive(serde::Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", rename_all_fields = "camelCase")]
@@ -129,31 +132,30 @@ struct Link {
 
 /// Android `BleTransport` over the Kotlin `DevicePlugin`. `device_id` is
 /// the logger's Bluetooth MAC address, as `bleScan` reports it.
-pub struct AndroidBle {
-    /// Set by `connect`, cleared by `disconnect`.
-    connected: StdMutex<Option<Live>>,
-    link: Arc<StdMutex<Link>>,
-}
+#[derive(Default)]
+pub struct AndroidBle(StdMutex<Option<Live>>);
 
-/// The live connection's identity and negotiated MTU, bytes.
+/// The connection being made or in use.
 #[derive(Clone)]
 struct Live {
     device_id: String,
+    /// Bytes.
     mtu: usize,
+    link: Arc<StdMutex<Link>>,
 }
 
 impl AndroidBle {
-    /// Matches `BtleplugBle::new`'s shape so `PlatformBle::new()` works on
-    /// every platform. Cheap: the plugin is a process-wide singleton.
+    /// Cheap: the plugin is a process-wide singleton.
     pub async fn new() -> Result<Self, TransportError> {
-        Ok(Self { connected: StdMutex::new(None), link: Arc::new(StdMutex::new(Link::default())) })
+        Ok(Self::default())
     }
 
     fn current(&self) -> Result<Live, TransportError> {
-        if self.link.lock().unwrap().lost {
+        let live = self.0.lock().unwrap().clone().ok_or_else(|| ble_error("not connected"))?;
+        if live.link.lock().unwrap().lost {
             return Err(ble_error("the device disconnected"));
         }
-        self.connected.lock().unwrap().clone().ok_or_else(|| ble_error("not connected — call connect() first"))
+        Ok(live)
     }
 
     async fn read(&self, uuid: &str) -> Result<Vec<u8>, TransportError> {
@@ -206,10 +208,13 @@ impl BleTransport for AndroidBle {
         Ok(rx)
     }
 
-    async fn connect(&mut self, device_id: &str) -> Result<ConnectionInfo, TransportError> {
+    async fn connect(&self, device_id: &str) -> Result<ConnectionInfo, TransportError> {
         ensure_permissions().await?;
         let link = Arc::new(StdMutex::new(Link::default()));
         let events = link.clone();
+        // Set first, so that disconnect also closes an attempt that was given up on.
+        let live = Live { device_id: device_id.to_string(), mtu: DEFAULT_MTU, link };
+        *self.0.lock().unwrap() = Some(live.clone());
         let on_event = Channel::new(move |body: InvokeResponseBody| {
             let Ok(event) = body.deserialize::<BleEvent>() else { return Ok(()) };
             let mut link = events.lock().unwrap();
@@ -230,9 +235,7 @@ impl BleTransport for AndroidBle {
         });
         let connected: Connected =
             call("bleConnect", ConnectArgs { id: device_id, on_event }, TransportErrorKind::Ble).await?;
-        self.link = link;
-        *self.connected.lock().unwrap() =
-            Some(Live { device_id: device_id.to_string(), mtu: connected.mtu });
+        *self.0.lock().unwrap() = Some(Live { mtu: connected.mtu, ..live });
 
         let status = self.read_status().await?;
         Ok(ConnectionInfo {
@@ -243,8 +246,8 @@ impl BleTransport for AndroidBle {
         })
     }
 
-    async fn disconnect(&mut self) -> Result<(), TransportError> {
-        let taken = self.connected.lock().unwrap().take();
+    async fn disconnect(&self) -> Result<(), TransportError> {
+        let taken = self.0.lock().unwrap().take();
         if let Some(c) = taken {
             call::<serde_json::Value>("bleDisconnect", IdArgs { id: &c.device_id }, TransportErrorKind::Ble).await?;
         }
@@ -257,9 +260,8 @@ impl BleTransport for AndroidBle {
     }
 
     async fn watch_status(&self) -> Result<mpsc::Receiver<DeviceStatus>, TransportError> {
-        self.current()?;
         let (tx, rx) = mpsc::channel(32);
-        self.link.lock().unwrap().watchers.push(tx);
+        self.current()?.link.lock().unwrap().watchers.push(tx);
         Ok(rx)
     }
 

@@ -13,13 +13,13 @@ export const DEFAULT_IMU_GYRO_RANGE_DPS = 2000;
 /** High-g accelerometer full scale when the config doesn't set one
  *  (idl1-firmware decisions.md Q8). g. */
 export const DEFAULT_IMU_HG_RANGE_G = 64;
-/** High-g rate when the config doesn't set one, Hz. Isaac 2026-10-14:
- *  "generally follow at 960 Hz", pending a test of the pod I2C bus. */
+/** High-g rate when the config doesn't set one, Hz. The pod
+ *  I2C bus hasn't been tested at it. */
 export const DEFAULT_IMU_HG_SAMPLE_RATE_HZ = 960;
 
 /** SPEC §8: GPS defaults to a 4 Hz fix rate, the most the IDL1 SAM-M10Q
  *  holds with its factory four constellations ("Rate limit by
- *  constellations"; 5 Hz before 2026-11-03). Hz. */
+ *  constellations"). Hz. */
 export const DEFAULT_GPS_SAMPLE_RATE_HZ = 4;
 /** SPEC §8 worked example's dynamic model default. */
 export const DEFAULT_GPS_DYNAMIC_MODEL: GpsBlock["dynamic_model"] = "automotive";

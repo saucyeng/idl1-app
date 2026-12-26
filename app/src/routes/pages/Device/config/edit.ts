@@ -45,7 +45,7 @@ export function setImuAxis(config: DeviceConfig, slot: ImuSlotKey, axis: keyof I
 
 /**
  * Turns one IMU on or off as a whole: `enabled` and all six axis flags
- * together. An IMU records all six channels or nothing (Isaac, 2026-10-14),
+ * together. An IMU records all six channels or nothing,
  * so the app no longer offers per-axis selection; a slot read from an older
  * config with only some axes on is made whole the next time it is toggled.
  */
@@ -64,7 +64,7 @@ export function imuPartial(slot: ImuSlot): boolean {
 }
 
 /** Turns an IMU's high-g accelerometer on or off (SPEC §8 `imuN.hg_enabled`;
- *  any IMU, off by default, Isaac 2026-10-14/15). */
+ *  any IMU, off by default). */
 export function setImuHg(config: DeviceConfig, slot: ImuSlotKey, enabled: boolean): DeviceConfig {
   return setImuSlot(config, slot, { hg_enabled: enabled });
 }
@@ -217,7 +217,7 @@ export function setHrm(config: DeviceConfig, patch: Partial<HrmBlock>): DeviceCo
 }
 
 /**
- * Removes `config.heart_rate_monitor` entirely — idl0's Forget action (SPEC
+ * Removes `config.heart_rate_monitor` entirely (SPEC
  * §8: omitting the block is equivalent to `enabled: false`). Never leaves a
  * `{ enabled: false, ... }` shape behind; the key itself is gone from the
  * returned config, matching `serializeConfig`'s omission rule.

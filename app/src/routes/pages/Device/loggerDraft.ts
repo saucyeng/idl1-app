@@ -3,7 +3,7 @@ import { setImuEnabled } from "./config/edit";
 import type { DeviceConfig } from "./config/model";
 
 /**
- * Pure helpers for the Logger dashboard's settings draft (2026-10-14). The
+ * Pure helpers for the Logger dashboard's settings draft. The
  * module sheets and the rider/bike sheet edit a copy of the configuration
  * read back from the logger; nothing reaches the logger until **Send to
  * logger**, because a push reboots it (SPEC §7.2). These functions say what

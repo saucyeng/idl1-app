@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SpecRow } from "@/components/brand/SpecRow";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { localStorageLastDeviceBackend } from "../Device/lastDevice";
 import { toIpcError } from "../../../ipc/ipcError";
 import { describeIpcError } from "./errors";
 import {
@@ -21,10 +20,10 @@ import {
   pushBlockedReason,
   withPushEnabled,
 } from "./firmwareFlow";
+import { activeLogger, links } from "../../../shell/links";
 import type { PrefsStore } from "../../../state/prefs";
 import {
   confirmFirmware,
-  deviceStatus,
   firmwareCatalog,
   onOtaStateChanged,
   otaState,
@@ -60,12 +59,6 @@ function describeFirmwareError(error: unknown): string {
   return describeOtaError(toIpcError(error).detail) ?? describeIpcError(error);
 }
 
-/** The device id the Device tab last connected to. The Firmware section has
- *  no connection state of its own — `push_firmware` requires a *managed*
- *  connection (C3 §3.8), so this id is only a candidate, and the command
- *  rejecting with `not_found` is what "connect first" actually means. */
-const lastDevice = localStorageLastDeviceBackend();
-
 /**
  * The Firmware section (SPEC §27.7 as amended for idl1, rulings R197/R198).
  *
@@ -77,9 +70,10 @@ const lastDevice = localStorageLastDeviceBackend();
  */
 export default function FirmwareSection({ store, showRepository = true }: FirmwareSectionProps) {
   const { firmware_repo: repo, firmware_channel: channel } = store.use().ui;
-  const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [deviceVersion, setDeviceVersion] = useState<string | null>(null);
-  const [recording, setRecording] = useState<boolean>(false);
+  const link = links.use(activeLogger);
+  const deviceId = link?.device_id ?? null;
+  const deviceVersion = link?.status?.firmware ?? null;
+  const recording = link?.status?.logging === true;
   const [releases, setReleases] = useState<FirmwareRelease[] | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [pickedFile, setPickedFile] = useState<string | null>(null);
@@ -118,7 +112,7 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
     }
   }, []);
 
-  // Seed prefs, the candidate device and its status, and the OTA state, then
+  // Load the prefs and the OTA state, then
   // run the one permitted automatic catalog check.
   useEffect(() => {
     generation.current += 1;
@@ -129,22 +123,6 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
     void (async () => {
       const prefs = await store.get();
       if (cancelled) return;
-
-      const id = await lastDevice.read();
-      if (cancelled) return;
-      setDeviceId(id);
-      if (id !== null) {
-        try {
-          const status = await deviceStatus(id);
-          if (cancelled) return;
-          setDeviceVersion(status.firmware);
-          setRecording(status.logging === true);
-        } catch {
-          // No device, or no link: the catalog verdict falls back to
-          // "not-connected", which is exactly right.
-          if (!cancelled) setDeviceVersion(null);
-        }
-      }
 
       try {
         const current = await otaState();
@@ -197,14 +175,7 @@ export default function FirmwareSection({ store, showRepository = true }: Firmwa
     if (deviceId === null) return;
     setFlowError(null);
     try {
-      const outcome = await pushFirmware(deviceId, source, effectiveRepo(repo), channel, () => {
-        // Byte-level progress is already reflected in the state machine's
-        // own `pushing`/`downloading` percentages; this channel exists for
-        // callers that want finer granularity than the card shows.
-      });
-      // The logger rebooted into the new image: show the version it now
-      // reports rather than the one read when the card opened (2026-10-16).
-      if (outcome.device_version !== null) setDeviceVersion(outcome.device_version);
+      await pushFirmware(deviceId, source, effectiveRepo(repo), channel);
     } catch (error) {
       setFlowError(describeFirmwareError(error));
     }

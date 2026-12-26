@@ -137,16 +137,6 @@ export function flowCard(state: OtaState, errorText: string | null = null): Flow
         tone: "neutral",
       };
 
-    case "reconnecting":
-      return {
-        title: "Reconnecting to the device…",
-        detail: `Attempt ${state.attempt} of ${state.max_attempts}.`,
-        progress: { pct: null, label: "Reconnecting to the device" },
-        actions: NO_ACTIONS,
-        busy: true,
-        tone: "neutral",
-      };
-
     case "pending_verify":
       return state.auto_confirm_armed
         ? {

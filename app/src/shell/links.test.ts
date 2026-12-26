@@ -1,56 +1,71 @@
 import { describe, expect, it } from "vitest";
 
-import { applyView, withPaired, withoutPaired } from "./links";
+import type { ConnectionInfo, DeviceStatus } from "../ipc/device";
 import type { LinkView } from "../ipc/link";
+import { activeLogger, applyView, deviceLink, knownLoggers } from "./links";
+import type { Links } from "./links";
 
-function view(device_id: string, phase: LinkView["phase"]): LinkView {
-  return { device_id, info: null, phase, status: null, status_at_ms: null, pending_record: false, error: null };
+const INFO = { device_id: "A" } as ConnectionInfo;
+
+function view(device_id: string, phase: LinkView["phase"], more: Partial<LinkView> = {}): LinkView {
+  return { device_id, info: INFO, phase, status: null, status_at_ms: null, pending_record: false, error: null, ...more };
+}
+
+function linksOf(views: LinkView[], picked: string | null = null): Links {
+  return { views: views.reduce((map, v) => applyView(map, v, 0), new Map() as Links["views"]), picked };
 }
 
 describe("applyView", () => {
-  it("applyView — a new logger — added", () => {
+  it("applyView — no longer wanted — removed", () => {
     // Arrange
-    const current = new Map<string, LinkView>();
+    const { views } = linksOf([view("A", "ready"), view("B", "ready")]);
 
     // Act
-    const next = applyView(current, view("A", "ready"));
+    const next = applyView(views, view("A", "idle"), 0);
 
     // Assert
-    expect(next.get("A")?.phase).toBe("ready");
+    expect([...next.keys()]).toEqual(["B"]);
   });
 
-  it("applyView — forgotten — removed", () => {
+  it("applyView — recording across several statuses — keeps the time it was first seen, until it stops", () => {
     // Arrange
-    const current = new Map([["A", view("A", "ready")]]);
+    const recording = view("A", "ready", { status: { logging: true } as DeviceStatus });
+    const stopped = view("A", "ready", { status: { logging: false } as DeviceStatus });
 
     // Act
-    const next = applyView(current, view("A", "forgotten"));
+    const first = applyView(new Map(), recording, 1000);
+    const later = applyView(first, recording, 5000);
+    const after = applyView(later, stopped, 9000);
 
     // Assert
-    expect(next.has("A")).toBe(false);
+    expect([first, later, after].map((views) => views.get("A")?.recordingSinceMs)).toEqual([1000, 1000, null]);
   });
 });
 
-describe("paired list", () => {
-  it("withPaired — already there — unchanged", () => {
+describe("activeLogger", () => {
+  it("activeLogger — the picked one is known — it; else the first that has connected", () => {
     // Arrange
-    const ids = ["A", "B"];
+    const views = [view("new", "connecting", { info: null }), view("A", "ready"), view("B", "seeking")];
 
     // Act
-    const next = withPaired(ids, "A");
+    const shown = ["B", "gone", null].map((picked) => activeLogger(linksOf(views, picked))?.device_id);
 
     // Assert
-    expect(next).toEqual(["A", "B"]);
+    expect(shown).toEqual(["B", "A", "A"]);
+    expect(knownLoggers(linksOf(views)).map((logger) => logger.device_id)).toEqual(["A", "B"]);
   });
+});
 
-  it("withoutPaired — present — removed", () => {
+describe("deviceLink", () => {
+  it("deviceLink — each phase — lost only while the link is down and wanted", () => {
     // Arrange
-    const ids = ["A", "B"];
+    const phases = ["seeking", "connecting", "returning", "ready", "wifi", "handed_off"] as const;
 
     // Act
-    const next = withoutPaired(ids, "A");
+    const words = phases.map((phase) => deviceLink(linksOf([view("A", phase)])));
 
     // Assert
-    expect(next).toEqual(["B"]);
+    expect(words).toEqual(["lost", "lost", "connected", "connected", "connected", "connected"]);
+    expect(deviceLink(linksOf([]))).toBe("disconnected");
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DeviceStatus } from "../../../ipc/device";
-import { recordingDuration } from "./liveStatus";
+import { linkNote, recordingDuration } from "./liveStatus";
 
 /** A `DeviceStatus` with every field `null`/`false`, overridden per test. */
 function statusWith(fields: Partial<DeviceStatus>): DeviceStatus {
@@ -91,5 +91,18 @@ describe("recordingDuration", () => {
 
     // Assert
     expect(result).toEqual({ ms: 30_000, source: "client" });
+  });
+});
+
+describe("linkNote", () => {
+  it("linkNote — connected — nothing to say; seeking — lost; handed off without a download — no word of one", () => {
+    // Act
+    const notes = [linkNote("ready", false), linkNote("seeking", false), linkNote("handed_off", false), linkNote("handed_off", true)];
+
+    // Assert
+    expect(notes[0]).toBeNull();
+    expect(notes[1]?.lost).toBe(true);
+    expect(notes[2]?.text).not.toContain("ownload");
+    expect(notes[3]?.text).toContain("Record stops the download");
   });
 });

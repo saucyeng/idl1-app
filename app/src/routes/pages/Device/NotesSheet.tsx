@@ -5,8 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { bikeForName, getBikeLog, listBikes, saveBikeLogEntry } from "../../../ipc/bikelog";
 import type { Bike, BikeLogView } from "../../../ipc/bikelog";
-import { describeIpcError } from "./errors";
-import type { DeviceIpcError } from "./errors";
+import { describeLoggerError } from "../../../state/loggerErrors";
 import { deleteNote, deviceName, editNote, formatWhen, newNote, noteRows } from "../../../state/notesModel";
 import { newSheet, SHEET_SECTIONS, sectionsFor, sheetValues, toInput } from "../../../state/sheetFields";
 
@@ -81,7 +80,7 @@ export default function NotesSheet({ open, onClose, bikeName }: NotesSheetProps)
           setLog(view);
         }
       })
-      .catch((e: DeviceIpcError) => live && setError(describeIpcError(e)));
+      .catch((e: unknown) => live && setError(describeLoggerError(e)));
     return () => {
       live = false;
     };
@@ -95,7 +94,7 @@ export default function NotesSheet({ open, onClose, bikeName }: NotesSheetProps)
       setPicked(b);
       setPicking(false);
     } catch (e) {
-      setError(describeIpcError(e as DeviceIpcError));
+      setError(describeLoggerError(e));
     }
   }
 
@@ -131,7 +130,7 @@ export default function NotesSheet({ open, onClose, bikeName }: NotesSheetProps)
       await saveBikeLogEntry(entry);
       setLog(await getBikeLog(bike.bike_id));
     } catch (e) {
-      setError(describeIpcError(e as DeviceIpcError));
+      setError(describeLoggerError(e));
     } finally {
       setBusy(false);
     }
