@@ -20,7 +20,7 @@ import { compareVersions, type CatalogVerdict } from "../Settings/firmwareCatalo
  * fabricated reading is worse than a blank one, SPEC §23.10).
  */
 
-/** Line text before the first `device_status` poll has returned. */
+/** Line text before the logger has sent a status. */
 export const NOT_POLLED = "…";
 /** Line text when a poll returned but the device did not report the line. */
 export const UNREPORTED = "n/a";
@@ -56,7 +56,7 @@ export interface ModuleTile {
 
 /** Inputs to {@link moduleTiles}. */
 export interface ModuleTileInputs {
-  /** Last `device_status` read, or `null` before the first poll returns. */
+  /** The logger's last status, or `null` before it has sent one. */
   status: DeviceStatus | null;
   /** The active profile's configuration, or `null` with no profile. */
   config: DeviceConfig | null;

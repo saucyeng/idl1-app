@@ -183,8 +183,8 @@ is applied uniformly, not case-by-case:
 
 | `kind` | Source | Raised by (command group) |
 |---|---|---|
-| `ble` | `TransportErrorKind::Ble` | Device: `ble_scan`, `ble_connect`, `list_device_files`, `download_file`, `push_config` |
-| `wifi` | `TransportErrorKind::Wifi` | Device: `list_device_files`, `download_file`, `push_config` |
+| `ble` | `TransportErrorKind::Ble` | Device: `ble_scan` and every command to a logger |
+| `wifi` | `TransportErrorKind::Wifi` | Device: `list_device_files`, `download_files`, `push_firmware`, `firmware_catalog` |
 | `config` | `TransportErrorKind::Config` | Device: `push_config` (device rejected or malformed the pushed config over the wire) |
 | `sync` | `TransportErrorKind::Sync` | Sync: `sync_status`, `sync_now`, `pair_peer`, `start_pairing`, `unpair_peer`, `set_sync_device_name` |
 | `parse_invalid_magic_bytes` | `ParseError::InvalidMagicBytes` | Import: `import_file` (`.idl0` source) |
@@ -219,9 +219,9 @@ is applied uniformly, not case-by-case:
 | `config_unsupported_version` | `ConfigErrorKind::UnsupportedVersion` | Device: `push_config` |
 | `export_unknown_channel` | `ExportError::UnknownChannel` | none in C3 v1 — no command raises it |
 | `export_no_gps_data` | `FitExportError::NoGpsData` | none in C3 v1 — no command raises it |
-| `not_found` | cross-cutting | Catalog: `get_session`, `list_laps`, `rescan_tracks`, `save_track` (a string `track_id` naming no existing track), `delete_track`, `resolve_quarantine` (unknown `entry_id`); Workbook: `open_workbook`, `eval_workbook`, `save_workbook`, `watch_workbook`; Tiles: `fetch_tile`; Rasters: `fetch_raster`; Cursor: `cursor_readout`; Device: `download_file`; Sync: `sync_now`, `pair_peer`, `unpair_peer` (unknown `peer_id`); Import: `import_file` (source path missing) |
+| `not_found` | cross-cutting | Catalog: `get_session`, `list_laps`, `rescan_tracks`, `save_track` (a string `track_id` naming no existing track), `delete_track`, `resolve_quarantine` (unknown `entry_id`); Workbook: `open_workbook`, `eval_workbook`, `save_workbook`, `watch_workbook`; Tiles: `fetch_tile`; Rasters: `fetch_raster`; Cursor: `cursor_readout`; Device: every command to a logger that isn't paired; Sync: `sync_now`, `pair_peer`, `unpair_peer` (unknown `peer_id`); Import: `import_file` (source path missing) |
 | `invalid_argument` | cross-cutting | Import: `import_file` (unknown `importer_id`); Workbook: `save_workbook` (malformed markdown/front matter); Tiles: `fetch_tile` (`tier` outside the engine's configured tier set); Rasters: `fetch_raster` (bad `width`/`height`/`kind`); Cursor: `cursor_readout` (unknown channel in the list); Sync: `pair_peer` (malformed code), `set_sync_device_name` (blank/whitespace-only name); Catalog: `save_track` (failed draft validation — empty name, non-finite/out-of-range gate coordinate, empty sector/neutral-zone name, or a zero-length gate), `resolve_quarantine` (`"restore"` whose `original_path` is occupied, or an `action` that is neither `"restore"` nor `"discard"`) |
-| `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_file`, Sync: `sync_status`, App: `verify_data_dir` |
+| `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_files`, Sync: `sync_status`, App: `verify_data_dir` |
 | `internal` | cross-cutting (also folds `ExportError::Json`, `LapIndexErrorKind::Track` — currently unreached, see the variant's own doc comment) | any command — unexpected/programmer-error conditions that are not the caller's fault |
 | `device_rejected` | cross-cutting | Device: `device_control` (a refused control transition — see the R59 note above) |
 
@@ -2313,18 +2313,50 @@ interface DeviceDiscovered {
 ```
 Errors: `ble`.
 
-**`ble_connect(device_id: string)`**
-Return:
+**Links.** One owner per logger in Rust (`crates/idl1-bridge/src/link/`,
+states in `docs/diagrams/logger-link.md`) opens, keeps and closes its
+Bluetooth link. The app says which loggers it wants and draws the `LinkView`s
+it gets. Every command below that takes a `device_id` goes through that
+logger's owner and fails with `not_found` when it isn't paired. While the
+link is down, being restored or in use, a command waits for it, at most 90 s,
+then fails with `ble`; every command gets an answer.
+
+**`link_watch(on_view: Channel<LinkView>)`** Sends every logger's current
+view, then each change.
 ```ts
+interface LinkView {
+  device_id: string;
+  info: ConnectionInfo | null;      // null until it has connected once, and after power_off_device
+  phase: "idle" | "seeking" | "returning" | "connecting" | "ready" | "wifi" | "handed_off";
+  status: DeviceStatus | null;      // the last one the logger sent
+  status_at_ms: number | null;      // when, ms since the Unix epoch
+  pending_record: boolean;          // Record was asked for and isn't carried out yet
+  error: IpcError | null;           // the last connect failure; null once connected
+}
 interface ConnectionInfo {
   device_id: string;
+  name: string;
   firmware_version: string;
   connected: boolean;
 }
 ```
-Errors: `ble`.
+`idle`: no longer wanted. `seeking`: gone, retrying. `returning`: expected
+back, after a restart or WiFi mode. `wifi`: in WiFi mode with Bluetooth up.
+`handed_off`: in WiFi mode with Bluetooth dropped on purpose.
+
+**`link_pair(device_id: string)`** Connects and stays connected until
+`disconnect_device`. Repeated, it tries again now. Return: `void`.
+
+**`disconnect_device(device_id: string)`** Ends whatever is running, a
+download included, and disconnects. Return: `void`, before the link is
+closed; the `idle` view says when. A `link_pair` meanwhile connects again
+once the old link is closed. An unpaired logger is not an error.
+
+**`link_kick()`** Every wanted logger that isn't connected tries now. Return: `void`.
 
 **`list_device_files(device_id: string)`**
+Every file, over WiFi. Leaves the logger in WiFi mode, so a download that
+follows needn't join its network again.
 Return: `DeviceFile[]`
 ```ts
 interface DeviceFile {
@@ -2333,65 +2365,35 @@ interface DeviceFile {
   session_id: string | null;   // null if the device hasn't assigned one yet
 }
 ```
-Errors: `ble`, `wifi`.
+Errors: `not_found`, `ble`, `wifi`.
 
-**`download_file(device_id: string, file_name: string, progress: Channel<Progress>, size_bytes?: number)`**
-*Amended 2026-10-16:* with `size_bytes` (from the BLE file list) the WiFi `/files` list is skipped; the logger could fail to build it (500) on a card with many sessions.
-
-`Progress.done`/`.total` are bytes transferred/expected.
-Return:
+**`download_files(device_id: string, files: {name, size_bytes}[], events: Channel<TransferEvent>)`**
+Downloads a batch over WiFi with SPEC §10.4's radio handoff: WiFi mode on
+over Bluetooth, the WiFi link verified, `POST /handoff` (the logger drops
+Bluetooth), each file in turn by name, then `POST /wifi_off` over WiFi, after
+which Bluetooth comes back. A logger that refuses the handoff is downloaded
+from with Bluetooth up and switched back over it.
 ```ts
+type TransferEvent =
+  | { kind: "started"; name: string }
+  | { kind: "progress"; name: string; done: number; total: number | null }  // bytes, resumed ones included
+  | { kind: "done"; name: string; result: DownloadResult }
+  | { kind: "failed"; name: string; error: IpcError };  // when the link went, the rest fail too
 interface DownloadResult {
   path: string;         // where the blob landed under <data>/blobs/sha256/
   sha256: string;
   size_bytes: number;   // u64
 }
 ```
-Errors: `ble`, `wifi`, `not_found` (file no longer on the device), `io`.
-*Amended 2026-10-16:* `list_device_files` and `download_file` switch the
-logger to WiFi over `device_id`'s managed connection when there is one,
-held only for the switch and never disconnected (the same Android second-link
-drop as `push_config`). `download_file` is resumable: bytes go to
-`<data>/tmp/download-<device>-<session id or name>-<size>.part`, a failed or
-interrupted download leaves the part, and the next call for the same file
-continues it with a `Range` request. `Progress.done` counts the whole file,
-resumed bytes included.
+Bytes go to `<data>/tmp/download-<device>-<session id or name>-<size>.part`; an unfinished
+download leaves it and the next one for the same file continues it. A
+transfer isn't limited in length, only in silence: 20 s without a byte fails
+the file, 180 s without any progress ends the session.
+Return: `boolean`, `true` when it was stopped early: cancelled, or for a
+recording. Errors (before any file): `not_found`, `ble`, `wifi`.
 
-**`download_files(device_id: string, files: {name, size_bytes}[], events: Channel<TransferEvent>)`**
-Downloads a batch over WiFi with SPEC §10.4's radio handoff: WiFi mode on
-over Bluetooth (the managed connection; `not_found` without one), the WiFi
-link verified, `POST /handoff` (the logger drops Bluetooth, and the managed
-connection is retired), each file in turn by name (resumable `.part`, as
-`download_file`), then `POST /wifi_off` over WiFi. A logger that refuses the
-handoff is downloaded from with Bluetooth up and switched back over it.
-`TransferEvent`, tagged by `kind`: `handed_off` | `started {name}` |
-`progress {name, done, total}` | `done {name, result: DownloadResult}` |
-`failed {name, error}` (a WiFi/Bluetooth failure fails the rest too).
-Return: `{ handed_off, wifi_closed, cancelled }` — after a handoff the app
-reconnects over Bluetooth; `wifi_closed: false` means the WiFi link went and
-the logger leaves WiFi mode by itself within five minutes. Errors (before
-any file): `ble`, `wifi`, `not_found`.
-
-**Logger links**. One Rust actor per paired logger
-owns its Bluetooth link: connects, streams status, reconnects. Other
-commands borrow its link through the managed connection map as before.
-
-- **`link_watch(on_view: Channel<LinkView>)`** — every logger's current
-  `LinkView` (`{device_id, info, phase, status, status_at_ms,
-  pending_record, error}`; `phase`: `seeking | connecting | ready | wifi |
-  handed_off | returning | forgotten`), then each change.
-- **`link_pair(device_id)`** — the app wants this logger; its actor starts.
-- **`link_forget(device_id)`** (removed 2026-11-13: nothing called it) — stops wanting it; the actor disconnects and
-  sends `forgotten`.
-- **`link_kick()`** — every actor not connected tries now.
-- **`link_record(device_id, start: boolean)`** — start/stop recording in any
-  phase: sent now when `ready`; during a handed-off download the session
-  ends with `POST /record`; otherwise sent when the link is back. Errors:
-  `not_found` (not paired), `ble`.
-- **`connect_device`** now pairs and waits (≤ 20 s) for the actor's first
-  connection; **`disconnect_device`** forgets. **`device_status`** reads the
-  managed link only — `not_found` without one (the connect-read-close
-  fallback is gone).
+**`cancel_wifi_transfer(device_id: string)`** Stops a running
+`download_files`; the file in flight keeps its `.part`. Return: `void`.
 
 **`bluetooth_state()`** → `{ present, on, can_request }`:
 whether the phone has Bluetooth and whether it is switched on; `can_request`
@@ -2403,54 +2405,19 @@ Android's own "turn Bluetooth on?" prompt (asks for the Nearby devices
 permission first). Errors: `permission_denied`, `ble`.
 
 **`power_off_device(device_id: string)`** → `void`:
-sends `CMD_POWER_OFF` (SPEC §7.2) over the managed connection and drops it.
-The logger stops any session first; its button turns it back on. Errors:
-`not_found` without a connection, `ble`.
-
-**`cancel_wifi_transfer(device_id: string)`** → `boolean`:
-stops a running `download_files` (the file in flight keeps its `.part`);
-`true` when one was running.
+sends `CMD_POWER_OFF` (SPEC §7.2). The logger stops any session first; its
+button turns it back on, and the link comes back by itself. Errors:
+`not_found`, `ble`.
 
 **`push_config(device_id: string, config_json: string)`**
 `config_json`: the config document as a JSON string (SPEC §8 fixes its
-schema; this command validates it locally before transmission via the same
-`parse_config` path core already has).
-Return: `void` (resolves with no value on success).
-Errors: `config_parse`, `config_unsupported_version` (local validation
-failures, raised before anything is sent), `ble`, `wifi`, `config` (device
-rejected the pushed config, or transport failed mid-push).
-*Amended 2026-10-15:* sent over `device_id`'s managed connection when there
-is one, never a second link (on Android a second link, once disconnected,
-took the managed one down with it). The logger restarts to apply the config
-(SPEC §7.2), so after a successful push the managed connection is removed,
-as `push_firmware` does after an OTA. The app then reconnects with
-`connect_device`. Without a managed connection: connect, push, disconnect.
+schema). The logger restarts to apply it (SPEC §7.2): the link is `returning`
+by the time this resolves, and a `pull_config` sent now waits for the restart.
+Return: `void`. Errors: `invalid_argument` (not JSON; nothing is sent),
+`not_found`, `ble`, `config` (the logger refused it).
 
-**`connect_device(device_id: string)` / `disconnect_device(device_id: string)`**
-Satisfies wave-2 need L7-13.
-
-`connect_device` returns `ConnectionInfo` (above) and leaves the BLE link
-**open**, held in a new `state::Connections` map
-(`Mutex<HashMap<String, ConnectedDevice>>`, registered in `app/src-tauri`'s
-`.setup()` beside `DataDir`/`Hashes`/`Watchers`). `disconnect_device` tears
-it down and returns `void`; disconnecting an unconnected device is a no-op,
-not an error.
-
-`ble_connect` above is **unchanged and stays registered**: it connects,
-reads firmware, and disconnects inside its own call — this is an added
-command, not a changed signature (§5). `device_status`, `device_control`
-and `pull_config` below use the managed link when one exists for
-`device_id` and otherwise connect-act-disconnect, so the Device tab works
-either way and a dropped link degrades rather than fails.
-
-Errors: `ble`, `not_found` (device not discoverable), `internal`.
-
-**`device_status(device_id: string)`**
-Satisfies wave-2 need L7-8.
-
-One read of SPEC §7.3's status characteristic, mirroring
-`idl1_transport::ble_status::DeviceStatus` field for field with
-`#[serde(rename_all = "snake_case")]` on its three enums:
+**`DeviceStatus`** is one reading of SPEC §7.3's status characteristic,
+`idl1_transport::ble_status::DeviceStatus` field for field:
 
 ```ts
 interface DeviceStatus {
@@ -2492,14 +2459,15 @@ both are present. `imu0`/`imu1`/`imu2` share `DeviceStatus.imu`'s enum
 values plus `"off"` (disabled in the loaded config) — `"off"` never appears
 on the aggregate `imu` field itself.
 
-Errors: `ble`, `not_found`, `internal`.
-
 **`device_control(device_id: string, command: "start_recording" | "stop_recording" | "wifi_on" | "wifi_off")`**
 
 Satisfies wave-2 need L7-9.
 
-Return: `DeviceStatus` (above) — the post-transition status, so the UI
-never has to guess whether the device took the instruction.
+Return: `DeviceStatus` (above), the last one read.
+
+Recording works whatever the link is doing: a running download ends for it,
+with `POST /record` if Bluetooth is handed off, and with no link it is sent
+the moment the logger is back. A newer call replaces one still waiting.
 
 `command` maps onto `idl1_transport::ble_control::ControlCommand`:
 `start_recording` → `StartLogging` (0x03), `stop_recording` → `StopLogging`
@@ -2511,15 +2479,11 @@ wave 3 (SPEC §7.6), `OtaConfirm` belongs to the deferred firmware path, and
 
 SPEC §7.2's ACK `0x00` means "accepted and dispatched", not "completed" —
 completion is the FF04 status notify. The command therefore writes, then
-polls status until the transition is observed or a bounded timeout
-expires, the same pattern `list_device_files` already uses for `WifiOn` in
-`commands/device.rs`. A timeout returns the last status read rather than
-failing, so the UI shows what the device actually reports.
+reads the status until the change shows or a bounded wait ends. When it ends
+the last status is returned rather than an error, so the UI shows what the
+device actually reports.
 
-Errors: `ble`, `not_found`, `invalid_argument` (unknown `command` string),
-`device_rejected` (the device returned a non-success `AckCode` — SPEC
-§10.4 suspends BLE control in WiFi mode, and a reboot would abort a
-recording; §2's new cross-cutting kind), and `internal`.
+Errors: `ble`, `not_found`, `invalid_argument` (unknown `command` string).
 
 **`pull_config(device_id: string)`**
 
@@ -2548,8 +2512,7 @@ interface RecentDeviceFiles {
 ```
 
 Return: `RecentDeviceFiles`. Drives `ControlCommand::FilesReadBegin` (0x0A)
-and the same FF06 read loop as `pull_config`, over the managed link when one
-exists. Never switches the logger to WiFi.
+and the same FF06 read loop as `pull_config`. Never switches the logger to WiFi.
 
 Errors: `ble` (including firmware without the command, which the caller
 treats as "list over WiFi instead"), `not_found`, `internal`.
@@ -2582,8 +2545,7 @@ firmware path": it is no longer deferred and is reached through
 vocabulary is unchanged — the four transitions it already names).
 
 The **state machine lives in Rust**: `idl1-bridge` owns the push →
-reboot → reconnect → confirm sequence including the reconnect retry loop,
-and the app draws whatever state it is handed. Every transition is stored
+restart → confirm sequence, and the app draws whatever state it is handed. Every transition is stored
 (readable with `ota_state`) *and* emitted as `ota_state_changed`, so a UI
 that mounts mid-flight and one that watched from the start agree.
 
@@ -2593,15 +2555,14 @@ type OtaState =
   | { phase: "downloading"; done_bytes: number; total_bytes: number | null; pct: number | null }
   | { phase: "pushing"; done_bytes: number; total_bytes: number; pct: number }
   | { phase: "rebooting" }
-  | { phase: "reconnecting"; attempt: number; max_attempts: number }
   | { phase: "pending_verify"; auto_confirm_armed: boolean }
   | { phase: "confirmed" }
   | { phase: "rolled_back" }
   | { phase: "failed"; error: IpcError };
 ```
 `downloading` occurs only for a `catalog` source, and its `total_bytes`/
-`pct` are `null` until the server reports a length. `reconnecting` counts
-R198's retry budget: every 3 s for 60 s, i.e. `max_attempts === 20`.
+`pct` are `null` until the server reports a length. `rebooting`
+lasts until the logger is back.
 `pending_verify` means the device reports SPEC §7.3's `OTA: PENDING_VERIFY`
 — the new image runs but reverts on the next reboot unless committed;
 `auto_confirm_armed` is `true` only for a catalog push whose sha256
@@ -2610,7 +2571,7 @@ verified, in which case the state is passed through rather than waited in.
 pushed. There is **no roll-back command**: rolling back is not confirming
 and power-cycling the device, which the bootloader handles (R198, SPEC §4.6).
 
-**`push_firmware(device_id: string, source: FirmwareSource, firmware_repo: string, channel: "stable" | "beta", progress: Channel<Progress>)`**
+**`push_firmware(device_id: string, source: FirmwareSource, firmware_repo: string, channel: "stable" | "beta")`**
 ```ts
 type FirmwareSource =
   | { kind: "file"; path: string }
@@ -2626,34 +2587,33 @@ interface OtaOutcome {
 ```
 Return: `OtaOutcome`. `firmware_repo`/`channel` are read only for a
 `catalog` source; a `file` source ignores them (they are still required
-arguments — the command is a single entry point, not two). `Progress.done`/
-`.total` are bytes, with `phase` `"download"` then `"ota_push"`.
+arguments — the command is a single entry point, not two). Progress is
+`ota_state_changed`.
 
-Preconditions: a **managed** BLE connection must exist for
-`device_id` (`connect_device`), and the device must not be recording. A
+The logger must be paired and not recording. A
 device version that does not parse as semver is *not* a refusal — the app
 says "unknown version" and a manual push is still allowed. The device is
-driven into WiFi mode over the existing control path, exactly as
-`list_device_files`/`download_file` already do.
+driven into WiFi mode over the existing control path, as
+`download_files` does.
 
-Errors: `not_found` (no managed connection, or a `catalog` version the
+Errors: `not_found` (not paired, or a `catalog` version the
 repo does not publish, or a `file` path that does not exist),
 `device_rejected` (the device is recording), `invalid_argument` (an empty
 `.bin`), `io` (reading the `.bin`), `wifi` (the catalog fetch, the image
 download, a sha256 mismatch, or `POST /ota` itself) and `ble` (the device
-never came back inside the reconnect window). A `wifi` error raised by
+never came back). A `wifi` error raised by
 `POST /ota` carries structured `detail`:
 `{ ota_error: "rejected" | "device_error" | "transport", status_code: number | null, device_body: string }`
 — SPEC §6.1's three response classes, with the firmware's own body text
 verbatim so the UI quotes it rather than paraphrasing.
 
 **`confirm_firmware(device_id: string)`**
-Sends SPEC §7.2's `CMD_OTA_CONFIRM` over `device_id`'s managed link and
+Sends SPEC §7.2's `CMD_OTA_CONFIRM` and
 reports what the device says afterwards. Return: `OtaState` —
 `{ phase: "confirmed" }`, or `{ phase: "pending_verify", auto_confirm_armed: false }`
 if the device still reports `OTA: PENDING_VERIFY` (SPEC §7.2: the command is
 a no-op in any other state, so an unchanged flag means it was not taken).
-Errors: `not_found` (no managed connection), `ble`.
+Errors: `not_found`, `ble`.
 
 **`firmware_catalog(firmware_repo: string, channel: "stable" | "beta")`**
 Return: `FirmwareRelease[]`, newest version first.
@@ -3591,7 +3551,7 @@ hot path — round 2), `rebuild_catalog`, `list_workbooks`, `list_tracks`,
 never on a hot path), `list_importers`, `import_file` (explicit user action on the Data tab —
 picking a file to import is never a chart gesture), `open_workbook`,
 `save_workbook` (explicit save action), `watch_workbook` (one-time
-subscribe), `ble_scan`/`ble_connect`/`list_device_files`/`download_file`/
+subscribe), `ble_scan`/`list_device_files`/`download_files`/
 `push_config` (explicit user action on the Device tab, never triggered by
 chart interaction), `sync_status` (periodic poll on a timer, not
 per-frame), `sync_now`, `pair_peer`.

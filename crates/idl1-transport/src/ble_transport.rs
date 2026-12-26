@@ -462,7 +462,7 @@ impl BleTransport for BtleplugBle {
 
 /// Task 8: the composed download+config *sequencing* — BLE `send_command`
 /// entering WiFi mode, polled via `read_status`, followed by the WiFi calls
-/// L5's `download_file`/`list_device_files` Tauri commands (C3 §3.8)
+/// L5's `download_files`/`list_device_files` Tauri commands (C3 §3.8)
 /// actually run in that order. Proved once here with a canned-response
 /// `BleTransport` stub (not real `btleplug` — Open question 9: this crate
 /// has no in-process fake GATT peripheral) plus Task 7's mock HTTP device

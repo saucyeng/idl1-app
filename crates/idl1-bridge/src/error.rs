@@ -13,9 +13,9 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IpcErrorKind {
-    /// `TransportErrorKind::Ble` — device: `ble_scan`, `ble_connect`, `list_device_files`, `download_file`, `push_config`.
+    /// `TransportErrorKind::Ble` — `ble_scan` and every command to a logger.
     Ble,
-    /// `TransportErrorKind::Wifi` — device: `list_device_files`, `download_file`, `push_config`.
+    /// `TransportErrorKind::Wifi` — device: `list_device_files`, `download_files`, `push_firmware`.
     Wifi,
     /// `TransportErrorKind::Config` — device rejected or malformed a pushed config over the wire.
     Config,
