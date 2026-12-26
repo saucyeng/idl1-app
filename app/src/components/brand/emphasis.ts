@@ -1,24 +1,20 @@
-/** idl0's ButtonEmphasis (FLUTTER-UI-SURVEY §7) as the class map every
- *  emphasis-taking component shares. Total over the union — a new emphasis
- *  is a compile error, not a silent fallback.
+/**
+ * idl0's ButtonEmphasis (FLUTTER-UI-SURVEY §7) as the class map every emphasis-taking component shares. Total over the
+ * union — a new emphasis is a compile error, not a silent fallback.
  *
- *  Colour mapping (R94: `--accent` is the brand alert colour, never
- *  shadcn's `--shadcn-accent`):
- *  - `normal` has no semantic colour of its own; filled uses `--fg` on
- *    `--bg` (the brightest available surface, "the one primary action per
- *    screen" per UI-DIRECTION "Component approach"), outline uses a
- *    `--rule` border with `--fg` text.
- *  - `accent`/`good`/`hivis`/`info` filled use their token as the fill with
- *    `--bg` text (all four tokens are light/saturated enough for dark text
- *    to read); outline uses the token as border and text colour.
+ * Colour mapping (`--accent` is the brand alert colour, never shadcn's `--shadcn-accent`):
+ * - `normal` has no semantic colour of its own; filled uses `--fg` on `--bg` (the brightest available surface, "the one
+ *   primary action per screen" per UI-DIRECTION "Component approach"), outline uses a `--rule` border with `--fg` text.
+ * - `accent`/`good`/`hivis`/`info` filled use their token as the fill with `--bg` text (all four tokens are
+ *   light/saturated enough for dark text to read); outline uses the token as border and text colour.
  */
 export type Emphasis = "normal" | "accent" | "good" | "hivis" | "info";
 
-/** Filled and outline classes per emphasis, written out in full. Tailwind
- *  generates only class names it finds literally in the source, so a name
- *  built at runtime (`bg-${token}`) exists only if some other file happens
- *  to spell it. `bg-info` never was, and the filled info button drew as
- *  black text on nothing (2026-10-15). */
+/**
+ * Filled and outline classes per emphasis, written out in full. Tailwind generates only class names it finds literally
+ * in the source, so a name built at runtime (`bg-${token}`) exists only if some other file happens to spell it.
+ * `bg-info` never was, and the filled info button drew as black text on nothing.
+ */
 const EMPHASIS_CLASSES: Record<Emphasis, { filled: string; outline: string }> = {
   normal: { filled: "bg-fg text-bg hover:bg-fg/90", outline: "border border-rule text-fg bg-transparent hover:bg-control" },
   accent: {

@@ -1,6 +1,7 @@
-/** The only four events allowed to raise a toast (UI-DIRECTION decision 21):
- *  transfer complete, config pushed, sync finished, import failed.
- *  Everything else reports in place — a toast is not an error channel. */
+/**
+ * The only four events allowed to raise a toast: transfer complete, config pushed, sync finished, import failed.
+ * Everything else reports in place — a toast is not an error channel.
+ */
 export type CoreToastEvent =
   | { kind: "transferComplete"; fileCount: number }
   | { kind: "configPushed"; profileName: string }
