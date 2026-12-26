@@ -354,8 +354,7 @@ export async function saveWorkbook(id: string, markdown: string, basedOnHash: st
  * One-time subscribe, not a hot path.
  *
  * Dropping this callback is **not** an unsubscribe: Tauri v2 gives the Rust side no observable channel-close signal, so
- * the OS file handle outlives the callback until `unwatch_workbook` removes it (which corrected C3's original claim
- * that closing the channel sufficed).
+ * the OS file handle outlives the callback until `unwatch_workbook` removes it.
  */
 export async function watchWorkbook(id: string, onEvent: (e: WorkbookEvent) => void): Promise<void> {
   const channel = new Channel<WorkbookEvent>();

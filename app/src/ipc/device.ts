@@ -225,8 +225,10 @@ export async function powerOffDevice(deviceId: string): Promise<void> {
   return invoke<void>("power_off_device", { deviceId });
 }
 
-/** Reads `deviceId`'s live `idl0_config.json` back over BLE (C3 §3.8,
- * ), symmetric with `pushConfig`'s `configJson` argument. */
+/**
+ * Reads `deviceId`'s live `idl0_config.json` back over BLE (C3 §3.8), symmetric with `pushConfig`'s `configJson`
+ * argument.
+ */
 export async function pullConfig(deviceId: string): Promise<string> {
   return invoke<string>("pull_config", { deviceId });
 }
