@@ -51,12 +51,13 @@ Place p was 0.0005 for every measure, the smallest the test can give. Stage 1 ne
   energy to shed in total.
 - **A bike difference worth following** (seen afterwards, so not a tested result): in turns the motocross bike is leaned
   3.3 to 4.5 deg further than balance needs (left and right averaged), on both sides in all 13 recordings, and usually more
-  the harder the turn. On the mountain bikes the bike is leaned about as far as balance needs, to 1.7 deg less. That fits holding the bike down under an upright body. It is a
+  the harder the turn. On the mountain bikes the bike is leaned about as far as balance needs, to 1.7 deg less. The motocross figure fits pushing the bike down
+  under an upright body. Lean against balance is a
   plausible way to tell two riders apart, once each sensor's own roll is removed by averaging left and right turns.
 
 ## The test that would settle it
 
-Two riders, one bike, one trail, one day, at least four runs each, taking turns. The same scripts then ask whether a run can be given to
+Two riders, one bike, one trail, one day, at least four runs each, taking turns. With a small addition, these scripts could then ask whether a run can be given to
 its rider from half of its stretches. Taking turns matters: it keeps the trail drying out or the shock warming up from looking like a rider.
 
 ## Problems met
