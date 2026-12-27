@@ -34,6 +34,8 @@ for its version, or `Unreleased` when there is none.
 
 - **`idl-rs sim`:** sag, linkage curves and a run over bumps for a saved bike, with a setup change beside the bike as it
   is.
+- **`idl-rs sim run --session … --set shock.psi=215`** re-runs a recorded lap with another shock setup, and shows its rear
+  travel as ridden and with the change. A lap that is already solved is not solved again.
 - **`idl-rs bike predict` and `bike check`:** write down what a setup change should do, then compare it with the laps
   ridden after, against how much laps vary anyway.
 - **`idl-rs session set-bikes`** names the bike of many rides from a file.

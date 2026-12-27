@@ -1959,7 +1959,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "The bike's setup as of this Unix epoch millisecond; default now",
+          "help": "The bike's setup as of this Unix epoch millisecond; default now, or the ride's start with `--session`",
           "kind": "integer",
           "long": "at",
           "repeatable": false
@@ -2067,7 +2067,7 @@
           "required": true
         }
       ],
-      "core_fn": "idl_rs::sim::model::Model::run_bumps + run_recorded",
+      "core_fn": "idl_rs::sim::model::Model::run_bumps + change_recorded + run_recorded",
       "data_dir": true,
       "flags": [
         {
@@ -2089,7 +2089,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "The bike's setup as of this Unix epoch millisecond; default now",
+          "help": "The bike's setup as of this Unix epoch millisecond; default now, or the ride's start with `--session`",
           "kind": "integer",
           "long": "at",
           "repeatable": false
@@ -2161,7 +2161,7 @@
         {
           "choices": [],
           "default": null,
-          "help": "Replay a stretch of this ride instead of bumps: its recorded motion drives the chain, so no setup value can be changed (`--set` is an error)",
+          "help": "Replay a stretch of this ride instead of bumps: its recorded motion drives the chain, and `--set` re-runs its rear travel with another shock setup",
           "kind": "text",
           "long": "session",
           "repeatable": false
@@ -2199,7 +2199,7 @@
           "repeatable": false
         }
       ],
-      "help": "Ride a bike's rear end over bumps, or its chain over a recorded stretch, and sum up what the suspension and chain did",
+      "help": "Ride a bike's rear end over bumps, or over a recorded stretch with its shock as it was or changed, and sum up what the suspension and chain did",
       "id": "sim.run",
       "json_shape": "SimReport",
       "noun": "sim",

@@ -190,7 +190,7 @@ The measured change is the difference of the lap means, with a 95 % Student t in
 | `sim kinematics <bike>` | `--versus --cog --samples`. Leverage, chain growth, kickback, cage angle and anti-squat through travel. It reads only the linkage and drivetrain, so it has no `--set`. |
 | `sim run <bike>` | `--set --versus --at --cog`, a bump train (`--bump-height-mm --bump-length-mm --count --spacing-ms --speed-kmh --pedal-nm --cadence-rpm`), or a recorded stretch (`--session --from-ms --to-ms`). |
 
-`--set key=value` uses the bike log's keys and compares the bike with and without the change in one call. A key the model doesn't use is an error naming those it does. A stretch replays recorded travel, so `--set` with `--session` is an error. Every answer says what the model covers, what it assumed, and which setup values it did not use: `sim run` is the rear end and the chain, with no fork, pitch or rider movement. Nothing is written.
+`--set key=value` uses the bike log's keys and compares the bike with and without the change in one call. A key the model doesn't use is an error naming those it does. On a recorded stretch `--set` takes the shock's fields only: the wheel keeps its path and the frame its other loads, and the change in rear travel follows from the shock alone. The bike is taken as set up at the ride's start unless `--at` says otherwise, and a stretch already solved is not solved again. Every answer says what the model covers, what it assumed, and which setup values it did not use: `sim run` is the rear end and the chain, with no fork, pitch or rider movement. Nothing is written.
 
 ### 4.5 `track`, `catalog`, `library`, `docs`
 
