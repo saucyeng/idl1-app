@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 
+import { BrandSheet } from "../../../components/brand/BrandSheet";
 import { DenseRow, TableHeader as BrandTableHeader } from "../../../components/brand/DenseRow";
 import { listTracks, type TrackSummary } from "../../../ipc/catalog";
+import { resolveLayout } from "../../../shell/layout";
+import { windowWidth } from "../../../state/windowWidth";
 import { compareTracks, type SortField } from "./sort";
 import { toTrackRow } from "./trackRow";
 import { TrackDetailPane } from "./TrackDetailPane";
@@ -22,10 +25,11 @@ interface TrackResultsProps {
   onEditGates: (trackId: string) => void;
 }
 
-/** The library's tracks, with the clicked one's detail beside them. */
+/** The library's tracks, with the clicked one's detail under them, or in a sheet on a phone. */
 export function TrackResults({ sortField, sortAscending, onRescanSessions, onEditGates }: TrackResultsProps) {
   const state = useCatalogList(listTracks);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const phone = windowWidth.use(resolveLayout) === "narrow";
   const tracks = state.status === "ready" ? state.value : NO_TRACKS;
 
   const rows = useMemo(
@@ -44,6 +48,10 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
       </p>
     );
   }
+
+  const detail = selectedTrackId !== null && (
+    <TrackDetailPane trackId={selectedTrackId} onClose={() => setSelectedTrackId(null)} inSheet={phone} onRescanSessions={onRescanSessions} onEditGates={onEditGates} />
+  );
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
@@ -80,13 +88,11 @@ export function TrackResults({ sortField, sortAscending, onRescanSessions, onEdi
           ))}
         </div>
       )}
-      {selectedTrackId !== null && (
-        <TrackDetailPane
-          trackId={selectedTrackId}
-          onClose={() => setSelectedTrackId(null)}
-          onRescanSessions={onRescanSessions}
-          onEditGates={onEditGates}
-        />
+      {!phone && detail}
+      {phone && (
+        <BrandSheet open={selectedTrackId !== null} onOpenChange={(open) => !open && setSelectedTrackId(null)} title="Track" className="sm:max-w-full">
+          {detail}
+        </BrandSheet>
       )}
     </div>
   );

@@ -8,6 +8,10 @@ import type { DetailView } from "./sessionDetail";
 /** Props for [[LapTable]]. */
 interface LapTableProps {
   laps: DetailView["laps"];
+  /** Track names by id. */
+  trackNames: ReadonlyMap<string, string>;
+  /** Phone widths: lap, time and track only. */
+  phone: boolean;
   /** The lap numbers of `sessionId` currently in `AppState.selection` as a
    *  `{ kind: "lap" }` window — highlights the rows a click has selected. */
   selectedLapNumbers: ReadonlySet<number>;
@@ -42,7 +46,7 @@ function presenceBadge(presence: DetailView["laps"][number]["presence"]): string
  * A plain click selects this lap alone, shift-click adds it, ctrl/cmd-click toggles it, as on a session row, so a
  * session and its own laps compose in one selection. A selected row carries a 3 px `--good` inset bar.
  */
-export function LapTable({ laps, selectedLapNumbers, onLapClick, colourFor, onColourChange }: LapTableProps) {
+export function LapTable({ laps, trackNames, phone, selectedLapNumbers, onLapClick, colourFor, onColourChange }: LapTableProps) {
   if (laps.length === 0) {
     return <p className="font-mono text-sm text-fg-dim">No laps recorded for this session.</p>;
   }
@@ -53,11 +57,11 @@ export function LapTable({ laps, selectedLapNumbers, onLapClick, colourFor, onCo
         <TableRow>
           <TableHead>Lap</TableHead>
           <TableHead>Time</TableHead>
-          <TableHead>Sectors</TableHead>
-          <TableHead>Neutral zones</TableHead>
+          {!phone && <TableHead>Sectors</TableHead>}
+          {!phone && <TableHead>Neutral zones</TableHead>}
           <TableHead>Track</TableHead>
-          <TableHead>Flags</TableHead>
-          <TableHead>Colour</TableHead>
+          {!phone && <TableHead>Flags</TableHead>}
+          {!phone && <TableHead>Colour</TableHead>}
         </TableRow>
       </BrandTableHeader>
       <TableBody>
@@ -81,17 +85,21 @@ export function LapTable({ laps, selectedLapNumbers, onLapClick, colourFor, onCo
               <TableCell>
                 {lap.lapNumber}
                 {mark !== null && <span className="ml-1.5 text-xs text-fg-dim">{mark}</span>}
+                {phone && lap.isReference && <span className="ml-1.5 text-xs text-good">best</span>}
+                {phone && lap.ignored && <span className="ml-1.5 text-xs text-fg-dim">ignored</span>}
               </TableCell>
               <TableCell>{lap.lapTimeMs === null ? "—" : formatLapTimeMs(lap.lapTimeMs)}</TableCell>
-              <TableCell>{formatSectors(lap.sectors)}</TableCell>
-              <TableCell>{formatNeutralZoneVisits(lap.neutralZoneVisits)}</TableCell>
-              <TableCell>{lap.trackId ?? "—"}</TableCell>
-              <TableCell>{flags === "" ? "—" : flags}</TableCell>
-              <TableCell>
-                {colour !== null && (
-                  <ColourPicker label={`Lap ${lap.lapNumber} colour`} colour={colour} onChange={(token) => onColourChange(lap.lapNumber, token)} />
-                )}
-              </TableCell>
+              {!phone && <TableCell>{formatSectors(lap.sectors)}</TableCell>}
+              {!phone && <TableCell>{formatNeutralZoneVisits(lap.neutralZoneVisits)}</TableCell>}
+              <TableCell className="whitespace-normal">{lap.trackId === null ? "—" : (trackNames.get(lap.trackId) ?? "—")}</TableCell>
+              {!phone && <TableCell>{flags === "" ? "—" : flags}</TableCell>}
+              {!phone && (
+                <TableCell>
+                  {colour !== null && (
+                    <ColourPicker label={`Lap ${lap.lapNumber} colour`} colour={colour} onChange={(token) => onColourChange(lap.lapNumber, token)} />
+                  )}
+                </TableCell>
+              )}
             </TableRow>
           );
         })}

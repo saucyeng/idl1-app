@@ -402,6 +402,26 @@ export async function listTracks(): Promise<TrackSummary[]> {
   return invoke<TrackSummary[]>("list_tracks");
 }
 
+/** One lap of a track, with the ride it was on (C3 §3.2). */
+export interface TrackLap {
+  session_id: string;
+  /** i64, the ride's start, Unix epoch ms; 0 = unknown */
+  timestamp_utc_ms: number;
+  rider: string;
+  bike: string;
+  /** i32, 1-based within its ride */
+  lap_number: number;
+  /** i64 ms */
+  lap_time_ms: number;
+  kind: LapKind;
+  ignored: boolean;
+}
+
+/** Every lap ridden on a track, the newest ride first (C3 §3.2). */
+export async function listTrackLaps(trackId: string): Promise<TrackLap[]> {
+  return invoke<TrackLap[]>("list_track_laps", { trackId });
+}
+
 /** Reads the full `.idl0t` artifact for one track (C3 §3.2). Never on a hot
  *  path — settle-bound like `getSession`. */
 export async function getTrack(trackId: string): Promise<TrackDetail> {

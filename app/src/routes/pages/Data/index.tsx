@@ -14,7 +14,8 @@ import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { deleteSession, listSessions, rescanTracks, type SessionSummary } from "../../../ipc/catalog";
 import { rebuildJob, whenRebuildFinishes } from "../../../ipc/library_jobs";
 import { useAppState } from "../../../state/AppState";
-import type { SelectionWindow } from "../../../state/selection";
+import { newChat } from "../../../state/chat";
+import { sessionLabel, type SelectionWindow } from "../../../state/selection";
 import { windowWidth } from "../../../state/windowWidth";
 import { ActiveChips } from "./ActiveChips";
 import { NewRidesSection } from "./NewRidesSection";
@@ -209,6 +210,11 @@ export default function Data() {
                 onOpenWorkbook: () => {
                   closeDetail();
                   runCommand(MENU_COMMAND_IDS.goNotebook);
+                },
+                onAsk: () => {
+                  newChat({ sessionId: detailState.value.detail.session_id, name: sessionLabel(detailState.value.detail) });
+                  closeDetail();
+                  runCommand(MENU_COMMAND_IDS.goChat);
                 },
                 onRescanTracks: handleRescanTracks,
                 onForget: handleForgetSession,
@@ -423,7 +429,11 @@ export default function Data() {
             />
           ) : rows.length === 0 ? (
             <p className="p-4 font-mono text-sm text-fg-dim">
-              {sessions.length === 0 ? "No sessions yet — import a file." : "No matches. Try clearing filters."}
+              {sessions.length > 0
+                ? "No matches. Try clearing filters."
+                : phone
+                  ? "No rides yet. Download one in Device, or bring in a file from the ⋯ menu."
+                  : "No sessions yet — import a file."}
             </p>
           ) : (
             <div className="flex flex-col">
