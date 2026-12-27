@@ -43,6 +43,14 @@ pub async fn crash_setup(dir: &std::path::Path) {
     let _ = call::<serde_json::Value>("crashSetup", CrashSetupArgs { dir: &dir }, TransportErrorKind::Ble).await;
 }
 
+/// Has Android pass multicast packets on for as long as the app runs: without
+/// it the phone never sees another device announce itself.
+pub(crate) async fn hear_multicast() {
+    if let Err(e) = call::<serde_json::Value>("multicastAcquire", (), TransportErrorKind::Wifi).await {
+        eprintln!("sync: not hearing multicast: {}", e.message);
+    }
+}
+
 /// Opens Android's share sheet with `text`. A plugin failure is `io`.
 pub(crate) async fn share_text(title: &str, text: &str) -> Result<(), crate::error::IpcError> {
     call::<serde_json::Value>("shareText", ShareArgs { title, text }, TransportErrorKind::Ble)

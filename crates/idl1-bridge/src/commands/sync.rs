@@ -3,7 +3,6 @@
 //! it means; nothing here guesses which one offered a code.
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use idl1_transport::sync::{self as lan, AutoSync, SyncSelection};
 use idl_library::sync::ids::{is_valid_id, IdClass};
@@ -90,23 +89,12 @@ pub fn pairing_link(state: tauri::State<'_, SyncState>) -> Result<PairingLink, I
     Ok(PairingLink { link: lan::build_link(&link), offer, addrs: link.addrs.iter().map(|a| a.to_string()).collect() })
 }
 
-/// How long one address in a pairing link gets to answer.
-const LINK_PAIR_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Pairs using a link from a QR code, trying each address it carries (C3
+/// Pairs using a link from a QR code, trying every address it carries (C3
 /// §3.9). The device can then be synced with even where mDNS can't see it.
 #[tauri::command]
 pub async fn pair_with_link(link: String, state: tauri::State<'_, SyncState>) -> Result<PeerStatus, IpcError> {
     let link = lan::parse_link(&link)?;
-    let mut last_error = IpcError::new(IpcErrorKind::Sync, "no address in the pairing link answered");
-    for addr in link.addrs {
-        match tokio::time::timeout(LINK_PAIR_TIMEOUT, state.peers.pair(addr, link.code.clone())).await {
-            Ok(Ok(peer)) => return Ok(peer),
-            Ok(Err(e)) => last_error = e,
-            Err(_) => last_error = IpcError::new(IpcErrorKind::Sync, format!("{addr} did not answer within {} s", LINK_PAIR_TIMEOUT.as_secs())),
-        }
-    }
-    Err(last_error)
+    state.peers.pair(&link.addrs, link.code).await
 }
 
 /// Checked before any request is sent.
@@ -122,7 +110,7 @@ fn validate_pairing_code(code: &str) -> Result<(), IpcError> {
 #[tauri::command]
 pub async fn pair_peer(peer_id: String, code: String, state: tauri::State<'_, SyncState>) -> Result<PeerStatus, IpcError> {
     validate_pairing_code(&code)?;
-    state.peers.pair(state.peers.address(&peer_id)?, code).await
+    state.peers.pair(&state.peers.announced_addrs(&peer_id)?, code).await
 }
 
 /// Forgets a paired device and its token (C3 §3.9).
@@ -253,7 +241,7 @@ pub(crate) fn peer_library_dto(
 /// `sync` while that device is still indexing it.
 #[tauri::command]
 pub async fn peer_library(peer_id: String, state: tauri::State<'_, SyncState>, data_dir: tauri::State<'_, DataDir>) -> Result<PeerLibraryDto, IpcError> {
-    let (peer, addr) = state.peers.reach(&peer_id)?;
+    let (peer, addr) = state.peers.reach(&peer_id).await?;
 
     // The local manifest walks the library: start it before the network round
     // trips so the two overlap.

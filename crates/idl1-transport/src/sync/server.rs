@@ -5,17 +5,17 @@
 
 use idl_rs::time::now_ms;
 use std::collections::BTreeSet;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::Router;
+use axum::{Extension, Router};
 
 use idl_library::sync::apply::{install, InstallContext};
 use idl_library::sync::diff::{SyncClass, SyncItem};
@@ -44,8 +44,10 @@ struct ServerState {
 /// What a peer did to this device through its server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServerEvent {
-    /// A device redeemed this one's code: `peers` now lists it.
-    Paired,
+    /// A device at this address redeemed this one's code: `peers` now lists it.
+    Paired(String, Option<IpAddr>),
+    /// A paired device asked for something from this address.
+    Contact(String, Option<IpAddr>),
     /// A peer's file for this session was installed.
     SessionReceived(String),
 }
@@ -97,7 +99,7 @@ impl SyncServer {
 
         let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
         let join = tokio::spawn(async move {
-            let _ = axum::serve(listener, app)
+            let _ = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
                 .with_graceful_shutdown(async {
                     let _ = shutdown_rx.await;
                 })
@@ -185,16 +187,14 @@ async fn auth_layer(State(state): State<ServerState>, request: Request, next: Ne
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let authorized = {
+    let sender = {
         let known = state.peers.lock().unwrap_or_else(|e| e.into_inner());
-        known.iter().any(|p| constant_time_eq(&p.token, token))
+        known.iter().find(|p| constant_time_eq(&p.token, token)).map(|p| p.peer_id.clone())
     };
-
-    if authorized {
-        next.run(request).await
-    } else {
-        StatusCode::UNAUTHORIZED.into_response()
-    }
+    let Some(sender) = sender else { return StatusCode::UNAUTHORIZED.into_response() };
+    let from = request.extensions().get::<ConnectInfo<SocketAddr>>().map(|ConnectInfo(a)| a.ip());
+    (state.on_event)(ServerEvent::Contact(sender, from));
+    next.run(request).await
 }
 
 /// Compares `a` and `b` without short-circuiting on length or the first
@@ -213,7 +213,7 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
     diff == 0
 }
 
-async fn handle_pair(State(state): State<ServerState>, body: axum::body::Bytes) -> Response {
+async fn handle_pair(State(state): State<ServerState>, from: Option<Extension<ConnectInfo<SocketAddr>>>, body: axum::body::Bytes) -> Response {
     let Ok(req) = serde_json::from_slice::<PairRequest>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
@@ -224,26 +224,27 @@ async fn handle_pair(State(state): State<ServerState>, body: axum::body::Bytes) 
 
     let redeemed = {
         let mut pairing = state.pairing.lock().unwrap_or_else(|e| e.into_inner());
-        pairing.redeem(&req.code, now_ms())
+        pairing.redeem(&req.code, &req.peer_id, now_ms())
     };
-    if let Err(e) = redeemed {
-        return (StatusCode::UNAUTHORIZED, e.message).into_response();
-    }
-
-    let token = uuid::Uuid::new_v4().to_string();
+    let token = match redeemed {
+        Ok(token) => token,
+        Err(e) => return (StatusCode::UNAUTHORIZED, e.message).into_response(),
+    };
     {
         let mut peers = state.peers.lock().unwrap_or_else(|e| e.into_inner());
-        peers.retain(|p| p.peer_id != req.peer_id);
+        // Paired again, it keeps its rule.
+        let before = peers.iter().position(|p| p.peer_id == req.peer_id).map(|i| peers.remove(i));
         peers.push(Peer {
             peer_id: req.peer_id.clone(),
             name: req.name.clone(),
             token: token.clone(),
             protocol_version: req.protocol_version,
             paired_at_ms: now_ms(),
-            auto_sync: crate::sync::wire::AutoSync::Off,
+            auto_sync: before.map(|p| p.auto_sync).unwrap_or_default(),
+            addrs: Vec::new(),
         });
     }
-    (state.on_event)(ServerEvent::Paired);
+    (state.on_event)(ServerEvent::Paired(req.peer_id, from.map(|Extension(ConnectInfo(a))| a.ip())));
 
     let response =
         PairResponse { peer_id: state.peer_id.clone(), name: state.name.clone(), token, protocol_version: PROTOCOL_VERSION };
@@ -423,7 +424,7 @@ async fn handle_item_put(State(state): State<ServerState>, uri: axum::http::Uri,
     if length.is_some_and(|n| n > cap) {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
-    let mut ctx = InstallContext {
+    let ctx = InstallContext {
         claimed_data_parquet_versions: header(IMPORTER_VERSION_HEADER).zip(header(SEAM_VERSION_HEADER)),
         ..Default::default()
     };
@@ -433,12 +434,6 @@ async fn handle_item_put(State(state): State<ServerState>, uri: axum::http::Uri,
     };
     let (session_id, on_event) = (item.session_id.clone(), state.on_event.clone());
     let installed = tokio::task::spawn_blocking(move || {
-        if item.class == SyncClass::Workbook {
-            // The sender's name for it is not on the wire: keep ours, or for a
-            // workbook new here use its id.
-            let ours = items::local_path(&state.data_root, &item).and_then(|p| Some(p.file_stem()?.to_str()?.to_string()));
-            ctx.peer_workbook_file_name = Some(ours.unwrap_or_else(|| item.key.clone()));
-        }
         install(&state.data_root, &item, &part.0, &state.name, &ctx)
     })
     .await;
@@ -497,7 +492,7 @@ mod tests {
         let token = "tok-1".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -538,7 +533,7 @@ mod tests {
         let data_root = temp_data_root();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "right".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "right".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -565,7 +560,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -591,7 +586,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -653,7 +648,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -691,7 +686,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -720,7 +715,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -750,7 +745,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -779,7 +774,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -807,7 +802,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -946,7 +941,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -968,7 +963,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -997,7 +992,7 @@ mod tests {
         let token = "tok".to_string();
         let (server, _peers) = start_test_server(
             data_root.clone(),
-            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }],
+            vec![Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: token.clone(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }],
         )
         .await;
         let client = reqwest::Client::new();
@@ -1027,7 +1022,7 @@ mod tests {
         // Arrange
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let data_root = temp_data_root();
-        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off };
+        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() };
         let (server, _peers) = start_test_server(data_root.clone(), vec![peer]).await;
         let digest = "a".repeat(64);
         let mut socket = tokio::net::TcpStream::connect(server.local_addr()).await.unwrap();
@@ -1051,7 +1046,7 @@ mod tests {
     async fn data_parquet_put_with_no_version_headers_is_refused_with_a_reason() {
         // Arrange — an older sender's push.
         let data_root = temp_data_root();
-        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off };
+        let peer = Peer { peer_id: "p1".to_string(), name: "Peer".to_string(), token: "tok".to_string(), protocol_version: 1, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() };
         let (server, _peers) = start_test_server(data_root.clone(), vec![peer]).await;
         let url = format!("{}/session/0123456789abcdef/data.parquet", base_url(&server));
 

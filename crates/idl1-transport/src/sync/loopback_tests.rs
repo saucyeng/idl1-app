@@ -100,6 +100,7 @@ async fn pair(offerer: &Instance, requester: &Instance) {
         protocol_version: parsed.protocol_version,
         paired_at_ms: wall_clock_ms(),
         auto_sync: crate::sync::wire::AutoSync::Off,
+            addrs: Vec::new(),
     });
 }
 
@@ -309,11 +310,9 @@ async fn two_peers_a_workbook_edited_on_a_only_b_has_as_version() {
     // Act — A pushes to B (B has no local copy of this workbook).
     let result = run_sync(&a, &b, 1000).await;
 
-    // Assert — a brand-new workbook on the receiving side takes its id as the
-    // file name, so B's copy lands at `<WB_ID>.idl1wb`, not at A's
-    // `fork-tuning.idl1wb`. Only the content is promised.
-    assert_eq!(result.workbooks_merged, 0); // a Push, not a Pull — A's own count never covers a Push's peer-side outcome
-    let written = std::fs::read_to_string(b.data_root.join("workbooks").join(format!("{WB_ID}.idl1wb"))).unwrap();
+    // Assert
+    assert_eq!(result.workbooks_merged, 0); // a push: the peer merges it and doesn't say
+    let written = std::fs::read_to_string(b.data_root.join("workbooks").join("Setup.idl1wb")).unwrap();
     assert_eq!(written, src);
 
     a.shutdown().await;
@@ -813,7 +812,7 @@ async fn two_peers_fetch_library_with_a_wrong_token_is_a_typed_error() {
 
     // Assert
     assert_eq!(err.kind, crate::TransportErrorKind::Sync);
-    assert!(err.message.contains("401"), "{}", err.message);
+    assert!(err.message.contains("pair again"), "{}", err.message);
 
     a.shutdown().await;
     b.shutdown().await;
