@@ -21,7 +21,8 @@ export default function GpsLapGate() {
         <li><strong>Sectors:</strong> add gates in riding order to time parts of the lap.</li>
       </ul>
       <p>
-        Put gates where you ride at speed, away from places the trail passes close to itself or you stop to talk.
+        Put gates where you ride at speed, away from places the trail passes close to itself or you stop to talk. On a
+        top-to-bottom track, passing up to 5 m beyond the end of a gate still counts, because GPS is a few metres out.
       </p>
 
       <h4>After that</h4>

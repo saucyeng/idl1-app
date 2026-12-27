@@ -841,7 +841,8 @@ comparison against raw bytes), so decimal degrees wins on readability with no co
 **L1 converts once at the `session.json` ⇄ `Gate`/`GpsFix` boundary** (`× 1e7` on read, `÷ 1e7` on
 write), verified by a round-trip test exploiting the algorithm's own scale-invariance
 (`find_crossings` on a decimal-degree gate/track must equal `find_crossings` on the same
-gate/track scaled `×1e7`).
+gate/track scaled `×1e7`). `find_crossings` also takes a margin in metres past either end of a
+gate, which needs decimal degrees; scale invariance holds at a margin of 0.
 
 ### 6.1 Time windows
 

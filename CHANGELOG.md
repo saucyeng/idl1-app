@@ -36,6 +36,9 @@ for its version, or `Unreleased` when there is none.
   is.
 - **`idl-rs bike predict` and `bike check`:** write down what a setup change should do, then compare it with the laps
   ridden after, against how much laps vary anyway.
+- **Compare two runs of a trail metre by metre:** `track_position` gives the distance down a track at each moment, so a
+  chart shows where time was lost. It works on a run that stopped early too.
+- **`count_missed_pulses`** gives the true speed of a wheel whose sensor misses some of its magnets.
 - **`idl-rs session set-bikes`** names the bike of many rides from a file.
 
 ### Changed
@@ -55,6 +58,7 @@ for its version, or `Unreleased` when there is none.
 
 ### Fixed
 
+- **Trail runs that pass just beside a gate count as laps,** up to 5 m past its end. Every ride's laps are found again.
 - A sync started from the phone delivers the ride data, and says so when something was refused.
 - Pairing is remembered on both devices, and a sync ends when the other device goes silent.
 - The logger reconnects and downloads through one queue, so a screen can't start a second transfer or undo a disconnect.

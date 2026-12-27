@@ -121,6 +121,14 @@
       "units": null
     },
     {
+      "category": "Resampling",
+      "description": "A wheel-pulse event channel recounted so that pickups the sensor missed are included, at the same recorded times: its rate of change is then the wheel's real speed. `other` is the other wheel's pulses and `pickups` how many each wheel has a turn. A gap too long for the other wheel's speed counts as missed pickups when it skips pickups this sensor often misses (learned from the ride), and as a slowed or locked wheel otherwise. A gap counts at most 8 pickups, so distance is lost where a sensor drops out for longer. Clean extra edges out of `pulses` first if it has them (`deglitch_pulses`); `other` is cleaned for you.",
+      "name": "count_missed_pulses",
+      "signature": "count_missed_pulses(pulses, other, pickups=12)",
+      "status": "implemented",
+      "units": null
+    },
+    {
       "category": "Vector",
       "description": "Cross product of two Vec3s.",
       "name": "cross",
@@ -519,6 +527,14 @@
       "signature": "tanh(x)",
       "status": "implemented",
       "units": null
+    },
+    {
+      "category": "Lap",
+      "description": "Metres along the reference line of the library track named `track`, at each GPS fix, so two runs of a trail can be compared at the same place; it needs no lap, so a run that stopped early has a position too. `travelled` is a running distance in metres at the same fixes: it smooths the GPS, which alone is 2 to 4 m out along the trail. NaN more than 30 m from the line and beyond its ends.",
+      "name": "track_position",
+      "signature": "track_position(track, lat, lon, travelled)",
+      "status": "implemented",
+      "units": "m"
     },
     {
       "category": "Frequency",
