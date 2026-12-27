@@ -58,6 +58,11 @@ for its version, or `Unreleased` when there is none.
 ### Fixed
 
 - A sync started from the phone delivers the ride data, and says so when something was refused.
+- **Devices find each other again:** the phone hears the computer announce itself, every address is tried, and a paired
+  device is found where it was last time, also on a network that hides devices from each other.
+- A sync that fails is tried again by itself, and what it had moved is kept.
+- Pairing needs only the code, can be repeated if it is interrupted, and keeps the automatic sync setting.
+- A synced workbook keeps its name, and a ride's notes no longer arrive without the ride.
 - Pairing is remembered on both devices, and a sync ends when the other device goes silent.
 - The logger reconnects and downloads through one queue, so a screen can't start a second transfer or undo a disconnect.
 - Changing a setting no longer gets undone by the Workbook tab.

@@ -1,39 +1,12 @@
-import type { PairingCode } from "../../../ipc/sync";
-import type { ValidationIssue } from "./dataDir";
-import { validatePairCode } from "./pairCode";
+import type { NearbyDevice, PairingCode } from "../../../ipc/sync";
 
-/**
- * Validates a peer id typed into the pairing form (C3 §3.9's `pair_peer` takes `(peer_id, code)`). `SyncSection.tsx`'s
- * "Nearby devices" list can prefill this field from a discovered sighting, but never pairs on click: the field stays a
- * user-editable value the code confirms against, with no default.
+/** The nearby device a typed code is for: the one picked, or the only one.
  *
- * @param peerId - The raw peer-id field value.
- * @returns Zero or more issues. Empty means non-blank.
- */
-export function validatePeerId(peerId: string): ValidationIssue[] {
-  if (peerId.trim().length === 0) {
-    return [
-      {
-        path: "peerId",
-        severity: "error",
-        message: "Enter the device id shown on the other device's pairing screen.",
-      },
-    ];
-  }
-  return [];
-}
-
-/** Validates the whole pairing form (peer id plus code) before `pairPeer` is
- *  called — client-side, mirroring the same rule C3 §3.9's `pair_peer`
- *  applies server-side (`invalid_argument` for a malformed code) so a typo
- *  never becomes a round trip.
- *
- * @param peerId - The raw peer-id field value.
- * @param code - The raw pairing-code field value (not yet normalized).
- * @returns Zero or more issues across both fields; empty means the form is
- *  submittable. */
-export function validatePairForm(peerId: string, code: string): ValidationIssue[] {
-  return [...validatePeerId(peerId), ...validatePairCode(code)];
+ * @param nearby - Visible devices this one is not paired with.
+ * @param pickedId - The id of the one picked, if any.
+ * @returns `undefined` while there is a choice to make. */
+export function deviceToPair(nearby: NearbyDevice[], pickedId: string | null): NearbyDevice | undefined {
+  return nearby.find((d) => d.peer_id === pickedId) ?? (nearby.length === 1 ? nearby[0] : undefined);
 }
 
 /** The pairing button's label for its current state — a pure mapping so the

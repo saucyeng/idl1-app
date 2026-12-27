@@ -32,6 +32,8 @@ pub const MAX_ATTEMPTS: u32 = 5;
 pub struct PairingState {
     offer: Option<PairingOffer>,
     failed_attempts: u32,
+    /// The offer last redeemed, by which device and for which token.
+    redeemed: Option<(PairingOffer, String, String)>,
 }
 
 impl PairingState {
@@ -45,15 +47,22 @@ impl PairingState {
         offer
     }
 
-    /// Checks `code` against the outstanding offer. Consumes the offer on a
-    /// correct code inside its TTL (single use). A wrong code counts toward
+    /// Checks the `code` that `peer_id` sent against the outstanding offer and
+    /// returns the token for it. Consumes the offer on a correct code inside
+    /// its TTL: only the same device may send it again, for the same token,
+    /// since the first answer can get lost. A wrong code counts toward
     /// `MAX_ATTEMPTS`; the fifth failure burns the offer so a new one must
     /// be minted. An expired offer is burnt and refused without counting
     /// toward the attempt limit. The comparison is constant-time over the
     /// fixed six-byte code.
-    pub fn redeem(&mut self, code: &str, now_ms: i64) -> Result<(), TransportError> {
+    pub fn redeem(&mut self, code: &str, peer_id: &str, now_ms: i64) -> Result<String, TransportError> {
+        if let Some((offer, by, token)) = &self.redeemed {
+            if self.offer.is_none() && by == peer_id && now_ms <= offer.expires_at_ms && constant_time_eq(code, &offer.code) {
+                return Ok(token.clone());
+            }
+        }
         let Some(current) = self.offer.clone() else {
-            return Err(TransportError::new(TransportErrorKind::Sync, "no outstanding pairing offer"));
+            return Err(TransportError::new(TransportErrorKind::Sync, "the other device shows no pairing code: get a new one there"));
         };
 
         if now_ms > current.expires_at_ms {
@@ -62,9 +71,11 @@ impl PairingState {
         }
 
         if constant_time_eq(code, &current.code) {
+            let token = Uuid::new_v4().to_string();
             self.offer = None;
             self.failed_attempts = 0;
-            return Ok(());
+            self.redeemed = Some((current, peer_id.to_string(), token.clone()));
+            return Ok(token);
         }
 
         self.failed_attempts += 1;
@@ -240,18 +251,33 @@ mod tests {
     }
 
     #[test]
-    fn redeem_correct_code_inside_ttl_then_second_redeem_fails() {
+    fn redeem_correct_code_inside_ttl_then_another_device_fails() {
         // Arrange
         let mut state = PairingState::default();
         let offer = state.offer(1_000);
 
         // Act
-        let first = state.redeem(&offer.code, 1_000 + PAIRING_TTL_MS);
-        let second = state.redeem(&offer.code, 1_000 + PAIRING_TTL_MS);
+        let first = state.redeem(&offer.code, "phone", 1_000 + PAIRING_TTL_MS);
+        let second = state.redeem(&offer.code, "laptop", 1_000 + PAIRING_TTL_MS);
 
         // Assert
         assert!(first.is_ok());
         assert_eq!(second.unwrap_err().kind, TransportErrorKind::Sync);
+    }
+
+    #[test]
+    fn redeem_again_by_the_same_device_gives_the_same_token_and_by_another_is_refused() {
+        // Arrange
+        let mut state = PairingState::default();
+        let code = state.offer(0).code;
+        let first = state.redeem(&code, "phone", 0).unwrap();
+
+        // Act
+        let (again, other) = (state.redeem(&code, "phone", 5), state.redeem(&code, "laptop", 5));
+
+        // Assert
+        assert_eq!(again.unwrap(), first);
+        assert!(other.is_err());
     }
 
     #[test]
@@ -261,7 +287,7 @@ mod tests {
         let offer = state.offer(1_000);
 
         // Act
-        let result = state.redeem(&offer.code, 1_000 + PAIRING_TTL_MS + 1);
+        let result = state.redeem(&offer.code, "phone", 1_000 + PAIRING_TTL_MS + 1);
 
         // Assert
         assert_eq!(result.unwrap_err().kind, TransportErrorKind::Sync);
@@ -276,9 +302,9 @@ mod tests {
 
         // Act
         for _ in 0..MAX_ATTEMPTS {
-            let _ = state.redeem(wrong, 0);
+            let _ = state.redeem(wrong, "phone", 0);
         }
-        let result = state.redeem(&offer.code, 0);
+        let result = state.redeem(&offer.code, "phone", 0);
 
         // Assert
         assert_eq!(result.unwrap_err().kind, TransportErrorKind::Sync);
@@ -290,7 +316,7 @@ mod tests {
         let mut state = PairingState::default();
 
         // Act
-        let result = state.redeem("123456", 0);
+        let result = state.redeem("123456", "phone", 0);
 
         // Assert
         assert_eq!(result.unwrap_err().kind, TransportErrorKind::Sync);
@@ -304,7 +330,7 @@ mod tests {
 
         // Act
         let _second = state.offer(0);
-        let result = state.redeem(&first.code, 0);
+        let result = state.redeem(&first.code, "phone", 0);
 
         // Assert
         assert_eq!(result.unwrap_err().kind, TransportErrorKind::Sync);
@@ -371,6 +397,7 @@ mod tests {
             protocol_version: PROTOCOL_VERSION,
             paired_at_ms: 1_700_000_000_000,
             auto_sync: crate::sync::wire::AutoSync::Off,
+            addrs: Vec::new(),
         }];
 
         // Act
@@ -405,6 +432,7 @@ mod tests {
             protocol_version: PROTOCOL_VERSION,
             paired_at_ms: 42,
             auto_sync: crate::sync::wire::AutoSync::Off,
+            addrs: Vec::new(),
         };
 
         // Act

@@ -1,6 +1,8 @@
 //! Wire DTOs for LAN peer sync (C3 §3.9). Plain data; no I/O, no protocol
 //! logic — that lives in `pairing.rs`.
 
+use std::net::SocketAddr;
+
 use serde::{Deserialize, Serialize};
 
 /// The protocol version this build speaks. A peer advertising a different `v`
@@ -41,6 +43,9 @@ pub struct Peer {
     /// Absent in a `peers.json` written before library tiers; reads as `Off`.
     #[serde(default)]
     pub auto_sync: AutoSync,
+    /// Where it answered before, last first, for a network that hides it.
+    #[serde(default)]
+    pub addrs: Vec<SocketAddr>,
 }
 
 /// A pairing code offered by this instance (C3 §3.9's `PairingCode`).
