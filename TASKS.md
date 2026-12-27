@@ -16,7 +16,7 @@ messaging anyone. Work that moves this goes first.
 ## Phone
 
 - [ ] Try Chat on a phone with a real key and a real ride, then tune the primer ([analysis-agent.md](docs/specs/analysis-agent.md)).
-- [ ] Decide whether chats sync with the library: a new file class in C4.
+- [ ] Sync chats with the library (a new file class in C4), after the sync fixes below.
 - [ ] "Ask about this" on a workbook section.
 - [ ] Logger screen without a logger: prepare a config to send later.
 - [ ] Android export of a session: the save dialog returns a content URI.
