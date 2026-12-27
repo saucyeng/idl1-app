@@ -5,14 +5,15 @@
 //! `docs/diagrams/sync.md` shows what one device goes through.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use idl1_transport::sync::{
     self as lan, AutoSync, DiscoveredPeer, FailedSessionFile, Identity, PairRequest, PairResponse, PairingState, Peer, ServerEvent, Sighting, Stopped,
-    SyncDirection, SyncProgress, SyncRunResult, SyncSelection, PROTOCOL_VERSION,
+    SyncDirection, SyncProgress, SyncRunResult, SyncSelection, Unreachable, DEFAULT_PORT, PROTOCOL_VERSION,
 };
 use idl_library::sync::diff::SyncClass;
 use idl_rs::time::now_ms;
@@ -34,6 +35,17 @@ const AUTO_SYNC_GAP_MS: i64 = 60_000;
 /// automatic sync, ms: an import or an indexing run commits many times.
 const CHANGE_QUIET_MS: i64 = 10_000;
 
+/// How long after a sync fails it is tried again while the device is visible,
+/// s: once per entry, and then not until something else calls for a sync.
+const RETRY_DELAYS_S: [i64; 6] = [5, 15, 60, 60, 300, 300];
+
+/// How often a paired device the network does not show is looked for where it
+/// was before, ms.
+const LOOK_EVERY_MS: i64 = 60_000;
+
+/// How many addresses are remembered for a device: home, trailside and spares.
+const ADDRS_KEPT: usize = 4;
+
 /// How long after a peer's last file the sessions it sent are indexed, ms.
 const RECEIVED_QUIET_MS: i64 = 2_000;
 
@@ -51,7 +63,7 @@ pub struct SyncStatus {
 pub struct PeerStatus {
     pub peer_id: String,
     pub name: String,
-    /// Visible on the network.
+    /// Visible on the network, or answering where it was before.
     pub online: bool,
     pub state: PeerState,
     pub auto_sync: AutoSync,
@@ -190,8 +202,14 @@ fn auto_selection(rule: AutoSync) -> Option<SyncSelection> {
 #[derive(Default)]
 struct Device {
     state: PeerState,
-    /// Where it was last seen; kept when it leaves.
+    /// How it last announced itself; kept when it leaves.
     seen: Option<DiscoveredPeer>,
+    /// The network shows it now. When not, only looking tells if it is there.
+    announced: bool,
+    /// Where it last asked this device for something from.
+    heard_at: Option<IpAddr>,
+    /// When it was last looked for, ms since the Unix epoch.
+    looked_at_ms: Option<i64>,
     /// Ends the sync running with it.
     cancel: Arc<Notify>,
     last_result: Option<SyncResult>,
@@ -199,18 +217,61 @@ struct Device {
     ended_at_ms: Option<i64>,
     /// From when an automatic sync has something to do, ms since the Unix epoch.
     wanted_at_ms: Option<i64>,
+    /// The sync that failed, and when to try it again, ms since the Unix epoch.
+    retry: Option<(SyncSelection, i64)>,
+    /// Syncs that failed since the last one that didn't.
+    failures: usize,
 }
 
 impl Device {
-    /// When to sync with it on its own, ms since the Unix epoch: `None` while
-    /// there is no reason to or no way to.
-    fn auto_sync_at(&self, rule: AutoSync) -> Option<i64> {
-        let compatible = self.seen.as_ref().is_some_and(|s| s.protocol_version == PROTOCOL_VERSION);
-        if rule == AutoSync::Off || !compatible || !self.state.online() || self.state.running() {
+    /// What to sync with it on its own and when, ms since the Unix epoch:
+    /// `None` while there is no reason to or no way to. A failed sync comes
+    /// first, whoever asked for it.
+    fn next_sync(&self, rule: AutoSync) -> Option<(SyncSelection, i64)> {
+        let compatible = self.seen.as_ref().is_none_or(|s| s.protocol_version == PROTOCOL_VERSION);
+        if !compatible || !self.state.online() || self.state.running() {
             return None;
         }
-        let wanted = self.wanted_at_ms?;
-        Some(self.ended_at_ms.map_or(wanted, |ended| wanted.max(ended + AUTO_SYNC_GAP_MS)))
+        if self.retry.is_some() {
+            return self.retry.clone();
+        }
+        let (selection, wanted) = auto_selection(rule).zip(self.wanted_at_ms)?;
+        Some((selection, self.ended_at_ms.map_or(wanted, |ended| wanted.max(ended + AUTO_SYNC_GAP_MS))))
+    }
+
+    /// Notes that it is there: worth a sync, and a failed one is tried again.
+    fn appeared(&mut self, now: i64) {
+        self.wanted_at_ms = Some(now);
+        if !self.state.online() {
+            self.failures = 0;
+            if let Some((_, at)) = &mut self.retry {
+                *at = now;
+            }
+        }
+    }
+
+    /// Notes that a sync of `selection` starts, and returns what cancels it.
+    fn starting(&mut self, selection: &SyncSelection, rule: AutoSync) -> Arc<Notify> {
+        self.retry = None;
+        if *selection == SyncSelection::everything() || auto_selection(rule).as_ref() == Some(selection) {
+            self.wanted_at_ms = None;
+        }
+        self.cancel.clone()
+    }
+
+    /// Notes how a sync of `selection` ended at `now`.
+    fn ended(&mut self, selection: SyncSelection, end: &Result<SyncResult, String>, now: i64) {
+        self.ended_at_ms = Some(now);
+        match end {
+            Ok(result) => {
+                self.last_result = Some(result.clone());
+                self.failures = 0;
+            }
+            Err(_) => {
+                self.retry = RETRY_DELAYS_S.get(self.failures).map(|s| (selection, now + s * 1_000));
+                self.failures += 1;
+            }
+        }
     }
 }
 
@@ -233,6 +294,8 @@ pub struct Peers {
     /// Sessions a peer has sent that are not indexed yet, and when the last
     /// file came, ms since the Unix epoch.
     received: Mutex<(BTreeSet<String>, i64)>,
+    /// The port of the server here, 0 until it runs.
+    port: AtomicU16,
     watchers: Mutex<Vec<tauri::ipc::Channel<SyncStatus>>>,
     /// Something [`Peers::follow`] waits for may have moved.
     changed: Notify,
@@ -251,6 +314,7 @@ impl Peers {
             paired: Arc::new(Mutex::new(paired)),
             devices: Mutex::default(),
             received: Mutex::default(),
+            port: AtomicU16::new(0),
             watchers: Mutex::default(),
             changed: Notify::new(),
         })
@@ -303,7 +367,6 @@ impl Peers {
         let Some(state) = next(&device.state, event) else { return false };
         if starts {
             device.cancel = Arc::default();
-            device.wanted_at_ms = None;
         }
         let changed = state != device.state;
         device.state = state;
@@ -315,7 +378,7 @@ impl Peers {
         true
     }
 
-    /// The network shows `peer`, or a pairing link just reached it there.
+    /// The network shows `peer`.
     pub(crate) fn seen(&self, peer: DiscoveredPeer) {
         let id = peer.peer_id.clone();
         if id == lock(&self.identity).peer_id {
@@ -324,7 +387,8 @@ impl Peers {
         let moved = {
             let mut devices = lock(&self.devices);
             let device = devices.entry(id.clone()).or_default();
-            device.wanted_at_ms = Some(now_ms());
+            device.appeared(now_ms());
+            device.announced = true;
             let moved = device.seen.as_ref() != Some(&peer);
             device.seen = Some(peer);
             moved && device.state.online()
@@ -336,6 +400,114 @@ impl Peers {
         self.changed.notify_one();
     }
 
+    /// The network no longer shows a device. A paired one may still answer, so
+    /// it is looked for before it counts as gone.
+    fn left(&self, peer_id: &str) {
+        if let Some(device) = lock(&self.devices).get_mut(peer_id) {
+            device.announced = false;
+            device.looked_at_ms = None;
+        }
+        if !lock(&self.paired).iter().any(|p| p.peer_id == peer_id) {
+            self.on(peer_id, Event::Departed);
+        }
+    }
+
+    /// A paired device asked for something from `ip`, so it is there.
+    fn heard(&self, peer_id: &str, ip: Option<IpAddr>) {
+        let mut devices = lock(&self.devices);
+        let device = devices.entry(peer_id.to_string()).or_default();
+        if ip.is_some() && device.heard_at != ip {
+            device.heard_at = ip;
+            device.looked_at_ms = None;
+        }
+        if !device.state.online() {
+            device.looked_at_ms = None;
+        }
+        if device.looked_at_ms.is_none() {
+            self.changed.notify_one();
+        }
+    }
+
+    /// Finds where a paired device answers and remembers it.
+    async fn find(&self, peer: &Peer) -> Result<SocketAddr, IpcError> {
+        let mut addrs = peer.addrs.clone();
+        if let Some(device) = lock(&self.devices).get(&peer.peer_id) {
+            addrs.extend(device.seen.iter().flat_map(|s| &s.addrs));
+            let ports: Vec<u16> = addrs.iter().map(|a| a.port()).chain([DEFAULT_PORT]).collect();
+            addrs.extend(device.heard_at.iter().flat_map(|ip| ports.iter().map(|port| SocketAddr::new(*ip, *port))));
+        }
+        let addr = lan::find_peer(peer, &addrs, self.port.load(Ordering::Relaxed)).await.map_err(|why| {
+            let why = match why {
+                Unreachable::NotPaired(_) => format!("{} no longer knows this device: unpair it here, then pair again", peer.name),
+                Unreachable::Silent => {
+                    let tried: Vec<String> = addrs.iter().map(|a| a.to_string()).collect::<BTreeSet<_>>().into_iter().collect();
+                    let tried = if tried.is_empty() { "any known address".to_string() } else { tried.join(", ") };
+                    format!("{} did not answer at {tried}: check that idl1 is open there, that both are on one network, and that its firewall lets idl1 through; or start the sync from there", peer.name)
+                }
+            };
+            IpcError::new(IpcErrorKind::Sync, why)
+        })?;
+        self.remember(&peer.peer_id, addr);
+        Ok(addr)
+    }
+
+    /// Saves `addr` as the first place to look for a paired device.
+    fn remember(&self, peer_id: &str, addr: SocketAddr) {
+        if lock(&self.paired).iter().any(|p| p.peer_id == peer_id && p.addrs.first() != Some(&addr)) {
+            let saved = self.edit_pairings(|paired| {
+                for peer in paired.iter_mut().filter(|p| p.peer_id == peer_id) {
+                    peer.addrs.retain(|a| *a != addr);
+                    peer.addrs.insert(0, addr);
+                    peer.addrs.truncate(ADDRS_KEPT);
+                }
+                Ok(())
+            });
+            if let Err(e) = saved {
+                eprintln!("sync: saving where a device is: {}", e.message);
+            }
+        }
+    }
+
+    /// Looks for a paired device and notes whether it is there.
+    async fn look(&self, peer: &Peer) {
+        let found = self.find(peer).await.is_ok();
+        let gone = {
+            let mut devices = lock(&self.devices);
+            let device = devices.entry(peer.peer_id.clone()).or_default();
+            if found && !device.state.online() {
+                device.appeared(now_ms());
+            }
+            // The network may show it by now.
+            !found && !device.announced
+        };
+        if found || gone {
+            self.on(&peer.peer_id, if found { Event::Seen } else { Event::Departed });
+        }
+    }
+
+    /// Starts looking for each paired device that is due and returns when the
+    /// next one is.
+    fn start_due_looks(self: &Arc<Self>, now: i64) -> Option<i64> {
+        let paired = lock(&self.paired).clone();
+        let mut devices = lock(&self.devices);
+        let mut next = None;
+        for peer in paired {
+            let device = devices.entry(peer.peer_id.clone()).or_default();
+            if device.announced || device.state.running() {
+                continue;
+            }
+            let mut at = device.looked_at_ms.map_or(now, |looked| looked + LOOK_EVERY_MS);
+            if at <= now {
+                device.looked_at_ms = Some(now);
+                at = now + LOOK_EVERY_MS;
+                let peers = self.clone();
+                tauri::async_runtime::spawn(async move { peers.look(&peer).await });
+            }
+            next = Some(next.map_or(at, |n: i64| n.min(at)));
+        }
+        next
+    }
+
     /// The library here changed, so automatic syncs have something to send.
     pub(crate) fn library_changed(&self) {
         let at = now_ms() + CHANGE_QUIET_MS;
@@ -345,11 +517,13 @@ impl Peers {
 
     fn on_server_event(&self, event: ServerEvent) {
         match event {
-            ServerEvent::Paired => {
+            ServerEvent::Paired(peer_id, ip) => {
                 if let Err(e) = self.edit_pairings(|_| Ok(())) {
                     eprintln!("sync: saving a new pairing: {}", e.message);
                 }
+                self.heard(&peer_id, ip);
             }
+            ServerEvent::Contact(peer_id, ip) => self.heard(&peer_id, ip),
             ServerEvent::SessionReceived(id) => {
                 let mut received = lock(&self.received);
                 received.0.insert(id);
@@ -374,18 +548,26 @@ impl Peers {
         Ok(())
     }
 
-    /// Pairs with the device at `addr`, which is showing `code`.
-    pub(crate) async fn pair(&self, addr: SocketAddr, code: String) -> Result<PeerStatus, IpcError> {
+    /// Pairs with the device at one of `addrs`, which is showing `code`. Paired
+    /// before, it keeps its rule.
+    pub(crate) async fn pair(&self, addrs: &[SocketAddr], code: String) -> Result<PeerStatus, IpcError> {
+        let addr = lan::first_open(addrs, self.port.load(Ordering::Relaxed)).await.ok_or_else(|| {
+            let why = "the other device did not answer: check that both are on one network and that its firewall lets idl1 through";
+            IpcError::new(IpcErrorKind::Sync, why)
+        })?;
         let Identity { peer_id, name } = lock(&self.identity).clone();
         let request = PairRequest { code, peer_id, name, protocol_version: PROTOCOL_VERSION };
         let PairResponse { peer_id, name, token, protocol_version } = lan::pair_with_peer(addr, &request).await?;
         self.edit_pairings(|paired| {
-            paired.retain(|p| p.peer_id != peer_id);
-            paired.push(Peer { peer_id: peer_id.clone(), name: name.clone(), token, protocol_version, paired_at_ms: now_ms(), auto_sync: AutoSync::Off });
+            let before = paired.iter().position(|p| p.peer_id == peer_id).map(|i| paired.remove(i));
+            let auto_sync = before.map(|p| p.auto_sync).unwrap_or_default();
+            paired.push(Peer { peer_id: peer_id.clone(), name, token, protocol_version, paired_at_ms: now_ms(), auto_sync, addrs: vec![addr] });
             Ok(())
         })?;
-        // It answered here, whether or not mDNS shows it.
-        self.seen(DiscoveredPeer { peer_id: peer_id.clone(), name, protocol_version, addr });
+        // It is online whether or not the network shows it, and learns from
+        // being asked where this device is.
+        let peer = lock(&self.paired).iter().find(|p| p.peer_id == peer_id).cloned().ok_or_else(|| not_paired(&peer_id))?;
+        self.look(&peer).await;
         self.peer_status(&peer_id)
     }
 
@@ -397,6 +579,9 @@ impl Peers {
             if paired.len() == before { Err(not_paired(peer_id)) } else { Ok(()) }
         })?;
         self.cancel(peer_id);
+        if !lock(&self.devices).get(peer_id).is_some_and(|d| d.announced) {
+            self.on(peer_id, Event::Departed);
+        }
         Ok(())
     }
 
@@ -426,46 +611,59 @@ impl Peers {
         self.status().paired_peers.into_iter().find(|p| p.peer_id == peer_id).ok_or_else(|| not_paired(peer_id))
     }
 
-    /// Where a visible device is.
-    pub(crate) fn address(&self, peer_id: &str) -> Result<SocketAddr, IpcError> {
+    /// Where a device the network shows says it is.
+    pub(crate) fn announced_addrs(&self, peer_id: &str) -> Result<Vec<SocketAddr>, IpcError> {
         let devices = lock(&self.devices);
-        let device = devices.get(peer_id).filter(|d| d.state.online());
-        device
-            .and_then(|d| d.seen.as_ref())
-            .map(|s| s.addr)
-            .ok_or_else(|| IpcError::new(IpcErrorKind::NotFound, format!("device {peer_id} is not visible on this network")))
+        let seen = devices.get(peer_id).filter(|d| d.announced).and_then(|d| d.seen.as_ref());
+        seen.map(|s| s.addrs.clone()).ok_or_else(|| not_visible(peer_id))
     }
 
-    /// A paired, visible device.
-    pub(crate) fn reach(&self, peer_id: &str) -> Result<(Peer, SocketAddr), IpcError> {
+    /// A paired device that is online.
+    fn online_peer(&self, peer_id: &str) -> Result<Peer, IpcError> {
         let peer = lock(&self.paired).iter().find(|p| p.peer_id == peer_id).cloned().ok_or_else(|| not_paired(peer_id))?;
-        Ok((peer, self.address(peer_id)?))
+        let online = lock(&self.devices).get(peer_id).is_some_and(|d| d.state.online());
+        if online { Ok(peer) } else { Err(not_visible(peer_id)) }
+    }
+
+    /// A paired device that is online, and where it answers.
+    pub(crate) async fn reach(&self, peer_id: &str) -> Result<(Peer, SocketAddr), IpcError> {
+        let peer = self.online_peer(peer_id)?;
+        let addr = self.find(&peer).await?;
+        Ok((peer, addr))
     }
 
     /// Ends the sync running with a device, if one is. What moved is kept.
     pub(crate) fn cancel(&self, peer_id: &str) {
-        if let Some(device) = lock(&self.devices).get(peer_id).filter(|d| d.state.running()) {
-            device.cancel.notify_one();
+        if let Some(device) = lock(&self.devices).get_mut(peer_id) {
+            device.retry = None;
+            if device.state.running() {
+                device.cancel.notify_one();
+            }
         }
     }
 
     /// Syncs `selection` with a paired device: the one way a sync runs, asked
     /// for or automatic.
     pub(crate) async fn run(&self, peer_id: &str, selection: &SyncSelection) -> Result<SyncResult, IpcError> {
-        let (peer, addr) = self.reach(peer_id)?;
+        let peer = self.online_peer(peer_id)?;
         if !self.on(peer_id, Event::Start) {
             return Err(IpcError::new(IpcErrorKind::Sync, format!("a sync with {} is already running", peer.name)));
         }
-        let mut run = RunGuard { peers: self, peer_id, end: Err("the sync stopped on an internal error".to_string()) };
-        let cancel = lock(&self.devices).get(peer_id).map(|d| d.cancel.clone()).unwrap_or_default();
-        let outcome = self.transfer(&peer, addr, selection, &cancel).await;
+        let mut run = RunGuard { peers: self, peer_id, selection, end: Err("the sync stopped on an internal error".to_string()) };
+        let cancel = lock(&self.devices).get_mut(peer_id).map(|d| d.starting(selection, peer.auto_sync)).unwrap_or_default();
+        let outcome = self.transfer(&peer, selection, &cancel).await;
         run.end = outcome.clone().map_err(|e| e.message);
         outcome
     }
 
-    async fn transfer(&self, peer: &Peer, addr: SocketAddr, selection: &SyncSelection, cancel: &Notify) -> Result<SyncResult, IpcError> {
+    async fn transfer(&self, peer: &Peer, selection: &SyncSelection, cancel: &Notify) -> Result<SyncResult, IpcError> {
         let report = |p: SyncProgress| {
             self.on(&peer.peer_id, Event::Progress(p));
+        };
+        let addr = tokio::select! {
+            biased;
+            () = cancel.notified() => return Ok(SyncResult { cancelled: true, ..Default::default() }),
+            addr = self.find(peer) => addr?,
         };
         let run = lan::sync_with_peer(&self.data_root, peer, addr, now_ms(), selection, cancel, &report).await?;
         let mut decoded = Decoded::default();
@@ -486,8 +684,9 @@ impl Peers {
         loop {
             let now = now_ms();
             let next_sync = self.start_due_syncs(now);
+            let next_look = self.start_due_looks(now);
             let next_index = self.index_received(now).await;
-            let wait_ms = [next_sync, next_index].into_iter().flatten().min().map_or(i64::MAX, |at| at - now);
+            let wait_ms = [next_sync, next_look, next_index].into_iter().flatten().min().map_or(i64::MAX, |at| at - now);
             let sighting = async {
                 match &mut sightings {
                     Some(browse) => browse.recv().await,
@@ -497,9 +696,7 @@ impl Peers {
             tokio::select! {
                 sighting = sighting => match sighting {
                     Some(Sighting::Seen(peer)) => self.seen(peer),
-                    Some(Sighting::Left(peer_id)) => {
-                        self.on(&peer_id, Event::Departed);
-                    }
+                    Some(Sighting::Left(peer_id)) => self.left(&peer_id),
                     None => sightings = None,
                 },
                 () = self.changed.notified() => {}
@@ -516,17 +713,16 @@ impl Peers {
         for peer in paired {
             let mut devices = lock(&self.devices);
             let Some(device) = devices.get_mut(&peer.peer_id) else { continue };
-            let Some(at) = device.auto_sync_at(peer.auto_sync) else { continue };
+            let Some((selection, at)) = device.next_sync(peer.auto_sync) else { continue };
             if at > now {
                 next = Some(next.map_or(at, |n: i64| n.min(at)));
                 continue;
             }
-            device.wanted_at_ms = None;
-            if let Some(selection) = auto_selection(peer.auto_sync) {
-                let peers = self.clone();
-                // A failure is in the published state.
-                tauri::async_runtime::spawn(async move { peers.run(&peer.peer_id, &selection).await });
-            }
+            // Until the run has started, what else is wanted waits its turn.
+            device.wanted_at_ms = device.retry.take().and(device.wanted_at_ms).map(|at| at.max(now + AUTO_SYNC_GAP_MS));
+            let peers = self.clone();
+            // A failure is in the published state.
+            tauri::async_runtime::spawn(async move { peers.run(&peer.peer_id, &selection).await });
         }
         next
     }
@@ -551,10 +747,15 @@ fn not_paired(peer_id: &str) -> IpcError {
     IpcError::new(IpcErrorKind::NotFound, format!("device {peer_id} is not paired"))
 }
 
+fn not_visible(peer_id: &str) -> IpcError {
+    IpcError::new(IpcErrorKind::NotFound, format!("device {peer_id} is not visible on this network"))
+}
+
 /// Ends a run when dropped, so none stays "running" however it ends.
 struct RunGuard<'a> {
     peers: &'a Peers,
     peer_id: &'a str,
+    selection: &'a SyncSelection,
     end: Result<SyncResult, String>,
 }
 
@@ -562,10 +763,7 @@ impl Drop for RunGuard<'_> {
     fn drop(&mut self) {
         let end = std::mem::replace(&mut self.end, Err(String::new()));
         if let Some(device) = lock(&self.peers.devices).get_mut(self.peer_id) {
-            device.ended_at_ms = Some(now_ms());
-            if let Ok(result) = &end {
-                device.last_result = Some(result.clone());
-            }
+            device.ended(self.selection.clone(), &end, now_ms());
         }
         self.peers.on(self.peer_id, end.map_or_else(Event::Failed, |_| Event::Finished));
     }
@@ -648,7 +846,14 @@ impl SyncState {
     pub async fn start(data_root: PathBuf, peers_path: PathBuf, identity_path: PathBuf) -> Result<Self, IpcError> {
         let peers = Arc::new(Peers::load(data_root, peers_path, identity_path)?);
         let pairing = Arc::new(Mutex::new(PairingState::default()));
-        let server = start_server(&peers, pairing.clone(), Ipv4Addr::UNSPECIFIED).await?;
+        let server = match start_server(&peers, pairing.clone(), Ipv4Addr::UNSPECIFIED, DEFAULT_PORT).await {
+            Ok(server) => server,
+            // Another program has the port.
+            Err(_) => start_server(&peers, pairing.clone(), Ipv4Addr::UNSPECIFIED, 0).await?,
+        };
+        // Not awaited: the answer comes on the main thread, which waits for this.
+        #[cfg(target_os = "android")]
+        tauri::async_runtime::spawn(crate::mobile::hear_multicast());
         let browse = lan::browse().inspect_err(|e| eprintln!("sync: not browsing the LAN: {e}")).ok();
         tauri::async_runtime::spawn(peers.clone().follow(browse));
         let state = Self { peers, pairing, server, advertisement: Mutex::new(None) };
@@ -668,18 +873,20 @@ impl SyncState {
     }
 }
 
-async fn start_server(peers: &Arc<Peers>, pairing: Arc<Mutex<PairingState>>, bind_addr: Ipv4Addr) -> Result<lan::SyncServer, IpcError> {
+async fn start_server(peers: &Arc<Peers>, pairing: Arc<Mutex<PairingState>>, bind_addr: Ipv4Addr, port: u16) -> Result<lan::SyncServer, IpcError> {
     let Identity { peer_id, name } = lock(&peers.identity).clone();
     let owner = peers.clone();
     let config = lan::SyncServerConfig {
         data_root: peers.data_root.clone(),
-        port: 0,
+        port,
         bind_addr: bind_addr.into(),
         peer_id,
         name,
         on_event: Arc::new(move |event| owner.on_server_event(event)),
     };
-    Ok(lan::SyncServer::start(config, pairing, peers.paired.clone()).await?)
+    let server = lan::SyncServer::start(config, pairing, peers.paired.clone()).await?;
+    peers.port.store(server.local_addr().port(), Ordering::Relaxed);
+    Ok(server)
 }
 
 /// This computer's name, for the first launch. Windows sets `COMPUTERNAME`;

@@ -27,11 +27,9 @@ messaging anyone. Work that moves this goes first.
 
 ## Sync and library
 
-- [ ] Resume an interrupted sync at the next launch, and retry with backoff while the peer is reachable.
-- [ ] Install `session.json` only after its `data.parquet`. An interrupted sync left 107 sessions without data.
+- [ ] A crash halfway through a transfer leaves its partial file in `tmp/`; nothing removes it.
 - [ ] End of sync says what was not sent, on both sides. Linked videos once failed to arrive between two desktops
       with no message.
-- [ ] One-way reachability (a firewall on one side): say "start the sync from the other device".
 - [ ] Browse says "differs" after a pull because it compares `session.json` by bytes. Compare the user's fields.
 - [ ] The Data page's Sync button only opens the panel.
 - [ ] A failed import can leave a `session.json` with no data; the library check should list such sessions.

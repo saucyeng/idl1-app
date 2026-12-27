@@ -1,64 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  deviceToPair,
   formatMmSs,
   pairButtonLabel,
   pairingCodeState,
   pairingCodeStatusText,
   showCodeButtonLabel,
-  validatePairForm,
-  validatePeerId,
 } from "./pairForm";
 
-describe("validatePeerId", () => {
-  it("validatePeerId — an empty string — one error", () => {
+describe("deviceToPair", () => {
+  const [phone, laptop] = ["phone", "laptop"].map((id) => ({ peer_id: id, name: id, protocol_version: 1 }));
+
+  it("deviceToPair — only one nearby and none picked — that one", () => {
     // Act
-    const issues = validatePeerId("");
+    const device = deviceToPair([phone!], null);
 
     // Assert
-    expect(issues).toHaveLength(1);
+    expect(device).toBe(phone);
   });
 
-  it("validatePeerId — only whitespace — one error", () => {
+  it("deviceToPair — two nearby — the picked one, or none until one is", () => {
     // Act
-    const issues = validatePeerId("   ");
+    const [picked, unpicked, gone] = ["laptop", null, "tablet"].map((id) => deviceToPair([phone!, laptop!], id));
 
     // Assert
-    expect(issues).toHaveLength(1);
-  });
-
-  it("validatePeerId — a non-blank id — no issues", () => {
-    // Act
-    const issues = validatePeerId("peer-abc123");
-
-    // Assert
-    expect(issues).toEqual([]);
-  });
-});
-
-describe("validatePairForm", () => {
-  it("validatePairForm — blank peer id and blank code — two issues, one per field", () => {
-    // Act
-    const issues = validatePairForm("", "");
-
-    // Assert
-    expect(issues.map((i) => i.path).sort()).toEqual(["pairCode", "peerId"]);
-  });
-
-  it("validatePairForm — a valid peer id and a valid code — no issues", () => {
-    // Act
-    const issues = validatePairForm("peer-abc123", "123456");
-
-    // Assert
-    expect(issues).toEqual([]);
-  });
-
-  it("validatePairForm — a valid peer id and a malformed code — only the code issue", () => {
-    // Act
-    const issues = validatePairForm("peer-abc123", "12a45");
-
-    // Assert
-    expect(issues.map((i) => i.path)).toEqual(["pairCode"]);
+    expect([picked, unpicked, gone]).toEqual([laptop, undefined, undefined]);
   });
 });
 

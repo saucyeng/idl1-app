@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use idl_library::workbook_file::free_workbook_path;
 use idl_rs::math::MathLapContext;
 use idl_rs::session::handle::{SessionHandle, SessionMetaInput};
 use idl_rs::store::atomic::{sha256_hex, write_atomic, AtomicWriteErrorKind};
@@ -327,37 +328,6 @@ pub(crate) fn resolve_workbook_path(data_dir: &Path, id_or_path: &str) -> Result
         }
     }
     Err(IpcError::new(IpcErrorKind::NotFound, format!("workbook '{id_or_path}' not found")))
-}
-
-/// Filesystem-sanitises a display name into a `file_name` stem (C4 §2) — every
-/// character that is not alphanumeric, space, `-`, `_`, or `.` becomes `_`;
-/// leading/trailing dots and whitespace (both illegal at a Windows
-/// path-segment edge) are trimmed. Falls back to `"workbook"` when that leaves
-/// nothing (e.g. a name made entirely of punctuation/emoji) — a workbook
-/// always needs *some* file name.
-fn sanitize_file_name_stem(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' { c } else { '_' })
-        .collect();
-    let trimmed = cleaned.trim_matches(|c: char| c == '.' || c.is_whitespace());
-    if trimmed.is_empty() || is_windows_reserved_name(trimmed) {
-        "workbook".to_string()
-    } else {
-        trimmed.to_string()
-    }
-}
-
-/// True iff `stem` case-insensitively matches one of Windows's reserved device
-/// names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`9`, `LPT1`-`9`). A sanitised
-/// stem becomes a real path, and such a name fails as an opaque `io` error out
-/// of `write_atomic`. Whole-stem match, so `"CONTAINER"` is not reserved.
-fn is_windows_reserved_name(stem: &str) -> bool {
-    const RESERVED: [&str; 22] = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
-        "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    ];
-    RESERVED.iter().any(|r| stem.eq_ignore_ascii_case(r))
 }
 
 /// Transport-agnostic core of `open_workbook`.
@@ -1061,12 +1031,7 @@ fn save_workbook_via(
         Ok(path) => path,
         Err(e) if based_on_hash.is_some() => return Err(e),
         Err(_) => {
-            let workbooks_dir = data_dir.join("workbooks");
-            let stem = sanitize_file_name_stem(&doc.name);
-            let file_base = idl_rs::session::filename::unique_file_base(&stem, |candidate| {
-                workbooks_dir.join(format!("{candidate}.idl1wb")).exists()
-            });
-            workbooks_dir.join(format!("{file_base}.idl1wb"))
+            free_workbook_path(data_dir, &doc.name)
         }
     };
 
@@ -1157,23 +1122,7 @@ fn create_workbook_via(data_dir: &Path, name: &str) -> Result<WorkbookHandle, Ip
         return Err(IpcError::new(IpcErrorKind::InvalidArgument, "workbook name must not be empty"));
     }
 
-    let stem = sanitize_file_name_stem(name);
-    if stem.is_empty() {
-        // Defensive only — `sanitize_file_name_stem` never actually returns
-        // an empty string today (it falls back to `"workbook"` for both the
-        // empty-after-trim and reserved-device-name cases), so this branch
-        // is unreachable with the current sanitiser. Kept to match C3
-        // §3.4's stated `invalid_argument` error for "a name that sanitises
-        // to an empty filename", in case that sanitiser's fallback ever
-        // changes.
-        return Err(IpcError::new(IpcErrorKind::InvalidArgument, "name sanitises to an empty filename"));
-    }
-
-    let workbooks_dir = data_dir.join("workbooks");
-    let file_base = idl_rs::session::filename::unique_file_base(&stem, |candidate| {
-        workbooks_dir.join(format!("{candidate}.idl1wb")).exists()
-    });
-    let target = workbooks_dir.join(format!("{file_base}.idl1wb"));
+    let target = free_workbook_path(data_dir, name);
 
     let id = uuid::Uuid::new_v4().to_string();
     // Minimal front matter, serialised by core — never hand-built YAML here.
@@ -2050,21 +1999,6 @@ mod tests {
         // Assert
         assert!(structural.is_empty());
         assert_eq!(doc.front_matter_unknown.get("evaluated_with"), None);
-    }
-
-    #[test]
-    fn sanitize_file_name_stem_a_windows_reserved_device_name_case_insensitively_falls_back_to_workbook() {
-        // Arrange / Act / Assert — a stem that would otherwise sanitise to a
-        // reserved device name falls back the same way the empty-after-trim
-        // case already does, not through to a raw path a later `write_atomic`
-        // would fail on with an opaque `io` error.
-        assert_eq!(sanitize_file_name_stem("CON"), "workbook");
-        assert_eq!(sanitize_file_name_stem("con"), "workbook");
-        assert_eq!(sanitize_file_name_stem("Lpt3"), "workbook");
-        // Exact match only — a name that merely contains a reserved word is
-        // not reserved.
-        assert_eq!(sanitize_file_name_stem("CONTAINER"), "CONTAINER");
-        assert_eq!(sanitize_file_name_stem("Fork tuning"), "Fork tuning");
     }
 
     #[test]

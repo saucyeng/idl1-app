@@ -2587,9 +2587,8 @@ interface SyncStatus {
 interface PeerStatus {
   peer_id: string;
   name: string;
-  online: boolean;            // visible on the network (mDNS, or reached by a
-                              // pairing link); false once it says goodbye or
-                              // its announcement runs out
+  online: boolean;            // visible on the network (mDNS), or answering
+                              // where it was before
   state: PeerState;
   auto_sync: "off" | "send_new" | "mirror"; // "off" for a new pairing
   last_result: SyncResult | null; // last sync that finished, since launch
@@ -2657,6 +2656,15 @@ is decoded from that blob, as `import_file` would, with its `session.json` kept.
 `sessions_incomplete` covers pulls only: a device cannot see what a peer did
 with a pushed file.
 
+Every address known for the peer is asked at once: those it announces, the last
+four it answered at (`peers.json`) and the one it last connected from. The first
+that knows the pairing is used. None within 3 s is `sync`, naming those tried. A
+paired device that mDNS does not show is looked for the same way at launch and
+once a minute. The sync server listens on port 47810, or any when that is taken.
+
+A `session.json` is not moved in a run where its `data.parquet` failed, unless
+the raw log to decode it from is here. A new workbook is saved under its name.
+
 A peer that cannot be connected to within 5 s, sends and takes no bytes for
 60 s, or fails 3 items in a row and then a connect, ends the run with `sync`,
 "lost contact with <name> …", after indexing the sessions that did arrive.
@@ -2667,7 +2675,9 @@ Errors: `not_found` (not paired, or not visible), `sync` (also "a sync with
 `"mirror"` (everything both ways) is synced when it appears and 10 s after the
 last change to the library here, at the earliest 60 s after the last sync with
 it ended. They run as `sync_now` does, so their progress, failure and result
-show in the same status.
+show in the same status. A sync that fails, manual or automatic, is tried again
+after 5, 15, 60, 60, 300 and 300 s while the device is online, and at once when it
+comes back online, until it is cancelled or another one starts.
 
 **`cancel_sync(peer_id: string)`**
 Ends the sync running with a device; `sync_now` then resolves with
@@ -2682,6 +2692,8 @@ Errors: `sync`, `invalid_argument` (malformed code — wrong length/non-digit,
 checked before `peer_id` is even resolved, so a malformed code never sends
 a request), `not_found` (`peer_id` not currently visible on the LAN, or the
 code that peer is offering does not recognise/has expired).
+Pairing again with a known device keeps its `auto_sync` on both sides, and the
+same device may send its code again until it expires, in case the answer was lost.
 
 **`pairing_link()`** Starts a
 pairing offer as `start_pairing` does and returns it as a QR link:
@@ -2693,9 +2705,9 @@ address).
 
 **`pair_with_link(link: string)`** Pairs using a QR
 pairing link (the phone receives it from the camera through the
-`idl1` deep-link scheme): tries each address in turn (5 s each) with the
-same `POST /pair` as `pair_peer`, stores the peer, and remembers its
-address as if discovered so `sync_now` reaches it without mDNS. Return:
+`idl1` deep-link scheme): sends the same `POST /pair` as `pair_peer` to the
+first of its addresses that answers, and remembers that address, so
+`sync_now` reaches it without mDNS. Return:
 `PeerStatus`. Errors: `sync` (bad link, no address answered, code refused).
 
 **`start_pairing()`** Mints a single-use, short-lived pairing code on this side so the
