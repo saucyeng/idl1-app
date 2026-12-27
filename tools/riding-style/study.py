@@ -160,8 +160,9 @@ def group(rides, refs, least, day):
 SETS = dict(bromont=['96d10edc', 'e594cce4', 'be921e21', '5d75ecc3', '9b7dc730', 'c25532f7', '7405419b', 'c464b68a', 'a8e143e0', '04cc4f36', '76f119d6', '2d9d9409', 'df80ebdb'],
             walden=['4f3f3032', '3dc6ae65', '043c7d22', '7b3cf253'], msa=['332da8aa', '41139201', '22cd1329', '49d41181', 'dcd3d4d6', '0e51d08f', '2676b870'],
             sugarloaf=['4b43c264', 'bb8a05b6', 'b1a0e540', '75dcf292', '034fbef9', '583923bd', '1d4f0296', 'fa55837b', '524ce334', 'fbaf9d52', 'bd7883e4', '31cf094a', 'c0b174fb'],
-            broome=['1a5d2cdb', 'cb5662da', '1995bf54', '103bc2bf'], empire=['779387be', 'f7afe880', '6ecd8494', '63f7e2d4', '52e97f9f', 'b364d972', '60cab7d2', 'e6b2da01'])
-MOTO = ('walden', 'broome'); STAGE = dict(stage1=['bromont', 'walden', 'msa'], stage2=['sugarloaf', 'broome', 'empire'])
+            broome=['1a5d2cdb', 'cb5662da', '1995bf54', '103bc2bf'], empire=['779387be', 'f7afe880', '6ecd8494', '63f7e2d4', '52e97f9f', 'b364d972', '60cab7d2', 'e6b2da01'],
+            argyle=['388740a1', 'ed9a4fa1', '4df7fef6', '9cc2b31a', '9b351991'])
+MOTO = ('walden', 'broome', 'argyle'); STAGE = dict(stage1=['bromont', 'walden', 'msa'], stage2=['sugarloaf', 'broome', 'empire'], stage3=['argyle'])
 def files(dirn, names): return [glob.glob(os.path.join(dirn, n + '*.npz'))[0] for n in names]
 if __name__ == '__main__':
     mode, dirn = sys.argv[1:3]

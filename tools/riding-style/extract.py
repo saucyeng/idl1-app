@@ -7,7 +7,7 @@ rider field, and the laps' tracks and times, nothing else. One .npz per ride:
   t0, fs         start of the 100 Hz grid, s on the session clock, and its rate
   A, G           [pod, sample, axis] int16; multiply by a_scale (g) or g_scale (deg/s). Low-passed at 40 Hz
   E              [pod, sample] int16 * a_scale: 25-150 Hz vibration of each pod, RMS over 0.05 s, g
-  gap            samples inside a filled gap of any pod
+  gap            samples inside a filled gap of any pod, for gaps of 20 ms or more
   wf, wr         wheel pulse times, s;  gps [n, 7] t lat lon alt speed_kmh heading hdop;  hr [n, 2] t bpm
   info           JSON: session_id, bike_id, rider, laps, channels
 """
@@ -52,6 +52,7 @@ def extract(data, sid, out):
             if x == 'X':
                 rate[i] = [round(1 / np.median(np.diff(tt)), 1), round(float(np.abs(v).max()), 1)]
                 for r in json.loads(m.get(b'gaps', b'[]')):
+                    if r['len'] * np.median(np.diff(tt)) < .02: continue       # a few filled samples vanish at 100 Hz
                     e = min(r['start'] + r['len'], len(tt) - 1); gap[np.searchsorted(g, tt[min(r['start'], len(tt) - 1)] - .02):np.searchsorted(g, tt[e] + .02)] = True
     info['rate_and_peak_g'] = rate
     def col(c): return column(p, c)[:2] if c in names else (np.zeros(0), np.zeros(0))

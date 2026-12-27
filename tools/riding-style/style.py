@@ -32,7 +32,7 @@ def own_axes(paths):
     turns about, and the wheels' or GPS speed-ups say which way is forward. Rides of one day share one answer."""
     ups, ys = [], []; vote = 0.
     for p in paths:
-        z = np.load(p); t = float(z['t0']) + np.arange(len(z['gap'])) / FS; g = z['gps']; g = g[np.isfinite(g).all(1)]; v = lp(np.interp(t, g[:, 0], g[:, 4] / 3.6), .3)
+        z = np.load(p); t = float(z['t0']) + np.arange(len(z['gap'])) / FS; g = z['gps']; g = g[np.isfinite(g[:, :6]).all(1)]; v = lp(np.interp(t, g[:, 0], g[:, 4] / 3.6), .3)
         k = v > 3
         if k.sum() < 3000: continue
         a = z['A'][0] * float(z['a_scale']); G = [lp(z['G'][i] * float(z['g_scale']), 8)[k][::3] for i in (0, 2)]; up = np.median(a[k], 0); up /= np.linalg.norm(up)
@@ -49,7 +49,7 @@ def load(path, calib=None):
     z = np.load(path); d = dict(info=json.loads(str(z['info'])), gap=z['gap'], hr=z['hr'])
     n = len(z['gap']); d['t'] = t = float(z['t0']) + np.arange(n) / FS
     A = z['A'].astype(np.float32) * float(z['a_scale']); G = z['G'].astype(np.float32) * float(z['g_scale']); d['E'] = z['E'] * float(z['a_scale'])
-    g = z['gps']; g = g[np.isfinite(g).all(1)]; d['gps'] = g
+    g = z['gps']; g = g[np.isfinite(g[:, :6]).all(1)]; d['gps'] = g
     gv = np.interp(t, g[:, 0], g[:, 4] / 3.6)
     wf = debounce(z['wf']); d['wheel'] = len(wf) > 500
     if d['wheel']:
