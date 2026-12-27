@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { fetchEngineVersion } from "../ipc/engine";
 import { useAppState } from "../state/AppState";
+import { chatsRunning as countChatsRunning, chatState, startChats } from "../state/chat";
 import { useImportQueue } from "../state/ImportQueue";
 import { windowWidth } from "../state/windowWidth";
 import type { RouteId } from "../routes/types";
@@ -89,11 +90,11 @@ function useAspectClass(): AspectClass {
 }
 
 /**
- * The app frame: a title bar carrying the menus and the window controls, a 48 px activity bar of four icons, a
+ * The app frame: a title bar carrying the menus and the window controls, a 48 px activity bar of icons, a
  * resizable sidebar holding the active activity's own navigation, the editor area (the Notebook toolbar row plus
  * `RouteHost`), and a 22 px status bar.
  *
- * Narrow layouts have no activity bar and no sidebar: the four activities are a bottom tab bar with the status folded
+ * Narrow layouts have no activity bar and no sidebar: the main activities are a bottom tab bar with the status folded
  * into it, and the menus sit behind one "⋯" button in the title strip.
  *
  * The shell registers only the commands it owns — navigation, the sidebar, the preset cycle, the palette, About.
@@ -117,6 +118,8 @@ export default function AppShell() {
   const commandGlyph = typeof navigator !== "undefined" && usesCommandGlyph(navigator.userAgent);
   const activePreset = useActiveLayoutPreset();
   const deviceLink = links.use(deviceLinkOf);
+  const chatsRunning = chatState.use(countChatsRunning);
+  useEffect(startChats, []);
   // `library.revealFolder` needs a resolved root before it can register at all — see the owned-commands effect below.
   const dataRootPath = libraryRoot.use();
 
@@ -145,8 +148,9 @@ export default function AppShell() {
       activityBadges({
         pendingImports: importQueue.items.filter((item) => item.status === "queued" || item.status === "running").length,
         deviceLink,
+        chatsRunning,
       }),
-    [importQueue, deviceLink]
+    [importQueue, deviceLink, chatsRunning]
   );
 
   // Engine version fetch (C3 §3.1): a mount-only fetch, not width- or
@@ -188,6 +192,7 @@ export default function AppShell() {
     const owned: [string, () => void][] = [
       [MENU_COMMAND_IDS.goDevice, () => onNavigate("device")],
       [MENU_COMMAND_IDS.goData, () => onNavigate("data")],
+      [MENU_COMMAND_IDS.goChat, () => onNavigate("chat")],
       [MENU_COMMAND_IDS.goNotebook, () => onNavigate("notebook")],
       [MENU_COMMAND_IDS.goSimulate, () => onNavigate("simulate")],
       [MENU_COMMAND_IDS.goSettings, () => onNavigate("settings")],
@@ -268,6 +273,7 @@ export default function AppShell() {
     const byRoute: Record<RouteId, string> = {
       device: MENU_COMMAND_IDS.goDevice,
       data: MENU_COMMAND_IDS.goData,
+      chat: MENU_COMMAND_IDS.goChat,
       notebook: MENU_COMMAND_IDS.goNotebook,
       simulate: MENU_COMMAND_IDS.goSimulate,
       settings: MENU_COMMAND_IDS.goSettings,

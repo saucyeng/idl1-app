@@ -120,6 +120,12 @@ describe("parseDocsMarkdown", () => {
     expect(inlineText(table.rows[0][1])).toBe("scalar");
   });
 
+  it("parseDocsMarkdown — numbered lines — one ordered list, apart from the bullets after it", () => {
+    const blocks = parseDocsMarkdown("1. Add sag\n2. Ride it\n- a note");
+
+    expect(blocks.map((block) => block.kind === "list" && [block.ordered, block.items.length])).toEqual([[true, 2], [false, 1]]);
+  });
+
   it("parseDocsMarkdown — consecutive bullets — one list block, not one block each", () => {
     // Arrange
     const markdown = "- alpha\n- beta\n- gamma\n";

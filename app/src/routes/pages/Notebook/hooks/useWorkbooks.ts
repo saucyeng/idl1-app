@@ -80,10 +80,12 @@ export function useWorkbooks(): Workbooks {
 
   const select = (workbookId: string) => {
     updateNotebookPrefs({ last_workbook_id: workbookId });
-    if (entry === null || entry.kind === "empty") return;
-    setEntry({ ...entry, workbookId });
-    const choice = entry.kind === "choice" ? entry.choices.find((c) => c.workbook_id === workbookId) : undefined;
-    if (choice !== undefined) noteWorkbookOpened({ id: choice.workbook_id, name: choice.name, fileName: choice.file_name, openedAtMs: Date.now() });
+    // Listed again: the agent may have only just written this one.
+    void listWorkbooks().then((workbooks) => {
+      setEntry(chooseWorkbookEntry(workbooks, workbookId));
+      const choice = workbooks.find((w) => w.workbook_id === workbookId);
+      if (choice !== undefined) noteWorkbookOpened({ id: choice.workbook_id, name: choice.name, fileName: choice.file_name, openedAtMs: Date.now() });
+    });
   };
 
   return { entry, workbookId: entry === null || entry.kind === "empty" ? null : entry.workbookId, creating, rescanning, error, lastRebuild, create, rescan, select };

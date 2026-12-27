@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { ROUTES } from "../routes/types";
 import DevicePage from "../routes/pages/Device";
 import DataPage from "../routes/pages/Data";
+import ChatPage from "../routes/pages/Chat";
 import NotebookPage from "../routes/pages/Notebook";
 import SettingsPage from "../routes/pages/Settings";
 import SimulatePage from "../routes/pages/Simulate";
@@ -19,6 +20,7 @@ import { RouteErrorBoundary } from "./RouteErrorBoundary";
 const ROUTE_ELEMENTS = {
   device: <DevicePage />,
   data: <DataPage />,
+  chat: <ChatPage />,
   notebook: <NotebookPage />,
   simulate: <SimulatePage />,
   settings: <SettingsPage />,

@@ -9,7 +9,12 @@ for its version, or `Unreleased` when there is none.
 
 ### Added
 
-- **Phone layout:** three tabs (Device, Data, Workbook), one menu per screen, and a ride opens on its laps.
+- **Phone layout:** four tabs (Device, Data, Chat, Workbook), one menu per screen, and a ride opens on its laps
+  with two buttons: open its workbook, or ask about it. Settings opens as a list.
+- **Chat:** ask about your rides in plain words. Claude measures the answer with the `idl-rs` commands on the phone or
+  computer and puts its charts in a workbook. It needs your own Claude API key, in Settings.
+- **A track lists its laps across rides,** fastest or newest first; tick some to compare them in the workbook. Also
+  `idl-rs track laps`. A ride's laps name their track.
 - **Bikes:** a file per bike with its setup sheet, change log, variants, masses, geometry and springs. Geometry can be
   read from a screenshot. Notes made since the last ride attach to the next one.
 - **Set up a new logger from the phone,** including one with a blank SD card.

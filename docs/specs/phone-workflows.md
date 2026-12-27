@@ -1,6 +1,6 @@
 # Phone workflows and where each one lives
 
-**Status:** partly built. Tabs, one menu per screen, Data, the ride and Bikes are in the app; Chat, the Device screen changes and §5 are not. [Mockup](https://claude.ai/artifact/PNUnyqXmGdqoe5m47nsFZA).
+**Status:** partly built. Tabs, one menu per screen, Data, the ride, Bikes and Chat are in the app; the Device screen changes and §5 are not. [Mockup](https://claude.ai/artifact/PNUnyqXmGdqoe5m47nsFZA).
 
 The method: list every job a rider does, then give every function the app has
 today exactly one home on the phone. A function with no home would later be
@@ -54,7 +54,7 @@ during a download has to wait like any other.
 | Get the ride off the logger | Data, Download at the top. Imports itself | Yes | Built, partly on Device |
 | Say how it went | The ride form slides up as the download starts | Yes | Built |
 | How did that run go? | The ride: its runs, then Open workbook | Yes | Built, too many steps |
-| Ask about it | The ride, Ask about it | Waits | New |
+| Ask about it | The ride, Ask about it | Waits | Built |
 
 ### At home
 
@@ -62,7 +62,7 @@ during a download has to wait like any other.
 | --- | --- | --- | --- |
 | Read the report | Workbook | Yes | Built |
 | Ask a follow-up | "Ask about this" on a section | Waits | New |
-| Compare runs from different days | Track: its runs across rides, tick, Compare | Yes | Engine built 2026-12-22, no screen |
+| Compare runs from different days | Track: its runs across rides, tick, Compare | Yes | Built |
 | Add a chart, table or maths | Workbook, Edit, Add | Yes | Built, desktop-shaped |
 | Fix a bad run (ignore, out lap) | The run's menu | Yes | Ignore built |
 | Fix a track or its gates | Track, ⋯ | Yes | Built, desktop-shaped |
@@ -99,15 +99,17 @@ means the app runs it with no control.
 | Data, Rides ⋯ | import_file list_importers scan_folder |
 | Ride | list_sessions get_session list_laps fetch_session_fixes save_session_metadata suggest_venue |
 | Ride ⋯ | export_sessions_fit link_video unlink_video match_videos set_video_offset reestimate_video_offset solve_physics cancel_solve_physics set_session_start reimport_sessions sync_now delete_session |
-| Track | list_tracks get_track fetch_map_tile |
+| Track | list_tracks get_track list_track_laps fetch_map_tile |
 | Track ⋯ | save_track preview_track_runs rescan_tracks delete_track |
 | Bike | list_bikes get_bike_log get_bike_parameters get_bike_photo create_bike |
 | Bike ⋯ | set_bike_parameters set_bike_photo copy_bike read_geometry_table |
 | Workbook | list_workbooks open_workbook read_workbook watch_workbook unwatch_workbook create_workbook |
 | Workbook, Edit | save_workbook list_math_builtins read_workbook_reference |
 | Workbook ⋯ | start_overlay_export push_overlay_frame finish_overlay_export cancel_overlay_export ffmpeg_info |
+| Chat | agent_watch list_chats read_chat send_chat stop_chat delete_chat |
 | Bike, Simulate | sim_kinematics sim_suspension run_drivetrain_sim get_sim_setup save_sim_setup |
 | Settings | get_settings set_settings check_app_update engine_version list_profiles crash_reports dismiss_crash_reports share_crash_report |
+| Settings, AI account | agent_account set_agent_key set_agent_model |
 | Settings, Sync | start_pairing pairing_link pair_with_link pair_peer unpair_peer set_peer_auto_sync set_sync_device_name peer_library sync_watch sync_now cancel_sync |
 | Settings, Library | get_data_dir set_data_dir move_data_dir verify_data_dir list_quarantine resolve_quarantine list_stale_sessions start_rebuild_job rebuild_catalog |
 | Itself | eval_workbook_v2 eval_session_set cursor_readout open_readout read_readout close_readout fetch_fft_v2 fetch_gps_trace_meta fetch_gps_trace_v2 fetch_histogram fetch_host_channel_v2 fetch_raster_meta_v2 fetch_raster_v2 fetch_scatter fetch_seams fetch_tile physics_coverage inbox_status index_status start_index_job rebuild_status note_app_exiting |
@@ -115,8 +117,7 @@ means the app runs it with no control.
 
 ## 5. Not in the app yet
 
-- Chat, and the AI account in Settings.
-- Runs of one track across rides, with Compare.
+- "Ask about this" on a workbook section.
 - Marking a run as an out or in lap by hand.
 - Calibrating the bike's sensors. It exists only as `idl-rs bike calibrate`.
 - Video and FIT export on Android.

@@ -28,6 +28,8 @@ export interface ActivityBadgeInput {
    *  badge at all, rather than a "0" pill. */
   pendingImports: number;
   deviceLink: DeviceLink;
+  /** Chats being answered. */
+  chatsRunning: number;
 }
 
 /** A badge per activity, `null` for an activity with nothing to report.
@@ -45,7 +47,7 @@ const DEVICE_BADGE: Readonly<Record<DeviceLink, ActivityBadge | null>> = {
  * The activity bar's badges for `input`.
  *
  * A disconnected device shows nothing rather than a grey dot: the activity
- * bar is four icons in a 48 px strip, and a dot that is always present
+ * bar is a few icons in a 48 px strip, and a dot that is always present
  * stops being a signal. The same rule gives an empty import queue no pill.
  *
  * @param input The live counts, read from the app's existing stores.
@@ -63,6 +65,7 @@ export function activityBadges(input: ActivityBadgeInput): ActivityBadges {
             tone: "neutral",
             title: `${pending} file${pending === 1 ? "" : "s"} waiting to import`,
           },
+    chat: input.chatsRunning > 0 ? { kind: "dot", count: null, tone: "good", title: "Working on an answer" } : null,
     notebook: null,
     simulate: null,
     settings: null,

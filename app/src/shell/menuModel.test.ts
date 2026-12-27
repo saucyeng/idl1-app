@@ -95,7 +95,7 @@ describe("PHONE_SCREENS", () => {
   it("phone layout — tabs — are Device, Data and Workbook", () => {
     const tabs = Object.entries(PHONE_SCREENS).filter(([id, screen]) => screen.tab === id).map(([, screen]) => screen.title);
 
-    expect(tabs).toEqual(["Device", "Data", "Workbook"]);
+    expect(tabs).toEqual(["Device", "Data", "Chat", "Workbook"]);
   });
 
   it("phoneMenu — a command with no handler registered — is listed but disabled", () => {

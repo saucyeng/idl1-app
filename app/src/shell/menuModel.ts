@@ -148,9 +148,10 @@ export const MENUS: readonly Menu[] = [
     items: [
       command(MENU_COMMAND_IDS.goDevice, "Device", { key: "1", mod: true }),
       command(MENU_COMMAND_IDS.goData, "Data", { key: "2", mod: true }),
-      command(MENU_COMMAND_IDS.goNotebook, "Notebook", { key: "3", mod: true }),
-      command(MENU_COMMAND_IDS.goSimulate, "Simulate", { key: "4", mod: true }),
-      command(MENU_COMMAND_IDS.goSettings, "Settings", { key: "5", mod: true }),
+      command(MENU_COMMAND_IDS.goChat, "Chat", { key: "3", mod: true }),
+      command(MENU_COMMAND_IDS.goNotebook, "Notebook", { key: "4", mod: true }),
+      command(MENU_COMMAND_IDS.goSimulate, "Simulate", { key: "5", mod: true }),
+      command(MENU_COMMAND_IDS.goSettings, "Settings", { key: "6", mod: true }),
     ],
   },
   {
@@ -184,7 +185,7 @@ export interface PhoneScreen {
 }
 
 /**
- * The phone layout (docs/specs/phone-workflows.md §1–2): three tabs, with the bikes under Data and Settings behind the
+ * The phone layout (docs/specs/phone-workflows.md §1–2): four tabs, with the bikes under Data and Settings behind the
  * title strip's own button, and each screen's "⋯" holding only the commands that act on that screen.
  *
  * A command in {@link MENUS} is here exactly once or in {@link NOT_IN_PHONE_MENUS} with a reason; `menuModel.test.ts`
@@ -203,6 +204,7 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
       MENU_COMMAND_IDS.libraryMaintenance,
     ],
   },
+  chat: { title: "Chat", tab: "chat", menu: [] },
   notebook: {
     title: "Workbook",
     tab: "notebook",
@@ -235,6 +237,7 @@ export const PHONE_SCREENS: Readonly<Record<RouteId, PhoneScreen>> = {
 export const NOT_IN_PHONE_MENUS: Readonly<Partial<Record<MenuCommandId, string>>> = {
   [MENU_COMMAND_IDS.goDevice]: "a tab",
   [MENU_COMMAND_IDS.goData]: "a tab",
+  [MENU_COMMAND_IDS.goChat]: "a tab",
   [MENU_COMMAND_IDS.goNotebook]: "a tab",
   [MENU_COMMAND_IDS.goSimulate]: "Bikes, beside Rides and Tracks in Data",
   [MENU_COMMAND_IDS.goSettings]: "the Settings button in the title strip",
