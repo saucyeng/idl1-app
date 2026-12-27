@@ -25,10 +25,6 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": {
-      "../../rust/docs/WORKBOOK-REFERENCE.md": "WORKBOOK-REFERENCE.md",
-      "../../rust/docs/CLI-REFERENCE.md": "CLI-REFERENCE.md"
-    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

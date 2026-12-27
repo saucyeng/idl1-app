@@ -18,4 +18,5 @@ pub mod sync;
 pub mod wifi_transport;
 
 pub use device::{ConnectionInfo, DeviceFile, DiscoveredDevice};
+pub use firmware_catalog::https_client;
 pub use error::{TransportError, TransportErrorKind};

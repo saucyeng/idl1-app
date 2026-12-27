@@ -1,10 +1,9 @@
 # How the analysis agent works
 
-**Status:** open. The primer and the `idl-rs` commands exist, so an agent on a computer can already work this way; the agent inside the app does not.
+**Status:** open. The primer and the `idl-rs` commands exist, so an agent on a computer can already work this way; so does the one in the app's Chat tab. Not built: the history in §2, and Chat's conclusions feeding it.
 
 **On a phone** there is no Python, so the agent's only programming language is workbook cells: the ride report is a
-workbook, and "add a chart" means "add a cell". Transcripts are append-only at
-`sessions/<id>/transcripts/<utc-start>-<device>.jsonl`.
+workbook, and "add a chart" means "add a cell". Chats are append-only files outside the library (C3 §3.18).
 
 ## 1. The role in one line
 
@@ -69,10 +68,10 @@ record of both.
 
 ## 7. Records
 
-- Each conversation is kept, append-only, with the ride
-  (`sessions/<id>/transcripts/`), read-only once closed: a long-term record
-  of your feedback and of why setup decisions were made. They sync to the
-  desktop like everything else (a new file class: a later decision).
+- Each conversation is kept on the device it was held on. Keeping it with
+  the ride, so that it syncs as a long-term record of your feedback and of
+  why setup decisions were made, needs a new file class in C4: a later
+  decision.
 - Its conclusions are what "history" (§2) summarises for later rides.
 
 ## 8. Order of work
@@ -81,8 +80,8 @@ record of both.
    folder; you run the existing "Ask an agent" terminal on real rides and
    notes. We tune the primer and close engine gaps until the reports are
    good. No API cost.
-2. Then the same primer wired into the app on the desktop.
-3. Then the phone, with an API key.
+2. Then the same primer in the app, on the desktop and the phone, with an
+   API key (built).
 
 ## 9. Decisions
 
