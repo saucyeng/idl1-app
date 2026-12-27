@@ -50,9 +50,9 @@ def extract(data, sid, out):
             z = sosfiltfilt(bp, y) ** 2; c = np.r_[0, np.cumsum(z)]; a = np.maximum(np.arange(n) * 5 - 12, 0); b = np.minimum(a + 25, len(z))
             E[i] += (c[b] - c[a]) / (b - a)
             if x == 'X':
-                rate[i] = [round(1 / np.median(np.diff(tt)), 1), round(float(np.abs(v).max()), 1)]
+                step = np.median(np.diff(tt)); rate[i] = [round(1 / step, 1), round(float(np.abs(v).max()), 1)]
                 for r in json.loads(m.get(b'gaps', b'[]')):
-                    if r['len'] * np.median(np.diff(tt)) < .02: continue       # a few filled samples vanish at 100 Hz
+                    if r['len'] * step < .02: continue       # a few filled samples vanish at 100 Hz
                     e = min(r['start'] + r['len'], len(tt) - 1); gap[np.searchsorted(g, tt[min(r['start'], len(tt) - 1)] - .02):np.searchsorted(g, tt[e] + .02)] = True
     info['rate_and_peak_g'] = rate
     def col(c): return column(p, c)[:2] if c in names else (np.zeros(0), np.zeros(0))
