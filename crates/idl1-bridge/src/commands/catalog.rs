@@ -623,6 +623,12 @@ pub fn list_laps(
     list_laps_via(&data_dir.0, &session_id)
 }
 
+/// C3 §3.2 `list_track_laps(track_id)`: every lap ridden on a track, the newest ride first.
+#[tauri::command(async)]
+pub fn list_track_laps(track_id: String, data_dir: tauri::State<'_, DataDir>) -> Result<Vec<catalog_read::TrackLap>, IpcError> {
+    Ok(catalog_read::list_track_laps(&data_dir.0, &track_id)?)
+}
+
 /// C3 §3.2 `rebuild_catalog()`.
 ///
 /// Starts the library-wide lap/track index job when the rebuild succeeds and

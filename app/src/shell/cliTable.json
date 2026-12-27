@@ -1226,6 +1226,47 @@
       "args": [
         {
           "choices": [],
+          "help": "Track id, as `track list` prints it",
+          "kind": "text",
+          "name": "track_id",
+          "repeatable": false,
+          "required": true
+        }
+      ],
+      "core_fn": "idl_library::catalog_read::list_track_laps",
+      "data_dir": true,
+      "flags": [
+        {
+          "choices": [],
+          "default": null,
+          "help": "Data directory root (contract C4 §1's <data>); defaults to $IDL1_DATA_DIR",
+          "kind": "path",
+          "long": "data-dir",
+          "repeatable": false
+        },
+        {
+          "choices": [],
+          "default": null,
+          "help": "Emit the result as JSON on stdout (schema_version 1); errors become typed JSON on stderr",
+          "kind": null,
+          "long": "json",
+          "repeatable": false
+        }
+      ],
+      "help": "List every lap ridden on a track, the newest ride first",
+      "id": "track.laps",
+      "json_shape": "TrackLap[]",
+      "noun": "track",
+      "status": "current",
+      "tier": "core",
+      "usage": "track laps <track_id>",
+      "verb": "laps",
+      "writer": false
+    },
+    {
+      "args": [
+        {
+          "choices": [],
           "help": "Session id, as `session list` prints it",
           "kind": "text",
           "name": "id",

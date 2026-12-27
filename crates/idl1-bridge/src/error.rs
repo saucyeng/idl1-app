@@ -163,6 +163,10 @@ pub enum IpcErrorKind {
     /// `VideoErrorKind::NoTime` (C3 §3.12) — Video: `match_videos`, the inbox.
     /// The file carries no recording time to match by. No detail.
     VideoNoTime,
+    /// Chat (C3 §3.18): there is no Claude API key, or Claude didn't accept it. No detail.
+    AgentKey,
+    /// Chat (C3 §3.18): Claude gave no answer. `message` says why in words for the rider. No detail.
+    Agent,
 }
 
 /// One JSON error crossing every fallible command (C3 §2). `detail`'s shape

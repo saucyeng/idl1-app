@@ -98,7 +98,8 @@ pub fn encode_sim_result(r: &SimResult) -> Vec<u8> {
             o
         })
         .collect();
-    let header = serde_json::json!({"format": "sim-result", "frames": frames, "components": r.components, "tracks": tracks});
+    let mut header = serde_json::json!({"format": "sim-result", "frames": frames, "components": r.components, "tracks": tracks});
+    header.sort_all_objects();
     let head = serde_json::to_vec(&header).expect("a sim result header serializes");
     let body: usize = frames + r.tracks.iter().map(|t| t.values.len()).sum::<usize>();
     let mut out = Vec::with_capacity(16 + head.len() + 4 * body);

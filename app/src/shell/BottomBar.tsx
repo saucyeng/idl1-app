@@ -43,12 +43,12 @@ export default function BottomBar({ activeRoute, onNavigate, badges }: BottomBar
             aria-current={active ? "page" : undefined}
             onClick={() => onNavigate(route.id)}
             className={cn(
-              "relative flex min-h-[var(--hit-target)] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-nav font-medium uppercase tracking-[0.05em]",
+              "relative flex min-h-[var(--hit-target)] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium uppercase tracking-[0.05em]",
               active ? "text-fg" : "text-fg-dim",
             )}
           >
             <Icon aria-hidden size={16} strokeWidth={1.5} />
-            <span className={cn("rounded-[var(--radius-structural)] px-3", active && "border border-hivis bg-surface-2")}>
+            <span className={cn("rounded-[var(--radius-structural)] px-2", active && "border border-hivis bg-surface-2")}>
               {PHONE_SCREENS[route.id].title}
             </span>
             <ActivityBadge badge={badge} className="top-1 right-[22%]" />

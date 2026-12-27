@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SECTIONS, defaultSectionId, sectionById } from "./sections";
 
 describe("SECTIONS", () => {
-  it("SECTIONS — the list — holds exactly the nine idl1 sections, with no drive-sync entry", () => {
+  it("SECTIONS — the list — holds exactly the ten idl1 sections, with no drive-sync entry", () => {
     const ids = SECTIONS.map((section) => section.id);
 
     expect(ids).toEqual([
@@ -11,6 +11,7 @@ describe("SECTIONS", () => {
       "units",
       "data",
       "sync",
+      "ai",
       "firmware",
       "controls",
       "theme",

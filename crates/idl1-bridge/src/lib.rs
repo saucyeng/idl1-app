@@ -8,6 +8,8 @@
 //! tauri::Builder::default().invoke_handler(idl1_bridge::handler())
 //! ```
 
+/// The agent in the app's Chat (C3 §3.18).
+pub mod agent;
 pub mod catalog_events;
 pub mod chart_decimation;
 pub mod colormap;
@@ -84,6 +86,7 @@ pub fn handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + 
         commands::catalog::list_sessions,
         commands::catalog::get_session,
         commands::catalog::list_laps,
+        commands::catalog::list_track_laps,
         commands::catalog::rebuild_catalog,
         commands::catalog::list_workbooks,
         commands::catalog::list_tracks,
@@ -163,6 +166,15 @@ pub fn handler<R: tauri::Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + 
         commands::docs::read_workbook_reference,
         commands::docs::read_cli_reference,
         commands::docs::open_agent_terminal,
+        agent::agent_watch,
+        agent::agent_account,
+        agent::set_agent_key,
+        agent::set_agent_model,
+        agent::list_chats,
+        agent::read_chat,
+        agent::send_chat,
+        agent::stop_chat,
+        agent::delete_chat,
         commands::app::get_data_dir,
         commands::app::set_data_dir,
         commands::app::move_data_dir,

@@ -1,9 +1,11 @@
-import { XIcon } from "lucide-react";
+import { Ellipsis, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { SectionHead } from "../../../components/brand/SectionHead";
 import { SpecRow } from "../../../components/brand/SpecRow";
 import { IconBtn } from "../../../components/brand/ToolGroup";
 import { Button } from "../../../components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
 import { deleteTrack, getTrack, saveTrack, type TrackDetail } from "../../../ipc/catalog";
 import { describeLibraryError } from "../../../state/libraryErrors";
@@ -16,12 +18,15 @@ import {
 } from "./trackDetailFormat";
 import { initialTrackDraft, isTrackDraftDirty, normalizeTrackDraft, toTrackSaveDraft, type TrackNameVenueDraft } from "./trackDraft";
 import { useLibraryVenues, useNearbyVenue, VenueField } from "../../../components/VenueField";
+import { TrackLaps } from "./TrackLaps";
 import { toTrackRow } from "./trackRow";
 
 /** Props for [[TrackDetailPane]]. */
 interface TrackDetailPaneProps {
   trackId: string;
   onClose: () => void;
+  /** Inside a sheet, which has its own close button. */
+  inSheet: boolean;
   /**
    * Runs `save_track`/`delete_track`'s `stale_session_ids` (C3 §3.2) through the caller's own maintenance-action driver
    * — this pane holds no maintenance-action state of its own.
@@ -42,11 +47,11 @@ type SaveState = { status: "idle" } | { status: "editing"; draft: TrackNameVenue
 
 /**
  * The Data tab's track detail pane, over one `get_track` result (C3 §3.2). Fetches on explicit open, settle-bound (C3
- * §4). Renders every `TrackDetail` field, and offers Name/Venue edit (`save_track`) and Delete (`delete_track`); lap
+ * §4). Shows its laps across rides, then every `TrackDetail` field, and offers Name/Venue edit (`save_track`) and Delete (`delete_track`); lap
  * timing, sectors, neutral zones and the reference polyline are read-only text here. Both write paths surface
  * `stale_session_ids` as a "Rescan N sessions" action.
  */
-export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
+export function TrackDetailPane({ trackId, onClose, inSheet, onRescanSessions, onEditGates }: TrackDetailPaneProps) {
   const [state, setState] = useState<FetchState>({ status: "loading" });
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
 
@@ -82,7 +87,7 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
       <div className="flex h-full flex-col gap-3 overflow-y-auto p-3" role="region" aria-label="Track detail">
         <div className="flex items-start justify-between gap-2">
           <h2 className="font-mono text-sm font-medium text-fg">Track detail</h2>
-          <IconBtn icon={XIcon} label="Close" onClick={onClose} />
+          {!inSheet && <IconBtn icon={XIcon} label="Close" onClick={onClose} />}
         </div>
         {state.status === "loading" && <p className="font-mono text-sm text-fg-dim">Loading track…</p>}
         {state.status === "error" && (
@@ -155,12 +160,32 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto p-3" role="region" aria-label="Track detail">
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="font-mono text-sm font-medium text-fg">Track detail</h2>
-        <IconBtn icon={XIcon} label="Close" onClick={onClose} />
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-medium text-fg">
+          {row.name} <span className="text-sm text-fg-dim">{row.venueText}</span>
+        </h2>
+        <span className="flex items-center gap-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="Track menu" className="grid size-8 place-items-center text-fg outline-none max-[599px]:size-11">
+              <Ellipsis aria-hidden size={20} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-60">
+              <DropdownMenuItem className="min-h-11 text-base" onSelect={startEdit}>
+                Edit name and venue
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 text-base" onSelect={() => onEditGates(detail.track_id)}>
+                Edit gates on map
+              </DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 text-base text-brand-accent" onSelect={handleDelete}>
+                Delete track
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {!inSheet && <IconBtn icon={XIcon} label="Close" onClick={onClose} />}
+        </span>
       </div>
 
-      {editing ? (
+      {editing && (
         <form
           className="flex flex-col gap-2"
           aria-label="Edit track"
@@ -191,18 +216,6 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
             </p>
           )}
         </form>
-      ) : (
-        <div role="toolbar" aria-label="Track actions" className="flex gap-2">
-          <Button type="button" size="sm" onClick={startEdit}>
-            Edit
-          </Button>
-          <Button type="button" size="sm" onClick={() => onEditGates(detail.track_id)}>
-            Edit gates on map
-          </Button>
-          <Button type="button" size="sm" emphasis="accent" onClick={handleDelete}>
-            Delete
-          </Button>
-        </div>
       )}
 
       {staleSessionIds.length > 0 && (
@@ -211,9 +224,11 @@ export function TrackDetailPane({ trackId, onClose, onRescanSessions, onEditGate
         </Button>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <SpecRow label="Name" value={row.name} />
-        <SpecRow label="Venue" value={row.venueText} />
+      <TrackLaps trackId={detail.track_id} onLeave={onClose} />
+
+      {/* Gate coordinates: on a phone the map editor shows them. */}
+      <div className="flex flex-col gap-1.5 max-[599px]:hidden">
+        <SectionHead>Track</SectionHead>
         <SpecRow label="Created" value={row.createdText} />
         <SpecRow label="Updated" value={row.updatedText} />
         <SpecRow label="Lap timing" value={formatLapTiming(detail.lap_timing)} />

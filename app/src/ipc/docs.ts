@@ -8,20 +8,14 @@ import { invoke } from "@tauri-apps/api/core";
  * spawned on a click.
  */
 
-/** Reads the bundled `WORKBOOK-REFERENCE.md` (C3 §3.10).
- *
- *  Rejects with `not_found` when the reference is missing from the bundle,
- *  which is a packaging fault and should be shown as one — not silently
- *  rendered as an empty document. */
+/** Reads the `WORKBOOK-REFERENCE.md` built into the app (C3 §3.10). */
 export async function readWorkbookReference(): Promise<string> {
   return invoke<string>("read_workbook_reference");
 }
 
 /**
- * Reads the bundled `CLI-REFERENCE.md` (C3 §3.10) — the second document the Docs panel can show, alongside {@link
- * readWorkbookReference}, for `help.cliReference`.
- *
- * Same failure shape as {@link readWorkbookReference}: `not_found` when the reference is missing from the bundle.
+ * Reads the `CLI-REFERENCE.md` built into the app (C3 §3.10): the second document the Docs panel can show, alongside
+ * {@link readWorkbookReference}, for `help.cliReference`.
  */
 export async function readCliReference(): Promise<string> {
   return invoke<string>("read_cli_reference");

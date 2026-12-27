@@ -34,6 +34,11 @@ export const SECTIONS: readonly SettingsSection[] = [
     description: "LAN peer pairing and sync status.",
   },
   {
+    id: "ai",
+    label: "AI account",
+    description: "The Claude account and model the chat uses.",
+  },
+  {
     id: "firmware",
     label: "Firmware",
     description: "Device firmware updates over the air.",

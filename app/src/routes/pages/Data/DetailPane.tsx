@@ -1,10 +1,11 @@
-import { Ellipsis, XIcon } from "lucide-react";
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { ChevronRight, Ellipsis, XIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 
 import { NoteBlock } from "../../../components/brand/NoteBlock";
 import { SectionHead } from "../../../components/brand/SectionHead";
 import { IconBtn } from "../../../components/brand/ToolGroup";
 import { Button } from "../../../components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../../components/ui/collapsible";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu";
 import { Input } from "../../../components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader as BrandTableHeader, TableRow } from "../../../components/ui/table";
@@ -12,6 +13,7 @@ import { listTracks, type SessionDetail, type TrackSummary } from "../../../ipc/
 import { setSessionStart } from "../../../ipc/library";
 import AskAnAgentButton from "../../../shell/AskAnAgentButton";
 import type { SelectionWindow } from "../../../state/selection";
+import { cn } from "@/lib/utils";
 import { ColourPicker } from "@/components/ui/colour-picker";
 import { describeLibraryError } from "../../../state/libraryErrors";
 import { AddVideoButton } from "./AddVideoButton";
@@ -58,7 +60,7 @@ interface DetailPaneProps {
   onClose: () => void;
   /** Set on a phone, where the ride carries its own actions and there is no
    *  toolbar of them above the list. */
-  phone?: { onOpenWorkbook: () => void; onRescanTracks: () => void; onForget: () => void; onDelete: () => void; busy: boolean };
+  phone?: { onOpenWorkbook: () => void; onAsk: () => void; onRescanTracks: () => void; onForget: () => void; onDelete: () => void; busy: boolean };
 }
 
 /** [[DetailPane]]'s own `list_tracks` (C3 §3.2) fetch state, for
@@ -153,6 +155,8 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
   const lapWindowIndex = (lapNumber: number) =>
     selection.findIndex((w) => w.sessionId === view.sessionId && w.span.kind === "lap" && w.span.lapNumber === lapNumber);
 
+  const openNotes = () => dispatchRideFlow({ type: "OPEN", key: sessionKey(detail.session_id), expanded: true });
+
   const handleLapClick = (lapNumber: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
     onWindowsChange(lapRowClicked(selection, view.sessionId, lapNumber, modifierFromClick(e)));
   };
@@ -177,16 +181,18 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
     };
   }, [loadTracks]);
 
+  const trackNames = useMemo(() => new Map(tracksState.status === "ready" ? tracksState.tracks.map((t) => [t.track_id, t.name]) : []), [tracksState]);
+
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-3" role="region" aria-label="Session detail">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="font-mono text-sm font-medium text-fg">
-          {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : `${detail.bike || "No bike set"} · .${detail.source_format}`}
+          {phone === undefined ? `${view.venue} · ${view.eventName === "" ? "—" : view.eventName}` : detail.bike || "No bike set"}
         </h2>
         <div className="flex items-center gap-2">
           {/* The agent is told which session the user was looking at when they asked. */}
           {phone === undefined && <AskAnAgentButton variant="icon" context={{ session_id: detail.session_id }} />}
-          {sessionWindowIndex !== -1 && (
+          {phone === undefined && sessionWindowIndex !== -1 && (
             <ColourPicker
               label="Session colour"
               colour={selection[sessionWindowIndex].colour}
@@ -201,6 +207,9 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
                 <Ellipsis aria-hidden size={20} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-60">
+                <DropdownMenuItem className="min-h-11 text-base" onSelect={openNotes}>
+                  Ride notes and setup
+                </DropdownMenuItem>
                 {canExportFit(detail) && (
                   <DropdownMenuItem className="min-h-11 text-base" onSelect={onCreateTrack}>
                     Create track from this ride
@@ -228,36 +237,38 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
           Open workbook
         </Button>
       )}
-      <Button type="button" className="h-11 shrink-0" onClick={() => dispatchRideFlow({ type: "OPEN", key: sessionKey(detail.session_id), expanded: true })}>
-        Ride notes and setup
-      </Button>
-
-      {canExportFit(detail) && (
-        <FitExportButton sessionIds={[detail.session_id]} defaultName={fitExportFileName(detail.timestamp_utc_ms, detail.venue_name)} />
-      )}
-
-      <AddVideoButton detail={detail} onLinked={onMetadataSaved} />
-
-      {phone === undefined && canExportFit(detail) && (
-        <Button type="button" size="sm" className="self-start" onClick={onCreateTrack}>
-          Create track from this ride
+      {phone !== undefined ? (
+        <Button type="button" className="h-12 shrink-0 text-base" onClick={phone.onAsk}>
+          Ask about it
         </Button>
+      ) : (
+        <>
+          <Button type="button" className="h-11 shrink-0" onClick={openNotes}>
+            Ride notes and setup
+          </Button>
+          {canExportFit(detail) && (
+            <FitExportButton sessionIds={[detail.session_id]} defaultName={fitExportFileName(detail.timestamp_utc_ms, detail.venue_name)} />
+          )}
+          <AddVideoButton detail={detail} onLinked={onMetadataSaved} />
+          {canExportFit(detail) && (
+            <Button type="button" size="sm" className="self-start" onClick={onCreateTrack}>
+              Create track from this ride
+            </Button>
+          )}
+        </>
       )}
 
-      {/* On a phone the laps come first: they are what the ride is opened for,
-          and the channel table alone is several screens long. */}
-      <div className="flex flex-col gap-2 max-[599px]:order-2">
-        <SectionHead>Metadata</SectionHead>
+      {/* On a phone the laps come first, being what the ride is opened for, and the rest is folded away. */}
+      <Section title={phone === undefined ? "Metadata" : "Ride details"} folds={phone !== undefined} className="max-[599px]:order-2">
         {tracksState.status === "error" && (
           <NoteBlock className="border-brand-accent text-brand-accent">
             Couldn't load tracks for the venue autocomplete ({tracksState.text}); metadata is still editable.
           </NoteBlock>
         )}
         <MetadataForm detail={detail} tracks={tracksState.status === "ready" ? tracksState.tracks : []} onSaved={onMetadataSaved} />
-      </div>
+      </Section>
 
-      <div className="flex flex-col gap-2 max-[599px]:order-3">
-        <SectionHead>Channels</SectionHead>
+      <Section title="Channels" folds={phone !== undefined} className="max-[599px]:order-3">
         {view.channels.length === 0 ? (
           <p className="font-mono text-sm text-fg-dim">No channels recorded for this session.</p>
         ) : (
@@ -287,10 +298,9 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
             </TableBody>
           </Table>
         )}
-      </div>
+      </Section>
 
-      <div className="flex flex-col gap-2 max-[599px]:order-1">
-        <SectionHead>Laps</SectionHead>
+      <Section title="Laps" folds={false} className="max-[599px]:order-1">
         {lapsErrorText !== null ? (
           <p role="alert" className="font-mono text-sm text-brand-accent">
             {lapsErrorText}
@@ -298,6 +308,8 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
         ) : (
           <LapTable
             laps={view.laps}
+            trackNames={trackNames}
+            phone={phone !== undefined}
             selectedLapNumbers={selectedLapNumbers}
             onLapClick={handleLapClick}
             colourFor={(lapNumber) => {
@@ -310,7 +322,28 @@ export function DetailPane({ view, detail, lapsErrorText, selection, onWindowsCh
             }}
           />
         )}
-      </div>
+      </Section>
     </div>
+  );
+}
+
+/** One headed part of the pane, closed until its head is tapped if it folds. */
+function Section({ title, folds, className, children }: { title: string; folds: boolean; className: string; children: ReactNode }) {
+  if (!folds) {
+    return (
+      <div className={cn("flex flex-col gap-2", className)}>
+        <SectionHead>{title}</SectionHead>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Collapsible className={className}>
+      <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 border-t border-rule text-left text-base text-fg">
+        <ChevronRight aria-hidden size={16} className="transition-transform group-data-[state=open]:rotate-90" />
+        {title}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2 pb-2">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }

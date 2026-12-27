@@ -293,13 +293,13 @@ pub async fn fetch_releases(
     fetch_releases_from(&format!("https://api.github.com/repos/{repo}/releases"), repo, channel).await
 }
 
-/// The HTTPS client for GitHub. Android pins the trust store to the bundled
+/// The HTTPS client for the internet. Android pins the trust store to the bundled
 /// Mozilla roots: reqwest's default platform verifier needs a JNI context
 /// this app never hands it, and panics on the first handshake without one
 /// (`rustls-platform-verifier` 0.7, "Expect rustls-platform-verifier to be
 /// initialized"). Every other platform keeps the OS trust store. Shared
-/// with `app_release`, the app's own update feed.
-pub(crate) fn https_client() -> Result<reqwest::Client, TransportError> {
+/// with `app_release`, the app's own update feed, and the chat's agent.
+pub fn https_client() -> Result<reqwest::Client, TransportError> {
     #[cfg(target_os = "android")]
     {
         let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS

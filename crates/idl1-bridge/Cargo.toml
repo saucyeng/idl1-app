@@ -9,12 +9,17 @@ description = "Tauri command glue between the idl1 app and the idl-rs engine"
 [dependencies]
 idl-rs = { path = "../../rust/core" }
 idl-library = { path = "../../rust/library" }
+# The commands the chat's agent runs, in this process: a phone can't start another.
+idl-rs-cli = { path = "../../rust/cli" }
 idl1-transport = { path = "../idl1-transport" }
 tauri = "2.11.5"
 # "Ask an agent" (ruling R222 item 3) spawns the configured agent command
 # through this plugin's Rust API only; the webview is granted no shell
 # permission at all, so the allowlist is exactly that one call site.
 tauri-plugin-shell = "2.3.1"
+# The Claude API. No TLS of its own: it sends through `idl1_transport::https_client`. It turns on
+# serde_json's `preserve_order` for the whole build, so JSON that is hashed or compared sorts its own keys.
+anthropic = { version = "0.5.0", default-features = false, features = ["reqwest-0_13"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.151"
 # The workbook front matter's value type (`front_matter_unknown`), which
@@ -50,6 +55,7 @@ windows = { version = "0.61", features = ["Foundation", "Foundation_Collections"
 base64 = "0.22"
 
 [dev-dependencies]
+anthropic = { version = "0.5.0", default-features = false, features = ["reqwest-0_13", "test-util"] }
 tempfile = "3.27.0"
 # The moved `fft_wire` tests compare spectra to a tolerance. Same version as
 # `idl-rs`, so one copy is built.

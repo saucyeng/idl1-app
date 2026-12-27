@@ -67,6 +67,12 @@ pub fn run() {
                 Err(e) => panic!("resolving <data>: {e:?}"),
             };
             let agents_md_root = data_dir.clone();
+            app.manage(std::sync::Arc::new(idl1_bridge::agent::Agent::new(
+                &app_config_dir,
+                &app_data_dir,
+                data_dir.clone(),
+                &app.package_info().version.to_string(),
+            )));
             app.manage(idl1_bridge::state::DataDir(data_dir.clone()));
             app.manage(idl1_bridge::state::Hashes(std::sync::Arc::new(idl1_bridge::watcher::ExpectedHashSet::new())));
             app.manage(idl1_bridge::state::Watchers(std::sync::Mutex::new(std::collections::HashMap::new())));

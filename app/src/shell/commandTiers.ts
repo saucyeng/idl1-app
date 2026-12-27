@@ -76,6 +76,7 @@ export const COMMAND_IDS = {
   viewPointerMode: "view.pointerMode",
   goDevice: "go.device",
   goData: "go.data",
+  goChat: "go.chat",
   goNotebook: "go.notebook",
   goSimulate: "go.simulate",
   goSettings: "go.settings",

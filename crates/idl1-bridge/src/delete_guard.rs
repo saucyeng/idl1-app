@@ -34,6 +34,10 @@ mod tests {
     /// `(path relative to the idl-rs workspace root, enclosing function)`.
     /// One comment per entry says what it deletes and why that is safe.
     const ALLOWLIST: &[(&str, &str)] = &[
+        // `delete_chat` (C3 §3.18): one chat's own file, when the rider deletes
+        // that chat. Its name is checked to be a UUID, so it can't leave the
+        // chats folder, which is outside the data directory.
+        ("crates/idl1-bridge/src/agent/chat.rs", "delete_chat_file"),
         // `cancel_overlay_export` (C3 §3.17): removes the half-written `.mp4` of
         // an export the person cancelled. The path is the one this job created
         // for its own output (`ExportRequest.out_path`, under Videos\idl1 with a

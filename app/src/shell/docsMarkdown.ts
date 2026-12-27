@@ -1,10 +1,10 @@
 /**
- * A Markdown parser for exactly the subset `docs/WORKBOOK-REFERENCE.md` uses.
+ * A Markdown parser for the subset the bundled references use, which the chat's replies are asked to keep to.
  *
- * **Why not a library.** The app bundles everything and ships no CDN, and the document being rendered is one this
- * repository generates: headings, paragraphs, fenced code, pipe tables, bullet lists, and four inline marks. A general
+ * **Why not a library.** The app bundles everything and ships no CDN, and the documents being rendered are mostly ones
+ * this repository generates: headings, paragraphs, fenced code, pipe tables, lists, and four inline marks. A general
  * Markdown engine would be a new dependency, a new sanitising problem (every one of them emits HTML strings), and far
- * more surface than the four constructs actually present. This module emits *data*, which `DocsPanel.tsx` renders as
+ * more surface than the four constructs actually present. This module emits *data*, which `MarkdownBlock.tsx` renders as
  * React elements — so no HTML is ever injected and there is nothing to sanitise.
  *
  * Pure: text in, blocks out. No DOM, no React, no IPC.
@@ -22,7 +22,7 @@ export type Block =
   | { kind: "heading"; level: number; text: string; anchor: string; inlines: Inline[] }
   | { kind: "paragraph"; inlines: Inline[] }
   | { kind: "code"; text: string }
-  | { kind: "list"; items: Inline[][] }
+  | { kind: "list"; ordered: boolean; items: Inline[][] }
   | { kind: "table"; header: Inline[][]; rows: Inline[][][] };
 
 /** The anchor a heading gets, matching `idl_rs::docs::slugify` exactly:
@@ -103,6 +103,10 @@ function isTableDivider(line: string): boolean {
   return /^\s*\|?[\s:-]*-[\s:|-]*\|?\s*$/.test(line) && line.includes("-");
 }
 
+/** A list item's marker: a bullet, or a number. Nested items join their list. */
+const BULLET = /^\s*[-*]\s+/;
+const NUMBER = /^\s*\d+[.)]\s+/;
+
 /** Parses the document into blocks. Anything the subset does not cover
  *  becomes a paragraph rather than being dropped, so an unexpected
  *  construct degrades to readable text instead of disappearing. */
@@ -161,13 +165,14 @@ export function parseDocsMarkdown(markdown: string): Block[] {
       continue;
     }
 
-    if (/^[-*]\s+/.test(line)) {
+    const marker = [BULLET, NUMBER].find((m) => m.test(line));
+    if (marker !== undefined) {
       const items: Inline[][] = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        items.push(parseInlines(lines[i].replace(/^[-*]\s+/, "")));
+      while (i < lines.length && marker.test(lines[i])) {
+        items.push(parseInlines(lines[i].replace(marker, "")));
         i += 1;
       }
-      blocks.push({ kind: "list", items });
+      blocks.push({ kind: "list", ordered: marker === NUMBER, items });
       continue;
     }
 
@@ -180,7 +185,8 @@ export function parseDocsMarkdown(markdown: string): Block[] {
       lines[i].trim() !== "" &&
       !lines[i].startsWith("```") &&
       !/^#{1,6}\s/.test(lines[i]) &&
-      !/^[-*]\s+/.test(lines[i])
+      !BULLET.test(lines[i]) &&
+      !NUMBER.test(lines[i])
     ) {
       paragraph.push(lines[i].trim());
       i += 1;

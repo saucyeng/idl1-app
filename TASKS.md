@@ -11,17 +11,18 @@ messaging anyone. Work that moves this goes first.
 - [ ] Every ride names its bike. Most old rides don't; Isaac will label them if given a quick one-off screen for it.
 - [ ] A setup guide for a rider: install, connect, record, download, compare laps.
 - [ ] Walk the whole test on the desktop app with an empty library, and list here what breaks.
-- [ ] Check on a phone: setting up a logger with a blank SD card, and the three-tab layout.
+- [ ] Check on a phone: setting up a logger with a blank SD card, and the four-tab layout.
 
 ## Phone
 
-- [ ] A ride's laps name their track: five laps on four trails read as one list of times.
-- [ ] A track lists its laps across rides, with Compare.
-- [ ] Chat: the analysis agent in the app ([analysis-agent.md](docs/specs/analysis-agent.md)). First make the `idl-rs`
-      commands callable from inside the app.
+- [ ] Try Chat on a phone with a real key and a real ride, then tune the primer ([analysis-agent.md](docs/specs/analysis-agent.md)).
+- [ ] Sync chats with the library (a new file class in C4), after the sync fixes below.
+- [ ] "Ask about this" on a workbook section.
 - [ ] Logger screen without a logger: prepare a config to send later.
 - [ ] Android export of a session: the save dialog returns a content URI.
 - [ ] A locked phone answers nothing. Say "unlock the phone and open idl1" on the desktop, or keep the server reachable.
+- [ ] The type scale in `tokens.css` (`text-label-2`, `text-body-2` and the like) reaches no screen: `@theme` doesn't list
+      it, so about 90 labels draw at 16 px instead of 11 or 12. Listing it shrinks them everywhere, desktop included.
 - [ ] "idl1 closed unexpectedly" shows after an update over USB; it is probably not a crash.
 
 ## Sync and library

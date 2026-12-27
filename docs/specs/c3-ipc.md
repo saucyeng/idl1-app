@@ -223,6 +223,8 @@ is applied uniformly, not case-by-case:
 | `invalid_argument` | cross-cutting | Import: `import_file` (unknown `importer_id`); Workbook: `save_workbook` (malformed markdown/front matter); Tiles: `fetch_tile` (`tier` outside the engine's configured tier set); Rasters: `fetch_raster` (bad `width`/`height`/`kind`); Cursor: `cursor_readout` (unknown channel in the list); Sync: `pair_peer` (malformed code), `set_sync_device_name` (blank/whitespace-only name); Catalog: `save_track` (failed draft validation — empty name, non-finite/out-of-range gate coordinate, empty sector/neutral-zone name, or a zero-length gate), `resolve_quarantine` (`"restore"` whose `original_path` is occupied, or an `action` that is neither `"restore"` nor `"discard"`) |
 | `io` | cross-cutting (also folds `ParseError::Io`, `ConfigErrorKind::Io`, `ExportError::Io`, `FitExportError::Io`, `LapIndexErrorKind::Io`) | any command that touches the filesystem: Catalog (`list_sessions`, `get_session`, `list_laps`, `rebuild_catalog`, `list_workbooks`, `list_tracks`, `get_track`, `rescan_tracks`, `save_track`, `delete_track`, `list_quarantine`, `resolve_quarantine`), Import: `import_file`, Workbook (`open_workbook`, `save_workbook`, `watch_workbook`), Tiles: `fetch_tile`, Rasters: `fetch_raster`, Device: `download_files`, App: `verify_data_dir` |
 | `internal` | cross-cutting (also folds `ExportError::Json`, `LapIndexErrorKind::Track` — currently unreached, see the variant's own doc comment) | any command — unexpected/programmer-error conditions that are not the caller's fault |
+| `agent_key` | cross-cutting | Chat: no Claude key is saved, or Claude no longer accepts it. The UI asks for one |
+| `agent` | cross-cutting | Chat: Claude could not be reached or did not answer. `message` says why, in words for the rider |
 | `device_rejected` | cross-cutting | Device: `device_control` (a refused control transition — see the R59 note above) |
 
 The seven
@@ -445,6 +447,24 @@ interface LapChannelStat {
   min_value: number;
   max_value: number;
   mean_value: number;
+}
+```
+Errors: `not_found`, `io`, `internal`.
+
+**`list_track_laps(track_id: string)`** Every lap ridden on one track, across rides: the newest ride first, each
+ride's laps in order. `kind` and `ignored` come from each ride's `session.json`, the rest from the catalog. A track
+nobody has ridden returns `[]`.
+Return: `TrackLap[]`
+```ts
+interface TrackLap {
+  session_id: string;
+  timestamp_utc_ms: number;        // i64, the ride's start; 0 = unknown
+  rider: string;
+  bike: string;
+  lap_number: number;              // i32, 1-based within its ride
+  lap_time_ms: number;             // i64 ms
+  kind: "normal" | "out" | "in" | "long";
+  ignored: boolean;
 }
 ```
 Errors: `not_found`, `io`, `internal`.
@@ -3305,6 +3325,57 @@ side of 1440, 1080 or 720).
 | `push_overlay_frame` | raw body: one PNG; header `x-export: <id>` | — | Raw bytes, never JSON. `io` with ffmpeg's last stderr line when it stopped taking frames. |
 | `finish_overlay_export` | `id` | `ExportDone { path, bytes, seconds }` | Closes the pipe and waits for the file. |
 | `cancel_overlay_export` | `id` | `bool` | Kills ffmpeg and deletes the partial file. |
+
+### 3.18 Chat
+
+The analysis agent inside the app. Its tools are the `idl-rs` commands (C6) run in process on the open library, plus an
+editor that writes only `workbooks/<name>.idl1wb` and `agent-gaps.md`. Rust holds the key, the chats and the loop; the
+UI draws what `agent_watch` tells it. A chat is `<app_data_dir>/chats/<uuid>.jsonl`, append-only, outside the data
+directory and so never synced. The key is in `<app_config_dir>/claude.json`; no command returns it.
+
+**`agent_watch(on_event: Channel<AgentEvent>)`** Every change to a chat from now on. Called once per launch.
+```ts
+type AgentEvent =
+  | { type: "chat"; chat: ChatView }                        // replaces what the UI holds
+  | { type: "writing"; chat_id: string; text: string };     // the reply so far, over at the next "chat"
+```
+
+**`agent_account(): AgentAccount`**, **`set_agent_key(key: string): AgentAccount`**,
+**`set_agent_model(model: string): AgentAccount`** `set_agent_key` saves a key once Claude accepts it, and forgets the
+saved one when `key` is empty.
+```ts
+interface AgentAccount {
+  key_ending: string | null;                                // the key's last 4 characters
+  model: string;
+  models: { id: string; name: string; note: string }[];
+}
+```
+
+**`list_chats(): ChatSummary[]`** (the last used first), **`read_chat(chat_id: string): ChatView`**,
+**`delete_chat(chat_id: string)`** (`conflict` while it is answering; its workbooks stay).
+
+**`send_chat(chat_id: string | null, text: string, context: AgentContext, local_time: string): ChatView`** Asks in a
+chat, or in a new one when `chat_id` is null; an empty `text` carries on with an answer that stopped. Returns once the
+question is saved; the answer arrives through `agent_watch`. `conflict` while the chat is answering.
+
+**`stop_chat(chat_id: string)`** Stops the answer. What it already did stays done.
+```ts
+interface ChatSummary { id: string; title: string; session_id: string | null; used_ms: number }
+interface ChatView {
+  id: string;
+  title: string;
+  session_id: string | null;                                // the ride it was started from
+  items: ChatItem[];
+  running: boolean;
+  unfinished: boolean;                                      // the last question lacks its answer
+  error: IpcError | null;                                   // why the last answer stopped
+  cost_usd: number;
+}
+type ChatItem =
+  | { kind: "you" | "reply" | "note"; text: string }        // "reply" is Markdown; "note" is said between steps
+  | { kind: "step"; text: string; state: "running" | "done" | "failed"; workbook: string | null };
+```
+Errors: `agent_key`, `agent`, `conflict`, `invalid_argument`, `io`, `internal`.
 
 ## 4. Interaction budget
 
