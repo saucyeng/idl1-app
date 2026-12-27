@@ -44,11 +44,12 @@ impl std::error::Error for WireGoldenError {}
 fn write_fixtures(out: &Path) -> Result<usize, WireGoldenError> {
     std::fs::create_dir_all(out).map_err(|source| WireGoldenError::Io { path: out.to_path_buf(), source })?;
 
-    let fixtures = build_wire_fixtures();
-    for fixture in &fixtures {
+    let mut fixtures = build_wire_fixtures();
+    for fixture in &mut fixtures {
         let bin_path = out.join(format!("{}.bin", fixture.name));
         std::fs::write(&bin_path, &fixture.bin).map_err(|source| WireGoldenError::Io { path: bin_path.clone(), source })?;
 
+        fixture.json.sort_all_objects();
         let mut text = serde_json::to_string_pretty(&fixture.json).map_err(WireGoldenError::Json)?;
         text.push('\n');
         let json_path = out.join(format!("{}.json", fixture.name));
