@@ -25,6 +25,10 @@ A measure **holds up** when all of these are true:
 
 Place without the rest means "reads the ground". Results per place are reported too, so one venue cannot carry a claim.
 
+**Frozen** after the second look at the build rides (5 pieces of ground, 11 passes). `drive` is dropped: it is zero on over 90 %
+of descending blocks. Holm's correction is over the other 12. The energy rule held: the offset of a pass from the others on
+the same ground was 0.004 g (median spread), against 0.1 to 0.2 g of average drag and braking.
+
 `synth.py` makes rides with a known answer. With no style in them, about 5 % of tests at p < 0.05 fire, as they should;
 with style in braking, lean and pump, brake_peak, lean_out and pump are found and steer is not.
 
