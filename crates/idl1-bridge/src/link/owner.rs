@@ -859,7 +859,8 @@ mod tests {
         let logger = FakeLogger::new();
         logger.get().connect = Does::Fail;
         let (owner, mut views) = logger.paired();
-        sleep(5 * MINUTE).await;
+        // Away from the instant a retry is due, which would publish a view of its own.
+        sleep(5 * MINUTE + FAST_RETRY / 2).await;
         let away = std::iter::from_fn(|| views.try_recv().ok()).last().unwrap();
         logger.get().connect = Does::Work;
 
