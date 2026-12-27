@@ -441,7 +441,7 @@ pub fn load_window_context_from(
     let bounds = resolve_window_with(data_dir, window, session_json.doc.as_ref())?;
     // The context itself is core's (session-sets spec §6.2), so the CLI and
     // the session-set runner build the same one for the same window.
-    Ok(idl_library::session_context::window_lap_context(session_json.doc.as_ref(), bounds))
+    Ok(idl_library::session_context::window_lap_context(data_dir, session_json.doc.as_ref(), bounds))
 }
 
 #[cfg(test)]

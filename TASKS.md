@@ -55,7 +55,6 @@ messaging anyone. Work that moves this goes first.
 - [ ] Per-lap definitions in lap rows.
 - [ ] Events from a condition: `runs(cond)` with start, end and duration; then jumps and stops.
 - [ ] Average a signal around events: `align(x, events, before, after)`; previous-sample reads: `lag(x, n)`.
-- [ ] Position along the lap in metres, by projecting GPS on the reference line.
 - [ ] Windows from a time range, for rides without laps ("before the fork change").
 - [ ] Per-sector windows on the command line.
 - [ ] Session sets phase 2 ([session-sets.md](docs/specs/session-sets.md)); "use selection as set" in Data.
