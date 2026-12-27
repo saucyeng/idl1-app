@@ -287,6 +287,9 @@ impl Http {
         if path == "library" && status == reqwest::StatusCode::SERVICE_UNAVAILABLE {
             return Err(sync_error("the other device is still indexing its library"));
         }
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(sync_error("the other device no longer knows this one: unpair it here, then pair again"));
+        }
         if !status.is_success() {
             return Err(sync_error(format!("{what} returned status {status}")));
         }
@@ -362,7 +365,7 @@ pub async fn sync_with_peer(
     let plan = plan_sync(&local, &remote, &skipped);
     let mut actions = filter_plan(plan, selection, &local, &remote).actions;
     let result = SyncRunResult { videos_skipped: drop_video_pulls(&mut actions, &remote, holds_video()), ..Default::default() };
-    let mut run = Run { http, peer_name: &peer.name, data_root, remote, local, on_progress, result, sessions_touched: BTreeSet::new(), failed_in_a_row: 0 };
+    let mut run = Run { http, peer_name: &peer.name, data_root, remote, local, on_progress, result, sessions_touched: BTreeSet::new(), without_data: BTreeSet::new(), failed_in_a_row: 0 };
     let stopped = tokio::select! {
         biased;
         () = cancel.notified() => Some(Stopped::Cancelled),
@@ -404,7 +407,8 @@ pub async fn pair_with_peer(addr: SocketAddr, request: &PairRequest) -> Result<P
     let status = response.status();
     let bytes = http.bounded_bytes(response, MAX_DOCUMENT_BYTES, "POST /pair").await?;
     if !status.is_success() {
-        return Err(sync_error(format!("POST /pair returned status {status}: {}", String::from_utf8_lossy(&bytes))));
+        let why = String::from_utf8_lossy(&bytes);
+        return Err(sync_error(if why.is_empty() { format!("POST /pair returned status {status}") } else { why.into_owned() }));
     }
     serde_json::from_slice(&bytes).map_err(|e| sync_error(format!("POST /pair returned malformed JSON: {e}")))
 }
@@ -419,6 +423,8 @@ struct Run<'a> {
     on_progress: OnProgress<'a>,
     result: SyncRunResult,
     sessions_touched: BTreeSet<String>,
+    /// Sessions whose `data.parquet` failed to move in this run.
+    without_data: BTreeSet<String>,
     failed_in_a_row: u32,
 }
 
@@ -482,6 +488,9 @@ impl Run<'_> {
     async fn one(&mut self, action: &SyncAction, on_bytes: &(dyn Fn(u64) + Send + Sync)) -> bool {
         let item = item_of(action);
         let push = matches!(action, SyncAction::Push(_));
+        if item.class == SyncClass::SessionJson && self.would_be_empty(&item.key, push) {
+            return true;
+        }
         let outcome = if push {
             match push_item(&self.http, self.data_root, item, &self.local).await {
                 Ok(PushOutcome::SkippedVideo) => {
@@ -501,6 +510,9 @@ impl Run<'_> {
             }
             Err(e) => {
                 eprintln!("sync: {:?} {} failed: {e}", item.class, item.key);
+                if item.class == SyncClass::DataParquet {
+                    self.without_data.insert(item.key.clone());
+                }
                 let files = if push { Vec::new() } else { failed_session_files(item, &self.remote, &e.message) };
                 if files.is_empty() {
                     self.result.failed_items += 1;
@@ -510,6 +522,18 @@ impl Run<'_> {
                 false
             }
         }
+    }
+
+    /// Whether sending `session`'s notes now would leave a session with nothing
+    /// to show: its data just failed to move, and, on a pull, no raw log
+    /// arrived to decode it from. The next run moves both.
+    fn would_be_empty(&self, session: &str, push: bool) -> bool {
+        let raw_log_here = || {
+            let entry = self.remote.sessions.iter().find(|s| s.session_id == session);
+            let sha256 = entry.and_then(|s| s.data_parquet.as_ref()).and_then(|d| d.blob_sha256.as_deref());
+            sha256.is_some_and(|sha256| idl_library::blob::blob_path(self.data_root, sha256).is_file())
+        };
+        self.without_data.contains(session) && (push || !raw_log_here())
     }
 
     /// Counts one item that moved; `installed` is what a pull of it did here.
@@ -768,7 +792,7 @@ mod tests {
     }
 
     async fn start_test_server(data_root: PathBuf, token: &str) -> SyncServer {
-        let peers = Arc::new(Mutex::new(vec![Peer { peer_id: "server-side".to_string(), name: "Server".to_string(), token: token.to_string(), protocol_version: PROTOCOL_VERSION, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }]));
+        let peers = Arc::new(Mutex::new(vec![Peer { peer_id: "server-side".to_string(), name: "Server".to_string(), token: token.to_string(), protocol_version: PROTOCOL_VERSION, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }]));
         let pairing = Arc::new(Mutex::new(PairingState::default()));
         let config =
             SyncServerConfig { data_root, port: 0, bind_addr: Ipv4Addr::LOCALHOST.into(), peer_id: "server-peer".to_string(), name: "Server".to_string(), on_event: Arc::new(|_| {}) };
@@ -776,7 +800,7 @@ mod tests {
     }
 
     fn test_peer(token: &str) -> Peer {
-        Peer { peer_id: "server-peer".to_string(), name: "Server".to_string(), token: token.to_string(), protocol_version: PROTOCOL_VERSION, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off }
+        Peer { peer_id: "server-peer".to_string(), name: "Server".to_string(), token: token.to_string(), protocol_version: PROTOCOL_VERSION, paired_at_ms: 0, auto_sync: crate::sync::wire::AutoSync::Off, addrs: Vec::new() }
     }
 
     fn no_progress(_p: SyncProgress) {}
@@ -937,6 +961,32 @@ mod tests {
     }
 
     #[test]
+    fn would_be_empty_only_a_session_whose_data_failed_with_no_raw_log_here_to_decode() {
+        // Arrange
+        let (peer, http) = (test_peer("t"), Http::new("127.0.0.1:9".parse().unwrap(), String::new()).unwrap());
+        let root = PathBuf::new();
+        let mut run = Run {
+            http,
+            peer_name: &peer.name,
+            data_root: &root,
+            remote: manifest_with_blobs(Vec::new()),
+            local: manifest_with_blobs(Vec::new()),
+            on_progress: &no_progress,
+            result: SyncRunResult::default(),
+            sessions_touched: BTreeSet::new(),
+            without_data: BTreeSet::new(),
+            failed_in_a_row: 0,
+        };
+        run.without_data.insert("lost".to_string());
+
+        // Act
+        let empty = [("lost", false), ("lost", true), ("arrived", false)].map(|(id, push)| run.would_be_empty(id, push));
+
+        // Assert
+        assert_eq!(empty, [true, true, false]);
+    }
+
+    #[test]
     fn tally_two_files_of_one_session_names_it_once() {
         // Arrange
         let (peer, http) = (test_peer("t"), Http::new("127.0.0.1:9".parse().unwrap(), String::new()).unwrap());
@@ -950,6 +1000,7 @@ mod tests {
             on_progress: &no_progress,
             result: SyncRunResult::default(),
             sessions_touched: BTreeSet::new(),
+            without_data: BTreeSet::new(),
             failed_in_a_row: 0,
         };
         let item = |class| SyncItem { class, key: "session-a".to_string(), session_id: Some("session-a".to_string()), size_bytes: 10 };

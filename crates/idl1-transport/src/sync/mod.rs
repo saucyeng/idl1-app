@@ -11,6 +11,7 @@ mod loopback_tests;
 pub mod pairing;
 pub mod pairing_link;
 pub mod range;
+pub mod reach;
 pub mod selection;
 pub mod server;
 pub mod wire;
@@ -22,6 +23,7 @@ pub use pairing_link::{build_link, lan_addrs, parse_link, PairingLink};
 pub use pairing::{check_protocol_version, load_peers, save_peers, PairingState, MAX_ATTEMPTS, PAIRING_TTL_MS};
 pub use selection::{filter_plan, SyncDirection, SyncSelection};
 pub use range::{parse_range, RangeError, RangeErrorKind};
+pub use reach::{find_peer, first_open, Unreachable, DEFAULT_PORT};
 pub use server::{LibraryUnavailableBody, OnServerEvent, ServerEvent, SyncServer, SyncServerConfig};
 pub use wire::{AutoSync, PairRequest, PairResponse, PairingOffer, Peer, PROTOCOL_VERSION};
 

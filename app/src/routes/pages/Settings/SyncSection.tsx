@@ -24,8 +24,8 @@ import {
 } from "../../../ipc/sync";
 import { useSyncStatus } from "../../../state/syncStatus";
 import { describeIpcError } from "./errors";
-import { normalizePairCode } from "./pairCode";
-import { pairButtonLabel, pairingCodeState, pairingCodeStatusText, showCodeButtonLabel, validatePairForm } from "./pairForm";
+import { normalizePairCode, validatePairCode } from "./pairCode";
+import { deviceToPair, pairButtonLabel, pairingCodeState, pairingCodeStatusText, showCodeButtonLabel } from "./pairForm";
 import { PeerLibraryPanel } from "./PeerLibraryPanel";
 import { AUTO_SYNC_OPTIONS } from "./peerLibraryState";
 import { QrPairPanel } from "./QrPairPanel";
@@ -50,7 +50,8 @@ function announceSyncFinished(result: SyncResult): void {
  *  it is doing. */
 export default function SyncSection() {
   const { status, error: watchError } = useSyncStatus();
-  const [peerIdInput, setPeerIdInput] = useState("");
+  /** The nearby device picked to pair with. */
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState("");
   const [pairing, setPairing] = useState(false);
   /** Why the last thing asked for here failed. */
@@ -92,14 +93,14 @@ export default function SyncSection() {
   }
 
   const normalizedCode = normalizePairCode(codeInput);
-  const formIssues = validatePairForm(peerIdInput, normalizedCode);
-  const formHasErrors = formIssues.length > 0;
+  const codeIssues = validatePairCode(normalizedCode);
+  const toPair = deviceToPair(nearby, pickedId);
 
-  async function handlePair(): Promise<void> {
+  async function handlePair(peerId: string): Promise<void> {
     setPairing(true);
     await attempt(async () => {
-      await pairPeer(peerIdInput.trim(), normalizedCode);
-      setPeerIdInput("");
+      await pairPeer(peerId, normalizedCode);
+      setPickedId(null);
       setCodeInput("");
       setMyCode(null);
       setShowingCode(false);
@@ -158,12 +159,8 @@ export default function SyncSection() {
                 {renaming ? "Renaming…" : "Rename"}
               </Button>
             </div>
-            <p className="font-mono text-xs text-fg-dim">
-              ID: <span className="select-all text-fg">{thisDevice.peer_id}</span>
-            </p>
             <p className="font-mono text-xs text-fg-faint">
-              Read this ID on the other device when pairing. Renaming affects new pairings only — a
-              device already paired with this one keeps the name it recorded then.
+              A device already paired with this one keeps the name it was given then.
             </p>
           </>
         )}
@@ -194,9 +191,13 @@ export default function SyncSection() {
                     ))}
                   </SelectContent>
                 </Select>
-                {peer.online && (
-                  <Button type="button" size="sm" emphasis="info" filled onClick={() => setBrowsePeerId(peer.peer_id)}>
-                    Browse
+                {peer.state.kind === "running" ? (
+                  <Button type="button" size="sm" onClick={() => void attempt(() => cancelSync(peer.peer_id))}>
+                    Stop
+                  </Button>
+                ) : (
+                  <Button type="button" size="sm" emphasis="info" filled disabled={!peer.online} onClick={() => void handleSyncNow(peer)}>
+                    Sync now
                   </Button>
                 )}
                 <DropdownMenu>
@@ -206,13 +207,9 @@ export default function SyncSection() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    {peer.state.kind === "running" ? (
-                      <DropdownMenuItem onSelect={() => void attempt(() => cancelSync(peer.peer_id))}>Stop syncing</DropdownMenuItem>
-                    ) : (
-                      <DropdownMenuItem disabled={!peer.online} onSelect={() => void handleSyncNow(peer)}>
-                        Sync now
-                      </DropdownMenuItem>
-                    )}
+                    <DropdownMenuItem disabled={!peer.online} onSelect={() => setBrowsePeerId(peer.peer_id)}>
+                      Browse its library
+                    </DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => void attempt(() => unpairPeer(peer.peer_id))}>
                       Unpair
                     </DropdownMenuItem>
@@ -251,62 +248,57 @@ export default function SyncSection() {
           )
         ) : null}
 
-        <div className="flex flex-col gap-1.5">
-          <h4 className="font-mono text-xs uppercase tracking-[var(--tracking-label)] text-fg-dim">Nearby devices</h4>
-          {nearby.length === 0 ? (
-            <p className="font-mono text-xs text-fg-faint">No unpaired devices visible</p>
-          ) : (
-            <ul className="flex flex-col gap-1.5">
+        {nearby.length === 0 ? (
+          <p className="font-mono text-xs text-fg-faint">
+            No new device is visible. Open idl1 on both, on the same network. Where the network hides devices from each
+            other, the QR code still works.
+          </p>
+        ) : (
+          <>
+            <p className="font-mono text-xs text-fg-faint">Or press “Show my code” on the other device, and type its code here.</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Device to pair with">
               {nearby.map((peer) => (
-                <li key={peer.peer_id}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    emphasis={peerIdInput === peer.peer_id ? "info" : undefined}
-                    filled={peerIdInput === peer.peer_id}
-                    onClick={() => setPeerIdInput(peer.peer_id)}
-                  >
-                    {peer.name || peer.peer_id} <span className="text-fg-faint">(v{peer.protocol_version})</span>
-                  </Button>
-                </li>
+                <Button
+                  key={peer.peer_id}
+                  type="button"
+                  size="sm"
+                  aria-pressed={toPair === peer}
+                  emphasis={toPair === peer ? "info" : undefined}
+                  filled={toPair === peer}
+                  onClick={() => setPickedId(peer.peer_id)}
+                >
+                  {peer.name || peer.peer_id}
+                </Button>
               ))}
-            </ul>
-          )}
-        </div>
-
-        <label htmlFor="idl1-settings-peer-id" className="font-mono text-xs text-fg-dim">
-          Device id
-        </label>
-        <Input
-          id="idl1-settings-peer-id"
-          type="text"
-          className="max-w-64"
-          value={peerIdInput}
-          onChange={(event) => setPeerIdInput(event.target.value)}
-          placeholder="the id shown on the other device"
-        />
-
-        <label htmlFor="idl1-settings-pair-code" className="font-mono text-xs text-fg-dim">
-          Pairing code
-        </label>
-        <Input
-          id="idl1-settings-pair-code"
-          type="text"
-          className="max-w-40"
-          value={codeInput}
-          onChange={(event) => setCodeInput(event.target.value)}
-          placeholder="123 456"
-        />
-        {codeInput.length > 0 || peerIdInput.length > 0
-          ? formIssues.map((issue) => (
-              <p key={issue.path} className="font-mono text-xs text-brand-accent">
-                {issue.message}
-              </p>
-            ))
-          : null}
-        <Button type="button" emphasis="info" filled onClick={() => void handlePair()} disabled={formHasErrors || pairing} className="w-fit">
-          {pairButtonLabel(pairing)}
-        </Button>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                aria-label="Pairing code"
+                type="text"
+                inputMode="numeric"
+                className="max-w-40"
+                value={codeInput}
+                onChange={(event) => setCodeInput(event.target.value)}
+                placeholder="123 456"
+              />
+              <Button
+                type="button"
+                emphasis="info"
+                filled
+                onClick={() => toPair && void handlePair(toPair.peer_id)}
+                disabled={toPair === undefined || codeIssues.length > 0 || pairing}
+              >
+                {pairButtonLabel(pairing)}
+              </Button>
+            </div>
+            {codeInput.length > 0 &&
+              codeIssues.map((issue) => (
+                <p key={issue.path} className="font-mono text-xs text-brand-accent">
+                  {issue.message}
+                </p>
+              ))}
+          </>
+        )}
       </div>
       {browsePeer !== undefined && (
         <BrandSheet
